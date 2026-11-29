@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "comments": [
+    {
+      "id": "xterd1by",
+      "file": "03-rail-abierto.html",
+      "selector": "body > main > div > div:nth-of-type(2) > div:nth-of-type(2)",
+      "excerpt": "menos drama más drama",
+      "comment": "quita esos comentarios mi mamita XD",
+      "createdAt": "2026-11-29T22:42:19.494Z",
+      "status": "open",
+      "sentAt": null,
+      "resolvedAt": null
+    },
+    {
+      "id": "1yy75wiy",
+      "file": "03-rail-abierto.html",
+      "selector": "body > main > div > div:nth-of-type(4) > label",
+      "excerpt": "Sala pública — se une sin código",
+      "comment": "por defecto siempre publica",
+      "createdAt": "2026-11-29T22:43:54.082Z",
+      "status": "open",
+      "sentAt": null,
+      "resolvedAt": null
+    }
+  ]
+}

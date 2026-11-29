@@ -32,21 +32,43 @@ registerScreen('config', () => {
     validate();
   }
 
-  // Category select label shows player name context above (artboard: row with icon + label + count).
+  // Category as chip buttons: the native <select> dropdown popup is OS-drawn
+  // (square, sharp, off-theme) and can't be styled — so the category becomes
+  // tappable pills in the rail itself.
   const catIconSlot = el('span', { class: 'lbl-ic' }, icons[CATEGORY_ICONS[CATEGORIES[0].id]]?.('ic') ?? icons.tags('ic'));
+  const catChips = el('div', { class: 'cat-chips', role: 'group', 'aria-label': 'Categoría de la palabra' });
+  const paintChips = () => {
+    for (const btn of catChips.children) {
+      const active = btn.dataset.cat === category;
+      btn.setAttribute('aria-pressed', String(active));
+    }
+  };
+  const catChipsEl = catChips;
+  for (const c of CATEGORIES) {
+    catChips.append(
+      el(
+        'button',
+        {
+          class: 'cat-chip',
+          'data-cat': c.id,
+          type: 'button',
+          onclick: () => {
+            category = c.id;
+            catIconSlot.replaceChildren(icons[CATEGORY_ICONS[c.id]]?.('ic') ?? icons.tags('ic'));
+            paintChips();
+          },
+        },
+        icons[CATEGORY_ICONS[c.id]]?.('ic-inline') ?? icons.tags('ic-inline'),
+        c.name,
+      ),
+    );
+  }
+  paintChips();
   const catRow = el(
     'div',
     { class: 'fld' },
-    el('label', { class: 'rlabel', for: 'cfg-category' }, catIconSlot, 'Categoría de la palabra'),
-    el('select', {
-      class: 'rail-select',
-      id: 'cfg-category',
-      'aria-label': 'Categoría de la palabra',
-      onchange: (e) => {
-        category = e.target.value;
-        catIconSlot.replaceChildren(icons[CATEGORY_ICONS[category]]?.('ic') ?? icons.tags('ic'));
-      },
-    }, ...CATEGORIES.map((c) => el('option', { value: c.id }, `Categoría: ${c.name} (${c.words.length} palabras)`))),
+    el('p', { class: 'rlabel' }, catIconSlot, 'Categoría de la palabra'),
+    catChipsEl,
   );
 
   // Impostors: the "menos drama ↔ más drama" lever. The + button blushes to
