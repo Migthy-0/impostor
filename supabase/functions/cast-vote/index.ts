@@ -68,16 +68,19 @@ Deno.serve(async (req) => {
       const nameOf = (id: string) => players.find((p: any) => p.id === id)?.name ?? id;
       const { data: hands, error: handsErr } = await admin
         .from('hands')
-        .select('player_id, is_impostor')
+        .select('word, is_impostor, player_id')
         .eq('room_code', room_code);
       if (handsErr) throw handsErr;
       const impostors = (hands ?? []).filter((h: any) => h.is_impostor).map((h: any) => h.player_id);
       const caught = winners.some((id) => impostors.includes(id));
+      // The word everyone else had: the word of any non-impostor hand.
+      const word = (hands ?? []).find((h: any) => !h.is_impostor)?.word ?? '';
 
       result = {
         votes: players.map((p: any) => ({ id: p.id, name: p.name, votes: tallyMap.get(p.id) ?? 0 })),
         winners: winners.map(nameOf),
         impostors: impostors.map(nameOf),
+        word,
         caught,
       };
       config.result = result;
