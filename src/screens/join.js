@@ -1,6 +1,7 @@
 import { registerScreen, go, el } from '../ui.js';
 import { supabase } from '../supabase.js';
 import { state, saveSession } from '../state.js';
+import { icons } from '../icons.js';
 
 registerScreen('join', () => {
   const input = el('input', {
@@ -20,7 +21,7 @@ registerScreen('join', () => {
     autocomplete: 'off',
   });
 
-  const hint = el('p', { class: 'hint' }, '');
+  const hint = el('p', { class: 'hint', role: 'status' }, '');
 
   const join = async () => {
     const code = input.value.trim().toUpperCase();
@@ -28,7 +29,7 @@ registerScreen('join', () => {
 
     const { data: { user }, error: authErr } = await supabase.auth.signInAnonymously();
     if (authErr || !user) {
-      hint.textContent = 'Error de sesión';
+      hint.replaceChildren(icons.alert('ic-inline'), ' Error de sesión');
       return;
     }
     const { data: room, error } = await supabase
@@ -42,15 +43,13 @@ registerScreen('join', () => {
       return;
     }
 
-    // Server-validated join (password + lobby-only) with idempotent upsert:
-    // a reload re-joins the SAME player instead of duplicating one.
     const { error: joinErr } = await supabase.rpc('join_room', {
       p_code: code,
       p_name: state.playerName,
       p_password: passInput.value.trim() || null,
     });
     if (joinErr) {
-      hint.textContent = joinErr.message;
+      hint.replaceChildren(icons.alert('ic-inline'), ` ${joinErr.message}`);
       return;
     }
 
@@ -65,7 +64,7 @@ registerScreen('join', () => {
   passInput.addEventListener('keydown', (e) => e.key === 'Enter' && join());
 
   // Public rooms: browse and one-tap join without any code.
-  const list = el('div', { class: 'players' });
+  const list = el('div', { class: 'players public-list' });
   (async () => {
     const { data: rooms } = await supabase
       .from('rooms')
@@ -74,29 +73,46 @@ registerScreen('join', () => {
       .eq('state', 'lobby')
       .order('created_at', { ascending: false })
       .limit(20);
+    if (!rooms?.length) {
+      list.append(el('p', { class: 'hint' }, 'No hay salas públicas ahora — crea una'));
+      return;
+    }
     for (const r of rooms ?? []) {
       list.append(
-        el('button', {
-          class: 'btn public-room',
-          onclick: () => {
-            input.value = r.id;
-            join();
+        el(
+          'button',
+          {
+            class: 'btn public-room',
+            onclick: () => {
+              input.value = r.id;
+              join();
+            },
           },
-        }, r.id),
+          icons.globe('ic-inline'),
+          el('span', { class: 'mono' }, r.id),
+        ),
       );
     }
-    if (!rooms?.length) list.append(el('p', { class: 'hint' }, 'No hay salas públicas ahora')); 
   })();
 
   return el(
     'main',
     { class: 'screen join' },
+    el(
+      'button',
+      { class: 'btn ghost back', onclick: () => go('home') },
+      icons.leave(),
+      el('span', {}, 'Volver'),
+    ),
     el('h2', {}, 'Unirme'),
+    el('p', { class: 'hint' }, 'Código de 4 letras de la sala'),
     input,
     passInput,
     hint,
     el('button', { class: 'btn primary', onclick: join }, 'Entrar'),
-    el('p', { class: 'hint' }, 'Salas públicas:'),
+    el('div', { class: 'divider' },
+      el('span', { class: 'divider-text' }, 'Salas públicas'),
+    ),
     list,
   );
 });

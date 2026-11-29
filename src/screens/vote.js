@@ -1,6 +1,7 @@
 import { registerScreen, go, el } from '../ui.js';
 import { supabase } from '../supabase.js';
 import { state } from '../state.js';
+import { icons } from '../icons.js';
 
 /** Vote phase: everyone votes another player by name; result is server-tallied. */
 registerScreen('vote', () => {
@@ -12,8 +13,6 @@ registerScreen('vote', () => {
   );
 
   (async () => {
-    // Voters come from their own fetch: mid-game resume never passes through
-    // the lobby, so roomPlayers may be empty here.
     const { data: players, error } = await supabase
       .from('players')
       .select('id, name')
@@ -22,24 +21,27 @@ registerScreen('vote', () => {
     if (error || !players?.length) {
       container.replaceChildren(
         el('h2', {}, '¿Quién es el impostor?'),
-        el('p', { class: 'hint' }, 'No se pudieron cargar los jugadores 😿'),
+        el('p', { class: 'hint' }, 'No se pudieron cargar los jugadores'),
       );
       return;
     }
     state.roomPlayers = players;
 
-    const castVote = async (targetId) => {
+    const castVote = async (btn, targetId) => {
       for (const b of list.querySelectorAll('button')) b.disabled = true;
+      btn.classList.add('chosen');
       const { data, error: fnErr } = await supabase.functions.invoke('cast-vote', {
         body: { room_code: state.roomCode, target: targetId },
       });
       if (fnErr || !data?.ok) {
         alert(`No se pudo votar: ${fnErr?.message ?? data?.error ?? 'desconocido'}`);
+        btn.classList.remove('chosen');
         for (const b of list.querySelectorAll('button')) b.disabled = false;
         return;
       }
       waiting.replaceChildren(
-        el('p', { class: 'hint' },
+        el('p', { class: 'waiting-chip' },
+          icons.timer('ic-inline pulse-soft'),
           data.done
             ? '¡Ya votaron todos! Revelando…'
             : `Tu voto quedó registrado (${data.votes_cast} de ${players.length})`),
@@ -50,11 +52,22 @@ registerScreen('vote', () => {
     const others = players.filter((p) => p.id !== state.playerId);
     const list = el('div', { class: 'vote-list' });
     for (const p of others) {
-      list.append(el('button', { class: 'btn vote-btn', onclick: () => castVote(p.id) }, p.name));
+      const b = el(
+        'button',
+        { class: 'btn vote-btn', onclick: () => castVote(b, p.id) },
+        icons.users('ic-inline'),
+        el('span', {}, p.name),
+      );
+      list.append(b);
     }
-    const waiting = el('div', {}, el('p', { class: 'hint' }, 'Elige a quién acusas…'));
+    const waiting = el('div', {}, el('p', { class: 'waiting-chip' }, icons.vote('ic-inline'), ' Elige a quién acusan…'));
 
-    container.replaceChildren(el('h2', {}, '¿Quién es el impostor?'), list, waiting);
+    container.replaceChildren(
+      el('h2', {}, '¿Quién es el impostor?'),
+      el('p', { class: 'hint' }, `${players.length} juegan — uno no sabe su palabra`),
+      list,
+      waiting,
+    );
   })();
 
   return container;
@@ -62,21 +75,38 @@ registerScreen('vote', () => {
 
 registerScreen('result', () => {
   const box = el('div', { class: 'result' });
+  let resolved = false;
 
   const render = (r) => {
     const res = r?.config?.result;
     if (!res) {
-      box.replaceChildren(el('p', { class: 'hint' }, 'Esperando resultado…'));
+      box.replaceChildren(el('p', { class: 'waiting-chip' }, icons.timer('ic-inline pulse-soft'), ' Esperando resultado…'));
       return;
     }
+    if (resolved) return;
+    resolved = true;
+    navigator.vibrate?.(res.caught ? [60, 40, 60, 40, 120] : 200);
     const { caught, winners, impostors, votes } = res;
     box.replaceChildren(
-      el('h3', {}, caught ? '¡Atraparon al impostor! 🎉' : 'Se libró el impostor 😈'),
-      el('p', {}, caught ? `Acusaron a: ${winners.join(', ')}` : `El impostor era: ${impostors.join(', ')}`),
-      ...votes
-        .filter((v) => v.votes > 0)
-        .sort((a, b) => b.votes - a.votes)
-        .map((v) => el('p', { class: 'hint' }, `${v.name}: ${v.votes} voto${v.votes > 1 ? 's' : ''}`)),
+      el('div', { class: `verdict ${caught ? 'win' : 'lose'}` },
+        caught ? icons.trophy('ic verdict-glyph') : icons.secret('ic verdict-glyph'),
+        el('h3', {}, caught ? '¡Atraparon al impostor!' : 'Se libró el impostor'),
+      ),
+      el('p', { class: 'verdict-detail' },
+        caught
+          ? `Acusaron a ${winners.join(', ')} — era ${impostors.join(', ')}`
+          : `Era ${impostors.join(', ')} y la palabra era «${res.word ?? ''}»`),
+      el('div', { class: 'tally' },
+        ...votes
+          .filter((v) => v.votes > 0)
+          .sort((a, b) => b.votes - a.votes)
+          .map((v) =>
+            el('p', { class: 'tally-row' },
+              el('span', {}, v.name),
+              el('span', { class: 'tally-count' }, '●'.repeat(v.votes), ` ${v.votes}`),
+            ),
+          ),
+      ),
     );
   };
   render(state.room);
@@ -101,12 +131,34 @@ registerScreen('result', () => {
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${state.roomCode}` },
-      (payload) => {
+      async (payload) => {
         state.room = payload.new;
         render(payload.new);
+        if (payload.new.state === 'result' && !resolved) {
+          // Re-fetch for full result payload (config is not always in payload.new).
+          const { data: room2 } = await supabase.from('rooms').select('*').eq('id', state.roomCode).single();
+          if (room2) {
+            state.room = room2;
+            render(room2);
+          }
+        }
       },
     )
     .subscribe();
 
-  return el('main', { class: 'screen result-screen' }, el('h2', {}, 'Resultado'), box);
+  return el(
+    'main',
+    { class: 'screen result-screen' },
+    el('h2', {}, 'Resultado'),
+    box,
+    el('button', {
+      class: 'btn primary hidden',
+      id: 'play-again',
+      onclick: async () => {
+        if (!state.isHost) return;
+        await supabase.from('rooms').update({ state: 'config' }).eq('id', state.roomCode);
+        go('config');
+      },
+    }, icons.refresh('ic-inline'), ' Jugar otra ronda'),
+  );
 });

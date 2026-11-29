@@ -3,36 +3,42 @@ import { state } from '../state.js';
 
 /**
  * Countdown 3→0, synced to the server's started_at timestamp so every device
- * flips together. Vibrates on each tick where supported.
+ * flips together. Big number, pop animation, haptic ticks, drumroll feel.
  */
 registerScreen('countdown', ({ startedAt } = {}) => {
-  const num = el('div', { class: 'countdown' }, '3');
-  const vibrate = (ms) => navigator.vibrate?.(ms);
+  const shell = el('main', { class: 'screen countdown-screen' });
+  const stack = el('div', { class: 'count-stack' });
+  const label = el('p', { class: 'hint countdown-label' }, 'Revelando cartas en…');
+  const num = el('div', { class: 'countdown', 'aria-live': 'assertive' }, '3');
+  stack.append(label, num);
+  shell.append(stack);
+  num.classList.add('pulse');
 
-  // Server deal timestamp + a fixed 4s sequence: 3, 2, 1, 0 → flip.
+  const vibrate = (ms) => navigator.vibrate?.(ms);
   const end = startedAt ? Date.parse(startedAt) + 4000 : Date.now() + 4000;
   let shown = null;
+  let timer = null;
 
   const tick = () => {
     const remaining = Math.max(0, Math.ceil((end - Date.now()) / 1000));
     if (remaining !== shown) {
       shown = remaining;
+      vibrate(remaining === 0 ? [80, 60, 240] : 150);
+      if (remaining === 0) {
+        clearInterval(timer);
+        stack.classList.add('explode');
+        setTimeout(() => go('card'), 350);
+        return;
+      }
       num.textContent = String(remaining);
-      vibrate(150);
       num.classList.remove('pulse');
-      void num.offsetWidth; // restart CSS animation
+      void num.offsetWidth; // restart the pop animation
       num.classList.add('pulse');
-    }
-    if (remaining === 0) {
-      clearInterval(timer);
-      vibrate([100, 50, 300]);
-      go('card');
-      return;
     }
   };
 
-  const timer = setInterval(tick, 200);
+  timer = setInterval(tick, 150);
   tick();
 
-  return el('main', { class: 'screen countdown-screen' }, num);
+  return shell;
 });

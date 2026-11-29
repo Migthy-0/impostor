@@ -1,6 +1,7 @@
 import { registerScreen, go, el } from '../ui.js';
 import { supabase } from '../supabase.js';
-import { state, saveSession } from '../state.js';
+import { state } from '../state.js';
+import { icons } from '../icons.js';
 
 registerScreen('name', ({ mode }) => {
   const input = el('input', {
@@ -15,7 +16,13 @@ registerScreen('name', ({ mode }) => {
     ? el('input', { type: 'checkbox', id: 'is-public' })
     : null;
   const publicLabel = mode === 'host'
-    ? el('label', { class: 'check', for: 'is-public' }, publicToggle, ' Sala pública (se une sin código)')
+    ? el(
+        'label',
+        { class: 'check', for: 'is-public' },
+        publicToggle,
+        el('span', { class: 'check-box' }, icons.check('ic-inline check-mark')),
+        'Sala pública (se une sin código)',
+      )
     : null;
 
   const next = async () => {
@@ -38,7 +45,6 @@ registerScreen('name', ({ mode }) => {
       return;
     }
 
-    // Host: create the room with a random 4-letter code (retry on collision).
     const pick = () => String.fromCharCode(65 + Math.floor(Math.random() * 26)).repeat(4);
     for (let attempt = 0; attempt < 3; attempt++) {
       state.roomCode ??= pick();
@@ -51,7 +57,7 @@ registerScreen('name', ({ mode }) => {
         is_public: publicToggle?.checked ?? false,
       });
       if (roomErr?.code === '23505') {
-        state.roomCode = null; // collision: try a new code
+        state.roomCode = null;
         continue;
       }
       if (roomErr) throw roomErr;
@@ -60,21 +66,33 @@ registerScreen('name', ({ mode }) => {
         .insert({ room_code: state.roomCode, id: user.id, name });
       if (playerErr) throw playerErr;
       state.isHost = true;
-      saveSession();
-      go('lobby');
+      saveSessionAndContinue();
       return;
     }
   };
+
+  function saveSessionAndContinue() {
+    import('../state.js').then(({ saveSession }) => {
+      saveSession();
+      go('lobby');
+    });
+  }
 
   input.addEventListener('keydown', (e) => e.key === 'Enter' && next());
 
   return el(
     'main',
     { class: 'screen name' },
+    el(
+      'button',
+      { class: 'btn ghost back', onclick: () => go('home') },
+      icons.leave(),
+      el('span', {}, 'Volver'),
+    ),
     el('h2', {}, mode === 'host' ? 'Crear sala' : 'Unirme'),
     el('p', { class: 'hint' }, '¿Cómo te llamamos?'),
     input,
-    publicLabel ?? '',
+    publicLabel ?? el('span'),
     el('button', { class: 'btn primary', onclick: next }, 'Continuar'),
   );
 });
