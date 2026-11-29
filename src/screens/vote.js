@@ -81,6 +81,20 @@ registerScreen('result', () => {
   };
   render(state.room);
 
+  // The tally may have landed BEFORE this screen subscribed (mid-game join),
+  // so fetch the current room first; realtime covers later changes.
+  (async () => {
+    const { data: room } = await supabase
+      .from('rooms')
+      .select('*')
+      .eq('id', state.roomCode)
+      .maybeSingle();
+    if (room) {
+      state.room = room;
+      render(room);
+    }
+  })();
+
   // Live update while the tally lands.
   const channel = supabase
     .channel(`result:${state.roomCode}`)
