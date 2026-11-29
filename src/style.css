@@ -392,13 +392,6 @@ html, body {
 }
 .tally-name { display: inline-flex; align-items: center; gap: 0.45rem; min-width: 0; }
 .tally-row.me { border-color: var(--accent-2); }
-.tag {
-  font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.06em;
-  padding: 0.12rem 0.45rem; border-radius: 999px; border: 1px solid var(--surface-3);
-  color: var(--text-dim);
-}
-.tag-impostor { color: var(--accent); border-color: rgb(255 77 109 / 0.45); }
-.tag-me { color: var(--accent-2); border-color: rgb(77 201 255 / 0.45); }
 .verdict-kicker { color: var(--text-dim); text-align: center; margin: 0; }
 .stats {
   width: 100%; display: grid; gap: 0.4rem; margin-top: 0.4rem;

@@ -129,7 +129,7 @@ registerScreen('result', () => {
     if (selfIsImpostor === null) return;
     if (resolved) return;
     resolved = true;
-    const { caught, winners, impostors, votes } = res;
+    const { caught, impostors, votes } = res;
     const iWon = selfIsImpostor ? !caught : caught;
     navigator.vibrate?.(iWon ? [60, 40, 60, 40, 120] : 200);
 
@@ -171,18 +171,12 @@ registerScreen('result', () => {
         ...votes
           .slice()
           .sort((a, b) => b.votes - a.votes)
-          .map((v) => {
-            const isImpostor = impostors.includes(v.name);
-            const isMe = v.id === state.playerId;
-            return el('p', { class: `tally-row${isMe ? ' me' : ''}` },
-              el('span', { class: 'tally-name' },
-                v.name,
-                isImpostor ? el('span', { class: 'tag tag-impostor' }, 'impostor') : null,
-                isMe ? el('span', { class: 'tag tag-me' }, 'tú') : null,
-              ),
+          .map((v) =>
+            el('p', { class: `tally-row${v.id === state.playerId ? ' me' : ''}` },
+              el('span', { class: 'tally-name' }, v.name),
               el('span', { class: 'tally-count' }, `${v.votes} ${v.votes === 1 ? 'voto' : 'votos'}`),
-            );
-          }),
+            ),
+          ),
       ),
     );
   };

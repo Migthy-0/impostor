@@ -29,6 +29,9 @@ export function el(tag, attrs = {}, ...children) {
     );
   }
   for (const child of children.flat()) {
+    // null/undefined/false mean "nothing here": appending them would print
+    // the literal text "null" on screen.
+    if (child === null || child === undefined || child === false) continue;
     node.append(child instanceof Node ? child : document.createTextNode(String(child)));
   }
   return node;
