@@ -162,11 +162,7 @@ registerScreen('result', () => {
           el('span', { class: 'stat-label' }, 'Palabra'),
           el('span', { class: 'stat-value' }, `«${res.word ?? ''}»`),
         ),
-        res.tie
-          ? el('p', { class: 'stat-note' },
-              `Empate a ${Math.max(...votes.map((v) => v.votes))} ` +
-              `${Math.max(...votes.map((v) => v.votes)) === 1 ? 'voto' : 'votos'}: sin mayoría, nadie quedó condenado.`)
-          : null,
+
       ),
       el('div', { class: 'tally' },
         el('p', { class: 'tally-title' }, 'Votos recibidos'),

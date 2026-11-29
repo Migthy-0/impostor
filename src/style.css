@@ -401,7 +401,6 @@ html, body {
 .stat-line { display: flex; justify-content: space-between; gap: 0.8rem; margin: 0; }
 .stat-label { color: var(--text-dim); font-size: 0.85rem; }
 .stat-value { color: var(--text); font-weight: 700; }
-.stat-note { margin: 0.1rem 0 0; font-size: 0.78rem; color: var(--accent-2); }
 .result-screen .btn.primary { margin-top: 1rem; }
 
 @media (max-width: 360px) {
