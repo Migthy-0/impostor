@@ -124,6 +124,9 @@ registerScreen('result', () => {
       box.replaceChildren(el('p', { class: 'waiting-chip' }, icons.timer('ic-inline pulse-soft'), ' Esperando resultado…'));
       return;
     }
+    // The verdict depends on knowing our own hand: if the tally event beats
+    // that fetch, wait for it instead of guessing the crew outcome.
+    if (selfIsImpostor === null) return;
     if (resolved) return;
     resolved = true;
     const { caught, winners, impostors, votes } = res;
