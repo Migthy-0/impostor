@@ -75,6 +75,19 @@ registerScreen('vote', () => {
 
 registerScreen('result', () => {
   const box = el('div', { class: 'result' });
+  const playAgain = el(
+    'button',
+    {
+      class: 'btn primary',
+      onclick: async () => {
+        if (!state.isHost) return;
+        await supabase.from('rooms').update({ state: 'lobby', config: {} }).eq('id', state.roomCode);
+        go('lobby');
+      },
+    },
+    icons.refresh('ic-inline'),
+    ' Jugar otra ronda',
+  );
   let resolved = false;
 
   const render = (r) => {
@@ -133,6 +146,12 @@ registerScreen('result', () => {
       { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${state.roomCode}` },
       async (payload) => {
         state.room = payload.new;
+        // Host restarted the round: room is back in lobby, follow it.
+        if (payload.new.state === 'lobby') {
+          channel.unsubscribe();
+          go('lobby');
+          return;
+        }
         render(payload.new);
         if (payload.new.state === 'result' && !resolved) {
           // Re-fetch for full result payload (config is not always in payload.new).
@@ -151,14 +170,6 @@ registerScreen('result', () => {
     { class: 'screen result-screen' },
     el('h2', {}, 'Resultado'),
     box,
-    el('button', {
-      class: 'btn primary hidden',
-      id: 'play-again',
-      onclick: async () => {
-        if (!state.isHost) return;
-        await supabase.from('rooms').update({ state: 'config' }).eq('id', state.roomCode);
-        go('config');
-      },
-    }, icons.refresh('ic-inline'), ' Jugar otra ronda'),
+    playAgain,
   );
 });

@@ -24,11 +24,14 @@ import logOut from 'lucide-static/icons/log-out.svg?raw';
 import alertTriangle from 'lucide-static/icons/triangle-alert.svg?raw';
 
 const icon = (svg, cls = 'ic') => {
+  if (!cls) return null;
   const tpl = document.createElement('template');
   tpl.innerHTML = svg.trim();
   const node = tpl.content.firstElementChild;
   if (node) {
-    node.classList.add(cls);
+    for (const token of cls.split(/\s+/)) {
+      if (token) node.classList.add(token);
+    }
     node.setAttribute('aria-hidden', 'true');
   }
   return node;
