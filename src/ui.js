@@ -1,0 +1,28 @@
+export const app = document.querySelector('#app');
+
+/** Minimal screen router: each screen is a function returning DOM content. */
+const screens = new Map();
+
+export function registerScreen(name, render) {
+  screens.set(name, render);
+}
+
+export function go(name, params = {}) {
+  const render = screens.get(name);
+  if (!render) throw new Error(`Unknown screen: ${name}`);
+  app.replaceChildren(render(params));
+  window.scrollTo(0, 0);
+}
+
+export function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') node.className = v;
+    else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v);
+  }
+  for (const child of children.flat()) {
+    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+  return node;
+}

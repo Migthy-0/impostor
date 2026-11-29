@@ -1,0 +1,38 @@
+# Impostor PWA
+
+PWA party game: one phone hosts, everyone joins with a room code, word is
+dealt to crewmates, impostors see their card, vote phase reveals the result.
+
+## Specs
+
+- S1: "al entrar a la pagina tienes 2 opciones host o join" — home screen with Host and Join entry points.
+- S2: name is asked right after choosing Host or Join, for both roles ("una tercer opcion de custom para elegir nombre").
+- S3: host lobby shows a room code; players join live; list updates in realtime ("se puede configurar categorias/temas, numero de impostores").
+- S4: host configures category/word pack and number of impostors, then starts ("una vez se define la config se 'inicia'").
+- S5: countdown 3-0 with animation and vibration on start ("se hace un conteo de 3-0... para meter esa dopamina").
+- S6: crewmates see the same word for the category; impostors (N) see an "IMPOSTOR" card ("a cada jugador se le muestra la misma palabra... menos al numero de impostores").
+- S7: card is revealed only when its owner taps reveal, and can be hidden again ("solo la ve quien presiona 'Revelar'").
+- S8: vote phase: every player votes for another player by name (not self); most-voted result highlighted; impostor revealed if caught.
+- S9: deal logic runs server-side (Edge Function); a client can never read another player's word (RLS).
+- S10: room state syncs via Supabase Realtime (presence for lobby, broadcast/events for state).
+- S11: word packs live in a JSON per category; host may add custom words.
+- S12: public HTTPS deployment from day one.
+- S13: anonymous player id persisted in localStorage, no full auth.
+
+## Tasks
+
+- T1 (S10,S13): Scaffold Vite PWA project + Supabase client + env config.
+- T2 (S1,S2): Home screen (Host/Join) + name step.
+- T3 (S10,S3): Room creation + join by code + realtime lobby presence.
+- T4 (S3,S4,S11): Host config screen (category, impostors) + start action.
+- T5 (S5,S6,S7,S9): start-round Edge Function (deal) + countdown + card reveal screens.
+- T6 (S8): Vote phase screens + result reveal.
+- T7 (S12): PWA manifest, service worker, installability, deploy config.
+- T8 (S11): Word pack JSON (initial categories) + custom words (host).
+
+## Log
+
+- L1: "Hola Aricita el dia de ayer se me ocurrio algo, hacer una PWA del juego impostor. al entrar a la pagina tienes 2 opciones host o join, que te parece una tercer opcion de custom para elegir nombre (que esto creo que al final no influye en nada) una vez estando todos los jugadores dentro se se puede configurar categorias/temas, numero de impostores una vez se define la config se 'inicia' y cuando se inicia se hace un conteo de 3-0 ya sabes para meter esa dopamina, a cada jugador se le muestra la misma palabra perteneciente a esa categoria o tema menos al numero de impostores a ellos se les muestra literal su card la palabra 'impostor'"
+- L2: Decision: Supabase (Realtime broadcast + presence, RLS for private words, Edge Function for the deal) over Firebase RTDB.
+- L3: Decision: name step moved to right after Host/Join choice (applies to both roles); name matters later for voting.
+- L4: Decision: v1 includes full vote phase ("Votación completa") and public HTTPS deploy from day one ("Deploy público ya").
