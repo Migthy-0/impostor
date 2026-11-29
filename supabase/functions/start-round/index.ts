@@ -54,6 +54,15 @@ Deno.serve(async (req) => {
     if (!words) throw new Error(`unknown category: ${category}`);
     const word = words[Math.floor(Math.random() * words.length)];
 
+    // A new round must start from zero: votes persist across rounds, and stale
+    // rows made cast-vote reach "everyone voted" after the first fresh vote.
+    const { error: voteClearErr } = await admin.from('votes').delete().eq('room_code', room_code);
+    if (voteClearErr) throw voteClearErr;
+    // Same for hands: a player who left the room keeps a stale hand that the
+    // tally would count as an impostor.
+    const { error: handClearErr } = await admin.from('hands').delete().eq('room_code', room_code);
+    if (handClearErr) throw handClearErr;
+
     const rows = playerIds.map((id) => ({
       room_code,
       player_id: id,
