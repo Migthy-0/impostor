@@ -68,6 +68,28 @@ registerScreen('config', () => {
     el('ul', { class: 'players compact' }),
   );
 
+  // Live public toggle: flips rooms.is_public so joiners see this room in
+  // their public list within one poll (~5s or realtime).
+  const pubToggle = el('input', { type: 'checkbox', id: 'cfg-public' });
+  const pubLabel = el(
+    'label',
+    { class: 'check cfg-check', for: 'cfg-public' },
+    pubToggle,
+    el('span', { class: 'check-box' }, icons.check('ic-inline check-mark')),
+    'Sala pública (podés unirte sin código)',
+  );
+  pubToggle.addEventListener('change', async () => {
+    const want = pubToggle.checked;
+    pubToggle.disabled = true;
+    const { error } = await supabase
+      .from('rooms')
+      .update({ is_public: want })
+      .eq('id', state.roomCode);
+    pubToggle.disabled = false;
+    if (error) pubToggle.checked = !want;
+    if (state.room) state.room.is_public = want;
+  });
+
   const playerList = playersCard.querySelector('ul.players');
 
   function renderPlayers() {
@@ -128,10 +150,7 @@ registerScreen('config', () => {
     state.room = room ? { ...state.room, ...room } : state.room;
     state.roomPlayers = players ?? [];
     renderPlayers();
-    const badges = [];
-    if (room?.is_public) {
-      badges.push(el('span', { class: 'room-pill' }, icons.globe('ic-inline'), ' Sala pública'));
-    }
+    pubToggle.checked = !!room?.is_public;
   })();
 
   return el(
@@ -145,6 +164,10 @@ registerScreen('config', () => {
     ),
     el('h2', {}, 'Configuración'),
     playersCard,
+    el('div', { class: 'cfg-row' },
+      el('span', { class: 'cfg-icon' }, icons.globe('ic')),
+      pubLabel,
+    ),
     catRow,
     impRow,
     el('button', { class: 'btn primary', onclick: start }, icons.crown('ic-inline'), ' Iniciar partida'),

@@ -221,7 +221,7 @@ html, body {
   box-shadow: var(--shadow);
   padding: 0.9rem 1rem;
 }
-.cfg-row { display: flex; align-items: center; gap: 0.9rem; }
+.cfg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem; }
 .cfg-icon { color: var(--accent-2); display: grid; place-items: center; }
 .cfg-icon .ic { width: 1.5em; height: 1.5em; }
 .cfg-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.3rem; }
