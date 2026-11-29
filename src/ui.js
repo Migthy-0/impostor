@@ -1,5 +1,7 @@
 export const app = document.querySelector('#app');
 
+import { icons } from './icons.js';
+
 /** Minimal screen router: each screen is a function returning DOM content. */
 const screens = new Map();
 
