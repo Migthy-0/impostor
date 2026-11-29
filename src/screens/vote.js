@@ -4,39 +4,60 @@ import { state } from '../state.js';
 
 /** Vote phase: everyone votes another player by name; result is server-tallied. */
 registerScreen('vote', () => {
-  const players = state.roomPlayers ?? [];
-  const others = players.filter((p) => p.id !== state.playerId);
-  const list = el('div', { class: 'vote-list' });
-
-  const castVote = async (targetId) => {
-    for (const b of list.querySelectorAll('button')) b.disabled = true;
-    const { data, error } = await supabase.functions.invoke('cast-vote', {
-      body: { room_code: state.roomCode, target: targetId },
-    });
-    if (error || !data?.ok) {
-      alert(`No se pudo votar: ${error?.message ?? data?.error ?? 'desconocido'}`);
-      for (const b of list.querySelectorAll('button')) b.disabled = false;
-      return;
-    }
-    waiting.replaceChildren(
-      el('p', { class: 'hint' },
-        data.done ? '¡Revelando resultado!' : `Tu voto quedó registrado (${data.votes_cast} de ${players.length})`),
-    );
-  };
-
-  for (const p of others) {
-    list.append(el('button', { class: 'btn vote-btn', onclick: () => castVote(p.id) }, p.name));
-  }
-
-  const waiting = el('div', {}, el('p', { class: 'hint' }, 'Elige a quién acusas…'));
-
-  return el(
+  const container = el(
     'main',
     { class: 'screen vote' },
     el('h2', {}, '¿Quién es el impostor?'),
-    list,
-    waiting,
+    el('p', { class: 'hint' }, 'Cargando jugadores…'),
   );
+
+  (async () => {
+    // Voters come from their own fetch: mid-game resume never passes through
+    // the lobby, so roomPlayers may be empty here.
+    const { data: players, error } = await supabase
+      .from('players')
+      .select('id, name')
+      .eq('room_code', state.roomCode)
+      .order('joined_at');
+    if (error || !players?.length) {
+      container.replaceChildren(
+        el('h2', {}, '¿Quién es el impostor?'),
+        el('p', { class: 'hint' }, 'No se pudieron cargar los jugadores 😿'),
+      );
+      return;
+    }
+    state.roomPlayers = players;
+
+    const castVote = async (targetId) => {
+      for (const b of list.querySelectorAll('button')) b.disabled = true;
+      const { data, error: fnErr } = await supabase.functions.invoke('cast-vote', {
+        body: { room_code: state.roomCode, target: targetId },
+      });
+      if (fnErr || !data?.ok) {
+        alert(`No se pudo votar: ${fnErr?.message ?? data?.error ?? 'desconocido'}`);
+        for (const b of list.querySelectorAll('button')) b.disabled = false;
+        return;
+      }
+      waiting.replaceChildren(
+        el('p', { class: 'hint' },
+          data.done
+            ? '¡Ya votaron todos! Revelando…'
+            : `Tu voto quedó registrado (${data.votes_cast} de ${players.length})`),
+      );
+      if (data.done) go('result');
+    };
+
+    const others = players.filter((p) => p.id !== state.playerId);
+    const list = el('div', { class: 'vote-list' });
+    for (const p of others) {
+      list.append(el('button', { class: 'btn vote-btn', onclick: () => castVote(p.id) }, p.name));
+    }
+    const waiting = el('div', {}, el('p', { class: 'hint' }, 'Elige a quién acusas…'));
+
+    container.replaceChildren(el('h2', {}, '¿Quién es el impostor?'), list, waiting);
+  })();
+
+  return container;
 });
 
 registerScreen('result', () => {

@@ -47,3 +47,4 @@ dealt to crewmates, impostors see their card, vote phase reveals the result.
 - L9: Ale reported 2 more; fixed:
   1. Edge Function CORS blocked the browser (no Access-Control-Allow-Origin on preflight) → both functions answer OPTIONS and return CORS headers; curl-verified `access-control-allow-origin: *` on start-round and cast-vote.
   2. Ale wanted the room CODE optional ("no puede ser que el host decida si pone codigo o no") → `is_public` rooms: host opts in at creation; joiners see a live list of open lobbies and tap to join without a code (private rooms keep the 4-letter code).
+- L10: Ale reported `[object Promise]` on all 3 browsers after starting a game → the card screen's render function was async, so `go()` mounted a Promise as DOM content (mid-game resume lands straight on card). Rewrote the render sync: fetch runs inside, hydrates the container. Build green, committed.
