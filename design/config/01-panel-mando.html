@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Configuración — 01 · Tablero de mando</title>
+<style>
+  :root {
+    --bg: #0d0b1e; --surface: #16122e; --surface-2: #1f1a45; --surface-3: #2a2358;
+    --accent: #ff4d6d; --accent-deep: #c9184a; --accent-2: #4dc9ff; --gold: #f7c948;
+    --win: #4ade80; --text: #f4f2ff; --text-dim: #9b94c0; --radius: 16px;
+    --shadow: 0 10px 34px rgb(0 0 0 / 0.5);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100dvh; display: flex; align-items: center; justify-content: center;
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(1200px 500px at 50% -10%, rgb(255 77 109 / 0.13), transparent 60%),
+      radial-gradient(900px 400px at 85% 110%, rgb(77 201 255 / 0.07), transparent 55%),
+      linear-gradient(transparent, rgb(0 0 0 / 0.35));
+    background-attachment: fixed;
+    color: var(--text); font-family: system-ui, -apple-system, sans-serif;
+    padding: 4.2rem 1.5rem 2rem;
+  }
+  main { width: min(100%, 24rem); display: flex; flex-direction: column; gap: 1.1rem; }
+  .topbar { position: fixed; top: 1.1rem; left: 0; right: 0; display: flex; justify-content: center; }
+  .topbar button {
+    background: none; border: none; color: var(--text-dim); font-size: .95rem; cursor: pointer;
+    display: inline-flex; gap: .4rem; align-items: center;
+  }
+  h1 { font-size: 1.9rem; font-weight: 800; text-align: center; margin: 0; }
+  svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; width: 1.4em; height: 1.4em; flex: none; }
+
+  /* Direction 01: each setting is a machine-panel: icon rack left, control right,
+     dark engraved plates, status LED whenever state matters. */
+  .panel {
+    display: grid; grid-template-columns: 3rem 1fr; gap: .9rem; align-items: center;
+    background: linear-gradient(rgb(255 255 255 / 0.04), transparent), var(--surface);
+    border: 1px solid var(--surface-2); border-radius: var(--radius); box-shadow: var(--shadow);
+    padding: 1rem;
+  }
+  .rack {
+    display: grid; place-items: center; width: 3rem; height: 3rem;
+    border-radius: 12px; background: rgb(0 0 0 / 0.35); border: 1px solid var(--surface-2);
+    color: var(--accent-2);
+  }
+  .panel .body { display: grid; gap: .35rem; min-width: 0; }
+  .panel .lbl { font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-dim); }
+  .panel .ctl { color: var(--text); font-size: 1.02rem; display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+  .led { width: .6rem; height: .6rem; border-radius: 50%; background: var(--text-dim); flex: none; }
+  .led.on { background: var(--win); box-shadow: 0 0 8px rgb(74 222 128 / .8); }
+
+  .stepper { display: inline-flex; align-items: center; gap: .9rem; }
+  .stepper button {
+    width: 2.6rem; height: 2.6rem; border-radius: 12px; cursor: pointer; color: var(--text);
+    border: 1px solid var(--surface-3); background: var(--surface-2);
+    box-shadow: 0 2px 0 rgb(0 0 0 / 0.35); display: grid; place-items: center;
+  }
+  .stepper .val { font-size: 1.6rem; font-weight: 800; min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; }
+
+  select {
+    width: 100%; padding: .55rem .7rem; border-radius: 12px; color: var(--text); font-size: 1rem;
+    background: var(--surface-2); border: 1px solid var(--surface-2);
+  }
+  .count { font-size: 1.3rem; font-weight: 800; color: var(--accent-2); font-variant-numeric: tabular-nums; }
+
+  .players { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
+  .players li {
+    display: flex; align-items: center; gap: .5rem; font-size: .95rem;
+    background: rgb(0 0 0 / 0.25); border: 1px solid var(--surface-2);
+    border-radius: 12px; padding: .5rem .7rem;
+  }
+  .players svg { width: 1.1em; height: 1.1em; }
+  .crown { color: var(--gold); }
+  .dim { color: var(--text-dim); }
+
+  .primary {
+    display: inline-flex; align-items: center; justify-content: center; gap: .55rem;
+    padding: 1rem; border-radius: var(--radius); border: 1px solid var(--accent-deep);
+    background: linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--accent);
+    box-shadow: 0 4px 16px rgb(255 77 109 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.2);
+    color: var(--text); font-size: 1.1rem; font-weight: 700; cursor: pointer;
+  }
+  button, select { font-family: inherit; }
+  :focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<nav class="topbar" aria-label="Volver">
+  <button><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg><span>Salir</span></button>
+</nav>
+
+<main>
+  <h1>Configuración</h1>
+
+  <section class="panel" aria-labelledby="lp">
+    <div class="rack"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+    <div class="body">
+      <p class="lbl" id="lp">Tripulación</p>
+      <div class="ctl"><span>En la sala</span><span class="count">3</span></div>
+      <ul class="players">
+        <li><svg class="crown" viewBox="0 0 24 24"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.8a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.725H5.81a1 1 0 0 1-.957-.725L2.02 6.319a.5.5 0 0 1 .798-.519l4.276 3.364a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/></svg> migthy</li>
+        <li><svg class="dim" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg> cesar</li>
+        <li><svg class="dim" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg> otro cesar</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="rack"><svg viewBox="0 0 24 24"><path d="m3 14 1.5-4.5L9 11l-1 4"/><path d="m14 2 2.5 6.5L21 11l-2 3.5"/><path d="M7 17a2 2 0 0 1-2 2H4l3 3h5"/><path d="m17 15 2.5 2.5L15 21.5"/></svg></div>
+    <div class="body">
+      <p class="lbl">Categoría</p>
+      <div class="ctl">
+        <select aria-label="Categoría de la palabra">
+          <option>Categoría: Animales (10 palabras)</option>
+          <option>Categoría: Comida (10 palabras)</option>
+          <option>Categoría: Lugares (10 palabras)</option>
+          <option>Categoría: Deportes (10 palabras)</option>
+        </select>
+        <span class="led on" title="paquete cargado"></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="rack"><svg viewBox="0 0 24 24"><path d="M9.88 14 7 17c-1.5 1.5-2 3-2 4"/><path d="M14.12 10 17 7c1.5-1.5 2-3 2-4"/><path d="m6.5 13.5 4 4"/><path d="M9 7c1.78-1.94 3.44-4 4.51-5.32A2.06 2.06 0 0 1 15 1a2.06 2.06 0 0 1 2 1.32 2.06 2.06 0 0 1-.27 2.13L15 7"/><path d="M15 9.5 17.5 12c1 .5 2 .5 3-.5"/><path d="M4 17c4.5-1 9-5.5 10-10"/></svg></div>
+    <div class="body">
+      <p class="lbl">Impostores</p>
+      <div class="ctl stepper">
+        <button aria-label="Menos impostores">−</button>
+        <span class="val">1</span>
+        <button aria-label="Más impostores">+</button>
+        <span class="dim" style="font-size:.8rem">2× impostores ⇒ partida imposible</span>
+      </div>
+    </div>
+  </section>
+
+  <button class="primary">
+    <svg viewBox="0 0 24 24"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.8a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.725H5.81a1 1 0 0 1-.957-.725L2.02 6.319a.5.5 0 0 1 .798-.519l4.276 3.364a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/></svg>
+    Iniciar partida
+  </button>
+</main>
+</body>
+</html>

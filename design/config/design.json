@@ -1,0 +1,10 @@
+{
+  "title": "Configuración de sala",
+  "brief": "Rediseñar la pantalla de Configuración del impostor multiplayer: tripulación en vivo, categoría de palabras, número de impostores y toggle de sala pública. Debe mantener los tokens del proyecto (dark indigo + accent rosa + cyan) y lectura clara a un celular en mano.",
+  "feature": "odd/tasks/impostor-pwa.md",
+  "artboards": [
+    { "file": "01-panel-mando.html", "title": "Panel de mando", "tradeoff": "Densa y técnica: cada control es una placa con LED de estado; más maquina, menos calidez", "width": 400, "height": 900 },
+    { "file": "02-mesa-cartas.html", "title": "Mesa de cartas", "tradeoff": "Táctil y lúdica (todo se siente como el mazo a repartir); usa más espacio vertical", "width": 400, "height": 940 },
+    { "file": "03-rail-abierto.html", "title": "Rail abierto", "tradeoff": "Calma y aire: una sola superficie, tipografía grande, sin cards anidadas; menos 'juego'", "width": 400, "height": 960 }
+  ]
+}

@@ -212,28 +212,67 @@ html, body {
   to { opacity: 1; transform: none; }
 }
 
-/* Config: grouped card rows instead of naked labels */
-.players-card, .cfg-row {
-  width: min(100%, 22rem);
-  background: linear-gradient(rgb(255 255 255 / 0.04), transparent), var(--surface);
-  border: 1px solid var(--surface-2);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 0.9rem 1rem;
+/* Config "rail abierto": one open surface, generous type, no nested cards.
+   Map: .fld = field block, .rlabel = row label (icon + name + count),
+   .rail-select = the one select, .lever = impostor lever, .public = switch row. */
+.config .rail, .config { gap: 1.4rem !important; }
+.fld { width: min(100%, 22rem); display: grid; gap: 0.5rem; }
+.rlabel {
+  display: flex; align-items: center; gap: 0.5rem;
+  font-size: 0.95rem; font-weight: 700; color: var(--text);
 }
-.cfg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem; }
-.cfg-icon { color: var(--accent-2); display: grid; place-items: center; }
-.cfg-icon .ic { width: 1.5em; height: 1.5em; }
-.cfg-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.5rem; }
-.cfg-label { font-size: 0.8rem; font-weight: 600; color: var(--text-dim); letter-spacing: 0.02em; }
-.players .players li + li, ul.players li + li { margin-top: 0.45rem; }
-.cfg-main .field { box-shadow: none; border-color: var(--surface-2); text-align: left; width: 100%; }
-.stepper-row { flex-direction: row; align-items: center; justify-content: center; gap: 1.4rem; }
-.stepper-row .stepper-value { min-width: 2.5ch; text-align: center; font-size: 1.7rem; font-weight: 800; }
-.stepper-btn { width: 3rem; height: 3rem; padding: 0; border-radius: 14px; }
-.players-head { flex-direction: row; justify-content: space-between; align-items: center; }
+.rlabel .ic { color: var(--accent-2); width: 1.25em; height: 1.25em; }
+.rlabel .count-num { margin-left: auto; }
+.rail-select {
+  width: 100%; padding: 0.85rem 0.95rem; border-radius: var(--radius);
+  font-size: 1.05rem; color: var(--text);
+  background: linear-gradient(rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.12)), var(--surface);
+  border: 1px solid var(--surface-3);
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.35);
+}
+.lever { display: flex; align-items: stretch; gap: 0.55rem; }
+.lever .lever-btn {
+  flex: 1; height: 3.4rem; border-radius: var(--radius); display: grid; place-items: center;
+  color: var(--text-dim); cursor: pointer;
+  border: 1px solid var(--surface-2); background: rgb(0 0 0 / 0.3);
+}
+.lever .lever-btn:hover { color: var(--text); border-color: var(--surface-3); }
+.lever .lever-gauge {
+  flex: 2.2; display: grid; place-items: center; border-radius: var(--radius);
+  border: 1px solid var(--surface-3); background: rgb(0 0 0 / 0.3);
+  font-size: 1.6rem; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 0.08em;
+}
+.lever .lever-gauge.danger { color: var(--accent); }
+.lever-scale {
+  display: flex; justify-content: space-between; padding: 0 0.3rem;
+  margin: 0; font-size: 0.72rem; color: var(--text-dim);
+}
+.fld .hint.warn { margin: 0; font-size: 0.85rem; padding-left: 0.3rem; }
+.rail-crew li { display: flex; align-items: center; gap: 0.6rem; }
+.rail-crew .you {
+  margin-left: auto; font-size: 0.72rem; color: var(--accent-2);
+  border: 1px solid rgb(77 201 255 / 0.4); padding: 0.1rem 0.5rem; border-radius: 999px;
+}
+.public {
+  display: flex; align-items: center; gap: 0.7rem; width: min(100%, 22rem);
+  font-size: 0.95rem; color: var(--text-dim); cursor: pointer; position: relative;
+}
+.public input { position: absolute; opacity: 0; }
+.swx {
+  width: 3rem; height: 1.7rem; border-radius: 999px; background: rgb(0 0 0 / 0.4);
+  border: 1px solid var(--surface-3); position: relative; flex: none;
+  transition: background 0.2s, border-color 0.2s;
+}
+.swx::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 1.25rem; height: 1.25rem;
+  border-radius: 50%; background: var(--text-dim); transition: transform 0.2s, background 0.2s;
+}
+.public input:checked + .swx { background: rgb(77 201 255 / 0.25); border-color: var(--accent-2); }
+.public input:checked + .swx::after { transform: translateX(1.25rem); background: var(--accent-2); }
+.public input:focus-visible + .swx { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+.public .ic { color: var(--accent-2); }
 .count-num { font-size: 1.4rem; font-weight: 800; color: var(--accent-2); font-variant-numeric: tabular-nums; }
-.cfg-row .hint.warn { flex-basis: 100%; padding-left: 3.2rem; margin: 0; font-size: 0.85rem; }
+.rail-count { font-size: 1.2rem; }
 
 .player-count-badge, .waiting-chip {
   display: inline-flex; align-items: center; gap: 0.5rem;

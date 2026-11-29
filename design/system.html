@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Impostor PWA — Design System</title>
+<style>
+  :root {
+    --bg: #0d0b1e;
+    --surface: #16122e;
+    --surface-2: #1f1a45;
+    --surface-3: #2a2358;
+    --accent: #ff4d6d;
+    --accent-deep: #c9184a;
+    --accent-2: #4dc9ff;
+    --gold: #f7c948;
+    --win: #4ade80;
+    --text: #f4f2ff;
+    --text-dim: #9b94c0;
+    --radius: 16px;
+    --shadow: 0 10px 34px rgb(0 0 0 / 0.5);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 3rem 4rem 5rem;
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(1200px 500px at 50% -10%, rgb(255 77 109 / 0.13), transparent 60%),
+      radial-gradient(900px 400px at 85% 110%, rgb(77 201 255 / 0.07), transparent 55%),
+      linear-gradient(transparent, rgb(0 0 0 / 0.35));
+    background-attachment: fixed;
+    color: var(--text);
+    font-family: system-ui, -apple-system, sans-serif;
+  }
+  h1 { font-size: 2.4rem; font-weight: 900; margin: 0 0 2rem; }
+  h1 em { font-style: normal; color: var(--accent); }
+  section { margin-bottom: 3rem; }
+  h2 { font-size: 1rem; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: .1em; margin: 0 0 1rem; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 1rem; }
+  .sw { width: 10rem; border-radius: var(--radius); border: 1px solid var(--surface-2); overflow: hidden; background: var(--surface); box-shadow: var(--shadow); }
+  .sw .chip { height: 4.5rem; }
+  .sw p { margin: .6rem .8rem; font-size: .8rem; }
+  .sw code { color: var(--text-dim); font-size: .75rem; }
+  .row { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .55rem;
+    padding: .9rem 1.25rem; border-radius: var(--radius); border: 1px solid var(--surface-3);
+    background: linear-gradient(rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.12)), var(--surface);
+    box-shadow: 0 2px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+    color: var(--text); font-size: 1.05rem; cursor: pointer;
+  }
+  .btn.primary {
+    background: linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--accent);
+    border-color: var(--accent-deep);
+    box-shadow: 0 4px 16px rgb(255 77 109 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.2);
+  }
+  .btn.ghost { background: transparent; border-color: transparent; box-shadow: none; color: var(--text-dim); }
+  .card {
+    width: min(100%, 22rem); padding: .9rem 1rem; border-radius: var(--radius);
+    background: linear-gradient(rgb(255 255 255 / 0.04), transparent), var(--surface);
+    border: 1px solid var(--surface-2); box-shadow: var(--shadow);
+  }
+  .cfg { display: flex; align-items: center; gap: .9rem; }
+  .cfg .ic { color: var(--accent-2); width: 1.5em; height: 1.5em; }
+  .chip {
+    display: inline-flex; align-items: center; gap: .5rem; padding: .45rem .9rem;
+    color: var(--text-dim); background: rgb(0 0 0 / 0.3); border: 1px solid var(--surface-2);
+    border-radius: 999px; font-size: .9rem;
+  }
+  .type ul { list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem; }
+  .t1 { font-size: 2.5rem; font-weight: 900; }
+  .t2 { font-size: 1.9rem; font-weight: 800; }
+  .t3 { font-size: 1.05rem; }
+  .t4 { font-size: .85rem; color: var(--text-dim); }
+  svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+</head>
+<body>
+<h1><em>IMPOSTOR</em> — Design System</h1>
+
+<section>
+  <h2>Color tokens</h2>
+  <div class="swatches">
+    <div class="sw"><div class="chip" style="background:#0d0b1e"></div><p>--bg <code>#0d0b1e</code></p></div>
+    <div class="sw"><div class="chip" style="background:#16122e"></div><p>--surface <code>#16122e</code></p></div>
+    <div class="sw"><div class="chip" style="background:#1f1a45"></div><p>--surface-2 <code>#1f1a45</code></p></div>
+    <div class="sw"><div class="chip" style="background:#2a2358"></div><p>--surface-3 <code>#2a2358</code></p></div>
+    <div class="sw"><div class="chip" style="background:#ff4d6d"></div><p>--accent <code>#ff4d6d</code></p></div>
+    <div class="sw"><div class="chip" style="background:#c9184a"></div><p>--accent-deep <code>#c9184a</code></p></div>
+    <div class="sw"><div class="chip" style="background:#4dc9ff"></div><p>--accent-2 <code>#4dc9ff</code></p></div>
+    <div class="sw"><div class="chip" style="background:#f7c948"></div><p>--gold <code>#f7c948</code></p></div>
+    <div class="sw"><div class="chip" style="background:#4ade80"></div><p>--win <code>#4ade80</code></p></div>
+    <div class="sw"><div class="chip" style="background:#f4f2ff"></div><p>--text <code>#f4f2ff</code></p></div>
+    <div class="sw"><div class="chip" style="background:#9b94c0"></div><p>--text-dim <code>#9b94c0</code></p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Type scale</h2>
+  <div class="type">
+    <ul>
+      <li class="t1">Display 900 — IMPOSTOR</li>
+      <li class="t2">Title 800 — Configuración</li>
+      <li class="t3">Body — Todos saben la palabra. Menos uno.</li>
+      <li class="t4">Hint dim — Comparte este código con tus amigos</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <h2>Buttons</h2>
+  <div class="row">
+    <button class="btn primary">Iniciar partida</button>
+    <button class="btn">Unirme</button>
+    <button class="btn ghost">Volver</button>
+    <span class="chip">👥 3 en sala</span>
+  </div>
+</section>
+
+<section>
+  <h2>Card rows</h2>
+  <div class="card cfg">
+    <svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z"/></svg>
+    <div style="flex:1">
+      <span style="font-size:.8rem;color:var(--text-dim)">Categoría de la palabra</span>
+      <div>Animales (10 palabras)</div>
+    </div>
+  </div>
+</section>
+</body>
+</html>

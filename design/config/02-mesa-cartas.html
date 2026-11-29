@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Configuración — 02 · Mesa de cartas</title>
+<style>
+  :root {
+    --bg: #0d0b1e; --surface: #16122e; --surface-2: #1f1a45; --surface-3: #2a2358;
+    --accent: #ff4d6d; --accent-deep: #c9184a; --accent-2: #4dc9ff; --gold: #f7c948;
+    --win: #4ade80; --text: #f4f2ff; --text-dim: #9b94c0; --radius: 16px;
+    --shadow: 0 10px 34px rgb(0 0 0 / 0.5);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100dvh; display: flex; align-items: center; justify-content: center;
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(1200px 500px at 50% -10%, rgb(255 77 109 / 0.13), transparent 60%),
+      radial-gradient(900px 400px at 85% 110%, rgb(77 201 255 / 0.07), transparent 55%),
+      linear-gradient(transparent, rgb(0 0 0 / 0.35));
+    background-attachment: fixed;
+    color: var(--text); font-family: system-ui, -apple-system, sans-serif;
+    padding: 4.2rem 1.5rem 2rem;
+  }
+  main { width: min(100%, 24rem); display: flex; flex-direction: column; gap: 1.1rem; }
+  .topbar { position: fixed; top: 1.1rem; left: 0; right: 0; display: flex; justify-content: center; }
+  .topbar button { background: none; border: none; color: var(--text-dim); font-size: .95rem; cursor: pointer; display: inline-flex; gap: .4rem; align-items: center; }
+  h1 { font-size: 1.9rem; font-weight: 800; text-align: center; margin: 0; }
+  svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  button, select { font-family: inherit; }
+
+  /* Direction 02: every setting is an oversized playing card that FLIPS/chips,
+     the table feels like the deck you are about to deal. Chunky, tactile. */
+  .deal {
+    position: relative;
+    background:
+      repeating-linear-gradient(45deg, rgb(255 255 255 / 0.025) 0 10px, transparent 10px 20px),
+      linear-gradient(160deg, var(--surface-2), var(--surface));
+    border: 1px solid var(--surface-3); border-radius: var(--radius); box-shadow: var(--shadow);
+    padding: 1rem 1.1rem;
+  }
+  .deal .corner { position: absolute; top: .7rem; left: .9rem; color: var(--accent-2); width: 1.3em; height: 1.3em; }
+  .deal .ghost-num {
+    position: absolute; right: .6rem; bottom: -0.4rem; font-size: 3.6rem; font-weight: 900;
+    color: rgb(255 255 255 / 0.05); pointer-events: none; line-height: 1;
+  }
+  .deal .lbl { margin: 0 0 .6rem 1.9rem; font-size: .78rem; font-weight: 700; letter-spacing: .06em; color: var(--text-dim); }
+  .chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-left: 1.9rem; }
+  .cat {
+    display: inline-flex; align-items: center; gap: .45rem; padding: .5rem .8rem; cursor: pointer;
+    border-radius: 999px; border: 1px solid var(--surface-3); background: rgb(0 0 0 / 0.3);
+    color: var(--text-dim); font-size: .92rem;
+  }
+  .cat svg { width: 1em; height: 1em; }
+  .cat[aria-pressed="true"] {
+    color: var(--text); border-color: var(--accent-2);
+    background: rgb(77 201 255 / 0.12); box-shadow: 0 0 0 1px rgb(77 201 255 / 0.3) inset;
+  }
+
+  .stepper { display: inline-flex; align-items: center; gap: 1rem; margin-left: 1.9rem; }
+  .stepper button {
+    width: 3rem; height: 3rem; border-radius: 14px; cursor: pointer; color: var(--text);
+    border: 1px solid var(--surface-3); background: linear-gradient(rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.12)), var(--surface);
+    box-shadow: 0 2px 0 rgb(0 0 0 / 0.35); display: grid; place-items: center; font-size: 1.2rem;
+  }
+  .stepper .val { font-size: 1.7rem; font-weight: 800; min-width: 2.5ch; text-align: center; }
+
+  .crew { display: flex; gap: .4rem; margin-left: 1.9rem; flex-wrap: wrap; }
+  .seat {
+    width: 2.4rem; height: 3.3rem; border-radius: 10px; background: rgb(0 0 0 / 0.3);
+    border: 1px solid var(--surface-2); display: grid; place-items: center; position: relative;
+  }
+  .seat.host { border-color: var(--gold); }
+  .seat .crown { position: absolute; top: -.45rem; right: -.35rem; width: .95rem; height: .95rem; color: var(--gold); }
+  .seat .m { width: 1.2rem; height: 1.2rem; color: var(--text-dim); }
+  .seat .name {
+    position: absolute; bottom: -.95rem; left: 50%; transform: translateX(-50%);
+    font-size: .6rem; color: var(--text-dim); white-space: nowrap;
+  }
+  .seat-row { height: 1rem; }
+
+  .primary {
+    display: inline-flex; align-items: center; justify-content: center; gap: .55rem;
+    padding: 1rem; border-radius: var(--radius); border: 1px solid var(--accent-deep);
+    background: linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--accent);
+    box-shadow: 0 4px 16px rgb(255 77 109 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.2);
+    color: var(--text); font-size: 1.1rem; font-weight: 700; cursor: pointer;
+    width: 100%;
+  }
+  .hint { text-align: center; color: var(--text-dim); font-size: .82rem; margin: 0; }
+  :focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<nav class="topbar" aria-label="Salir">
+  <button><svg width="16" height="16" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg><span>Salir</span></button>
+</nav>
+
+<main>
+  <h1>Configuración</h1>
+
+  <section class="deal" aria-label="Categoría">
+    <svg class="corner" viewBox="0 0 24 24"><path d="m3 14 1.5-4.5L9 11l-1 4"/><path d="m14 2 2.5 6.5L21 11l-2 3.5"/><path d="M7 17a2 2 0 0 1-2 2H4l3 3h5"/><path d="m17 15 2.5 2.5L15 21.5"/></svg>
+    <p class="lbl">CATEGORÍA DE LA PALABRA</p>
+    <div class="chips" role="group" aria-label="Categoría">
+      <button class="cat" aria-pressed="true"><svg viewBox="0 0 24 24"><circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z"/></svg> Animales</button>
+      <button class="cat" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg> Comida</button>
+      <button class="cat" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg> Lugares</button>
+      <button class="cat" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg> Deportes</button>
+    </div>
+    <span class="ghost-num">A</span>
+  </section>
+
+  <section class="deal" aria-label="Impostores">
+    <svg class="corner" viewBox="0 0 24 24"><path d="M9.88 14 7 17c-1.5 1.5-2 3-2 4"/><path d="M14.12 10 17 7c1.5-1.5 2-3 2-4"/><path d="m6.5 13.5 4 4"/><path d="M9 7c1.78-1.94 3.44-4 4.51-5.32A2.06 2.06 0 0 1 15 1a2.06 2.06 0 0 1 2 1.32 2.06 2.06 0 0 1-.27 2.13L15 7"/><path d="M15 9.5 17.5 12c1 .5 2 .5 3-.5"/><path d="M4 17c4.5-1 9-5.5 10-10"/></svg>
+    <p class="lbl">IMPOSTORES EN JUEGO</p>
+    <div class="stepper">
+      <button aria-label="Menos impostores">−</button>
+      <span class="val">1</span>
+      <button aria-label="Más impostores">+</button>
+    </div>
+    <span class="ghost-num">face-off</span>
+  </section>
+
+  <section class="deal" aria-label="Tripulación">
+    <svg class="corner" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+    <p class="lbl">TU TRIPULACIÓN · 3</p>
+    <div class="crew">
+      <div class="seat host"><svg class="crown" viewBox="0 0 24 24"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.8a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.725H5.81a1 1 0 0 1-.957-.725L2.02 6.319a.5.5 0 0 1 .798-.519l4.276 3.364a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/></svg><svg class="m" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><span class="name">migthy</span></div>
+      <div class="seat"><svg class="m" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><span class="name">cesar</span></div>
+      <div class="seat"><svg class="m" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><span class="name">otro cesar</span></div>
+    </div>
+    <div class="seat-row"></div>
+  </section>
+
+  <button class="primary">
+    <svg width="18" height="18" viewBox="0 0 24 24"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.8a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.725H5.81a1 1 0 0 1-.957-.725L2.02 6.319a.5.5 0 0 1 .798-.519l4.276 3.364a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/></svg>
+    Iniciar partida
+  </button>
+  <p class="hint">Con 3 jugadores, máximo 1 impostor.</p>
+</main>
+</body>
+</html>

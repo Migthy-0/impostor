@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "chosen": "03-rail-abierto.html",
+  "handoffs": {
+    "03-rail-abierto.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-11-29T22:39:32.796Z",
+      "startedAt": "2026-11-29T22:39:49.139Z",
+      "implementedAt": "2026-11-29T22:40:52.328Z",
+      "feature": "odd/tasks/impostor-pwa.md",
+      "note": "Config rebuilt as the open rail: .fld fields with icon labels, rail-select, impostor lever with drama scale and danger tint, animated public switch, 'you' pill on players. Tokens from design/system.md; headless build green.",
+      "previewUrl": "http://localhost:5173/"
+    }
+  }
+}
