@@ -100,19 +100,27 @@ registerScreen('vote', () => {
 
 registerScreen('result', () => {
   const box = el('div', { class: 'result' });
-  const playAgain = el(
-    'button',
-    {
-      class: 'btn primary',
-      onclick: async () => {
-        if (!state.isHost) return;
-        await supabase.from('rooms').update({ state: 'lobby', config: {} }).eq('id', state.roomCode);
-        go('lobby');
-      },
-    },
-    icons.refresh('ic-inline'),
-    ' Jugar otra ronda',
-  );
+  // Only the host can restart the room; a joiner showing the same button would
+  // be a button that silently does nothing.
+  const playAgain = state.isHost
+    ? el(
+        'button',
+        {
+          class: 'btn primary',
+          onclick: async () => {
+            await supabase.from('rooms').update({ state: 'lobby', config: {} }).eq('id', state.roomCode);
+            go('lobby');
+          },
+        },
+        icons.refresh('ic-inline'),
+        ' Jugar otra ronda',
+      )
+    : el(
+        'p',
+        { class: 'waiting-chip' },
+        icons.timer('ic-inline pulse-soft'),
+        ' Esperando al host para otra ronda…',
+      );
   let resolved = false;
   // Whether THIS player was the impostor. Read from their own hand (RLS lets
   // a player select exactly one hand: their own).
