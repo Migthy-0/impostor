@@ -18,7 +18,7 @@ registerScreen('card', () => {
 
     const paint = () => {
       card.classList.toggle('face-down', !revealed);
-      card.classList.toggle('impostor', revealed && hand.is_impostor);
+      card.classList.toggle('card-revealed', revealed);
       card.setAttribute('aria-label', revealed ? 'Carta revelada, toca para ocultar' : 'Toca para revelar tu carta');
       card.replaceChildren();
       if (!revealed) {
