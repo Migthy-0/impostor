@@ -64,6 +64,30 @@ registerScreen('join', () => {
   input.addEventListener('keydown', (e) => e.key === 'Enter' && join());
   passInput.addEventListener('keydown', (e) => e.key === 'Enter' && join());
 
+  // Public rooms: browse and one-tap join without any code.
+  const list = el('div', { class: 'players' });
+  (async () => {
+    const { data: rooms } = await supabase
+      .from('rooms')
+      .select('id')
+      .eq('is_public', true)
+      .eq('state', 'lobby')
+      .order('created_at', { ascending: false })
+      .limit(20);
+    for (const r of rooms ?? []) {
+      list.append(
+        el('button', {
+          class: 'btn public-room',
+          onclick: () => {
+            input.value = r.id;
+            join();
+          },
+        }, r.id),
+      );
+    }
+    if (!rooms?.length) list.append(el('p', { class: 'hint' }, 'No hay salas públicas ahora')); 
+  })();
+
   return el(
     'main',
     { class: 'screen join' },
@@ -72,5 +96,7 @@ registerScreen('join', () => {
     passInput,
     hint,
     el('button', { class: 'btn primary', onclick: join }, 'Entrar'),
+    el('p', { class: 'hint' }, 'Salas públicas:'),
+    list,
   );
 });

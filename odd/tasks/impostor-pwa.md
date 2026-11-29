@@ -39,3 +39,8 @@ dealt to crewmates, impostors see their card, vote phase reveals the result.
 - L5: Scaffold committed on feature/pwa-impostor; `pnpm build` green.
 - L6: Backend provisioned and verified end-to-end (11/11): migrations 0001-0003 applied, Edge Function start-round deployed (v3, verify_jwt), E2E curl suite green: 3 anon users, room create, join + spoof blocked, deal executed, per-player RLS hands (exactly 1 card each, unique impostor), state → playing. Supabase project ref kicehqdvfoqzgkyzowsk; frontend creds in .env (user-created); anonymous sign-ins enabled. Impostor rule fixed to 2*impostors < players.
 - L7: Vote phase verified end-to-end (6/6): Edge Function cast-vote deployed and committed (identity-verified votes, self-vote rejected, public votes_cast counter, server tally on last vote, winners/impostors/caught result, state → result). dev server ran with injected env vars (confirmed VITE_SUPABASE_URL/key reach the client bundle). Test data cleaned.
+- L8: Ale reported 4 regressions/requests; all fixed and verified (6/6 e2e, build green):
+  1. Realtime lobby frozen → supabase_realtime publication was EMPTY; added rooms + players (migration 0004).
+  2. Browser reload duplicated a player → join_room RPC with server-side password check, lobby-only guard, and idempotent upsert (PK room_code,id); main.js now resumes saved sessions straight into lobby/card/result.
+  3. Room password optional → rooms.password + host field in config + joiner field.
+  4. Impostor picker capped at 3 → free number input; server stays the authority (2*impostors < players).

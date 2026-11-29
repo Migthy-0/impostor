@@ -11,6 +11,12 @@ registerScreen('name', ({ mode }) => {
     autocomplete: 'off',
     value: state.playerName ?? '',
   });
+  const publicToggle = mode === 'host'
+    ? el('input', { type: 'checkbox', id: 'is-public' })
+    : null;
+  const publicLabel = mode === 'host'
+    ? el('label', { class: 'check', for: 'is-public' }, publicToggle, ' Sala pública (se une sin código)')
+    : null;
 
   const next = async () => {
     const name = input.value.trim();
@@ -41,6 +47,8 @@ registerScreen('name', ({ mode }) => {
         host_id: user.id,
         state: 'lobby',
         config: {},
+        password: null,
+        is_public: publicToggle?.checked ?? false,
       });
       if (roomErr?.code === '23505') {
         state.roomCode = null; // collision: try a new code
@@ -66,6 +74,7 @@ registerScreen('name', ({ mode }) => {
     el('h2', {}, mode === 'host' ? 'Crear sala' : 'Unirme'),
     el('p', { class: 'hint' }, '¿Cómo te llamamos?'),
     input,
+    publicLabel ?? '',
     el('button', { class: 'btn primary', onclick: next }, 'Continuar'),
   );
 });
