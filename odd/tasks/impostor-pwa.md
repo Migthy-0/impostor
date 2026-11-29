@@ -32,6 +32,8 @@ dealt to crewmates, impostors see their card, vote phase reveals the result.
 
 ## Log
 
+- L5: Scaffold committed on feature/pwa-impostor (Vite + vanilla JS screens, Supabase schema with RLS, start-round Edge Function, PWA manifest/SW). `pnpm build` green. Pending: Supabase project credentials from Ale (.env), migration applied, function deployed, runtime verification of every screen.
+
 - L1: "Hola Aricita el dia de ayer se me ocurrio algo, hacer una PWA del juego impostor. al entrar a la pagina tienes 2 opciones host o join, que te parece una tercer opcion de custom para elegir nombre (que esto creo que al final no influye en nada) una vez estando todos los jugadores dentro se se puede configurar categorias/temas, numero de impostores una vez se define la config se 'inicia' y cuando se inicia se hace un conteo de 3-0 ya sabes para meter esa dopamina, a cada jugador se le muestra la misma palabra perteneciente a esa categoria o tema menos al numero de impostores a ellos se les muestra literal su card la palabra 'impostor'"
 - L2: Decision: Supabase (Realtime broadcast + presence, RLS for private words, Edge Function for the deal) over Firebase RTDB.
 - L3: Decision: name step moved to right after Host/Join choice (applies to both roles); name matters later for voting.

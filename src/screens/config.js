@@ -22,14 +22,26 @@ registerScreen('config', () => {
   impSelect.addEventListener('change', () => (impostors = Number(impSelect.value)));
 
   const start = async () => {
-    const playerCount = state.room?.players?.length ?? 0;
+    const playerCount = state.roomPlayers?.length ?? 0;
     if (playerCount < 3) return alert('Mínimo 3 jugadores');
-    if (impostors >= Math.floor(playerCount / 2)) return alert('Demasiados impostores');
-    await supabase
+    if (impostors * 2 >= playerCount) return alert('Demasiados impostores para tantos jugadores');
+
+    // Persist config, then let the server deal. Everyone navigates on the
+    // 'playing' state change; the host uses the response's started_at.
+    const { error: cfgErr } = await supabase
       .from('rooms')
-      .update({ state: 'starting', config: { category, impostors } })
+      .update({ config: { category, impostors } })
       .eq('id', state.roomCode);
-    go('countdown');
+    if (cfgErr) return alert('No se pudo guardar la configuración');
+
+    const { data, error: fnErr } = await supabase.functions.invoke('start-round', {
+      body: { room_code: state.roomCode },
+    });
+    if (fnErr || !data?.ok) {
+      alert(`El reparto falló: ${fnErr?.message ?? data?.error ?? 'desconocido'}`);
+      return;
+    }
+    go('countdown', { startedAt: data.round.started_at });
   };
 
   return el(
@@ -38,6 +50,7 @@ registerScreen('config', () => {
     el('h2', {}, 'Configuración'),
     el('label', {}, 'Categoría'), catSelect,
     el('label', {}, 'Impostores'), impSelect,
+    el('p', { class: 'hint' }, `${state.roomPlayers?.length ?? 0} jugadores en la sala`),
     el('button', { class: 'btn primary', onclick: start }, 'Iniciar'),
   );
 });

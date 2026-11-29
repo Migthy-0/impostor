@@ -18,27 +18,34 @@ Deno.serve(async (req) => {
 
     const { data: room, error: roomErr } = await admin
       .from('rooms')
-      .select('id, host_id, config, players, state')
+      .select('id, host_id, config, state')
       .eq('id', room_code)
       .single();
     if (roomErr || !room) throw new Error('room not found');
 
+    const { data: players, error: playersErr } = await admin
+      .from('players')
+      .select('id')
+      .eq('room_code', room_code)
+      .order('joined_at');
+    if (playersErr || !players) throw new Error('players query failed');
+    const playerIds: string[] = players.map((p: any) => p.id);
+
     const { category, impostors } = room.config;
-    const players: string[] = room.players.map((p: any) => p.id);
-    if (players.length < 3) throw new Error('need at least 3 players');
-    if (impostors >= Math.floor(players.length / 2)) throw new Error('too many impostors');
+    if (playerIds.length < 3) throw new Error('need at least 3 players');
+    if (impostors * 2 >= playerIds.length) throw new Error('too many impostors');
 
     // Deal: shuffle players, first N are impostors.
-    const shuffled = [...players].sort(() => Math.random() - 0.5);
+    const shuffled = [...playerIds].sort(() => Math.random() - 0.5);
     const impostorSet = new Set(shuffled.slice(0, impostors));
 
     // Pick a random word from the pack (packs mirrored server-side).
-    const packs: Record<string, string[]> = await import('./wordpacks.ts').then((m) => m.CATEGORIES);
-    const words = packs[category];
+    const { CATEGORIES } = await import('./wordpacks.ts');
+    const words = CATEGORIES[category];
     if (!words) throw new Error(`unknown category: ${category}`);
     const word = words[Math.floor(Math.random() * words.length)];
 
-    const rows = players.map((id) => ({
+    const rows = playerIds.map((id) => ({
       room_code,
       player_id: id,
       word: impostorSet.has(id) ? 'IMPOSTOR' : word,
@@ -47,12 +54,13 @@ Deno.serve(async (req) => {
     const { error: handErr } = await admin.from('hands').upsert(rows);
     if (handErr) throw handErr;
 
+    const startedAt = new Date().toISOString();
     await admin
       .from('rooms')
-      .update({ state: 'playing', started_at: new Date().toISOString() })
+      .update({ state: 'playing', started_at: startedAt })
       .eq('id', room_code);
 
-    return new Response(JSON.stringify({ ok: true, round: { word, impostors } }), {
+    return new Response(JSON.stringify({ ok: true, round: { started_at: startedAt } }), {
       headers: { 'content-type': 'application/json' },
     });
   } catch (e) {
