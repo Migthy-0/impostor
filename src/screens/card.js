@@ -1,6 +1,6 @@
-import { registerScreen, go, el } from '../ui.js';
+import { registerScreen, go, el, topbar } from '../ui.js';
 import { supabase } from '../supabase.js';
-import { state } from '../state.js';
+import { state, leaveRoom } from '../state.js';
 import { icons, CATEGORY_ICONS } from '../icons.js';
 import { CATEGORIES } from '../wordpacks.js';
 
@@ -8,6 +8,9 @@ import { CATEGORIES } from '../wordpacks.js';
 registerScreen('card', () => {
   const container = el('main', { class: 'screen card-screen' });
   container.append(el('p', { class: 'hint' }, 'Cargando tu carta…'));
+  const leave = () => {
+    leaveRoom().finally(() => go('home'));
+  };
 
   const build = (hand) => {
     const card = el('div', { class: 'card face-down', role: 'button', tabindex: '0', 'aria-label': 'Toca para revelar tu carta' });
@@ -48,6 +51,7 @@ registerScreen('card', () => {
     card.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), flip()));
 
     container.replaceChildren(
+      topbar(leave, 'Salir'),
       el('p', { class: 'hint' }, `Carta de ${state.playerName ?? 'ti'} · sala ${state.roomCode ?? ''}`),
       card,
       el('button', { class: 'btn primary', onclick: () => go('vote') }, icons.vote('ic-inline'), ' Todos listos, a votar'),
