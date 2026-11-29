@@ -1,12 +1,21 @@
 // deno-lint-ignore-file no-explicit-any
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
+// CORS: the PWA runs on a different origin than the functions host, so every
+// response (including preflight) needs these headers or the browser blocks it.
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
 /**
  * start-round: server-side deal. Reads the room config, picks a word and
  * impostors, writes private hands (RLS: each player reads only their own),
  * then flips the room to 'playing'. Clients never see others' words.
  */
 Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   try {
     const { room_code } = await req.json();
     if (!room_code) throw new Error('room_code required');
@@ -61,9 +70,12 @@ Deno.serve(async (req) => {
       .eq('id', room_code);
 
     return new Response(JSON.stringify({ ok: true, round: { started_at: startedAt } }), {
-      headers: { 'content-type': 'application/json' },
+      headers: { ...corsHeaders, 'content-type': 'application/json' },
     });
   } catch (e) {
-    return new Response(JSON.stringify({ error: (e as Error).message }), { status: 400 });
+    return new Response(JSON.stringify({ error: (e as Error).message }), {
+      status: 400,
+      headers: { ...corsHeaders, 'content-type': 'application/json' },
+    });
   }
 });

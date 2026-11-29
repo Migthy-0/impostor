@@ -1,5 +1,13 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
+// CORS: the PWA runs on a different origin than the functions host, so every
+// response (including preflight) needs these headers or the browser blocks it.
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
 /**
  * cast-vote: records one vote with the caller's verified identity, keeps a
  * public votes_cast counter on the room, and when every player has voted,
@@ -7,6 +15,7 @@ import { createClient } from 'jsr:@supabase/supabase-js@2';
  * the impostor was caught). Clients never read the votes table directly.
  */
 Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   try {
     const { room_code, target } = await req.json();
     if (!room_code || !target) throw new Error('room_code and target required');
@@ -91,9 +100,12 @@ Deno.serve(async (req) => {
     await admin.from('rooms').update(updates).eq('id', room_code);
 
     return new Response(JSON.stringify({ ok: true, votes_cast: count, done: !!result }), {
-      headers: { 'content-type': 'application/json' },
+      headers: { ...corsHeaders, 'content-type': 'application/json' },
     });
   } catch (e) {
-    return new Response(JSON.stringify({ error: (e as Error).message }), { status: 400 });
+    return new Response(JSON.stringify({ error: (e as Error).message }), {
+      status: 400,
+      headers: { ...corsHeaders, 'content-type': 'application/json' },
+    });
   }
 });
