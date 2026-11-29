@@ -53,7 +53,6 @@ registerScreen('name', ({ mode }) => {
         host_id: user.id,
         state: 'lobby',
         config: {},
-        password: null,
         is_public: publicToggle?.checked ?? false,
       });
       if (roomErr?.code === '23505') {
