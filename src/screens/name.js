@@ -45,7 +45,15 @@ registerScreen('name', ({ mode }) => {
       return;
     }
 
-    const pick = () => String.fromCharCode(65 + Math.floor(Math.random() * 26)).repeat(4);
+    const pick = () => {
+      // 4 DIFFERENT random letters (repeated-letter codes like UUUU confused everyone).
+      let code = '';
+      while (code.length < 4) {
+        const c = String.fromCharCode(65 + Math.floor(Math.random() * 26));
+        if (!code.includes(c)) code += c;
+      }
+      return code;
+    };
     for (let attempt = 0; attempt < 3; attempt++) {
       state.roomCode = pick(); // always a FRESH code: stale codes collided with the deleted room's PK
       const { error: roomErr } = await supabase.from('rooms').insert({

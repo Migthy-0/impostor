@@ -19,7 +19,8 @@ import utensils from 'lucide-static/icons/utensils.svg?raw';
 import mapPin from 'lucide-static/icons/map-pin.svg?raw';
 import volleyball from 'lucide-static/icons/volleyball.svg?raw';
 import globe from 'lucide-static/icons/globe.svg?raw';
-import secret from 'lucide-static/icons/eye-closed.svg?raw';
+import secret from 'lucide-static/icons/venetian-mask.svg?raw';
+import categoryTags from 'lucide-static/icons/tags.svg?raw';
 import logOut from 'lucide-static/icons/log-out.svg?raw';
 import alertTriangle from 'lucide-static/icons/triangle-alert.svg?raw';
 
@@ -59,6 +60,7 @@ export const icons = {
   volleyball: (c) => icon(volleyball, c),
   globe: (c) => icon(globe, c),
   secret: (c) => icon(secret, c),
+  tags: (c) => icon(categoryTags, c),
   leave: (c) => icon(logOut, c),
   alert: (c) => icon(alertTriangle, c),
 };

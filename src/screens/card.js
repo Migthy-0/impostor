@@ -1,7 +1,8 @@
 import { registerScreen, go, el } from '../ui.js';
 import { supabase } from '../supabase.js';
 import { state } from '../state.js';
-import { icons } from '../icons.js';
+import { icons, CATEGORY_ICONS } from '../icons.js';
+import { CATEGORIES } from '../wordpacks.js';
 
 /** Card reveal: only the owner sees their card; can hide it again. */
 registerScreen('card', () => {
@@ -28,30 +29,40 @@ registerScreen('card', () => {
         card.append(
           icons.secret('ic card-glyph'),
           el('span', { class: 'impostor-label' }, 'IMPOSTOR'),
-          el('span', { class: 'card-sub' }, 'No recibiste palabra — hazte pasar'),
+          el('span', { class: 'card-sub' }, `Categoría oculta hasta el final — hazte pasar con lo que sepas`),
         );
       } else {
         card.append(
           el('span', { class: 'word' }, hand.word),
-          el('span', { class: 'card-sub' }, state.room?.config?.category ?? ''),
+          el('span', { class: 'card-sub' }, `${categoryLabel()} — ${state.playerName ?? ''}`),
         );
       }
     };
 
     const flip = () => {
       revealed = !revealed;
-      vibrate(revealed ? [40, 30, 90] : 30);
+      navigator.vibrate?.(revealed ? [40, 30, 90] : 30);
       paint();
     };
     card.addEventListener('click', flip);
     card.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), flip()));
 
     container.replaceChildren(
-      el('p', { class: 'hint' }, state.room?.config?.category ?? ''),
+      el('p', { class: 'hint' }, cardSubLine()),
       card,
       el('button', { class: 'btn primary', onclick: () => go('vote') }, icons.vote('ic-inline'), ' Todos listos, a votar'),
     );
     paint();
+  };
+
+  const categoryLabel = () => {
+    const id = state.room?.config?.category;
+    return CATEGORIES.find((c) => c.id === id)?.name ?? '';
+  };
+  const cardSubLine = () => {
+    const cat = categoryLabel();
+    const who = state.playerName ?? '';
+    return [cat, who].filter(Boolean).join(' · ') || 'Tu carta secreta';
   };
 
   (async () => {

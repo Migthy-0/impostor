@@ -30,16 +30,22 @@ registerScreen('config', () => {
     validate();
   }
 
+  const catIconSlot = el('span', { class: 'cfg-icon' }, icons[CATEGORY_ICONS[CATEGORIES[0].id]]?.('ic') ?? icons.tags('ic'));
   const catRow = el(
     'div',
     { class: 'cfg-row' },
-    el('span', { class: 'cfg-icon' }, icons.globe('ic')),
+    catIconSlot,
     el('div', { class: 'cfg-main' },
+      el('label', { class: 'cfg-label', for: 'cfg-category' }, 'Categoría de la palabra'),
       el('select', {
         class: 'field as-row',
-        'aria-label': 'Categoría',
-        onchange: (e) => (category = e.target.value),
-      }, ...CATEGORIES.map((c) => el('option', { value: c.id }, `${c.name} — ${c.words.length} palabras`))),
+        id: 'cfg-category',
+        'aria-label': 'Categoría de la palabra',
+        onchange: (e) => {
+          category = e.target.value;
+          catIconSlot.replaceChildren(icons[CATEGORY_ICONS[category]]?.('ic') ?? icons.tags('ic'));
+        },
+      }, ...CATEGORIES.map((c) => el('option', { value: c.id }, `Categoría: ${c.name} (${c.words.length} palabras)`))),
     ),
   );
 
@@ -165,7 +171,7 @@ registerScreen('config', () => {
     el('h2', {}, 'Configuración'),
     playersCard,
     el('div', { class: 'cfg-row' },
-      el('span', { class: 'cfg-icon' }, icons.globe('ic')),
+      el('span', { class: 'cfg-icon' }, icons.megaphone('ic')),
       pubLabel,
     ),
     catRow,

@@ -224,7 +224,9 @@ html, body {
 .cfg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem; }
 .cfg-icon { color: var(--accent-2); display: grid; place-items: center; }
 .cfg-icon .ic { width: 1.5em; height: 1.5em; }
-.cfg-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.cfg-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.cfg-label { font-size: 0.8rem; font-weight: 600; color: var(--text-dim); letter-spacing: 0.02em; }
+.players .players li + li, ul.players li + li { margin-top: 0.45rem; }
 .cfg-main .field { box-shadow: none; border-color: var(--surface-2); text-align: left; width: 100%; }
 .stepper-row { flex-direction: row; align-items: center; justify-content: center; gap: 1.4rem; }
 .stepper-row .stepper-value { min-width: 2.5ch; text-align: center; font-size: 1.7rem; font-weight: 800; }
