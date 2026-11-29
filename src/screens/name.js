@@ -47,7 +47,7 @@ registerScreen('name', ({ mode }) => {
 
     const pick = () => String.fromCharCode(65 + Math.floor(Math.random() * 26)).repeat(4);
     for (let attempt = 0; attempt < 3; attempt++) {
-      state.roomCode ??= pick();
+      state.roomCode = pick(); // always a FRESH code: stale codes collided with the deleted room's PK
       const { error: roomErr } = await supabase.from('rooms').insert({
         id: state.roomCode,
         host_id: user.id,

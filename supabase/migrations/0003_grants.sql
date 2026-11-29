@@ -14,3 +14,4 @@ GRANT ALL ON public.hands TO service_role;
 
 GRANT SELECT, INSERT ON public.votes TO authenticated;
 GRANT ALL ON public.votes TO service_role;
+GRANT DELETE ON public.rooms TO authenticated;

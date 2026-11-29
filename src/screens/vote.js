@@ -1,6 +1,6 @@
-import { registerScreen, go, el } from '../ui.js';
+import { registerScreen, go, el, topbar } from '../ui.js';
 import { supabase } from '../supabase.js';
-import { state } from '../state.js';
+import { state, leaveRoom, isRoomDeleted } from '../state.js';
 import { icons } from '../icons.js';
 
 /** Vote phase: everyone votes another player by name; result is server-tallied. */
@@ -165,9 +165,14 @@ registerScreen('result', () => {
     )
     .subscribe();
 
+  const leave = () => {
+    leaveRoom().finally(() => go('home'));
+  };
+
   return el(
     'main',
     { class: 'screen result-screen' },
+    topbar(leave, 'Salir'),
     el('h2', {}, 'Resultado'),
     box,
     playAgain,

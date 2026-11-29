@@ -1,25 +1,23 @@
-import { registerScreen, go, el } from '../ui.js';
+import { registerScreen, go, el, topbar } from '../ui.js';
 import { supabase } from '../supabase.js';
-import { state } from '../state.js';
+import { state, saveSession, leaveRoom, isRoomDeleted } from '../state.js';
 import { icons } from '../icons.js';
-import { CATEGORY_ICONS } from '../icons.js';
 
 /** Live lobby: realtime subscriptions on the room row and the players table. */
 registerScreen('lobby', () => {
   const code = state.roomCode;
-  const codeCopied = el('span', { class: 'copied-flag' }, '');
+  const codeCopied = el('span', { class: 'copied-flag' });
   const playerCount = el('span', { class: 'player-count-badge' });
   const list = el('ul', { class: 'players' });
   let roomRow = null;
   let playerRows = [];
+  let gone = false;
 
   const render = () => {
+    if (gone) return;
     state.room = roomRow;
     state.roomPlayers = playerRows;
-    playerCount.replaceChildren(
-      icons.users('ic-inline'),
-      ` ${playerRows.length} en sala`,
-    );
+    playerCount.replaceChildren(icons.users('ic-inline'), ` ${playerRows.length} en sala`);
     list.replaceChildren(
       ...playerRows.map((p) =>
         el(
@@ -38,6 +36,15 @@ registerScreen('lobby', () => {
       'postgres_changes',
       { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${code}` },
       (payload) => {
+        // Host destroyed the room (or it vanished): everyone goes home.
+        if (isRoomDeleted(payload)) {
+          gone = true;
+          channel.unsubscribe();
+          localStorage.removeItem('impostor:session');
+          resetSessionSoft();
+          go('home');
+          return;
+        }
         roomRow = payload.new;
         if (roomRow.state === 'playing') go('countdown', { startedAt: roomRow.started_at });
         else if (roomRow.state === 'result') go('result');
@@ -59,11 +66,21 @@ registerScreen('lobby', () => {
     .subscribe();
   state.channel = channel;
 
+  function resetSessionSoft() {
+    state.playerId = null;
+    state.playerName = state.playerName; // keep the name for the next game
+    state.roomCode = null;
+    state.isHost = false;
+    state.room = null;
+    state.roomPlayers = [];
+  }
+
   const copyCode = async () => {
     await navigator.clipboard?.writeText(code).catch(() => {});
     codeCopied.replaceChildren(icons.check('ic-inline check-green'), ' Copiado');
-    setTimeout(() => (codeCopied.replaceChildren('')), 1600);
+    setTimeout(() => codeCopied.replaceChildren(), 1600);
   };
+
   const startBtn = state.isHost
     ? el(
         'button',
@@ -93,22 +110,31 @@ registerScreen('lobby', () => {
       supabase.from('rooms').select('*').eq('id', code).single(),
       supabase.from('players').select('id, name').eq('room_code', code).order('joined_at'),
     ]);
+    if (!room) {
+      // Room already gone (host destroyed it before we fetched).
+      gone = true;
+      channel.unsubscribe();
+      localStorage.removeItem('impostor:session');
+      resetSessionSoft();
+      go('home');
+      return;
+    }
     roomRow = room;
     playerRows = players ?? [];
     render();
-    if (room?.state === 'playing') go('countdown', { startedAt: room.started_at });
-    else if (room?.state === 'result') go('result');
+    if (room.state === 'playing') go('countdown', { startedAt: room.started_at });
+    else if (room.state === 'result') go('result');
   })();
+
+  const leave = () => {
+    gone = true;
+    leaveRoom().finally(() => go('home'));
+  };
 
   return el(
     'main',
     { class: 'screen lobby' },
-    el(
-      'button',
-      { class: 'btn ghost back', onclick: () => go('home') },
-      icons.leave(),
-      el('span', {}, 'Salir'),
-    ),
+    topbar(leave, 'Salir'),
     el('p', { class: 'hint' }, state.isHost ? 'Comparte este código con tus amigos' : 'Ya estás dentro'),
     shareButtons,
     playerCount,

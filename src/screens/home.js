@@ -24,7 +24,7 @@ registerScreen('home', () => {
       el('h1', { class: 'logo' }, 'IMPOSTOR'),
       icons.secret('ic logo-mask'),
     ),
-    el('p', { class: 'tagline' }, 'Uno no tiene la palabra. Descúbrelo.'),
+    el('p', { class: 'tagline' }, 'Todos saben la palabra. Menos uno.'),
     el('div', { class: 'actions' }, hostBtn, joinBtn),
     el(
       'p',

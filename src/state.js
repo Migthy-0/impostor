@@ -1,3 +1,5 @@
+import { supabase } from './supabase.js';
+
 /** Shared in-memory session state; single source of truth for the UI. */
 export const state = {
   playerId: null,
@@ -5,6 +7,7 @@ export const state = {
   roomCode: null,
   isHost: false,
   room: null, // latest room row from Supabase
+  roomPlayers: [], // players list of the current room
   channel: null, // realtime channel for the current room
 };
 
@@ -14,6 +17,7 @@ export function resetSession() {
   state.roomCode = null;
   state.isHost = false;
   state.room = null;
+  state.roomPlayers = [];
   if (state.channel) {
     state.channel.unsubscribe();
     state.channel = null;
@@ -40,4 +44,36 @@ export function loadSession() {
   } catch {
     return {};
   }
+}
+
+/**
+ * Leave the current room for real: the host DESTROYS the whole room (FK
+ * cascade wipes players/hands/votes and realtime evicts the joiners), a
+ * joiner just removes themselves. Then everything resets to home state.
+ */
+export async function leaveRoom() {
+  const code = state.roomCode;
+  const wasHost = state.isHost;
+  const pid = state.playerId;
+  if (state.channel) {
+    state.channel.unsubscribe();
+    state.channel = null;
+  }
+  try {
+    if (code && pid) {
+      if (wasHost) {
+        await supabase.from('rooms').delete().eq('id', code);
+      } else {
+        await supabase.from('players').delete().eq('room_code', code).eq('id', pid);
+      }
+    }
+  } finally {
+    localStorage.removeItem(ROOM_KEY);
+    resetSession();
+  }
+}
+
+/** True when a rooms postgres_changes payload says the room is gone. */
+export function isRoomDeleted(payload) {
+  return payload?.eventType === 'DELETE' || (!!payload?.old && !payload?.new);
 }
