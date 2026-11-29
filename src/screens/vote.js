@@ -114,6 +114,9 @@ registerScreen('result', () => {
     ' Jugar otra ronda',
   );
   let resolved = false;
+  // Whether THIS player was the impostor. Read from their own hand (RLS lets
+  // a player select exactly one hand: their own).
+  let selfIsImpostor = null;
 
   const render = (r) => {
     const res = r?.config?.result;
@@ -123,42 +126,77 @@ registerScreen('result', () => {
     }
     if (resolved) return;
     resolved = true;
-    navigator.vibrate?.(res.caught ? [60, 40, 60, 40, 120] : 200);
     const { caught, winners, impostors, votes } = res;
+    const iWon = selfIsImpostor ? !caught : caught;
+    navigator.vibrate?.(iWon ? [60, 40, 60, 40, 120] : 200);
+
+    // Personal verdict: the same table tells the impostor and the crew
+    // opposite things, so nobody has to infer it from the ranking.
+    let headline;
+    let kicker;
+    if (selfIsImpostor) {
+      headline = caught ? 'Te atraparon' : '¡Escapaste!';
+      kicker = caught
+        ? 'La mesa te descubrió.'
+        : 'Nadie sospechó de ti.';
+    } else {
+      headline = caught ? '¡Ganaste!' : 'Perdiste';
+      kicker = caught ? 'Atrapaste al impostor.' : 'El impostor se te escapó.';
+    }
+
     box.replaceChildren(
-      el('div', { class: `verdict ${caught ? 'win' : 'lose'}` },
-        caught ? icons.trophy('ic verdict-glyph') : icons.secret('ic verdict-glyph'),
-        el('h3', {}, caught ? '¡Atraparon al impostor!' : 'Se libró el impostor'),
+      el('div', { class: `verdict ${iWon ? 'win' : 'lose'}` },
+        iWon ? icons.trophy('ic verdict-glyph') : icons.secret('ic verdict-glyph'),
+        el('h3', {}, headline),
       ),
-      el('p', { class: 'verdict-detail' },
-        caught
-          ? `Acusaron a ${winners.join(', ')} — era ${impostors.join(', ')}`
-          : res.tie
-            ? `Nadie se puso de acuerdo. Era ${impostors.join(', ')} y la palabra era «${res.word ?? ''}»`
-            : `Era ${impostors.join(', ')} y la palabra era «${res.word ?? ''}»`),
+      el('p', { class: 'verdict-kicker' }, kicker),
+      el('div', { class: 'stats' },
+        el('p', { class: 'stat-line' },
+          el('span', { class: 'stat-label' }, 'Impostor'),
+          el('span', { class: 'stat-value' }, impostors.join(', ')),
+        ),
+        el('p', { class: 'stat-line' },
+          el('span', { class: 'stat-label' }, 'Palabra'),
+          el('span', { class: 'stat-value' }, `«${res.word ?? ''}»`),
+        ),
+        res.tie
+          ? el('p', { class: 'stat-note' }, 'Nadie se puso de acuerdo: nadie fue acusado.')
+          : null,
+      ),
       el('div', { class: 'tally' },
+        el('p', { class: 'tally-title' }, 'Votos recibidos'),
         ...votes
-          .filter((v) => v.votes > 0)
+          .slice()
           .sort((a, b) => b.votes - a.votes)
-          .map((v) =>
-            el('p', { class: 'tally-row' },
-              el('span', {}, v.name),
+          .map((v) => {
+            const isImpostor = impostors.includes(v.name);
+            const isMe = v.id === state.playerId;
+            return el('p', { class: `tally-row${isMe ? ' me' : ''}` },
+              el('span', { class: 'tally-name' },
+                v.name,
+                isImpostor ? el('span', { class: 'tag tag-impostor' }, 'impostor') : null,
+                isMe ? el('span', { class: 'tag tag-me' }, 'tú') : null,
+              ),
               el('span', { class: 'tally-count' }, `${v.votes} ${v.votes === 1 ? 'voto' : 'votos'}`),
-            ),
-          ),
+            );
+          }),
       ),
     );
   };
-  render(state.room);
-
   // The tally may have landed BEFORE this screen subscribed (mid-game join),
-  // so fetch the current room first; realtime covers later changes.
+  // so fetch the current room and our own hand first; realtime covers later
+  // changes. The personal verdict needs the hand, so nothing renders before it.
   (async () => {
-    const { data: room } = await supabase
-      .from('rooms')
-      .select('*')
-      .eq('id', state.roomCode)
-      .maybeSingle();
+    const [{ data: room }, { data: hand }] = await Promise.all([
+      supabase.from('rooms').select('*').eq('id', state.roomCode).maybeSingle(),
+      supabase
+        .from('hands')
+        .select('is_impostor')
+        .eq('room_code', state.roomCode)
+        .eq('player_id', state.playerId)
+        .maybeSingle(),
+    ]);
+    selfIsImpostor = hand?.is_impostor ?? false;
     if (room) {
       state.room = room;
       render(room);

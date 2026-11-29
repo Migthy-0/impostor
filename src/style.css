@@ -386,6 +386,29 @@ html, body {
   animation: row-in 0.25s ease both;
 }
 .tally-count { color: var(--accent-2); font-variant-numeric: tabular-nums; }
+.tally-title {
+  margin: 0 0 0.2rem; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--text-dim);
+}
+.tally-name { display: inline-flex; align-items: center; gap: 0.45rem; min-width: 0; }
+.tally-row.me { border-color: var(--accent-2); }
+.tag {
+  font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.06em;
+  padding: 0.12rem 0.45rem; border-radius: 999px; border: 1px solid var(--surface-3);
+  color: var(--text-dim);
+}
+.tag-impostor { color: var(--accent); border-color: rgb(255 77 109 / 0.45); }
+.tag-me { color: var(--accent-2); border-color: rgb(77 201 255 / 0.45); }
+.verdict-kicker { color: var(--text-dim); text-align: center; margin: 0; }
+.stats {
+  width: 100%; display: grid; gap: 0.4rem; margin-top: 0.4rem;
+  background: rgb(0 0 0 / 0.25); border: 1px solid var(--surface-2);
+  border-radius: 12px; padding: 0.7rem 0.9rem;
+}
+.stat-line { display: flex; justify-content: space-between; gap: 0.8rem; margin: 0; }
+.stat-label { color: var(--text-dim); font-size: 0.85rem; }
+.stat-value { color: var(--text); font-weight: 700; }
+.stat-note { margin: 0.1rem 0 0; font-size: 0.78rem; color: var(--accent-2); }
 .result-screen .btn.primary { margin-top: 1rem; }
 
 @media (max-width: 360px) {
