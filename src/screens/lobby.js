@@ -25,6 +25,7 @@ registerScreen('lobby', () => {
       (payload) => {
         roomRow = payload.new;
         if (roomRow.state === 'playing') go('countdown', { startedAt: roomRow.started_at });
+        else if (roomRow.state === 'result') go('result');
         render();
       },
     )
