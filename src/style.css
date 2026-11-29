@@ -306,6 +306,15 @@ html, body {
   text-shadow: 0 6px 40px rgb(255 77 109 / 0.4);
 }
 .countdown.pulse { animation: pop 0.45s cubic-bezier(0.2, 1.4, 0.4, 1); }
+/* Screen quiver rides along with the haptic tick each second. */
+.count-stack.tick { animation: quiver 0.3s ease; }
+@keyframes quiver {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(2px, -1px); }
+  50% { transform: translate(-2px, 1px); }
+  75% { transform: translate(1px, 2px); }
+  100% { transform: translate(0, 0); }
+}
 @keyframes pop {
   0% { transform: scale(2.2); opacity: 0; }
   60% { transform: scale(0.95); opacity: 1; }
@@ -384,6 +393,6 @@ html, body {
 
 @media (prefers-reduced-motion: reduce) {
   .screen, .players li, .tally-row { animation: none; }
-  .countdown.pulse, .explode, .pulse-soft { animation: none; }
+  .countdown.pulse, .explode, .pulse-soft, .count-stack.tick { animation: none; }
   .card, .btn { transition: none; }
 }

@@ -8,9 +8,10 @@
       "excerpt": "menos drama más drama",
       "comment": "quita esos comentarios mi mamita XD",
       "createdAt": "2026-11-29T22:42:19.494Z",
-      "status": "open",
-      "sentAt": null,
-      "resolvedAt": null
+      "status": "resolved",
+      "sentAt": "2026-11-29T22:44:38.404Z",
+      "resolvedAt": "2026-11-29T22:44:48.504Z",
+      "resolution": "Quité la línea menos/más drama del artboard y dejé el switch de sala pública preprendido por defecto."
     },
     {
       "id": "1yy75wiy",
@@ -19,9 +20,10 @@
       "excerpt": "Sala pública — se une sin código",
       "comment": "por defecto siempre publica",
       "createdAt": "2026-11-29T22:43:54.082Z",
-      "status": "open",
-      "sentAt": null,
-      "resolvedAt": null
+      "status": "resolved",
+      "sentAt": "2026-11-29T22:44:38.404Z",
+      "resolvedAt": "2026-11-29T22:44:48.504Z",
+      "resolution": "Quité la línea menos/más drama del artboard y dejé el switch de sala pública preprendido por defecto."
     }
   ]
 }

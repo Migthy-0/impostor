@@ -24,6 +24,10 @@ registerScreen('countdown', ({ startedAt } = {}) => {
     if (remaining !== shown) {
       shown = remaining;
       vibrate(remaining === 0 ? [80, 60, 240] : 150);
+      // Screen quivers in rhythm with the haptic tick.
+      stack.classList.remove('tick');
+      void stack.offsetWidth; // restart the quiver animation
+      stack.classList.add('tick');
       if (remaining === 0) {
         clearInterval(timer);
         stack.classList.add('explode');

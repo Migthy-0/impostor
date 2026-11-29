@@ -7,9 +7,9 @@
       "queued": false,
       "sentAt": "2026-11-29T22:39:32.796Z",
       "startedAt": "2026-11-29T22:39:49.139Z",
-      "implementedAt": "2026-11-29T22:40:52.328Z",
+      "implementedAt": "2026-11-29T22:44:09.005Z",
       "feature": "odd/tasks/impostor-pwa.md",
-      "note": "Config rebuilt as the open rail: .fld fields with icon labels, rail-select, impostor lever with drama scale and danger tint, animated public switch, 'you' pill on players. Tokens from design/system.md; headless build green.",
+      "note": "Fixed per feedback: the native <select> popup is OS-drawn and unstylable (square/sharp), so the category is now flex-wrapped pill chips in the rail itself — selected chip gets the cyan ring. Preview updated.",
       "previewUrl": "http://localhost:5173/"
     }
   }

@@ -46,8 +46,21 @@ registerScreen('lobby', () => {
           return;
         }
         roomRow = payload.new;
-        if (roomRow.state === 'playing') go('countdown', { startedAt: roomRow.started_at });
-        else if (roomRow.state === 'result') go('result');
+        // Any state beyond lobby means the room moved on (host started the
+        // game or a tally landed): route ONE last time, then disconnect so
+        // stale lobby events never re-launch the countdown on later screens.
+        if (roomRow.state === 'playing') {
+          channel.unsubscribe();
+          state.channel = null;
+          go('countdown', { startedAt: roomRow.started_at });
+          return;
+        }
+        if (roomRow.state === 'result') {
+          channel.unsubscribe();
+          state.channel = null;
+          go('result');
+          return;
+        }
         render();
       },
     )
@@ -122,8 +135,15 @@ registerScreen('lobby', () => {
     roomRow = room;
     playerRows = players ?? [];
     render();
-    if (room.state === 'playing') go('countdown', { startedAt: room.started_at });
-    else if (room.state === 'result') go('result');
+    if (room.state === 'playing') {
+      channel.unsubscribe();
+      state.channel = null;
+      go('countdown', { startedAt: room.started_at });
+    } else if (room.state === 'result') {
+      channel.unsubscribe();
+      state.channel = null;
+      go('result');
+    }
   })();
 
   const leave = () => {

@@ -149,6 +149,10 @@ registerScreen('config', () => {
       alert(`El reparto falló: ${fnErr?.message ?? data?.error ?? 'desconocido'}`);
       return;
     }
+    // Stop listening to the players feed before the countdown screen takes
+    // over — config no longer owns the room's live channels.
+    channel.unsubscribe();
+    state.channel = null;
     go('countdown', { startedAt: data.round.started_at });
   };
 
