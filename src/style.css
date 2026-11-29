@@ -136,6 +136,7 @@ html, body {
   display: inline-flex; align-items: center; gap: 0.4rem; margin: 0;
 }
 
+.vote-body { display: flex; flex-direction: column; align-items: center; gap: 1rem; width: 100%; }
 .actions, .vote-list {
   display: flex;
   flex-direction: column;

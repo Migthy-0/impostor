@@ -5,9 +5,7 @@ import { icons } from '../icons.js';
 
 /** Vote phase: everyone votes another player by name; result is server-tallied. */
 registerScreen('vote', () => {
-  const container = el(
-    'main',
-    { class: 'screen vote' },
+  const container = el('div', { class: 'vote-body' },
     el('h2', {}, '¿Quién es el impostor?'),
     el('p', { class: 'hint' }, 'Cargando jugadores…'),
   );
@@ -70,7 +68,34 @@ registerScreen('vote', () => {
     );
   })();
 
-  return container;
+  // Only the LAST voter gets done:true from cast-vote; everybody else must be
+  // carried to the result by realtime, or they sit frozen on this screen.
+  const watched = supabase
+    .channel(`vote:${state.roomCode}`)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${state.roomCode}` },
+      (payload) => {
+        if (isRoomDeleted(payload)) {
+          watched.unsubscribe();
+          go('home');
+          return;
+        }
+        if (payload.new?.state === 'result') {
+          watched.unsubscribe();
+          go('result');
+        }
+      },
+    )
+    .subscribe();
+  state.channel = watched;
+
+  return el(
+    'main',
+    { class: 'screen vote' },
+    topbar(() => leaveRoom().finally(() => go('home')), 'Salir'),
+    container,
+  );
 });
 
 registerScreen('result', () => {
@@ -108,7 +133,9 @@ registerScreen('result', () => {
       el('p', { class: 'verdict-detail' },
         caught
           ? `Acusaron a ${winners.join(', ')} — era ${impostors.join(', ')}`
-          : `Era ${impostors.join(', ')} y la palabra era «${res.word ?? ''}»`),
+          : res.tie
+            ? `Nadie se puso de acuerdo. Era ${impostors.join(', ')} y la palabra era «${res.word ?? ''}»`
+            : `Era ${impostors.join(', ')} y la palabra era «${res.word ?? ''}»`),
       el('div', { class: 'tally' },
         ...votes
           .filter((v) => v.votes > 0)
@@ -116,7 +143,7 @@ registerScreen('result', () => {
           .map((v) =>
             el('p', { class: 'tally-row' },
               el('span', {}, v.name),
-              el('span', { class: 'tally-count' }, '●'.repeat(v.votes), ` ${v.votes}`),
+              el('span', { class: 'tally-count' }, `${v.votes} ${v.votes === 1 ? 'voto' : 'votos'}`),
             ),
           ),
       ),

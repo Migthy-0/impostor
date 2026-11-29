@@ -81,7 +81,10 @@ Deno.serve(async (req) => {
         .eq('room_code', room_code);
       if (handsErr) throw handsErr;
       const impostors = (hands ?? []).filter((h: any) => h.is_impostor).map((h: any) => h.player_id);
-      const caught = winners.some((id) => impostors.includes(id));
+      // Only a single, unambiguous accusation convicts. A tie means the table
+      // never agreed, so the impostor walks free.
+      const tie = winners.length > 1;
+      const caught = !tie && impostors.includes(winners[0]);
       // The word everyone else had: the word of any non-impostor hand.
       const word = (hands ?? []).find((h: any) => !h.is_impostor)?.word ?? '';
 
@@ -90,6 +93,7 @@ Deno.serve(async (req) => {
         winners: winners.map(nameOf),
         impostors: impostors.map(nameOf),
         word,
+        tie,
         caught,
       };
       config.result = result;
