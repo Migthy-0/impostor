@@ -163,7 +163,9 @@ registerScreen('result', () => {
           el('span', { class: 'stat-value' }, `«${res.word ?? ''}»`),
         ),
         res.tie
-          ? el('p', { class: 'stat-note' }, 'Nadie se puso de acuerdo: nadie fue acusado.')
+          ? el('p', { class: 'stat-note' },
+              `Empate a ${Math.max(...votes.map((v) => v.votes))} ` +
+              `${Math.max(...votes.map((v) => v.votes)) === 1 ? 'voto' : 'votos'}: sin mayoría, nadie quedó condenado.`)
           : null,
       ),
       el('div', { class: 'tally' },
