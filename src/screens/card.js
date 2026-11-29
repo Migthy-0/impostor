@@ -29,12 +29,12 @@ registerScreen('card', () => {
         card.append(
           icons.secret('ic card-glyph'),
           el('span', { class: 'impostor-label' }, 'IMPOSTOR'),
-          el('span', { class: 'card-sub' }, `Categoría oculta hasta el final — hazte pasar con lo que sepas`),
+          el('span', { class: 'card-sub' }, 'No tienes palabra — inventa y que no te descubran'),
         );
       } else {
         card.append(
           el('span', { class: 'word' }, hand.word),
-          el('span', { class: 'card-sub' }, `${categoryLabel()} — ${state.playerName ?? ''}`),
+          el('span', { class: 'card-sub' }, categoryLabel() || 'Categoría desconocida'),
         );
       }
     };
@@ -48,7 +48,7 @@ registerScreen('card', () => {
     card.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), flip()));
 
     container.replaceChildren(
-      el('p', { class: 'hint' }, cardSubLine()),
+      el('p', { class: 'hint' }, `Carta de ${state.playerName ?? 'ti'} · sala ${state.roomCode ?? ''}`),
       card,
       el('button', { class: 'btn primary', onclick: () => go('vote') }, icons.vote('ic-inline'), ' Todos listos, a votar'),
     );
@@ -59,19 +59,18 @@ registerScreen('card', () => {
     const id = state.room?.config?.category;
     return CATEGORIES.find((c) => c.id === id)?.name ?? '';
   };
-  const cardSubLine = () => {
-    const cat = categoryLabel();
-    const who = state.playerName ?? '';
-    return [cat, who].filter(Boolean).join(' · ') || 'Tu carta secreta';
-  };
 
   (async () => {
-    const { data: hand, error } = await supabase
-      .from('hands')
-      .select('word, is_impostor, room_code')
-      .eq('room_code', state.roomCode)
-      .eq('player_id', state.playerId)
-      .single();
+    const [{ data: hand, error }, { data: room }] = await Promise.all([
+      supabase
+        .from('hands')
+        .select('word, is_impostor, room_code')
+        .eq('room_code', state.roomCode)
+        .eq('player_id', state.playerId)
+        .single(),
+      supabase.from('rooms').select('config').eq('id', state.roomCode).single(),
+    ]);
+    if (room?.config) state.room = { ...state.room, config: room.config };
     if (error || !hand) {
       container.replaceChildren(el('p', { class: 'hint' }, 'No se pudo cargar tu carta 😿'));
       return;
