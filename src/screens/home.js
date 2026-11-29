@@ -1,5 +1,4 @@
 import { registerScreen, go, el } from '../ui.js';
-import { state } from '../state.js';
 import { icons } from '../icons.js';
 
 registerScreen('home', () => {
@@ -19,13 +18,17 @@ registerScreen('home', () => {
   return el(
     'main',
     { class: 'screen home' },
-    el('div', { class: 'logo-wrap' },
+    el(
+      'div',
+      { class: 'logo-wrap' },
       el('h1', { class: 'logo' }, 'IMPOSTOR'),
       icons.secret('ic logo-mask'),
     ),
     el('p', { class: 'tagline' }, 'Uno no tiene la palabra. Descúbrelo.'),
     el('div', { class: 'actions' }, hostBtn, joinBtn),
-    el('p', { class: 'footnote' },
+    el(
+      'p',
+      { class: 'footnote' },
       icons.users('ic-inline'),
       ' Juega de 3 a 10 con un celular cada uno',
     ),

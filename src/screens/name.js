@@ -1,4 +1,4 @@
-import { registerScreen, go, el } from '../ui.js';
+import { registerScreen, go, el, topbar } from '../ui.js';
 import { supabase } from '../supabase.js';
 import { state } from '../state.js';
 import { icons } from '../icons.js';
@@ -83,12 +83,7 @@ registerScreen('name', ({ mode }) => {
   return el(
     'main',
     { class: 'screen name' },
-    el(
-      'button',
-      { class: 'btn ghost back', onclick: () => go('home') },
-      icons.leave(),
-      el('span', {}, 'Volver'),
-    ),
+    topbar(() => go('home')),
     el('h2', {}, mode === 'host' ? 'Crear sala' : 'Unirme'),
     el('p', { class: 'hint' }, '¿Cómo te llamamos?'),
     input,

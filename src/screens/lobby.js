@@ -68,7 +68,7 @@ registerScreen('lobby', () => {
     ? el(
         'button',
         { class: 'btn primary', onclick: () => go('config') },
-        icons.cog?.() ?? icons.settings?.() ?? '',
+        icons.users('ic-inline'),
         el('span', {}, 'Configurar partida'),
       )
     : el(

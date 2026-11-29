@@ -8,61 +8,86 @@ registerScreen('config', () => {
   let category = CATEGORIES[0].id;
   let impostors = 1;
 
-  const catSelect = el(
-    'select',
-    { class: 'field', 'aria-label': 'Categoría' },
-    ...CATEGORIES.map((c) => {
-      const opt = el('option', { value: c.id }, `${c.name} (${c.words.length})`);
-      return opt;
-    }),
-  );
-  catSelect.addEventListener('change', () => (category = catSelect.value));
-
-  const impMinus = el('button', { class: 'btn stepper-btn', 'aria-label': 'Menos impostores', onclick: () => step(-1) }, icons.minus());
-  const impPlus = el('button', { class: 'btn stepper-btn', 'aria-label': 'Más impostores', onclick: () => step(1) }, icons.plus());
   const impValue = el('span', { class: 'stepper-value' }, '1');
   const impWarn = el('p', { class: 'hint warn', role: 'status' }, '');
-  const playerCount = () => state.roomPlayers?.length ?? 0;
+  const playerCountEl = el('span', { class: 'count-num' }, '0');
 
+  function impValid() {
+    const n = state.roomPlayers?.length ?? 0;
+    return!(n > 2 && impostors * 2 >= n);
+  }
+  function validate() {
+    const n = state.roomPlayers?.length ?? 0;
+    if (n > 2 && impostors * 2 >= n) {
+      impWarn.replaceChildren(icons.alert('ic-inline'), ` Con ${n} jugadores caben hasta ${n - 1}`);
+    } else {
+      impWarn.replaceChildren('');
+    }
+  }
   function step(d) {
     impostors = Math.max(1, impostors + d);
     impValue.textContent = String(impostors);
     validate();
   }
-  function validate() {
-    const n = playerCount();
-    const max = Math.max(1, n - 1);
-    if (impostors * 2 >= n && n > 2) {
-      impWarn.replaceChildren(icons.alert('ic-inline'), ` Con ${n} jugadores, el server acepta hasta ${max - 1}`);
-    } else {
-      impWarn.replaceChildren('');
-    }
-  }
 
-  const passInput = el('input', {
-    class: 'field',
-    type: 'text',
-    maxlength: 24,
-    placeholder: 'Contraseña (opcional)',
-    autocomplete: 'off',
-  });
-
-  const countChip = el(
-    'p',
-    { class: 'player-count-badge' },
-    icons.users('ic-inline'),
-    ' Cargando sala…',
+  const catRow = el(
+    'div',
+    { class: 'cfg-row' },
+    el('span', { class: 'cfg-icon' }, icons.globe('ic')),
+    el('div', { class: 'cfg-main' },
+      el('select', {
+        class: 'field as-row',
+        'aria-label': 'Categoría',
+        onchange: (e) => (category = e.target.value),
+      }, ...CATEGORIES.map((c) => el('option', { value: c.id }, `${c.name} — ${c.words.length} palabras`))),
+    ),
   );
 
+  const impRow = el(
+    'div',
+    { class: 'cfg-row' },
+    el('span', { class: 'cfg-icon' }, icons.secret('ic')),
+    el('div', { class: 'cfg-main stepper-row' },
+      el('button', { class: 'btn stepper-btn', 'aria-label': 'Menos impostores', onclick: () => step(-1) }, icons.minus()),
+      impValue,
+      el('button', { class: 'btn stepper-btn', 'aria-label': 'Más impostores', onclick: () => step(1) }, icons.plus()),
+    ),
+    impWarn,
+  );
+
+  const playersCard = el(
+    'div',
+    { class: 'players-card' },
+    el('div', { class: 'cfg-row' },
+      el('span', { class: 'cfg-icon' }, icons.users('ic')),
+      el('div', { class: 'cfg-main players-head' },
+        el('span', {}, 'En la sala'),
+        playerCountEl,
+      ),
+    ),
+    el('ul', { class: 'players compact' }),
+  );
+
+  const playerList = playersCard.querySelector('ul.players');
+
+  function renderPlayers() {
+    playerCountEl.textContent = String(state.roomPlayers?.length ?? 0);
+    playerList.replaceChildren(
+      ...(state.roomPlayers ?? []).map((p) =>
+        el('li', {}, p.id === state.room?.host_id ? icons.crown('ic-inline crown-gold') : icons.users('ic-inline dim'), p.name),
+      ),
+    );
+    validate();
+  }
+
   const start = async () => {
-    const n = playerCount();
+    const n = state.roomPlayers?.length ?? 0;
     if (n < 3) return alert('Mínimo 3 jugadores');
     if (impostors * 2 >= n) return alert('Demasiados impostores para tantos jugadores');
 
-    const password = passInput.value.trim() || null;
     const { error: cfgErr } = await supabase
       .from('rooms')
-      .update({ config: { category, impostors }, password })
+      .update({ config: { category, impostors } })
       .eq('id', state.roomCode);
     if (cfgErr) return alert('No se pudo guardar la configuración');
 
@@ -76,31 +101,52 @@ registerScreen('config', () => {
     go('countdown', { startedAt: data.round.started_at });
   };
 
+  // Live players while hosting.
+  const channel = supabase
+    .channel(`config:${state.roomCode}`)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'players', filter: `room_code=eq.${state.roomCode}` },
+      async () => {
+        const { data } = await supabase
+          .from('players')
+          .select('id, name')
+          .eq('room_code', state.roomCode)
+          .order('joined_at');
+        state.roomPlayers = data ?? [];
+        renderPlayers();
+      },
+    )
+    .subscribe();
+  state.channel = channel;
+
   (async () => {
-    const { data: players } = await supabase
-      .from('players')
-      .select('id, name')
-      .eq('room_code', state.roomCode);
+    const [{ data: players }, { data: room }] = await Promise.all([
+      supabase.from('players').select('id, name').eq('room_code', state.roomCode).order('joined_at'),
+      supabase.from('rooms').select('host_id, is_public').eq('id', state.roomCode).single(),
+    ]);
+    state.room = room ? { ...state.room, ...room } : state.room;
     state.roomPlayers = players ?? [];
-    countChip.replaceChildren(
-      icons.users('ic-inline'),
-      ` ${state.roomPlayers.length} jugadores en la sala`,
-    );
-    validate();
+    renderPlayers();
+    const badges = [];
+    if (room?.is_public) {
+      badges.push(el('span', { class: 'room-pill' }, icons.globe('ic-inline'), ' Sala pública'));
+    }
   })();
 
   return el(
     'main',
     { class: 'screen config' },
+    el(
+      'button',
+      { class: 'btn ghost back', onclick: () => go('lobby') },
+      icons.leave(),
+      el('span', {}, 'Volver'),
+    ),
     el('h2', {}, 'Configuración'),
-    countChip,
-    el('label', { class: 'lbl' }, icons.globe('ic-inline'), ' Categoría'),
-    catSelect,
-    el('label', { class: 'lbl' }, icons.secret('ic-inline'), ' Impostores'),
-    el('div', { class: 'stepper' }, impMinus, impValue, impPlus),
-    impWarn,
-    el('label', { class: 'lbl' }, icons.lock('ic-inline'), ' Contraseña'),
-    passInput,
+    playersCard,
+    catRow,
+    impRow,
     el('button', { class: 'btn primary', onclick: start }, icons.crown('ic-inline'), ' Iniciar partida'),
   );
 });

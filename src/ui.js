@@ -19,10 +19,29 @@ export function el(tag, attrs = {}, ...children) {
   for (const [k, v] of Object.entries(attrs)) {
     if (k === 'class') node.className = v;
     else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
-    else node.setAttribute(k, v);
+    else node.setAttribute(
+      {
+        for: 'htmlFor',
+      }[k] ?? k,
+      v,
+    );
   }
   for (const child of children.flat()) {
     node.append(child instanceof Node ? child : document.createTextNode(String(child)));
   }
   return node;
+}
+
+/** Fixed top bar with a back affordance; screens spawn it once. */
+export function topbar(backTo, label = 'Volver') {
+  return el(
+    'nav',
+    { class: 'topbar' },
+    el(
+      'button',
+      { class: 'btn ghost back', onclick: backTo },
+      icons.leave(),
+      el('span', {}, label),
+    ),
+  );
 }

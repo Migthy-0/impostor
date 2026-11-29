@@ -11,42 +11,37 @@ registerScreen('join', () => {
     placeholder: 'CÓDIGO',
     autocapitalize: 'characters',
     style: 'text-transform: uppercase',
+    'aria-label': 'Código de sala',
   });
-
-  const passInput = el('input', {
-    class: 'field',
-    type: 'text',
-    maxlength: 24,
-    placeholder: 'Contraseña (si pide)',
-    autocomplete: 'off',
-  });
-
   const hint = el('p', { class: 'hint', role: 'status' }, '');
 
-  const join = async () => {
-    const code = input.value.trim().toUpperCase();
-    if (code.length !== 4) return;
+  const join = async (code) => {
+    code = (code ?? input.value).trim().toUpperCase();
+    if (code.length !== 4) {
+      input.focus();
+      return;
+    }
 
     const { data: { user }, error: authErr } = await supabase.auth.signInAnonymously();
     if (authErr || !user) {
       hint.replaceChildren(icons.alert('ic-inline'), ' Error de sesión');
       return;
     }
-    const { data: room, error } = await supabase
+    const { data: room } = await supabase
       .from('rooms')
       .select('id, state')
       .eq('id', code)
       .maybeSingle();
-    if (error || !room) {
+    if (!room) {
       input.value = '';
       input.placeholder = 'NO EXISTE';
+      input.focus();
       return;
     }
 
     const { error: joinErr } = await supabase.rpc('join_room', {
       p_code: code,
       p_name: state.playerName,
-      p_password: passInput.value.trim() || null,
     });
     if (joinErr) {
       hint.replaceChildren(icons.alert('ic-inline'), ` ${joinErr.message}`);
@@ -61,58 +56,51 @@ registerScreen('join', () => {
   };
 
   input.addEventListener('keydown', (e) => e.key === 'Enter' && join());
-  passInput.addEventListener('keydown', (e) => e.key === 'Enter' && join());
 
-  // Public rooms: browse and one-tap join without any code.
+  // Public rooms: live list, one tap joins.
   const list = el('div', { class: 'players public-list' });
-  (async () => {
+  async function refreshPublic() {
     const { data: rooms } = await supabase
       .from('rooms')
-      .select('id')
+      .select('id, created_at')
       .eq('is_public', true)
       .eq('state', 'lobby')
       .order('created_at', { ascending: false })
       .limit(20);
     if (!rooms?.length) {
-      list.append(el('p', { class: 'hint' }, 'No hay salas públicas ahora — crea una'));
+      list.replaceChildren(el('p', { class: 'hint' }, 'No hay salas públicas ahora — crea la tuya'));
       return;
     }
-    for (const r of rooms ?? []) {
-      list.append(
+    list.replaceChildren(
+      ...rooms.map((r) =>
         el(
           'button',
-          {
-            class: 'btn public-room',
-            onclick: () => {
-              input.value = r.id;
-              join();
-            },
-          },
+          { class: 'btn public-room', onclick: () => join(r.id) },
           icons.globe('ic-inline'),
           el('span', { class: 'mono' }, r.id),
         ),
-      );
-    }
-  })();
+      ),
+    );
+  }
+  refreshPublic();
+  // Keep the list fresh without a socket: cheap poll.
+  const pollTimer = setInterval(refreshPublic, 5000);
 
   return el(
     'main',
     { class: 'screen join' },
     el(
       'button',
-      { class: 'btn ghost back', onclick: () => go('home') },
+      { class: 'btn ghost back', onclick: () => { clearInterval(pollTimer); go('home'); } },
       icons.leave(),
       el('span', {}, 'Volver'),
     ),
     el('h2', {}, 'Unirme'),
-    el('p', { class: 'hint' }, 'Código de 4 letras de la sala'),
+    el('p', { class: 'hint' }, 'Escribe el código de tu amigo'),
     input,
-    passInput,
     hint,
-    el('button', { class: 'btn primary', onclick: join }, 'Entrar'),
-    el('div', { class: 'divider' },
-      el('span', { class: 'divider-text' }, 'Salas públicas'),
-    ),
+    el('button', { class: 'btn primary', onclick: () => join() }, 'Entrar'),
+    el('div', { class: 'divider' }, el('span', { class: 'divider-text' }, 'o entra a una sala pública')),
     list,
   );
 });
