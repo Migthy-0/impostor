@@ -71,8 +71,8 @@ registerScreen('config', () => {
     catChipsEl,
   );
 
-  // Impostors: the "menos drama ↔ más drama" lever. The + button blushes to
-  // warning pink as the danger edge (impostors*2 >= players) gets near.
+  // Impostors: a lever whose gauge blushes to warning pink as the danger edge
+  // (impostors*2 >= players) gets near.
   const impRow = el(
     'div',
     { class: 'fld' },
@@ -83,7 +83,6 @@ registerScreen('config', () => {
       impValue,
       el('button', { class: 'lever-btn danger-hint', 'aria-label': 'Más impostores', onclick: () => step(1) }, icons.plus()),
     ),
-    el('p', { class: 'lever-scale' }, el('span', {}, 'menos drama'), el('span', {}, 'más drama')),
     impWarn,
   );
 

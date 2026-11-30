@@ -251,10 +251,6 @@ html, body {
   font-size: 1.6rem; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 0.08em;
 }
 .lever .lever-gauge.danger { color: var(--accent); }
-.lever-scale {
-  display: flex; justify-content: space-between; padding: 0 0.3rem;
-  margin: 0; font-size: 0.72rem; color: var(--text-dim);
-}
 .fld .hint.warn { margin: 0; font-size: 0.85rem; padding-left: 0.3rem; }
 .rail-crew li { display: flex; align-items: center; gap: 0.6rem; }
 .rail-crew .you {
