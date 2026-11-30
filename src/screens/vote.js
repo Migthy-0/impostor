@@ -32,7 +32,12 @@ registerScreen('vote', () => {
         body: { room_code: state.roomCode, target: targetId },
       });
       if (fnErr || !data?.ok) {
-        alert(`No se pudo votar: ${fnErr?.message ?? data?.error ?? 'desconocido'}`);
+        // Reported inline: a native dialog here would break the screen's look.
+        waiting.replaceChildren(
+          el('p', { class: 'waiting-chip vote-error' },
+            icons.alert('ic-inline'),
+            ` No se pudo votar: ${fnErr?.message ?? data?.error ?? 'desconocido'}`),
+        );
         btn.classList.remove('chosen');
         for (const b of list.querySelectorAll('button')) b.disabled = false;
         return;
