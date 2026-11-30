@@ -276,7 +276,6 @@ html, body {
 .public input:focus-visible + .swx { outline: 2px solid var(--accent-2); outline-offset: 2px; }
 .public .ic { color: var(--accent-2); }
 .count-num { font-size: 1.4rem; font-weight: 800; color: var(--accent-2); font-variant-numeric: tabular-nums; }
-.rail-count { font-size: 1.2rem; }
 
 .player-count-badge, .waiting-chip {
   display: inline-flex; align-items: center; gap: 0.5rem;

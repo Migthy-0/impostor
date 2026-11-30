@@ -76,8 +76,7 @@ registerScreen('config', () => {
   const impRow = el(
     'div',
     { class: 'fld' },
-    el('label', { class: 'rlabel' }, icons.secret('ic'), 'Impostores',
-      el('span', { class: 'count-num rail-count' }, impostors, '')),
+    el('label', { class: 'rlabel' }, icons.secret('ic'), 'Impostores'),
     el('div', { class: 'lever' },
       el('button', { class: 'lever-btn', 'aria-label': 'Menos impostores', onclick: () => step(-1) }, icons.minus()),
       impValue,
