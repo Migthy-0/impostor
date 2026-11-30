@@ -62,29 +62,56 @@ registerScreen('join', () => {
 
   // Public rooms: live list, one tap joins.
   const list = el('div', { class: 'players public-list' });
+  const LIVE_WINDOW_MS = 10 * 60 * 1000; // host heartbeat tolerance
+
   async function refreshPublic() {
+    const fresh = new Date(Date.now() - LIVE_WINDOW_MS).toISOString();
+    // Only rooms whose host is still around: a closed tab never deletes its
+    // room, so without this filter joiners land in a room nobody runs.
     const { data: rooms } = await supabase
       .from('rooms')
-      .select('id, created_at')
+      .select('id, created_at, last_seen')
       .eq('is_public', true)
       .eq('state', 'lobby')
-      .order('created_at', { ascending: false })
+      .gt('last_seen', fresh)
+      .order('last_seen', { ascending: false })
       .limit(20);
+
     if (!rooms?.length) {
       list.replaceChildren(el('p', { class: 'hint' }, 'No hay salas públicas ahora — crea la tuya'));
       return;
     }
+
+    // Who is inside, so a player can pick their friend's room instead of
+    // guessing from a bare code.
+    const codes = rooms.map((r) => r.id);
+    const { data: everyone } = await supabase
+      .from('players')
+      .select('room_code, name')
+      .in('room_code', codes);
+    const byRoom = new Map();
+    for (const p of everyone ?? []) {
+      if (!byRoom.has(p.room_code)) byRoom.set(p.room_code, []);
+      byRoom.get(p.room_code).push(p.name);
+    }
+
     list.replaceChildren(
-      ...rooms.map((r) =>
-        el(
+      ...rooms.map((r) => {
+        const names = byRoom.get(r.id) ?? [];
+        return el(
           'button',
           { class: 'btn public-room', onclick: () => join(r.id) },
           icons.globe('ic-inline'),
-          el('span', { class: 'mono' }, r.id),
-        ),
-      ),
+          el('span', { class: 'public-room-main' },
+            el('span', { class: 'mono' }, r.id),
+            el('span', { class: 'public-room-host' }, names[0] ?? 'sin jugadores'),
+          ),
+          el('span', { class: 'public-room-count' }, `${names.length}`),
+        );
+      }),
     );
   }
+
   refreshPublic();
   // Keep the list fresh without a socket: cheap poll.
   const pollTimer = setInterval(refreshPublic, 5000);

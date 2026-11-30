@@ -1,6 +1,6 @@
 import { registerScreen, go, el, topbar } from '../ui.js';
 import { supabase } from '../supabase.js';
-import { state, leaveRoom } from '../state.js';
+import { state, leaveRoom, startRoomHeartbeat } from '../state.js';
 import { icons, CATEGORY_ICONS } from '../icons.js';
 import { CATEGORIES } from '../wordpacks.js';
 
@@ -234,6 +234,7 @@ registerScreen('config', () => {
     )
     .subscribe();
   state.channel = channel;
+  if (state.isHost) startRoomHeartbeat(state.roomCode);
 
   (async () => {
     const [{ data: players }, { data: room }] = await Promise.all([

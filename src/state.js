@@ -77,3 +77,28 @@ export async function leaveRoom() {
 export function isRoomDeleted(payload) {
   return payload?.eventType === 'DELETE' || (!!payload?.old && !payload?.new);
 }
+
+/**
+ * The host proves the room is alive: closing the tab never runs the "leave"
+ * action, so without a heartbeat an abandoned room stays listed as joinable.
+ */
+let heartbeat = null;
+
+export function startRoomHeartbeat(code) {
+  stopRoomHeartbeat();
+  const beat = () =>
+    supabase
+      .from('rooms')
+      .update({ last_seen: new Date().toISOString() })
+      .eq('id', code)
+      .then(() => {}, () => {});
+  beat();
+  heartbeat = setInterval(beat, 30_000);
+}
+
+export function stopRoomHeartbeat() {
+  if (heartbeat) {
+    clearInterval(heartbeat);
+    heartbeat = null;
+  }
+}

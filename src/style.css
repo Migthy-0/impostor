@@ -130,6 +130,12 @@ html, body {
 }
 .logo-mask { position: absolute; color: rgb(255 255 255 / 0.06); width: 8em; height: 8em; }
 .tagline, .vote-error { color: var(--accent); border-color: rgb(255 77 109 / 0.45); }
+.public-room-main { display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; flex: 1; min-width: 0; }
+.public-room-host { font-size: 0.78rem; color: var(--text-dim); }
+.public-room-count {
+  font-size: 0.8rem; color: var(--accent-2); font-variant-numeric: tabular-nums;
+  min-width: 1.5ch; text-align: right;
+}
 .start-hint {
   margin: 0; min-height: 1.2em; display: flex; align-items: center; gap: 0.35rem;
   justify-content: center; font-size: 0.85rem; color: var(--text-dim); text-align: center;
