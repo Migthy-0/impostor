@@ -12,6 +12,9 @@ registerScreen('config', () => {
   const impWarn = el('p', { class: 'hint warn', role: 'status' }, '');
   const playerCountEl = el('span', { class: 'count-num' }, '0');
 
+  /** Server rule: reject when impostors * 2 >= players. */
+  const maxImpostors = (n) => Math.max(1, Math.floor((n - 1) / 2));
+
   function impValid() {
     const n = state.roomPlayers?.length ?? 0;
     return !(n > 2 && impostors * 2 >= n);
@@ -19,7 +22,10 @@ registerScreen('config', () => {
   function validate() {
     const n = state.roomPlayers?.length ?? 0;
     if (n > 2 && impostors * 2 >= n) {
-      impWarn.replaceChildren(icons.alert('ic-inline'), ` Con ${n} jugadores caben hasta ${n - 1}`);
+      impWarn.replaceChildren(
+        icons.alert('ic-inline'),
+        ` Con ${n} jugadores caben hasta ${maxImpostors(n)}`,
+      );
       impValue.classList.add('danger');
     } else {
       impWarn.replaceChildren('');
@@ -30,6 +36,7 @@ registerScreen('config', () => {
     impostors = Math.max(1, impostors + d);
     impValue.textContent = String(impostors);
     validate();
+    refreshStartState();
   }
 
   // Category as chip buttons: the native <select> dropdown popup is OS-drawn
@@ -86,6 +93,41 @@ registerScreen('config', () => {
   );
 
   const playerList = el('ul', { class: 'players compact rail-crew' });
+  const startHint = el('p', { class: 'hint start-hint', role: 'status' }, '');
+  const startBtn = el(
+    'button',
+    // Deferred: `start` is declared below this button (const, so reading it
+    // here would hit the temporal dead zone).
+    { class: 'btn primary', onclick: () => start() },
+    icons.crown('ic-inline'),
+    ' Iniciar partida',
+  );
+
+  /** Server rules said out loud, so the button never fails silently. */
+  function refreshStartState() {
+    const n = state.roomPlayers?.length ?? 0;
+    if (startBtn.textContent !== 'Repartiendo…') {
+      const missing = 3 - n;
+      if (missing > 0) {
+        startHint.replaceChildren(
+          icons.users('ic-inline'),
+          ` Faltan ${missing} ${missing === 1 ? 'jugador' : 'jugadores'} para empezar`,
+        );
+        startBtn.disabled = true;
+        return;
+      }
+      if (impostors * 2 >= n) {
+        startHint.replaceChildren(
+          icons.alert('ic-inline'),
+          ' Baja los impostores para poder repartir',
+        );
+        startBtn.disabled = true;
+        return;
+      }
+    }
+    startHint.replaceChildren('');
+    startBtn.disabled = false;
+  }
 
   const playersCard = el(
     'div',
@@ -127,24 +169,44 @@ registerScreen('config', () => {
       }),
     );
     validate();
+    refreshStartState();
   }
 
+  // Native alert() dialogs broke the whole look, so every blocker is stated in
+  // the screen itself and the button explains why it cannot be pressed.
   const start = async () => {
     const n = state.roomPlayers?.length ?? 0;
-    if (n < 3) return alert('Mínimo 3 jugadores');
-    if (impostors * 2 >= n) return alert('Demasiados impostores para tantos jugadores');
+    if (n < 3 || impostors * 2 >= n) {
+      refreshStartState();
+      return;
+    }
+
+    startBtn.disabled = true;
+    const label = startBtn.textContent;
+    startBtn.textContent = 'Repartiendo…';
+    startHint.replaceChildren();
 
     const { error: cfgErr } = await supabase
       .from('rooms')
       .update({ config: { category, impostors } })
       .eq('id', state.roomCode);
-    if (cfgErr) return alert('No se pudo guardar la configuración');
+    if (cfgErr) {
+      startBtn.disabled = false;
+      startBtn.textContent = label;
+      startHint.replaceChildren(icons.alert('ic-inline'), ' No se pudo guardar la configuración');
+      return;
+    }
 
     const { data, error: fnErr } = await supabase.functions.invoke('start-round', {
       body: { room_code: state.roomCode },
     });
     if (fnErr || !data?.ok) {
-      alert(`El reparto falló: ${fnErr?.message ?? data?.error ?? 'desconocido'}`);
+      startBtn.disabled = false;
+      startBtn.textContent = label;
+      startHint.replaceChildren(
+        icons.alert('ic-inline'),
+        ` El reparto falló: ${fnErr?.message ?? data?.error ?? 'desconocido'}`,
+      );
       return;
     }
     // Stop listening to the players feed before the countdown screen takes
@@ -198,6 +260,7 @@ registerScreen('config', () => {
     impRow,
     playersCard,
     pubLabel,
-    el('button', { class: 'btn primary', onclick: start }, icons.crown('ic-inline'), ' Iniciar partida'),
+    startHint,
+    startBtn,
   );
 });
