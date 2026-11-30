@@ -1,6 +1,7 @@
 import { registerScreen, go, el, topbar } from '../ui.js';
 import { supabase, ensurePlayerIdentity } from '../supabase.js';
-import { state } from '../state.js';
+import { state, saveSession } from '../state.js';
+import { icons } from '../icons.js';
 
 registerScreen('name', ({ mode }) => {
   const input = el('input', {
@@ -9,73 +10,99 @@ registerScreen('name', ({ mode }) => {
     maxlength: 16,
     placeholder: 'Tu nombre',
     autocomplete: 'off',
+    enterkeyhint: 'go',
     value: state.playerName ?? '',
   });
 
+  // Errors used to be written into the input's placeholder, which is invisible
+  // once the field has text — so a failure looked like the button doing nothing.
+  const status = el('p', { class: 'hint status-line', role: 'status' }, '');
+  const submit = el('button', { class: 'btn primary', onclick: () => next() }, 'Continuar');
+  let busy = false;
+
+  const fail = (message) => {
+    status.replaceChildren(icons.alert('ic-inline'), ` ${message}`);
+  };
+
   const next = async () => {
+    if (busy) return;
     const name = input.value.trim();
     if (!name) {
+      fail('Escribe tu nombre para continuar');
       input.focus();
       return;
     }
-    state.playerName = name;
 
-    // Reuse this device's existing anonymous identity: signing in again would
-    // mint a brand-new user on every visit and burn the per-IP signup limit.
+    busy = true;
+    submit.disabled = true;
+    const label = submit.textContent;
+    submit.textContent = 'Entrando…';
+    status.replaceChildren();
+
     try {
+      // Reuse this device's existing anonymous identity: signing in again would
+      // mint a brand-new user on every visit and burn the per-IP signup limit.
       state.playerId = await ensurePlayerIdentity();
-    } catch {
-      input.placeholder = 'Error de sesión';
-      return;
-    }
+      state.playerName = name;
 
-    if (mode === 'join') {
-      go('join');
-      return;
-    }
+      if (mode === 'join') {
+        go('join');
+        return;
+      }
 
-    const pick = () => {
-      // 4 DIFFERENT random letters (repeated-letter codes like UUUU confused everyone).
-      let code = '';
-      while (code.length < 4) {
-        const c = String.fromCharCode(65 + Math.floor(Math.random() * 26));
-        if (!code.includes(c)) code += c;
+      const pick = () => {
+        // 4 DIFFERENT random letters (repeated-letter codes like UUUU confused everyone).
+        let code = '';
+        while (code.length < 4) {
+          const c = String.fromCharCode(65 + Math.floor(Math.random() * 26));
+          if (!code.includes(c)) code += c;
+        }
+        return code;
+      };
+
+      let created = false;
+      for (let attempt = 0; attempt < 3 && !created; attempt++) {
+        const code = pick();
+        const { error: roomErr } = await supabase.from('rooms').insert({
+          id: code,
+          host_id: state.playerId,
+          state: 'lobby',
+          config: {},
+          // Rooms are public by default; the host flips it in Config.
+          is_public: true,
+        });
+        if (roomErr?.code === '23505') continue; // code taken: try another
+        if (roomErr) throw roomErr;
+
+        const { error: playerErr } = await supabase
+          .from('players')
+          .insert({ room_code: code, id: state.playerId, name });
+        if (playerErr) throw playerErr;
+
+        state.roomCode = code;
+        created = true;
       }
-      return code;
-    };
-    for (let attempt = 0; attempt < 3; attempt++) {
-      state.roomCode = pick(); // always a FRESH code: stale codes collided with the deleted room's PK
-      const { error: roomErr } = await supabase.from('rooms').insert({
-        id: state.roomCode,
-        host_id: user.id,
-        state: 'lobby',
-        config: {},
-        // Rooms are public by default; the host flips it in Config.
-        is_public: true,
-      });
-      if (roomErr?.code === '23505') {
-        state.roomCode = null;
-        continue;
-      }
-      if (roomErr) throw roomErr;
-      const { error: playerErr } = await supabase
-        .from('players')
-        .insert({ room_code: state.roomCode, id: user.id, name });
-      if (playerErr) throw playerErr;
+      if (!created) throw new Error('No se pudo reservar un código de sala');
+
       state.isHost = true;
-      saveSessionAndContinue();
-      return;
+      saveSession();
+      go('lobby');
+    } catch (error) {
+      // Any failure is shown to the player instead of dying in a promise.
+      fail(`No se pudo entrar: ${error?.message ?? error}`);
+      submit.disabled = false;
+      submit.textContent = label;
+    } finally {
+      busy = false;
     }
   };
 
-  function saveSessionAndContinue() {
-    import('../state.js').then(({ saveSession }) => {
-      saveSession();
-      go('lobby');
-    });
-  }
-
-  input.addEventListener('keydown', (e) => e.key === 'Enter' && next());
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      next();
+    }
+  });
 
   return el(
     'main',
@@ -84,6 +111,7 @@ registerScreen('name', ({ mode }) => {
     el('h2', {}, mode === 'host' ? 'Crear sala' : 'Unirme'),
     el('p', { class: 'hint' }, '¿Cómo te llamamos?'),
     input,
-    el('button', { class: 'btn primary', onclick: next }, 'Continuar'),
+    status,
+    submit,
   );
 });
