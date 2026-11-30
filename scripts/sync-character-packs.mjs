@@ -29,6 +29,7 @@ const usable = (name) => {
   if (n.length < 3 || n.length > 22) return false;
   if (/\d/.test(n)) return false;
   if (/["'’]/.test(n)) return false; // '"A" incidentals' style wiki noise
+  if (/-/.test(n)) return false; // 'nidoran-m' style API slugs
   if (/incidentals|^list of|^category:|characters?$|^theme park/i.test(n)) return false;
   if (/^(list of|category|unknown|character|characters)$/i.test(n)) return false;
   return true;
@@ -181,7 +182,13 @@ const sources = [
   {
     id: 'bobesponja',
     name: 'Bob Esponja',
-    fetch: async () => fandomRanked('spongebob.fandom.com', await fandomCategory('spongebob.fandom.com', 'Characters')),
+    // "Characters" is flooded with one-off incidental names; the wiki's own
+    // "Main characters" category is exactly the cast people know.
+    fetch: async () => {
+      const main = await fandomCategory('spongebob.fandom.com', 'Main characters');
+      const names = main.length >= 10 ? main : await fandomCategory('spongebob.fandom.com', 'Characters');
+      return fandomRanked('spongebob.fandom.com', names);
+    },
   },
   {
     id: 'ghibli',
@@ -191,7 +198,9 @@ const sources = [
   {
     id: 'rickymorty',
     name: 'Rick y Morty',
-    fetch: rickAndMorty,
+    // Episode count alone surfaces background aliens; the wiki ranking keeps
+    // the family and the regulars on top.
+    fetch: async () => fandomRanked('rickandmorty.fandom.com', await rickAndMorty()),
   },
   {
     id: 'pokemon',
