@@ -103,7 +103,7 @@ registerScreen('config', () => {
     pubToggle,
     el('span', { class: 'swx', 'aria-hidden': 'true' }),
     icons.megaphone('ic'),
-    'Sala pública — se une sin código',
+    'Sala pública',
   );
   pubToggle.addEventListener('change', async () => {
     const want = pubToggle.checked;
