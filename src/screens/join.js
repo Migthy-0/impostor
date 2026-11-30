@@ -1,5 +1,5 @@
 import { registerScreen, go, el } from '../ui.js';
-import { supabase } from '../supabase.js';
+import { supabase, ensurePlayerIdentity } from '../supabase.js';
 import { state, saveSession } from '../state.js';
 import { icons } from '../icons.js';
 
@@ -22,8 +22,11 @@ registerScreen('join', () => {
       return;
     }
 
-    const { data: { user }, error: authErr } = await supabase.auth.signInAnonymously();
-    if (authErr || !user) {
+    // One anonymous identity per device, reused across visits.
+    let playerId;
+    try {
+      playerId = await ensurePlayerIdentity();
+    } catch {
       hint.replaceChildren(icons.alert('ic-inline'), ' Error de sesión');
       return;
     }
@@ -48,7 +51,7 @@ registerScreen('join', () => {
       return;
     }
 
-    state.playerId = user.id;
+    state.playerId = playerId;
     state.roomCode = code;
     state.isHost = false;
     saveSession();

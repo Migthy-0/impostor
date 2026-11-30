@@ -1,5 +1,5 @@
 import { registerScreen, go, el, topbar } from '../ui.js';
-import { supabase } from '../supabase.js';
+import { supabase, ensurePlayerIdentity } from '../supabase.js';
 import { state } from '../state.js';
 
 registerScreen('name', ({ mode }) => {
@@ -20,12 +20,14 @@ registerScreen('name', ({ mode }) => {
     }
     state.playerName = name;
 
-    const { data: { user }, error } = await supabase.auth.signInAnonymously();
-    if (error || !user) {
+    // Reuse this device's existing anonymous identity: signing in again would
+    // mint a brand-new user on every visit and burn the per-IP signup limit.
+    try {
+      state.playerId = await ensurePlayerIdentity();
+    } catch {
       input.placeholder = 'Error de sesión';
       return;
     }
-    state.playerId = user.id;
 
     if (mode === 'join') {
       go('join');
