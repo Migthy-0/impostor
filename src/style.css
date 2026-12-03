@@ -419,3 +419,7 @@ html, body {
   .countdown.pulse, .explode, .pulse-soft, .count-stack.tick { animation: none; }
   .card, .btn { transition: none; }
 }
+
+/* Multi-impostor elimination: host controls and the optional reveal. */
+.result-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: center; width: 100%; }
+.reveal-row { display: flex; justify-content: center; align-items: center; gap: 0.45rem; margin: 0; color: var(--text); }

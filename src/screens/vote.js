@@ -3,7 +3,7 @@ import { supabase } from '../supabase.js';
 import { state, leaveRoom, isRoomDeleted } from '../state.js';
 import { icons } from '../icons.js';
 
-/** Vote phase: everyone votes another player by name; result is server-tallied. */
+/** Vote phase: each player still in the game votes another one by name; result is server-tallied. */
 registerScreen('vote', () => {
   const container = el('div', { class: 'vote-body' },
     el('h2', {}, '¿Quién es el impostor?'),
@@ -11,11 +11,14 @@ registerScreen('vote', () => {
   );
 
   (async () => {
-    const { data: players, error } = await supabase
-      .from('players')
-      .select('id, name')
-      .eq('room_code', state.roomCode)
-      .order('joined_at');
+    const [{ data: players, error }, { data: room }] = await Promise.all([
+      supabase
+        .from('players')
+        .select('id, name')
+        .eq('room_code', state.roomCode)
+        .order('joined_at'),
+      supabase.from('rooms').select('config').eq('id', state.roomCode).maybeSingle(),
+    ]);
     if (error || !players?.length) {
       container.replaceChildren(
         el('h2', {}, '¿Quién es el impostor?'),
@@ -24,6 +27,19 @@ registerScreen('vote', () => {
       return;
     }
     state.roomPlayers = players;
+
+    // Eliminated players sit out every later vote, as voters and as targets.
+    const eliminated = room?.config?.eliminated ?? [];
+    const alive = players.filter((p) => !eliminated.includes(p.id));
+    const afterElimination = eliminated.length > 0;
+
+    if (eliminated.includes(state.playerId)) {
+      container.replaceChildren(
+        el('h2', {}, '¿Quién es el impostor?'),
+        el('p', { class: 'waiting-chip' }, icons.secret('ic-inline'), ' Ya no votas en esta ronda. Espera el resultado…'),
+      );
+      return;
+    }
 
     const castVote = async (btn, targetId) => {
       for (const b of list.querySelectorAll('button')) b.disabled = true;
@@ -47,12 +63,12 @@ registerScreen('vote', () => {
           icons.timer('ic-inline pulse-soft'),
           data.done
             ? '¡Ya votaron todos! Revelando…'
-            : `Tu voto quedó registrado (${data.votes_cast} de ${players.length})`),
+            : `Tu voto quedó registrado (${data.votes_cast} de ${data.expected})`),
       );
       if (data.done) go('result');
     };
 
-    const others = players.filter((p) => p.id !== state.playerId);
+    const others = alive.filter((p) => p.id !== state.playerId);
     const list = el('div', { class: 'vote-list' });
     for (const p of others) {
       const b = el(
@@ -67,7 +83,9 @@ registerScreen('vote', () => {
 
     container.replaceChildren(
       el('h2', {}, '¿Quién es el impostor?'),
-      el('p', { class: 'hint' }, `${players.length} juegan — uno no sabe su palabra`),
+      el('p', { class: 'hint' }, afterElimination
+        ? `${alive.length} siguen en la partida`
+        : `${players.length} juegan — uno no sabe su palabra`),
       list,
       waiting,
     );
@@ -105,38 +123,107 @@ registerScreen('vote', () => {
 
 registerScreen('result', () => {
   const box = el('div', { class: 'result' });
-  // Only the host can restart the room; a joiner showing the same button would
-  // be a button that silently does nothing.
-  const playAgain = state.isHost
-    ? el(
-        'button',
-        {
-          class: 'btn primary',
-          onclick: async () => {
-            await supabase.from('rooms').update({ state: 'lobby', config: {} }).eq('id', state.roomCode);
-            go('lobby');
-          },
-        },
-        icons.refresh('ic-inline'),
-        ' Jugar otra ronda',
-      )
-    : el(
-        'p',
-        { class: 'waiting-chip' },
-        icons.timer('ic-inline pulse-soft'),
-        ' Esperando al host para otra ronda…',
-      );
+  // Host-only controls. The joiner sees a waiting chip, never a button that
+  // silently does nothing.
+  const controls = el('div', { class: 'result-actions' });
+  let phase = null;
   let resolved = false;
   // Whether THIS player was the impostor. Read from their own hand (RLS lets
   // a player select exactly one hand: their own).
   let selfIsImpostor = null;
 
-  const render = (r) => {
-    const res = r?.config?.result;
-    if (!res) {
-      box.replaceChildren(el('p', { class: 'waiting-chip' }, icons.timer('ic-inline pulse-soft'), ' Esperando resultado…'));
+  const restartRound = async () => {
+    await supabase.from('rooms').update({ state: 'lobby', config: {} }).eq('id', state.roomCode);
+    go('lobby');
+  };
+
+  const renderControls = (which) => {
+    phase = which;
+    if (which === 'eliminated') {
+      controls.replaceChildren(
+        state.isHost
+          ? el('button', { class: 'btn primary', onclick: () => roundAction('next-vote') },
+              icons.refresh('ic-inline'), ' Otra votación')
+          : el('p', { class: 'waiting-chip' }, icons.timer('ic-inline pulse-soft'), ' Esperando al host…'),
+        state.isHost
+          ? el('button', { class: 'btn ghost', onclick: () => roundAction('end-round') },
+              icons.trophy('ic-inline'), ' Terminar ronda')
+          : null,
+      );
       return;
     }
+    controls.replaceChildren(
+      state.isHost
+        ? el('button', { class: 'btn primary', onclick: restartRound }, icons.refresh('ic-inline'), ' Jugar otra ronda')
+        : el('p', { class: 'waiting-chip' }, icons.timer('ic-inline pulse-soft'), ' Esperando al host para otra ronda…'),
+    );
+  };
+
+  /** Server-side move (reveal, next-vote, end-round). Realtime drives navigation. */
+  const roundAction = async (action) => {
+    for (const b of controls.querySelectorAll('button')) b.disabled = true;
+    const { data, error } = await supabase.functions.invoke('round-action', {
+      body: { room_code: state.roomCode, action },
+    });
+    if (error || !data?.ok) {
+      renderControls(phase);
+      controls.append(
+        el('p', { class: 'waiting-chip vote-error' },
+          icons.alert('ic-inline'),
+          ` No se pudo: ${error?.message ?? data?.error ?? 'desconocido'}`),
+      );
+      return;
+    }
+    if (action !== 'next-vote') {
+      const { data: room } = await supabase.from('rooms').select('*').eq('id', state.roomCode).maybeSingle();
+      if (room) {
+        state.room = room;
+        render(room);
+      }
+    }
+  };
+
+  const tallyBlock = (votes) =>
+    el('div', { class: 'tally' },
+      el('p', { class: 'tally-title' }, 'Votos recibidos'),
+      ...votes
+        .slice()
+        .sort((a, b) => b.votes - a.votes)
+        .map((v) =>
+          el('p', { class: `tally-row${v.id === state.playerId ? ' me' : ''}` },
+            el('span', { class: 'tally-name' }, v.name),
+            el('span', { class: 'tally-count' }, `${v.votes} ${v.votes === 1 ? 'voto' : 'votos'}`),
+          ),
+        ),
+    );
+
+  // Multi-impostor pause: the elimination is public, the role is not, until
+  // someone asks. Impostor names and the word stay hidden here.
+  const renderEliminated = (res) => {
+    const { eliminated, impostors_left: left, votes } = res;
+    const revealed = eliminated.revealed;
+    const revealRow = revealed
+      ? el('p', { class: 'reveal-row' },
+          icons.secret('ic-inline'),
+          revealed.was_impostor ? ' Sí era impostor' : ' No era impostor')
+      : el('div', { class: 'reveal-row' },
+          el('button', { class: 'btn ghost', onclick: () => roundAction('reveal') },
+            icons.secret('ic-inline'), ' Revelar si era impostor'));
+    box.replaceChildren(
+      el('div', { class: 'verdict' },
+        icons.vote('ic verdict-glyph'),
+        el('h3', {}, `${eliminated.name} fue eliminado`),
+      ),
+      el('p', { class: 'verdict-kicker' },
+        `Quedan ${left} ${left === 1 ? 'impostor' : 'impostores'} en la partida.`),
+      revealRow,
+      tallyBlock(votes),
+    );
+    renderControls('eliminated');
+  };
+
+  // Only the LAST voter gets done:true from cast-vote; the rest are carried here by realtime.
+  const renderFinal = (res) => {
     // The verdict depends on knowing our own hand: if the tally event beats
     // that fetch, wait for it instead of guessing the crew outcome.
     if (selfIsImpostor === null) return;
@@ -175,22 +262,25 @@ registerScreen('result', () => {
           el('span', { class: 'stat-label' }, 'Palabra'),
           el('span', { class: 'stat-value' }, `«${res.word ?? ''}»`),
         ),
-
       ),
-      el('div', { class: 'tally' },
-        el('p', { class: 'tally-title' }, 'Votos recibidos'),
-        ...votes
-          .slice()
-          .sort((a, b) => b.votes - a.votes)
-          .map((v) =>
-            el('p', { class: `tally-row${v.id === state.playerId ? ' me' : ''}` },
-              el('span', { class: 'tally-name' }, v.name),
-              el('span', { class: 'tally-count' }, `${v.votes} ${v.votes === 1 ? 'voto' : 'votos'}`),
-            ),
-          ),
-      ),
+      tallyBlock(votes),
     );
+    renderControls('final');
   };
+
+  const render = (r) => {
+    const res = r?.config?.result;
+    if (!res) {
+      box.replaceChildren(el('p', { class: 'waiting-chip' }, icons.timer('ic-inline pulse-soft'), ' Esperando resultado…'));
+      return;
+    }
+    if (res.phase === 'eliminated') {
+      renderEliminated(res);
+      return;
+    }
+    renderFinal(res);
+  };
+
   // The tally may have landed BEFORE this screen subscribed (mid-game join),
   // so fetch the current room and our own hand first; realtime covers later
   // changes. The personal verdict needs the hand, so nothing renders before it.
@@ -225,6 +315,12 @@ registerScreen('result', () => {
           go('lobby');
           return;
         }
+        // Host chose another vote among the players still in the game.
+        if (payload.new.state === 'playing') {
+          channel.unsubscribe();
+          go('vote');
+          return;
+        }
         render(payload.new);
         if (payload.new.state === 'result' && !resolved) {
           // Re-fetch for full result payload (config is not always in payload.new).
@@ -248,6 +344,6 @@ registerScreen('result', () => {
     topbar(leave, 'Salir'),
     el('h2', {}, 'Resultado'),
     box,
-    playAgain,
+    controls,
   );
 });
