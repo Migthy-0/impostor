@@ -140,7 +140,8 @@ registerScreen('result', () => {
   const renderControls = (which) => {
     phase = which;
     if (which === 'eliminated') {
-      controls.replaceChildren(
+      // replaceChildren turns a null argument into the text "null": filter first.
+      controls.replaceChildren(...[
         state.isHost
           ? el('button', { class: 'btn primary', onclick: () => roundAction('next-vote') },
               icons.refresh('ic-inline'), ' Otra votación')
@@ -149,7 +150,7 @@ registerScreen('result', () => {
           ? el('button', { class: 'btn ghost', onclick: () => roundAction('end-round') },
               icons.trophy('ic-inline'), ' Continuar')
           : null,
-      );
+      ].filter(Boolean));
       return;
     }
     controls.replaceChildren(
