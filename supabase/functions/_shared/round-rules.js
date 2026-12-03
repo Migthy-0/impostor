@@ -1,0 +1,63 @@
+// Pure round rules shared by the Edge Functions (cast-vote, round-action).
+// No Deno or Supabase APIs here, so node --test can exercise the real logic.
+
+/** With this many impostors or more, an elimination does not end the round. */
+export const MULTI_IMPOSTOR_MIN = 2;
+
+/** Players still in the game, keeping the join order. */
+export function alivePlayers(playerIds, eliminated = []) {
+  const out = new Set(eliminated);
+  return playerIds.filter((id) => !out.has(id));
+}
+
+/**
+ * Decide what the current vote round is.
+ *   pending  -> not everyone alive has voted yet
+ *   tie      -> several players share the most votes; nobody is eliminated
+ *   eliminated -> one player is out; `continues` says if the game goes on
+ *
+ * `votes` is [{ voter, target }] for this round only.
+ */
+export function resolveVote({ playerIds, impostorIds, eliminated = [], votes }) {
+  const alive = alivePlayers(playerIds, eliminated);
+  if (votes.length < alive.length) {
+    return { kind: 'pending', expected: alive.length, cast: votes.length };
+  }
+
+  const counts = Object.fromEntries(alive.map((id) => [id, 0]));
+  for (const v of votes) {
+    if (v.target in counts) counts[v.target] += 1;
+  }
+  const max = Math.max(...Object.values(counts));
+  const winners = alive.filter((id) => counts[id] === max);
+  if (winners.length > 1) {
+    return { kind: 'tie', winners, counts };
+  }
+
+  const target = winners[0];
+  const wasImpostor = impostorIds.includes(target);
+  const impostorsLeft = impostorIds.filter((id) => !eliminated.includes(id) && id !== target).length;
+  const crewLeft = alive.length - 1 - impostorsLeft;
+  const continues =
+    impostorIds.length >= MULTI_IMPOSTOR_MIN && impostorsLeft > 0 && impostorsLeft < crewLeft;
+
+  return { kind: 'eliminated', target, wasImpostor, impostorsLeft, crewLeft, continues, counts };
+}
+
+/** End-of-round verdict once the host stops a multi-impostor game. */
+export function endRoundCaught(impostorIds, eliminated) {
+  return impostorIds.every((id) => eliminated.includes(id));
+}
+
+/** Result shape written to rooms.config.result when a round ends. */
+export function finalResult({ players, impostorIds, word, counts, winners, tie, caught }) {
+  const nameOf = (id) => players.find((p) => p.id === id)?.name ?? id;
+  return {
+    votes: players.map((p) => ({ id: p.id, name: p.name, votes: counts[p.id] ?? 0 })),
+    winners: winners.map(nameOf),
+    impostors: impostorIds.map(nameOf),
+    word,
+    tie,
+    caught,
+  };
+}
