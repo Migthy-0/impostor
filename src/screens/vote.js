@@ -147,7 +147,7 @@ registerScreen('result', () => {
               icons.refresh('ic-inline'), ' Otra votación')
           : el('p', { class: 'waiting-chip' }, icons.timer('ic-inline pulse-soft'), ' Esperando al host…'),
         state.isHost
-          ? el('button', { class: 'btn ghost', onclick: () => roundAction('end-round') },
+          ? el('button', { class: 'btn ghost', onclick: () => roundAction('continue') },
               icons.trophy('ic-inline'), ' Continuar')
           : null,
       ].filter(Boolean));
@@ -160,7 +160,7 @@ registerScreen('result', () => {
     );
   };
 
-  /** Server-side move (reveal, next-vote, end-round). Realtime drives navigation. */
+  /** Server-side move (next-vote or continue). Realtime drives navigation. */
   const roundAction = async (action) => {
     for (const b of controls.querySelectorAll('button')) b.disabled = true;
     const { data, error } = await supabase.functions.invoke('round-action', {
@@ -175,13 +175,7 @@ registerScreen('result', () => {
       );
       return;
     }
-    if (action !== 'next-vote') {
-      const { data: room } = await supabase.from('rooms').select('*').eq('id', state.roomCode).maybeSingle();
-      if (room) {
-        state.room = room;
-        render(room);
-      }
-    }
+    // Both moves change the room state; realtime moves every player on.
   };
 
   const tallyBlock = (votes) =>
@@ -313,10 +307,10 @@ registerScreen('result', () => {
           go('lobby');
           return;
         }
-        // Host chose another vote among the players still in the game.
+        // Host moved on: back to the cards, or straight to another vote.
         if (payload.new.state === 'playing') {
           channel.unsubscribe();
-          go('vote');
+          go(payload.new.config?.next_screen === 'card' ? 'card' : 'vote');
           return;
         }
         render(payload.new);
