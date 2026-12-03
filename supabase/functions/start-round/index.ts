@@ -73,9 +73,14 @@ Deno.serve(async (req) => {
     if (handErr) throw handErr;
 
     const startedAt = new Date().toISOString();
+    // A new round starts with no eliminations, result or vote counter.
     await admin
       .from('rooms')
-      .update({ state: 'playing', started_at: startedAt })
+      .update({
+        state: 'playing',
+        started_at: startedAt,
+        config: { ...room.config, eliminated: [], result: null, votes_cast: 0 },
+      })
       .eq('id', room_code);
 
     return new Response(JSON.stringify({ ok: true, round: { started_at: startedAt } }), {
