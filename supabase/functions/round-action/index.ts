@@ -10,11 +10,10 @@ const corsHeaders = {
 
 /**
  * round-action: the moves that follow an elimination when 2+ impostors play.
- *   reveal      any player in the room may reveal the eliminated player's role
- *               (the answer is read from their hand here and written publicly
- *               only at this moment, never before)
  *   next-vote   host only: start another vote among the players still in the game
- *   end-round   host only: end the round with the real verdict
+ *   end-round   host only: continue and end the round with the real verdict
+ * The role of an eliminated player is never fetched here: it is public only
+ * when cast-vote wrote it under the host's reveal option.
  */
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
@@ -47,27 +46,6 @@ Deno.serve(async (req) => {
 
     const result = room.config?.result;
     if (result?.phase !== 'eliminated') throw new Error('no elimination is waiting for an answer');
-
-    if (action === 'reveal') {
-      if (result.eliminated.revealed) return json({ ok: true, revealed: true });
-      const { data: hand, error: handErr } = await admin
-        .from('hands')
-        .select('is_impostor')
-        .eq('room_code', room_code)
-        .eq('player_id', result.eliminated.id)
-        .single();
-      if (handErr || !hand) throw new Error('hand not found');
-      const config = {
-        ...room.config,
-        result: {
-          ...result,
-          eliminated: { ...result.eliminated, revealed: { was_impostor: !!hand.is_impostor } },
-        },
-      };
-      const { error } = await admin.from('rooms').update({ config }).eq('id', room_code);
-      if (error) throw error;
-      return json({ ok: true, revealed: true });
-    }
 
     if (room.host_id !== user.id) throw new Error('only the host can do that');
 

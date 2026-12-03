@@ -61,3 +61,11 @@ export function finalResult({ players, impostorIds, word, counts, winners, tie, 
     caught,
   };
 }
+
+/**
+ * The role of an eliminated player is public only when the host turned on
+ * "revelar impostor al expulsar". Otherwise the server never writes it down.
+ */
+export function eliminationReveal({ revealOnEliminate, wasImpostor }) {
+  return revealOnEliminate ? { was_impostor: !!wasImpostor } : null;
+}

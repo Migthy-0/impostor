@@ -1,5 +1,5 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-import { alivePlayers, resolveVote, finalResult } from '../_shared/round-rules.js';
+import { alivePlayers, resolveVote, finalResult, eliminationReveal } from '../_shared/round-rules.js';
 
 // CORS: the PWA runs on a different origin than the functions host, so every
 // response (including preflight) needs these headers or the browser blocks it.
@@ -92,9 +92,18 @@ Deno.serve(async (req) => {
     if (r.kind === 'eliminated' && r.continues) {
       // The game goes on: announce the elimination, keep impostor identity hidden.
       config.eliminated = [...eliminated, r.target];
+      // The role is written only when the host enabled the reveal option.
+      const reveal = eliminationReveal({
+        revealOnEliminate: !!room.config?.reveal_on_eliminate,
+        wasImpostor: r.wasImpostor,
+      });
       config.result = {
         phase: 'eliminated',
-        eliminated: { id: r.target, name: nameOf(r.target) },
+        eliminated: {
+          id: r.target,
+          name: nameOf(r.target),
+          ...(reveal ? { revealed: reveal } : {}),
+        },
         impostors_left: r.impostorsLeft,
         votes: tally,
         tie: false,

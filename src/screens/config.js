@@ -7,6 +7,7 @@ import { CATEGORIES } from '../wordpacks.js';
 registerScreen('config', () => {
   let category = CATEGORIES[0].id;
   let impostors = 1;
+  let revealOnEliminate = false;
 
   const impValue = el('span', { class: 'lever-gauge' }, '1');
   const impWarn = el('p', { class: 'hint warn', role: 'status' }, '');
@@ -35,6 +36,7 @@ registerScreen('config', () => {
   function step(d) {
     impostors = Math.max(1, impostors + d);
     impValue.textContent = String(impostors);
+    revealRow.hidden = impostors < 2;
     validate();
     refreshStartState();
   }
@@ -129,6 +131,21 @@ registerScreen('config', () => {
     startBtn.disabled = false;
   }
 
+  // Only meaningful with 2+ impostors: a single elimination ends the round anyway.
+  const revealToggle = el('input', { type: 'checkbox', id: 'cfg-reveal' });
+  revealToggle.addEventListener('change', () => {
+    revealOnEliminate = revealToggle.checked;
+  });
+  const revealRow = el(
+    'label',
+    { class: 'public', for: 'cfg-reveal' },
+    revealToggle,
+    el('span', { class: 'swx', 'aria-hidden': 'true' }),
+    icons.secret('ic'),
+    'Revelar impostor al expulsar',
+  );
+  revealRow.hidden = impostors < 2;
+
   const playersCard = el(
     'div',
     { class: 'fld' },
@@ -188,7 +205,7 @@ registerScreen('config', () => {
 
     const { error: cfgErr } = await supabase
       .from('rooms')
-      .update({ config: { category, impostors } })
+      .update({ config: { category, impostors, reveal_on_eliminate: impostors > 1 && revealOnEliminate } })
       .eq('id', state.roomCode);
     if (cfgErr) {
       startBtn.disabled = false;
@@ -259,6 +276,7 @@ registerScreen('config', () => {
     el('h2', {}, 'Configuración'),
     catRow,
     impRow,
+    revealRow,
     playersCard,
     pubLabel,
     startHint,

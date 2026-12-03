@@ -147,7 +147,7 @@ registerScreen('result', () => {
           : el('p', { class: 'waiting-chip' }, icons.timer('ic-inline pulse-soft'), ' Esperando al host…'),
         state.isHost
           ? el('button', { class: 'btn ghost', onclick: () => roundAction('end-round') },
-              icons.trophy('ic-inline'), ' Terminar ronda')
+              icons.trophy('ic-inline'), ' Continuar')
           : null,
       );
       return;
@@ -201,22 +201,19 @@ registerScreen('result', () => {
   // someone asks. Impostor names and the word stay hidden here.
   const renderEliminated = (res) => {
     const { eliminated, impostors_left: left, votes } = res;
+    // The role appears only when the host enabled the reveal option, and the
+    // server writes it only then: no revealed field means nothing to show.
     const revealed = eliminated.revealed;
-    const revealRow = revealed
-      ? el('p', { class: 'reveal-row' },
-          icons.secret('ic-inline'),
-          revealed.was_impostor ? ' Sí era impostor' : ' No era impostor')
-      : el('div', { class: 'reveal-row' },
-          el('button', { class: 'btn ghost', onclick: () => roundAction('reveal') },
-            icons.secret('ic-inline'), ' Revelar si era impostor'));
+    const headline = revealed
+      ? `${eliminated.name} ${revealed.was_impostor ? 'sí era impostor' : 'no era impostor'}`
+      : `${eliminated.name} ha sido expulsado`;
     box.replaceChildren(
       el('div', { class: 'verdict' },
         icons.vote('ic verdict-glyph'),
-        el('h3', {}, `${eliminated.name} fue eliminado`),
+        el('h3', {}, headline),
       ),
       el('p', { class: 'verdict-kicker' },
         `Quedan ${left} ${left === 1 ? 'impostor' : 'impostores'} en la partida.`),
-      revealRow,
       tallyBlock(votes),
     );
     renderControls('eliminated');

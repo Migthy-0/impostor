@@ -138,3 +138,11 @@ test('endRoundCaught is true only when every impostor was eliminated', () => {
   assert.equal(endRoundCaught(['a', 'b'], ['a', 'b']), true);
   assert.equal(endRoundCaught(['a'], ['a']), true);
 });
+
+test('eliminationReveal exposes the role only when the option is on', async () => {
+  const { eliminationReveal } = await import('../supabase/functions/_shared/round-rules.js');
+  assert.deepEqual(eliminationReveal({ revealOnEliminate: true, wasImpostor: true }), { was_impostor: true });
+  assert.deepEqual(eliminationReveal({ revealOnEliminate: true, wasImpostor: false }), { was_impostor: false });
+  assert.equal(eliminationReveal({ revealOnEliminate: false, wasImpostor: true }), null);
+  assert.equal(eliminationReveal({ revealOnEliminate: undefined, wasImpostor: true }), null);
+});
