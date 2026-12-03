@@ -36,7 +36,7 @@ registerScreen('config', () => {
   function step(d) {
     impostors = Math.max(1, impostors + d);
     impValue.textContent = String(impostors);
-    revealRow.hidden = impostors < 2;
+    syncRevealRow();
     validate();
     refreshStartState();
   }
@@ -144,7 +144,16 @@ registerScreen('config', () => {
     icons.secret('ic'),
     'Revelar impostor al expulsar',
   );
-  revealRow.hidden = impostors < 2;
+  // style.display, not the hidden attribute: the .public class sets its own
+  // display and would win over [hidden].
+  function syncRevealRow() {
+    revealRow.style.display = impostors < 2 ? 'none' : '';
+    if (impostors < 2) {
+      revealToggle.checked = false;
+      revealOnEliminate = false;
+    }
+  }
+  syncRevealRow();
 
   const playersCard = el(
     'div',
