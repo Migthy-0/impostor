@@ -2,14 +2,71 @@ import { registerScreen, go, el, topbar } from '../ui.js';
 import { supabase } from '../supabase.js';
 import { state, leaveRoom, isRoomDeleted } from '../state.js';
 import { icons, CATEGORY_ICONS } from '../icons.js';
-import { CATEGORIES } from '../wordpacks.js';
+import { buildQuery, buildUrl, parseInfo } from '../wiki-info.js';
 
 /** Card reveal: only the owner sees their card; can hide it again. */
 registerScreen('card', () => {
   const container = el('main', { class: 'screen card-screen' });
   container.append(el('p', { class: 'hint' }, 'Cargando tu carta…'));
+  let sheet = null;
+  let infoAbort = null;
+  const onSheetKey = (e) => e.key === 'Escape' && closeSheet();
+  /** Single teardown for the info sheet: DOM, key listener and pending fetch. */
+  const closeSheet = () => {
+    document.removeEventListener('keydown', onSheetKey);
+    infoAbort?.abort();
+    infoAbort = null;
+    sheet?.remove();
+    sheet = null;
+  };
   const leave = () => {
+    closeSheet();
     leaveRoom().finally(() => go('home'));
+  };
+  const infoCache = new Map();
+  const loadInfo = async (word) => {
+    if (infoCache.has(word)) return infoCache.get(word);
+    const ctrl = new AbortController();
+    infoAbort = ctrl;
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      const res = await fetch(buildUrl(buildQuery(word, state.room?.config?.category)), { signal: ctrl.signal });
+      if (!res.ok) return null;
+      const info = parseInfo(await res.json());
+      infoCache.set(word, info);
+      return info;
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  const openSheet = (word) => {
+    closeSheet();
+    const body = el('div', { class: 'info-body' }, el('p', { class: 'hint' }, 'Buscando…'));
+    const overlay = el('div', { class: 'info-overlay', onclick: (e) => e.target === overlay && closeSheet() },
+      el('div', { class: 'info-sheet', role: 'dialog', 'aria-label': 'Información' },
+        el('button', { class: 'icon-btn info-close', type: 'button', 'aria-label': 'Cerrar', onclick: closeSheet }, '✕'),
+        body,
+      ),
+    );
+    sheet = overlay;
+    document.body.append(overlay);
+    document.addEventListener('keydown', onSheetKey);
+    loadInfo(word).then((info) => {
+      if (sheet !== overlay) return;
+      if (!info) {
+        body.replaceChildren(el('p', { class: 'hint' }, 'No encontré información de esto.'));
+        return;
+      }
+      body.replaceChildren(
+        ...(info.image ? [el('img', { class: 'info-img', src: info.image, alt: info.title })] : []),
+        el('h3', {}, info.title || word),
+        el('p', {}, info.extract),
+        ...(info.url ? [el('a', { class: 'info-src', href: info.url, target: '_blank', rel: 'noopener' }, 'Fuente: Wikipedia')] : []),
+      );
+    });
   };
 
   const build = (hand) => {
@@ -37,7 +94,16 @@ registerScreen('card', () => {
       } else {
         card.append(
           el('span', { class: 'word' }, hand.word),
-          el('span', { class: 'card-sub' }, categoryLabel() || 'Categoría desconocida'),
+          el('button', {
+            class: 'eye-btn',
+            type: 'button',
+            'aria-label': 'Ver qué es esto',
+            onclick: (e) => {
+              e.stopPropagation();
+              openSheet(hand.word);
+            },
+            onkeydown: (e) => e.stopPropagation(),
+          }, icons.eye('ic')),
         );
       }
     };
@@ -57,6 +123,7 @@ registerScreen('card', () => {
       el('button', {
         class: 'btn primary',
         onclick: () => {
+          closeSheet();
           roomWatch?.unsubscribe();
           go('vote');
         },
@@ -71,6 +138,7 @@ registerScreen('card', () => {
         'postgres_changes',
         { event: 'DELETE', schema: 'public', table: 'rooms', filter: `id=eq.${state.roomCode}` },
         () => {
+          closeSheet();
           roomWatch.unsubscribe();
           leaveRoom().finally(() => go('home'));
         },
@@ -114,12 +182,6 @@ registerScreen('card', () => {
       )
       .subscribe();
     state.channel = watched;
-  };
-
-  const categoryLabel = () => {
-    const id = state.room?.config?.category;
-    if (id === 'custom') return state.room?.config?.custom_category ?? '';
-    return CATEGORIES.find((c) => c.id === id)?.name ?? '';
   };
 
   (async () => {

@@ -458,3 +458,32 @@ html, body {
 .cat-option .ic-inline { width: 1em; height: 1em; }
 .cat-option:hover, .cat-option:focus-visible { color: var(--text); background: rgb(255 255 255 / 0.06); outline: none; }
 .cat-option[aria-selected="true"] { color: var(--text); background: rgb(77 201 255 / 0.12); }
+
+/* ---- Card info sheet (Wikipedia) ---- */
+.eye-btn {
+  display: grid; place-items: center; width: 2.6rem; height: 2.6rem; margin-top: 0.8rem; padding: 0;
+  border-radius: 50%; border: 1px solid var(--surface-3); background: var(--surface-2); color: var(--text);
+  cursor: pointer;
+}
+.eye-btn .ic { width: 1.3rem; height: 1.3rem; }
+.eye-btn:hover, .eye-btn:focus-visible { background: var(--surface-3); outline: none; }
+.info-overlay {
+  position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center;
+  background: rgb(0 0 0 / 0.45);
+}
+.info-sheet {
+  position: relative; width: 100%; max-width: 480px; max-height: 70vh; overflow-y: auto;
+  padding: 1.2rem 1.1rem calc(1.2rem + env(safe-area-inset-bottom)); box-sizing: border-box;
+  border-radius: var(--radius) var(--radius) 0 0; background: var(--surface-2); color: var(--text);
+  box-shadow: var(--shadow); animation: info-slide-up 0.25s ease-out;
+}
+.info-sheet h3 { margin: 0.6rem 0 0.4rem; }
+.info-sheet p { margin: 0 0 0.6rem; line-height: 1.45; }
+.info-close {
+  position: absolute; top: 0.6rem; right: 0.6rem; width: 2rem; height: 2rem; border: 0; border-radius: 50%;
+  background: var(--surface-3); color: var(--text); cursor: pointer;
+}
+.info-img { display: block; width: 100%; max-height: 200px; object-fit: cover; border-radius: var(--radius); }
+.info-src { font-size: 0.8rem; color: var(--text-dim); }
+@keyframes info-slide-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .info-sheet { animation: none; } }
