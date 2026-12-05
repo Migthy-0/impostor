@@ -2,7 +2,8 @@ import { registerScreen, go, el, topbar } from '../ui.js';
 import { supabase } from '../supabase.js';
 import { state, leaveRoom, isRoomDeleted } from '../state.js';
 import { icons, CATEGORY_ICONS } from '../icons.js';
-import { buildQuery, buildUrl, parseInfo, titleMatches } from '../wiki-info.js';
+import { buildQuery, buildUrl, parseInfo, titleMatches, firstSentence } from '../wiki-info.js';
+import { describeWord } from '../descriptions.js';
 import { englishName, fandomUrl, parseFandomImage } from '../fandom-image.js';
 
 /** Card reveal: only the owner sees their card; can hide it again. */
@@ -41,16 +42,27 @@ registerScreen('card', () => {
     try {
       const category = state.room?.config?.category;
       const fUrl = fandomUrl(word, category);
-      const [wiki, fandom] = await Promise.all([
-        getJson(buildUrl(buildQuery(word, category))),
-        fUrl ? getJson(fUrl) : null,
-      ]);
-      let info = wiki ? parseInfo(wiki) : null;
-      // Only trust the Wikipedia article when it is about this very word;
-      // otherwise keep just the (fandom) image and say there is no text.
-      if (info && !titleMatches(word, info.title, [englishName(word)])) info = null;
-      const fImage = fandom ? parseFandomImage(fandom) : null;
-      if (fImage) info = info ? { ...info, image: fImage } : { title: word, extract: '', image: fImage, url: '' };
+      const own = describeWord(word);
+      let image = null;
+      let text = own ?? '';
+      let url = '';
+      if (fUrl) {
+        // Franchise word: the official picture from the fandom wiki. Wikipedia
+        // is skipped because its lead image for a character is often unrelated.
+        const fandom = await getJson(fUrl);
+        image = fandom ? parseFandomImage(fandom) : null;
+      } else {
+        const wiki = parseInfo(await getJson(buildUrl(buildQuery(word, category))));
+        // Only trust the article when it is about this very word.
+        if (wiki && titleMatches(word, wiki.title, [englishName(word)])) {
+          image = wiki.image;
+          if (!own) {
+            text = firstSentence(wiki.extract);
+            url = wiki.url;
+          }
+        }
+      }
+      const info = image || text ? { title: word, extract: text, image, url } : null;
       if (!ctrl.signal.aborted) infoCache.set(word, info);
       return info;
     } catch {
@@ -79,7 +91,7 @@ registerScreen('card', () => {
         return;
       }
       body.replaceChildren(
-        ...(info.image ? [el('img', { class: 'info-img', src: info.image, alt: info.title, onerror: (e) => e.target.remove() })] : []),
+        ...(info.image ? [el('img', { class: 'info-img', src: info.image, alt: info.title, referrerpolicy: 'no-referrer', onerror: (e) => e.target.remove() })] : []),
         el('h3', {}, info.title || word),
         info.extract ? el('p', {}, info.extract) : el('p', { class: 'hint' }, 'No encontré una descripción en español.'),
         ...(info.url ? [el('a', { class: 'info-src', href: info.url, target: '_blank', rel: 'noopener' }, 'Fuente: Wikipedia')] : []),

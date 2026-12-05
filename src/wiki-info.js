@@ -79,3 +79,22 @@ export function titleMatches(word, title, alternatives = []) {
     return f !== '' && f === t;
   });
 }
+
+const ABBREVIATIONS = /\b(?:Dr|Dra|Sr|Sra|Srta|Mr|Mrs|Ud|Uds|etc|vs|aprox|núm|pág|a\. ?C|d\. ?C)$/i;
+
+/** First sentence of a text, capped, so the info sheet stays short. */
+export function firstSentence(text, max = 140) {
+  const t = String(text ?? '').replace(/\s+/g, ' ').trim();
+  if (!t) return '';
+  let end = -1;
+  for (let i = 0; i < t.length; i++) {
+    if (!'.!?'.includes(t[i])) continue;
+    const next = t[i + 1];
+    if (next !== undefined && next !== ' ') continue;
+    if (t[i] === '.' && ABBREVIATIONS.test(t.slice(0, i))) continue;
+    end = i + 1;
+    break;
+  }
+  const sentence = end === -1 ? t : t.slice(0, end);
+  return sentence.length > max ? `${sentence.slice(0, max).trimEnd()}…` : sentence;
+}

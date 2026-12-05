@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildQuery, buildUrl, parseInfo, titleMatches } from '../src/wiki-info.js';
+import { buildQuery, buildUrl, parseInfo, titleMatches, firstSentence } from '../src/wiki-info.js';
 
 test('buildQuery appends the franchise for franchise packs', () => {
   assert.equal(buildQuery('Mate', 'pixar'), 'Mate Pixar');
@@ -101,4 +101,17 @@ test('titleMatches is false for empty input', () => {
   assert.equal(titleMatches('', 'Cars 2'), false);
   assert.equal(titleMatches('Mate', ''), false);
   assert.equal(titleMatches(undefined, undefined), false);
+});
+
+test('firstSentence keeps only the first sentence', () => {
+  assert.equal(firstSentence('El perro es un animal. Vive con humanos. Ladra.'), 'El perro es un animal.');
+  assert.equal(firstSentence('Sin punto final'), 'Sin punto final');
+});
+
+test('firstSentence does not cut at abbreviations and caps the length', () => {
+  assert.equal(firstSentence('El Dr. Strange es un hechicero. Otra cosa.'), 'El Dr. Strange es un hechicero.');
+  const long = 'a'.repeat(300);
+  assert.ok(firstSentence(long).length <= 141);
+  assert.equal(firstSentence(''), '');
+  assert.equal(firstSentence(undefined), '');
 });
