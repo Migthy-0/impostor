@@ -295,7 +295,9 @@ registerScreen('card', () => {
 
     // The host closed the room: nobody is left to play with, back to start.
     const roomWatch = supabase
-      .channel(`cardwatch:${state.roomCode}`)
+      // Unique topic per mount: supabase.channel(name) returns the old instance
+      // while it is still registered, and unsubscribe() never unregisters it.
+      .channel(`cardwatch:${state.roomCode}:${Math.random().toString(36).slice(2, 8)}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${state.roomCode}` },
@@ -327,7 +329,8 @@ registerScreen('card', () => {
       redealButton(() => watched),
     ].filter(Boolean));
     const watched = supabase
-      .channel(`expelled:${state.roomCode}`)
+      // Same reason as cardwatch above: a fresh topic per mount.
+      .channel(`expelled:${state.roomCode}:${Math.random().toString(36).slice(2, 8)}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${state.roomCode}` },
