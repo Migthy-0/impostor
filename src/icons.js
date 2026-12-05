@@ -93,7 +93,4 @@ export const CATEGORY_ICONS = {
   pixar: 'film',
   bobesponja: 'waves',
   dragonball: 'flame',
-  pokemon: 'zap',
-  rickymorty: 'ghost',
-  ghibli: 'drama',
 };

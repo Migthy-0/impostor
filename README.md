@@ -55,8 +55,8 @@ so no `.env` file is committed. `dist/` is generated, never committed.
 
 ### Franchise word packs
 
-`scripts/sync-character-packs.mjs` refreshes the Disney, Pixar, Dragon Ball,
-SpongeBob, Ghibli, Rick and Morty and Pokemon packs from public APIs and writes
+`scripts/sync-character-packs.mjs` refreshes the Disney, Pixar, Dragon Ball
+and SpongeBob packs from public APIs and writes
 both `src/wordpacks.characters.js` and the edge function's
 `supabase/functions/start-round/characters.ts` from the same run. The generated
 files are committed, so a round never calls a third-party API: a dead upstream
