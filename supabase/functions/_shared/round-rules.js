@@ -69,3 +69,13 @@ export function finalResult({ players, impostorIds, word, counts, winners, tie, 
 export function eliminationReveal({ revealOnEliminate, wasImpostor }) {
   return revealOnEliminate ? { was_impostor: !!wasImpostor } : null;
 }
+
+/**
+ * Role-related fields of a public elimination. With the reveal option off
+ * nothing here may hint at the role: even the number of impostors left gives
+ * it away (total known, minus one).
+ */
+export function publicElimination({ revealOnEliminate, wasImpostor, impostorsLeft }) {
+  if (!revealOnEliminate) return {};
+  return { revealed: { was_impostor: !!wasImpostor }, impostors_left: impostorsLeft };
+}

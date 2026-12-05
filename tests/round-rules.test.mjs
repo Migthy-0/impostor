@@ -146,3 +146,12 @@ test('eliminationReveal exposes the role only when the option is on', async () =
   assert.equal(eliminationReveal({ revealOnEliminate: false, wasImpostor: true }), null);
   assert.equal(eliminationReveal({ revealOnEliminate: undefined, wasImpostor: true }), null);
 });
+
+test('publicElimination leaks no role hint when the reveal option is off', async () => {
+  const { publicElimination } = await import('../supabase/functions/_shared/round-rules.js');
+  const off = publicElimination({ revealOnEliminate: false, wasImpostor: true, impostorsLeft: 1 });
+  assert.equal('impostors_left' in off, false);
+  assert.equal('revealed' in off, false);
+  const on = publicElimination({ revealOnEliminate: true, wasImpostor: false, impostorsLeft: 2 });
+  assert.deepEqual(on, { revealed: { was_impostor: false }, impostors_left: 2 });
+});

@@ -202,15 +202,18 @@ registerScreen('result', () => {
     const headline = revealed
       ? `${eliminated.name} ${revealed.was_impostor ? 'sí era impostor' : 'no era impostor'}`
       : `${eliminated.name} ha sido expulsado`;
-    box.replaceChildren(
+    box.replaceChildren(...[
       el('div', { class: 'verdict' },
         icons.vote('ic verdict-glyph'),
         el('h3', {}, headline),
       ),
-      el('p', { class: 'verdict-kicker' },
-        `Quedan ${left} ${left === 1 ? 'impostor' : 'impostores'} en la partida.`),
+      // Absent when the reveal option is off: the count would give the role away.
+      left === undefined
+        ? null
+        : el('p', { class: 'verdict-kicker' },
+            `Quedan ${left} ${left === 1 ? 'impostor' : 'impostores'} en la partida.`),
       tallyBlock(votes),
-    );
+    ].filter(Boolean));
     renderControls('eliminated');
   };
 
