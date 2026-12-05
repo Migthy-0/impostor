@@ -131,6 +131,12 @@ registerScreen('vote', () => {
           return;
         }
         if (await followRoom(payload, roundReady, () => watched.unsubscribe())) return;
+        // Tie: nobody was eliminated, the round goes back to the cards.
+        if (payload.new?.state === 'playing' && payload.new.config?.result?.phase === 'tie') {
+          watched.unsubscribe();
+          go('card');
+          return;
+        }
         if (payload.new?.state === 'result') {
           watched.unsubscribe();
           go('result');

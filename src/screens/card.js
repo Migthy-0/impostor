@@ -288,7 +288,7 @@ registerScreen('card', () => {
     });
   };
 
-  const build = (hand) => {
+  const build = (hand, tie = false) => {
     const card = el('div', { class: 'card face-down', role: 'button', tabindex: '0', 'aria-label': 'Toca para revelar tu carta' });
     let revealed = false;
 
@@ -338,6 +338,7 @@ registerScreen('card', () => {
     container.replaceChildren(...[
       topbar(leave, 'Salir'),
       el('p', { class: 'hint' }, `Carta de ${state.playerName ?? 'ti'} · sala ${state.roomCode ?? ''}`),
+      tie ? el('p', { class: 'hint tie-note', role: 'status' }, icons.alert('ic-inline'), ' Empate: nadie fue eliminado. Vuelvan a votar cuando estén listos.') : null,
       card,
       el('button', {
         class: 'btn primary',
@@ -425,7 +426,7 @@ registerScreen('card', () => {
       container.replaceChildren(el('p', { class: 'hint' }, 'No se pudo cargar tu carta 😿'));
       return;
     }
-    build(hand);
+    build(hand, room?.config?.result?.phase === 'tie');
   })();
 
   // Heartbeat for the host; joiners notice a host that vanished without Salir.

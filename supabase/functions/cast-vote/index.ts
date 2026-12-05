@@ -81,6 +81,8 @@ Deno.serve(async (req) => {
     const r = resolveVote({ playerIds: ids, impostorIds, eliminated, votes });
 
     if (r.kind === 'pending') {
+      // A new vote is under way: the tie note from the previous vote no longer applies.
+      if ((config.result as { phase?: string } | null)?.phase === 'tie') config.result = null;
       const { error } = await admin.from('rooms').update(updates).eq('id', room_code);
       if (error) throw error;
       return json({ ok: true, votes_cast: votes.length, expected: r.expected, done: false });
@@ -88,6 +90,19 @@ Deno.serve(async (req) => {
 
     const nameOf = (id: string) => players.find((p: any) => p.id === id)?.name ?? id;
     const tally = players.map((p: any) => ({ id: p.id, name: p.name, votes: r.counts[p.id] ?? 0 }));
+
+    if (r.kind === 'tie') {
+      // Nobody is eliminated and the round goes on: clear this vote and send everyone back to the cards.
+      const { error: clearErr } = await admin.from('votes').delete().eq('room_code', room_code);
+      if (clearErr) throw clearErr;
+      config.votes_cast = 0;
+      config.next_screen = 'card';
+      config.result = { phase: 'tie', votes: tally };
+      updates.state = 'playing';
+      const { error: tieErr } = await admin.from('rooms').update(updates).eq('id', room_code);
+      if (tieErr) throw tieErr;
+      return json({ ok: true, votes_cast: votes.length, expected: alive.length, done: false, tie: true });
+    }
 
     if (r.kind === 'eliminated' && r.continues) {
       // The game goes on: announce the elimination, keep impostor identity hidden.
