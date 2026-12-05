@@ -55,3 +55,27 @@ export function parseInfo(json) {
     return null;
   }
 }
+
+const fold = (t) =>
+  String(t ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\(.*?\)/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+/**
+ * Wikipedia's full-text search often lands on an article that only MENTIONS the
+ * word ("Mate" -> "Cars 2"). The text is trusted only when the article title is
+ * the word itself (or one of its alternative names), ignoring accents, case and
+ * a trailing "(disambiguation)".
+ */
+export function titleMatches(word, title, alternatives = []) {
+  const t = fold(title);
+  if (!t) return false;
+  return [word, ...alternatives].some((w) => {
+    const f = fold(w);
+    return f !== '' && f === t;
+  });
+}

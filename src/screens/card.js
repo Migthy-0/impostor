@@ -2,8 +2,8 @@ import { registerScreen, go, el, topbar } from '../ui.js';
 import { supabase } from '../supabase.js';
 import { state, leaveRoom, isRoomDeleted } from '../state.js';
 import { icons, CATEGORY_ICONS } from '../icons.js';
-import { buildQuery, buildUrl, parseInfo } from '../wiki-info.js';
-import { fandomUrl, parseFandomImage } from '../fandom-image.js';
+import { buildQuery, buildUrl, parseInfo, titleMatches } from '../wiki-info.js';
+import { englishName, fandomUrl, parseFandomImage } from '../fandom-image.js';
 
 /** Card reveal: only the owner sees their card; can hide it again. */
 registerScreen('card', () => {
@@ -46,6 +46,9 @@ registerScreen('card', () => {
         fUrl ? getJson(fUrl) : null,
       ]);
       let info = wiki ? parseInfo(wiki) : null;
+      // Only trust the Wikipedia article when it is about this very word;
+      // otherwise keep just the (fandom) image and say there is no text.
+      if (info && !titleMatches(word, info.title, [englishName(word)])) info = null;
       const fImage = fandom ? parseFandomImage(fandom) : null;
       if (fImage) info = info ? { ...info, image: fImage } : { title: word, extract: '', image: fImage, url: '' };
       if (!ctrl.signal.aborted) infoCache.set(word, info);
@@ -76,9 +79,9 @@ registerScreen('card', () => {
         return;
       }
       body.replaceChildren(
-        ...(info.image ? [el('img', { class: 'info-img', src: info.image, alt: info.title })] : []),
+        ...(info.image ? [el('img', { class: 'info-img', src: info.image, alt: info.title, onerror: (e) => e.target.remove() })] : []),
         el('h3', {}, info.title || word),
-        ...(info.extract ? [el('p', {}, info.extract)] : []),
+        info.extract ? el('p', {}, info.extract) : el('p', { class: 'hint' }, 'No encontré una descripción en español.'),
         ...(info.url ? [el('a', { class: 'info-src', href: info.url, target: '_blank', rel: 'noopener' }, 'Fuente: Wikipedia')] : []),
       );
     });

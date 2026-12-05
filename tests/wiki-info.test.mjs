@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildQuery, buildUrl, parseInfo } from '../src/wiki-info.js';
+import { buildQuery, buildUrl, parseInfo, titleMatches } from '../src/wiki-info.js';
 
 test('buildQuery appends the franchise for franchise packs', () => {
   assert.equal(buildQuery('Mate', 'pixar'), 'Mate Pixar');
@@ -78,4 +78,27 @@ test('parseInfo returns null for malformed input without throwing', () => {
   for (const bad of [null, undefined, 42, 'x', [], { query: null }, { query: { pages: null } }, { query: { pages: [null, 3] } }, { query: { pages: { 1: null } } }]) {
     assert.equal(parseInfo(bad), null);
   }
+});
+
+test('titleMatches accepts the article of the word itself', () => {
+  assert.equal(titleMatches('Capitán Garfio', 'Capitán Garfio'), true);
+  assert.equal(titleMatches('Perro', 'Perro'), true);
+  assert.equal(titleMatches('Gary', 'Gary (Bob Esponja)'), true);
+  assert.equal(titleMatches('capitan garfio', 'Capitán Garfio'), true);
+});
+
+test('titleMatches rejects articles that only mention the word', () => {
+  assert.equal(titleMatches('Mate', 'Cars 2'), false);
+  assert.equal(titleMatches('Mate', 'Los cortometrajes de Pixar - Volumen 1'), false);
+  assert.equal(titleMatches('Gary', 'Garfield'), false);
+});
+
+test('titleMatches also accepts any alternative name given', () => {
+  assert.equal(titleMatches('Rayo McQueen', 'Lightning McQueen', ['Lightning McQueen']), true);
+});
+
+test('titleMatches is false for empty input', () => {
+  assert.equal(titleMatches('', 'Cars 2'), false);
+  assert.equal(titleMatches('Mate', ''), false);
+  assert.equal(titleMatches(undefined, undefined), false);
 });
