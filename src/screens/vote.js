@@ -303,6 +303,12 @@ registerScreen('result', () => {
       'postgres_changes',
       { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${state.roomCode}` },
       async (payload) => {
+        // The host closed the room: back to the start for everyone.
+        if (isRoomDeleted(payload)) {
+          channel.unsubscribe();
+          leaveRoom().finally(() => go('home'));
+          return;
+        }
         state.room = payload.new;
         // Host restarted the round: room is back in lobby, follow it.
         if (payload.new.state === 'lobby') {

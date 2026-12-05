@@ -54,9 +54,29 @@ registerScreen('card', () => {
       topbar(leave, 'Salir'),
       el('p', { class: 'hint' }, `Carta de ${state.playerName ?? 'ti'} · sala ${state.roomCode ?? ''}`),
       card,
-      el('button', { class: 'btn primary', onclick: () => go('vote') }, icons.vote('ic-inline'), ' Todos listos, a votar'),
+      el('button', {
+        class: 'btn primary',
+        onclick: () => {
+          roomWatch?.unsubscribe();
+          go('vote');
+        },
+      }, icons.vote('ic-inline'), ' Todos listos, a votar'),
     );
     paint();
+
+    // The host closed the room: nobody is left to play with, back to start.
+    const roomWatch = supabase
+      .channel(`cardwatch:${state.roomCode}`)
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'rooms', filter: `id=eq.${state.roomCode}` },
+        () => {
+          roomWatch.unsubscribe();
+          leaveRoom().finally(() => go('home'));
+        },
+      )
+      .subscribe();
+    state.channel = roomWatch;
   };
 
   // Among Us rule: an expelled player no longer plays. No card, no vote
