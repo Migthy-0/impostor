@@ -1,6 +1,6 @@
 import { registerScreen, go, el, topbar } from '../ui.js';
 import { supabase } from '../supabase.js';
-import { state, leaveRoom } from '../state.js';
+import { state, leaveRoom, isRoomDeleted } from '../state.js';
 import { icons, CATEGORY_ICONS } from '../icons.js';
 import { CATEGORIES } from '../wordpacks.js';
 
@@ -59,6 +59,43 @@ registerScreen('card', () => {
     paint();
   };
 
+  // Among Us rule: an expelled player no longer plays. No card, no vote
+  // button; they watch and follow the room to the final result.
+  const buildExpelled = () => {
+    container.replaceChildren(
+      topbar(leave, 'Salir'),
+      el('div', { class: 'verdict lose' },
+        icons.ghost('ic verdict-glyph'),
+        el('h3', {}, 'Fuiste expulsado'),
+      ),
+      el('p', { class: 'verdict-kicker' }, 'Ya no juegas esta ronda. Mira cómo sigue la partida.'),
+      el('p', { class: 'waiting-chip' }, icons.timer('ic-inline pulse-soft'), ' Esperando el resultado…'),
+    );
+    const watched = supabase
+      .channel(`expelled:${state.roomCode}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${state.roomCode}` },
+        (payload) => {
+          if (isRoomDeleted(payload)) {
+            watched.unsubscribe();
+            go('home');
+            return;
+          }
+          const next = payload.new?.state;
+          if (next === 'result') {
+            watched.unsubscribe();
+            go('result');
+          } else if (next === 'lobby') {
+            watched.unsubscribe();
+            go('lobby');
+          }
+        },
+      )
+      .subscribe();
+    state.channel = watched;
+  };
+
   const categoryLabel = () => {
     const id = state.room?.config?.category;
     return CATEGORIES.find((c) => c.id === id)?.name ?? '';
@@ -75,6 +112,10 @@ registerScreen('card', () => {
       supabase.from('rooms').select('config').eq('id', state.roomCode).single(),
     ]);
     if (room?.config) state.room = { ...state.room, config: room.config };
+    if ((room?.config?.eliminated ?? []).includes(state.playerId)) {
+      buildExpelled();
+      return;
+    }
     if (error || !hand) {
       container.replaceChildren(el('p', { class: 'hint' }, 'No se pudo cargar tu carta 😿'));
       return;
