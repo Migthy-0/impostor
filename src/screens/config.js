@@ -43,38 +43,92 @@ registerScreen('config', () => {
     refreshStartState();
   }
 
-  // Category as chip buttons: the native <select> dropdown popup is OS-drawn
-  // (square, sharp, off-theme) and can't be styled — so the category becomes
-  // tappable pills in the rail itself.
+  // Two ways to get the word: pick a category from a list, or ask the AI.
+  // The list is a custom dropdown (button + menu): the native <select> popup is
+  // OS-drawn and cannot be styled to match the theme.
   const catIconSlot = el('span', { class: 'lbl-ic' }, icons[CATEGORY_ICONS[CATEGORIES[0].id]]?.('ic') ?? icons.tags('ic'));
-  const catChips = el('div', { class: 'cat-chips', role: 'group', 'aria-label': 'Categoría de la palabra' });
-  const paintChips = () => {
-    for (const btn of catChips.children) {
-      const active = btn.dataset.cat === category;
-      btn.setAttribute('aria-pressed', String(active));
-    }
-    customRow.style.display = category === CUSTOM ? '' : 'none';
+  let mode = 'list';
+  let listCategory = CATEGORIES[0].id;
+  const iconFor = (id, cls) => icons[CATEGORY_ICONS[id]]?.(cls) ?? icons.tags(cls);
+
+  const selectLabel = el('span', { class: 'cat-select-label' });
+  const selectIcon = el('span', { class: 'cat-select-icon' });
+  const menu = el('div', { class: 'cat-menu', role: 'listbox', 'aria-label': 'Categorías' });
+  menu.style.display = 'none';
+  const trigger = el(
+    'button',
+    { class: 'cat-select', type: 'button', 'aria-haspopup': 'listbox', 'aria-expanded': 'false' },
+    selectIcon,
+    selectLabel,
+    el('span', { class: 'caret', 'aria-hidden': 'true' }),
+  );
+  const setMenu = (open) => {
+    menu.style.display = open ? '' : 'none';
+    trigger.setAttribute('aria-expanded', String(open));
   };
-  const catChipsEl = catChips;
+  trigger.addEventListener('click', () => setMenu(menu.style.display === 'none'));
+  const outside = (e) => {
+    if (!trigger.isConnected) return document.removeEventListener('click', outside);
+    if (!listRow.contains(e.target)) setMenu(false);
+  };
+  document.addEventListener('click', outside);
+  document.addEventListener('keydown', (e) => e.key === 'Escape' && setMenu(false));
   for (const c of CATEGORIES) {
-    catChips.append(
+    menu.append(
       el(
         'button',
         {
-          class: 'cat-chip',
-          'data-cat': c.id,
+          class: 'cat-option',
           type: 'button',
+          role: 'option',
+          'data-cat': c.id,
           onclick: () => {
-            category = c.id;
-            catIconSlot.replaceChildren(icons[CATEGORY_ICONS[c.id]]?.('ic') ?? icons.tags('ic'));
-            paintChips();
+            listCategory = c.id;
+            paintCategory();
             refreshStartState();
           },
         },
-        icons[CATEGORY_ICONS[c.id]]?.('ic-inline') ?? icons.tags('ic-inline'),
+        iconFor(c.id, 'ic-inline'),
         c.name,
       ),
     );
+  }
+  const listRow = el('div', { class: 'cat-list' }, trigger, menu);
+
+  const MODES = [
+    { id: 'list', label: 'Elegir de la lista', icon: 'tags' },
+    { id: 'ai', label: 'Preguntar a la IA', icon: 'sparkles' },
+  ];
+  const modeBtns = MODES.map((m) =>
+    el(
+      'button',
+      {
+        class: 'cat-chip',
+        type: 'button',
+        onclick: () => {
+          mode = m.id;
+          paintCategory();
+          refreshStartState();
+          if (mode === 'ai') customInput.focus();
+        },
+      },
+      icons[m.icon]('ic-inline'),
+      m.label,
+    ),
+  );
+  const modeRow = el('div', { class: 'cat-chips', role: 'group', 'aria-label': 'Cómo elegir la palabra' }, modeBtns);
+
+  function paintCategory() {
+    category = mode === 'ai' ? CUSTOM : listCategory;
+    MODES.forEach((m, i) => modeBtns[i].setAttribute('aria-pressed', String(m.id === mode)));
+    const current = CATEGORIES.find((c) => c.id === listCategory);
+    selectLabel.textContent = current.name;
+    selectIcon.replaceChildren(iconFor(listCategory, 'ic-inline'));
+    for (const opt of menu.children) opt.setAttribute('aria-selected', String(opt.dataset.cat === listCategory));
+    catIconSlot.replaceChildren(mode === 'ai' ? icons.sparkles('ic') : iconFor(listCategory, 'ic'));
+    listRow.style.display = mode === 'list' ? '' : 'none';
+    customRow.style.display = mode === 'ai' ? '' : 'none';
+    setMenu(false);
   }
   const customInput = el('input', {
     class: 'field',
@@ -121,31 +175,13 @@ registerScreen('config', () => {
   );
   customRow.style.display = 'none';
   customInput.addEventListener('input', refreshStartState);
-  catChips.append(
-    el(
-      'button',
-      {
-        class: 'cat-chip',
-        'data-cat': CUSTOM,
-        type: 'button',
-        onclick: () => {
-          category = CUSTOM;
-          catIconSlot.replaceChildren(icons.sparkles('ic'));
-          paintChips();
-          refreshStartState();
-          customInput.focus();
-        },
-      },
-      icons.sparkles('ic-inline'),
-      'Otra…',
-    ),
-  );
-  paintChips();
+  paintCategory();
   const catRow = el(
     'div',
     { class: 'fld' },
     el('p', { class: 'rlabel' }, catIconSlot, 'Categoría de la palabra'),
-    catChipsEl,
+    modeRow,
+    listRow,
     customRow,
   );
 
