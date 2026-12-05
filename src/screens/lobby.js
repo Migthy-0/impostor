@@ -1,5 +1,5 @@
 import { registerScreen, go, el, topbar } from '../ui.js';
-import { supabase } from '../supabase.js';
+import { supabase, freshChannel } from '../supabase.js';
 import { state, saveSession, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch } from '../state.js';
 import { icons } from '../icons.js';
 
@@ -30,8 +30,7 @@ registerScreen('lobby', () => {
     );
   };
 
-  const channel = supabase
-    .channel(`room:${code}`)
+  const channel = freshChannel(`room:${code}`)
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${code}` },

@@ -1,5 +1,5 @@
 import { registerScreen, go, el, topbar } from '../ui.js';
-import { supabase } from '../supabase.js';
+import { supabase, freshChannel } from '../supabase.js';
 import { state, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch, ensureRoundStartedAt } from '../state.js';
 import { icons } from '../icons.js';
 import { isNewRound } from '../redeal.js';
@@ -120,8 +120,7 @@ registerScreen('vote', () => {
   const roundReady = ensureRoundStartedAt();
   // Only the LAST voter gets done:true from cast-vote; everybody else must be
   // carried to the result by realtime, or they sit frozen on this screen.
-  const watched = supabase
-    .channel(`vote:${state.roomCode}`)
+  const watched = freshChannel(`vote:${state.roomCode}`)
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${state.roomCode}` },
@@ -344,8 +343,7 @@ registerScreen('result', () => {
 
   const roundReady = ensureRoundStartedAt();
   // Live update while the tally lands.
-  const channel = supabase
-    .channel(`result:${state.roomCode}`)
+  const channel = freshChannel(`result:${state.roomCode}`)
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${state.roomCode}` },

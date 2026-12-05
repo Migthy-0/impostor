@@ -1,5 +1,5 @@
 import { registerScreen, go, el, topbar } from '../ui.js';
-import { supabase } from '../supabase.js';
+import { supabase, freshChannel } from '../supabase.js';
 import { state, leaveRoom, startRoomHeartbeat } from '../state.js';
 import { icons, CATEGORY_ICONS } from '../icons.js';
 import { CATEGORIES } from '../wordpacks.js';
@@ -370,8 +370,7 @@ registerScreen('config', () => {
   };
 
   // Live players while hosting.
-  const channel = supabase
-    .channel(`config:${state.roomCode}`)
+  const channel = freshChannel(`config:${state.roomCode}`)
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'players', filter: `room_code=eq.${state.roomCode}` },

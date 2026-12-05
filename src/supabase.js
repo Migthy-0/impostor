@@ -12,6 +12,16 @@ export const supabase = createClient(url, anonKey, {
 });
 
 /**
+ * A channel with a fresh topic on every call. supabase.channel(name) returns the
+ * existing instance while it is still registered, and unsubscribe() never
+ * unregisters it, so re-subscribing by name reuses a closed channel and adding
+ * postgres_changes callbacks then throws. Use this for every screen channel.
+ */
+export function freshChannel(name) {
+  return supabase.channel(`${name}:${Math.random().toString(36).slice(2, 8)}`);
+}
+
+/**
  * Ensure this device has an anonymous identity so RLS can bind each player
  * to their own hand (their word). Returns the auth user id used as player id.
  */

@@ -1,5 +1,5 @@
 import { registerScreen, go, el, topbar } from '../ui.js';
-import { supabase } from '../supabase.js';
+import { supabase, freshChannel } from '../supabase.js';
 import { state, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch, ensureRoundStartedAt } from '../state.js';
 import { isNewRound } from '../redeal.js';
 import { icons, CATEGORY_ICONS } from '../icons.js';
@@ -294,10 +294,7 @@ registerScreen('card', () => {
     paint();
 
     // The host closed the room: nobody is left to play with, back to start.
-    const roomWatch = supabase
-      // Unique topic per mount: supabase.channel(name) returns the old instance
-      // while it is still registered, and unsubscribe() never unregisters it.
-      .channel(`cardwatch:${state.roomCode}:${Math.random().toString(36).slice(2, 8)}`)
+    const roomWatch = freshChannel(`cardwatch:${state.roomCode}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${state.roomCode}` },
@@ -328,9 +325,7 @@ registerScreen('card', () => {
       el('p', { class: 'waiting-chip' }, icons.timer('ic-inline pulse-soft'), ' Esperando el resultado…'),
       redealButton(() => watched),
     ].filter(Boolean));
-    const watched = supabase
-      // Same reason as cardwatch above: a fresh topic per mount.
-      .channel(`expelled:${state.roomCode}:${Math.random().toString(36).slice(2, 8)}`)
+    const watched = freshChannel(`expelled:${state.roomCode}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${state.roomCode}` },
