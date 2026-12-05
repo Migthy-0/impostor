@@ -322,10 +322,20 @@ registerScreen('config', () => {
     startBtn.textContent = 'Repartiendo…';
     startHint.replaceChildren();
 
+    // The update replaces the whole config; carry over the server's word history.
+    let recentWords = null;
+    try {
+      const { data: cur } = await supabase.from('rooms').select('config').eq('id', state.roomCode).single();
+      if (Array.isArray(cur?.config?.recent_words)) recentWords = cur.config.recent_words;
+    } catch {
+      // A failed read must not block saving.
+    }
+
     const { error: cfgErr } = await supabase
       .from('rooms')
       .update({
         config: {
+          ...(recentWords ? { recent_words: recentWords } : {}),
           category,
           impostors,
           reveal_on_eliminate: impostors > 1 && revealOnEliminate,
