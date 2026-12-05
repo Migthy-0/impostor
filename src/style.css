@@ -483,7 +483,10 @@ html, body {
   position: absolute; top: 0.6rem; right: 0.6rem; width: 2rem; height: 2rem; border: 0; border-radius: 50%;
   background: var(--surface-3); color: var(--text); cursor: pointer;
 }
-.info-img { display: block; width: 100%; max-height: 200px; object-fit: cover; border-radius: var(--radius); }
+.info-img {
+  display: block; width: 100%; height: 11rem; object-fit: contain; object-position: center;
+  border-radius: var(--radius); background: rgb(0 0 0 / 0.25);
+}
 .info-src { font-size: 0.8rem; color: var(--text-dim); }
 @keyframes info-slide-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .info-sheet { animation: none; } }

@@ -3,6 +3,7 @@ import { supabase } from '../supabase.js';
 import { state, leaveRoom, isRoomDeleted } from '../state.js';
 import { icons, CATEGORY_ICONS } from '../icons.js';
 import { buildQuery, buildUrl, parseInfo } from '../wiki-info.js';
+import { fandomUrl, parseFandomImage } from '../fandom-image.js';
 
 /** Card reveal: only the owner sees their card; can hide it again. */
 registerScreen('card', () => {
@@ -29,11 +30,25 @@ registerScreen('card', () => {
     const ctrl = new AbortController();
     infoAbort = ctrl;
     const timer = setTimeout(() => ctrl.abort(), 8000);
+    const getJson = async (url) => {
+      try {
+        const res = await fetch(url, { signal: ctrl.signal });
+        return res.ok ? await res.json() : null;
+      } catch {
+        return null;
+      }
+    };
     try {
-      const res = await fetch(buildUrl(buildQuery(word, state.room?.config?.category)), { signal: ctrl.signal });
-      if (!res.ok) return null;
-      const info = parseInfo(await res.json());
-      infoCache.set(word, info);
+      const category = state.room?.config?.category;
+      const fUrl = fandomUrl(word, category);
+      const [wiki, fandom] = await Promise.all([
+        getJson(buildUrl(buildQuery(word, category))),
+        fUrl ? getJson(fUrl) : null,
+      ]);
+      let info = wiki ? parseInfo(wiki) : null;
+      const fImage = fandom ? parseFandomImage(fandom) : null;
+      if (fImage) info = info ? { ...info, image: fImage } : { title: word, extract: '', image: fImage, url: '' };
+      if (!ctrl.signal.aborted) infoCache.set(word, info);
       return info;
     } catch {
       return null;
@@ -63,7 +78,7 @@ registerScreen('card', () => {
       body.replaceChildren(
         ...(info.image ? [el('img', { class: 'info-img', src: info.image, alt: info.title })] : []),
         el('h3', {}, info.title || word),
-        el('p', {}, info.extract),
+        ...(info.extract ? [el('p', {}, info.extract)] : []),
         ...(info.url ? [el('a', { class: 'info-src', href: info.url, target: '_blank', rel: 'noopener' }, 'Fuente: Wikipedia')] : []),
       );
     });
