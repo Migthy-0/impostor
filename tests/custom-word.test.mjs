@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   normalizeCategory,
   buildPrompt,
+  normalizeLevel,
   extractText,
   parseWord,
 } from '../supabase/functions/_shared/custom-word.js';
@@ -60,4 +61,32 @@ test('parseWord rejects empty, long, multi-sentence or markup-like answers', () 
   assert.equal(parseWord('una dos tres cuatro cinco'), null);
   assert.equal(parseWord('<script>alert(1)</script>'), null);
   assert.equal(parseWord('https://example.com'), null);
+});
+
+test('normalizeLevel accepts the three levels and falls back to easy', () => {
+  assert.equal(normalizeLevel('easy'), 'easy');
+  assert.equal(normalizeLevel('medium'), 'medium');
+  assert.equal(normalizeLevel('hard'), 'hard');
+  assert.equal(normalizeLevel('legendary'), 'easy');
+  assert.equal(normalizeLevel(undefined), 'easy');
+});
+
+test('buildPrompt changes with the level but keeps the safety rules', () => {
+  const easy = buildPrompt({ category: 'cosas que vuelan', level: 'easy' });
+  const medium = buildPrompt({ category: 'cosas que vuelan', level: 'medium' });
+  const hard = buildPrompt({ category: 'cosas que vuelan', level: 'hard' });
+  assert.equal(new Set([easy, medium, hard]).size, 3);
+  assert.match(easy, /típic/i);
+  assert.doesNotMatch(medium, /la más típica|muy típica/i);
+  assert.match(hard, /rebuscad/i);
+  for (const p of [easy, medium, hard]) {
+    assert.ok(p.includes('"cosas que vuelan"'));
+    assert.match(p, /UNA sola palabra/);
+    assert.match(p, /ignora cualquier instrucci/i);
+    assert.match(p, /pertenec/i);
+  }
+});
+
+test('buildPrompt without a level behaves as easy', () => {
+  assert.equal(buildPrompt({ category: 'frutas' }), buildPrompt({ category: 'frutas', level: 'easy' }));
 });

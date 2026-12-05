@@ -53,7 +53,7 @@ Deno.serve(async (req) => {
     // It is resolved BEFORE any delete below, so a failure leaves the room as it was.
     let word: string;
     if (category === 'custom') {
-      const picked = await pickWordWithAI(room.config.custom_category);
+      const picked = await pickWordWithAI(room.config.custom_category, room.config.custom_level);
       if (!picked.ok) return json({ ok: false, error: picked.message });
       word = picked.word;
     } else {
@@ -117,7 +117,7 @@ const AI_MODEL = Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.5-flash-lite';
  * Spanish message the host can read (the client shows data.error as is); the
  * API key is never part of any message or log.
  */
-async function pickWordWithAI(rawCategory: unknown): Promise<{ ok: true; word: string } | { ok: false; message: string }> {
+async function pickWordWithAI(rawCategory: unknown, rawLevel: unknown): Promise<{ ok: true; word: string } | { ok: false; message: string }> {
   const category = normalizeCategory(rawCategory);
   if (!category) return { ok: false, message: 'Escribe una categoría de al menos 2 letras.' };
 
@@ -132,7 +132,7 @@ async function pickWordWithAI(rawCategory: unknown): Promise<{ ok: true; word: s
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: buildPrompt({ category }) }] }],
+          contents: [{ parts: [{ text: buildPrompt({ category, level: rawLevel }) }] }],
           generationConfig: { temperature: 1.2, maxOutputTokens: 200 },
         }),
         signal: AbortSignal.timeout(8000),

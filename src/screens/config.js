@@ -84,7 +84,41 @@ registerScreen('config', () => {
     autocomplete: 'off',
     'aria-label': 'Escribe tu propia categoría',
   });
-  const customRow = el('div', { class: 'custom-cat' }, customInput);
+  // Traffic light: how far from the obvious the AI may go. Green by default.
+  let customLevel = 'easy';
+  const LEVEL_OPTIONS = [
+    { id: 'easy', label: 'Fácil', hint: 'La más típica' },
+    { id: 'medium', label: 'Medio', hint: 'Conocida, menos obvia' },
+    { id: 'hard', label: 'Difícil', hint: 'Rebuscada' },
+  ];
+  const levelHint = el('p', { class: 'hint level-hint' });
+  const levelBtns = LEVEL_OPTIONS.map((o) =>
+    el(
+      'button',
+      {
+        class: `cat-chip level-chip level-${o.id}`,
+        type: 'button',
+        onclick: () => {
+          customLevel = o.id;
+          paintLevels();
+        },
+      },
+      el('span', { class: 'level-dot', 'aria-hidden': 'true' }),
+      o.label,
+    ),
+  );
+  function paintLevels() {
+    LEVEL_OPTIONS.forEach((o, i) => levelBtns[i].setAttribute('aria-pressed', String(o.id === customLevel)));
+    levelHint.textContent = LEVEL_OPTIONS.find((o) => o.id === customLevel).hint;
+  }
+  paintLevels();
+  const customRow = el(
+    'div',
+    { class: 'custom-cat' },
+    customInput,
+    el('div', { class: 'cat-chips', role: 'group', 'aria-label': 'Dificultad de la palabra' }, levelBtns),
+    levelHint,
+  );
   customRow.style.display = 'none';
   customInput.addEventListener('input', refreshStartState);
   catChips.append(
@@ -259,7 +293,7 @@ registerScreen('config', () => {
           category,
           impostors,
           reveal_on_eliminate: impostors > 1 && revealOnEliminate,
-          ...(category === CUSTOM ? { custom_category: customInput.value.trim().slice(0, 40) } : {}),
+          ...(category === CUSTOM ? { custom_category: customInput.value.trim().slice(0, 40), custom_level: customLevel } : {}),
         },
       })
       .eq('id', state.roomCode);
