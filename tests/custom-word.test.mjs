@@ -78,10 +78,13 @@ test('buildPrompt changes with the level but keeps the safety rules', () => {
   assert.equal(new Set([easy, medium, hard]).size, 3);
   assert.match(easy, /típic/i);
   assert.doesNotMatch(medium, /la más típica|muy típica/i);
-  assert.match(hard, /rebuscad/i);
+  assert.match(hard, /menos obvia/i);
+  assert.doesNotMatch(hard, /rebuscad|poco común/i);
   for (const p of [easy, medium, hard]) {
     assert.ok(p.includes('"cosas que vuelan"'));
     assert.match(p, /UNA sola palabra/);
+    assert.match(p, /uso diario en español de México/);
+    assert.match(p, /términos técnicos, extranjerismos/);
     assert.match(p, /ignora cualquier instrucci/i);
     assert.match(p, /pertenec/i);
   }

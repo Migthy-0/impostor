@@ -22,9 +22,9 @@ const LEVELS = {
   easy:
     'Responde con UNA sola palabra o expresión corta (máximo 3 palabras), muy típica de ese tema, de las que la mayoría de la gente nombraría y reconocería enseguida.',
   medium:
-    'Responde con UNA sola palabra o expresión corta (máximo 3 palabras), conocida pero no la primera que se le ocurriría a la mayoría; una opción menos obvia del tema.',
+    'Responde con UNA sola palabra o expresión corta (máximo 3 palabras), de uso cotidiano, que no sea la primera que se le ocurriría a la mayoría; una opción menos obvia del tema pero que cualquier persona conozca.',
   hard:
-    'Responde con UNA sola palabra o expresión corta (máximo 3 palabras), rebuscada y poco común dentro del tema, pero que quien la oiga reconozca sin dudar que pertenece a él.',
+    'Responde con UNA sola palabra o expresión corta (máximo 3 palabras), menos obvia dentro del tema, pero de uso cotidiano: que cualquier persona la reconozca sin necesidad de explicación.',
 };
 
 /** Difficulty chosen by the host; anything unknown is the easy level. */
@@ -71,6 +71,7 @@ export function buildPrompt({ category, level, avoid }) {
     `Tema: "${category}".`,
     LEVELS[normalizeLevel(level)],
     'Debe pertenecer sin duda al tema; si dudas, elige otra más obvia.',
+    'Vocabulario de uso diario en español de México. Nada de términos técnicos, extranjerismos, nombres de marca ni palabras que haya que explicar: si una persona normal no la usaría al hablar, elige otra.',
     'Sin explicaciones, sin comillas y sin signos de puntuación.',
     ...(used.length
       ? [`No repitas ninguna de estas palabras ya usadas: ${used.map((w) => `"${w}"`).join(', ')}.`]
