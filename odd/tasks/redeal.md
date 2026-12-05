@@ -18,7 +18,7 @@ Branch feature/pwa-impostor. Mostly client-only: no migration. S10 changes the A
 - T2 (S3-S7): wiring in `src/screens/card.js`, `src/screens/vote.js`, `src/screens/countdown.js`, `src/state.js`, `src/style.css`. Commit: see git log (feat(room) re-deal)
 - T3 (S3,S6,S8): bottom sheet with category chips, direct deal with config rollback. Commit: 182c751
 - T4 (S9): difficulty traffic light for the AI word in the sheet, default Fácil. Commit: 2382692
-- T5 (S10): AI prompt asks for everyday Mexican Spanish; needs `start-round` redeploy. Commit: a7d9b76. `start-round` redeployed with `npx supabase functions deploy start-round --use-api` (bundler failed on the default path; the API upload worked). Closed when Ale confirms the AI words in play.
+- T5 (S10): AI prompt asks for everyday Mexican Spanish. Commit: a7d9b76. `start-round` redeployed with `npx supabase functions deploy start-round --use-api` (bundler failed on the default path; the API upload worked). Ale confirmed in play that the AI words are right. CLOSED.
 - T6 (S1,S2,S5): realtime channels get a fresh topic per mount, so a re-deal does not reuse a closed channel ("cannot add postgres_changes callbacks"). Commits: 80c9c43 (card), 81c4134 (every screen, `freshChannel` in src/supabase.js).
 
 ## Log
