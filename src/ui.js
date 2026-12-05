@@ -1,7 +1,7 @@
 export const app = document.querySelector('#app');
 
 import { icons } from './icons.js';
-import { stopRoomHeartbeat } from './state.js';
+import { stopRoomHeartbeat, stopHostWatch } from './state.js';
 
 /** Minimal screen router: each screen is a function returning DOM content. */
 const screens = new Map();
@@ -16,6 +16,7 @@ export function go(name, params = {}) {
   // Any navigation ends the previous screen's host heartbeat; screens that
   // still need one start their own after mounting.
   stopRoomHeartbeat();
+  stopHostWatch();
   app.replaceChildren(render(params));
   window.scrollTo(0, 0);
 }

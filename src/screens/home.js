@@ -1,7 +1,11 @@
 import { registerScreen, go, el } from '../ui.js';
 import { icons } from '../icons.js';
+import { state } from '../state.js';
 
 registerScreen('home', () => {
+  // One-shot message (e.g. the host left): show it once, then clear it.
+  const notice = state.notice;
+  state.notice = null;
   const hostBtn = el(
     'button',
     { class: 'btn primary', onclick: () => go('name', { mode: 'host' }) },
@@ -25,6 +29,7 @@ registerScreen('home', () => {
       icons.secret('ic logo-mask'),
     ),
     el('p', { class: 'tagline' }, 'Todos saben la palabra. Menos uno.'),
+    notice && el('p', { class: 'hint status-line', role: 'status' }, notice),
     el('div', { class: 'actions' }, hostBtn, joinBtn),
     el(
       'p',

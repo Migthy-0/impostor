@@ -1,5 +1,5 @@
 import { registerScreen, go, el, topbar } from '../ui.js';
-import { supabase } from '../supabase.js';
+import { supabase, freshChannel } from '../supabase.js';
 import { state, leaveRoom, startRoomHeartbeat } from '../state.js';
 import { icons, CATEGORY_ICONS } from '../icons.js';
 import { CATEGORIES } from '../wordpacks.js';
@@ -7,6 +7,9 @@ import { CATEGORIES } from '../wordpacks.js';
 registerScreen('config', () => {
   let category = CATEGORIES[0].id;
   let impostors = 1;
+  let revealOnEliminate = false;
+  // 'custom' = the host writes the category and the AI picks the word.
+  const CUSTOM = 'custom';
 
   const impValue = el('span', { class: 'lever-gauge' }, '1');
   const impWarn = el('p', { class: 'hint warn', role: 'status' }, '');
@@ -35,47 +38,151 @@ registerScreen('config', () => {
   function step(d) {
     impostors = Math.max(1, impostors + d);
     impValue.textContent = String(impostors);
+    syncRevealRow();
     validate();
     refreshStartState();
   }
 
-  // Category as chip buttons: the native <select> dropdown popup is OS-drawn
-  // (square, sharp, off-theme) and can't be styled — so the category becomes
-  // tappable pills in the rail itself.
+  // Two ways to get the word: pick a category from a list, or ask the AI.
+  // The list is a custom dropdown (button + menu): the native <select> popup is
+  // OS-drawn and cannot be styled to match the theme.
   const catIconSlot = el('span', { class: 'lbl-ic' }, icons[CATEGORY_ICONS[CATEGORIES[0].id]]?.('ic') ?? icons.tags('ic'));
-  const catChips = el('div', { class: 'cat-chips', role: 'group', 'aria-label': 'Categoría de la palabra' });
-  const paintChips = () => {
-    for (const btn of catChips.children) {
-      const active = btn.dataset.cat === category;
-      btn.setAttribute('aria-pressed', String(active));
-    }
+  let mode = 'list';
+  let listCategory = CATEGORIES[0].id;
+  const iconFor = (id, cls) => icons[CATEGORY_ICONS[id]]?.(cls) ?? icons.tags(cls);
+
+  const selectLabel = el('span', { class: 'cat-select-label' });
+  const selectIcon = el('span', { class: 'cat-select-icon' });
+  const menu = el('div', { class: 'cat-menu', role: 'listbox', 'aria-label': 'Categorías' });
+  menu.style.display = 'none';
+  const trigger = el(
+    'button',
+    { class: 'cat-select', type: 'button', 'aria-haspopup': 'listbox', 'aria-expanded': 'false' },
+    selectIcon,
+    selectLabel,
+    el('span', { class: 'caret', 'aria-hidden': 'true' }),
+  );
+  const setMenu = (open) => {
+    menu.style.display = open ? '' : 'none';
+    trigger.setAttribute('aria-expanded', String(open));
   };
-  const catChipsEl = catChips;
+  trigger.addEventListener('click', () => setMenu(menu.style.display === 'none'));
+  const outside = (e) => {
+    if (!trigger.isConnected) return document.removeEventListener('click', outside);
+    if (!listRow.contains(e.target)) setMenu(false);
+  };
+  document.addEventListener('click', outside);
+  document.addEventListener('keydown', (e) => e.key === 'Escape' && setMenu(false));
   for (const c of CATEGORIES) {
-    catChips.append(
+    menu.append(
       el(
         'button',
         {
-          class: 'cat-chip',
-          'data-cat': c.id,
+          class: 'cat-option',
           type: 'button',
+          role: 'option',
+          'data-cat': c.id,
           onclick: () => {
-            category = c.id;
-            catIconSlot.replaceChildren(icons[CATEGORY_ICONS[c.id]]?.('ic') ?? icons.tags('ic'));
-            paintChips();
+            listCategory = c.id;
+            paintCategory();
+            refreshStartState();
           },
         },
-        icons[CATEGORY_ICONS[c.id]]?.('ic-inline') ?? icons.tags('ic-inline'),
+        iconFor(c.id, 'ic-inline'),
         c.name,
       ),
     );
   }
-  paintChips();
+  const listRow = el('div', { class: 'cat-list' }, trigger, menu);
+
+  const MODES = [
+    { id: 'list', label: 'Elegir de la lista', icon: 'tags' },
+    { id: 'ai', label: 'Preguntar a la IA', icon: 'sparkles' },
+  ];
+  const modeBtns = MODES.map((m) =>
+    el(
+      'button',
+      {
+        class: 'cat-chip',
+        type: 'button',
+        onclick: () => {
+          mode = m.id;
+          paintCategory();
+          refreshStartState();
+          if (mode === 'ai') customInput.focus();
+        },
+      },
+      icons[m.icon]('ic-inline'),
+      m.label,
+    ),
+  );
+  const modeRow = el('div', { class: 'cat-chips', role: 'group', 'aria-label': 'Cómo elegir la palabra' }, modeBtns);
+
+  function paintCategory() {
+    category = mode === 'ai' ? CUSTOM : listCategory;
+    MODES.forEach((m, i) => modeBtns[i].setAttribute('aria-pressed', String(m.id === mode)));
+    const current = CATEGORIES.find((c) => c.id === listCategory);
+    selectLabel.textContent = current.name;
+    selectIcon.replaceChildren(iconFor(listCategory, 'ic-inline'));
+    for (const opt of menu.children) opt.setAttribute('aria-selected', String(opt.dataset.cat === listCategory));
+    catIconSlot.replaceChildren(mode === 'ai' ? icons.sparkles('ic') : iconFor(listCategory, 'ic'));
+    listRow.style.display = mode === 'list' ? '' : 'none';
+    customRow.style.display = mode === 'ai' ? '' : 'none';
+    setMenu(false);
+  }
+  const customInput = el('input', {
+    class: 'field',
+    type: 'text',
+    maxlength: 40,
+    placeholder: 'Ej. cosas de cocina',
+    autocomplete: 'off',
+    'aria-label': 'Escribe tu propia categoría',
+  });
+  // Traffic light: how far from the obvious the AI may go. Green by default.
+  let customLevel = 'easy';
+  const LEVEL_OPTIONS = [
+    { id: 'easy', label: 'Fácil', hint: 'La más típica' },
+    { id: 'medium', label: 'Medio', hint: 'Conocida, menos obvia' },
+    { id: 'hard', label: 'Difícil', hint: 'Rebuscada' },
+  ];
+  const levelHint = el('p', { class: 'hint level-hint' });
+  const levelBtns = LEVEL_OPTIONS.map((o) =>
+    el(
+      'button',
+      {
+        class: `cat-chip level-chip level-${o.id}`,
+        type: 'button',
+        onclick: () => {
+          customLevel = o.id;
+          paintLevels();
+        },
+      },
+      el('span', { class: 'level-dot', 'aria-hidden': 'true' }),
+      o.label,
+    ),
+  );
+  function paintLevels() {
+    LEVEL_OPTIONS.forEach((o, i) => levelBtns[i].setAttribute('aria-pressed', String(o.id === customLevel)));
+    levelHint.textContent = LEVEL_OPTIONS.find((o) => o.id === customLevel).hint;
+  }
+  paintLevels();
+  const customRow = el(
+    'div',
+    { class: 'custom-cat' },
+    customInput,
+    el('div', { class: 'cat-chips', role: 'group', 'aria-label': 'Dificultad de la palabra' }, levelBtns),
+    levelHint,
+  );
+  customRow.style.display = 'none';
+  customInput.addEventListener('input', refreshStartState);
+  paintCategory();
   const catRow = el(
     'div',
     { class: 'fld' },
     el('p', { class: 'rlabel' }, catIconSlot, 'Categoría de la palabra'),
-    catChipsEl,
+    modeRow,
+    listRow,
+    customRow,
   );
 
   // Impostors: a lever whose gauge blushes to warning pink as the danger edge
@@ -124,10 +231,39 @@ registerScreen('config', () => {
         startBtn.disabled = true;
         return;
       }
+      if (category === CUSTOM && customInput.value.trim().length < 2) {
+        startHint.replaceChildren(icons.sparkles('ic-inline'), ' Escribe tu categoría para empezar');
+        startBtn.disabled = true;
+        return;
+      }
     }
     startHint.replaceChildren('');
     startBtn.disabled = false;
   }
+
+  // Only meaningful with 2+ impostors: a single elimination ends the round anyway.
+  const revealToggle = el('input', { type: 'checkbox', id: 'cfg-reveal' });
+  revealToggle.addEventListener('change', () => {
+    revealOnEliminate = revealToggle.checked;
+  });
+  const revealRow = el(
+    'label',
+    { class: 'public', for: 'cfg-reveal' },
+    revealToggle,
+    el('span', { class: 'swx', 'aria-hidden': 'true' }),
+    icons.secret('ic'),
+    'Revelar impostor al expulsar',
+  );
+  // style.display, not the hidden attribute: the .public class sets its own
+  // display and would win over [hidden].
+  function syncRevealRow() {
+    revealRow.style.display = impostors < 2 ? 'none' : '';
+    if (impostors < 2) {
+      revealToggle.checked = false;
+      revealOnEliminate = false;
+    }
+  }
+  syncRevealRow();
 
   const playersCard = el(
     'div',
@@ -186,9 +322,26 @@ registerScreen('config', () => {
     startBtn.textContent = 'Repartiendo…';
     startHint.replaceChildren();
 
+    // The update replaces the whole config; carry over the server's word history.
+    let recentWords = null;
+    try {
+      const { data: cur } = await supabase.from('rooms').select('config').eq('id', state.roomCode).single();
+      if (Array.isArray(cur?.config?.recent_words)) recentWords = cur.config.recent_words;
+    } catch {
+      // A failed read must not block saving.
+    }
+
     const { error: cfgErr } = await supabase
       .from('rooms')
-      .update({ config: { category, impostors } })
+      .update({
+        config: {
+          ...(recentWords ? { recent_words: recentWords } : {}),
+          category,
+          impostors,
+          reveal_on_eliminate: impostors > 1 && revealOnEliminate,
+          ...(category === CUSTOM ? { custom_category: customInput.value.trim().slice(0, 40), custom_level: customLevel } : {}),
+        },
+      })
       .eq('id', state.roomCode);
     if (cfgErr) {
       startBtn.disabled = false;
@@ -217,8 +370,7 @@ registerScreen('config', () => {
   };
 
   // Live players while hosting.
-  const channel = supabase
-    .channel(`config:${state.roomCode}`)
+  const channel = freshChannel(`config:${state.roomCode}`)
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'players', filter: `room_code=eq.${state.roomCode}` },
@@ -259,6 +411,7 @@ registerScreen('config', () => {
     el('h2', {}, 'Configuración'),
     catRow,
     impRow,
+    revealRow,
     playersCard,
     pubLabel,
     startHint,

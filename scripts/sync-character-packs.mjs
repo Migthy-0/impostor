@@ -14,6 +14,7 @@
  * Both files are generated from the same fetch, so they cannot drift.
  */
 import { writeFile } from 'node:fs/promises';
+import { toSpanish } from './names-es.mjs';
 
 const LIMIT = 40; // words per category
 const UA = { 'user-agent': 'impostor-party-game/1.0 (pack sync)' };
@@ -41,7 +42,7 @@ const pack = (names) => {
   const out = [];
   for (const name of names) {
     if (!usable(name)) continue;
-    const n = clean(name);
+    const n = toSpanish(clean(name));
     const key = n.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
@@ -115,19 +116,6 @@ const disney = async () => {
   return all.map((c) => c.name);
 };
 
-/** Rick and Morty: characters in more episodes are more recognisable. */
-const rickAndMorty = async () => {
-  const all = [];
-  for (let page = 1; page <= 4; page++) {
-    const data = await getJson(`https://rickandmortyapi.com/api/character?page=${page}`);
-    for (const c of data?.results ?? []) {
-      all.push({ name: c.name, weight: (c.episode ?? []).length });
-    }
-  }
-  all.sort((a, b) => b.weight - a.weight);
-  return all.map((c) => c.name);
-};
-
 const sources = [
   {
     id: 'disney',
@@ -188,27 +176,6 @@ const sources = [
       const main = await fandomCategory('spongebob.fandom.com', 'Main characters');
       const names = main.length >= 10 ? main : await fandomCategory('spongebob.fandom.com', 'Characters');
       return fandomRanked('spongebob.fandom.com', names);
-    },
-  },
-  {
-    id: 'ghibli',
-    name: 'Studio Ghibli',
-    fetch: async () => fandomRanked('ghibli.fandom.com', await fandomCategory('ghibli.fandom.com', 'Characters')),
-  },
-  {
-    id: 'rickymorty',
-    name: 'Rick y Morty',
-    // Episode count alone surfaces background aliens; the wiki ranking keeps
-    // the family and the regulars on top.
-    fetch: async () => fandomRanked('rickandmorty.fandom.com', await rickAndMorty()),
-  },
-  {
-    id: 'pokemon',
-    name: 'Pokémon',
-    fetch: async () => {
-      const data = await getJson('https://pokeapi.co/api/v2/pokemon?limit=60');
-      // PokéAPI returns lowercase slugs; the first 60 are the iconic ones.
-      return (data?.results ?? []).map((p) => p.name.charAt(0).toUpperCase() + p.name.slice(1));
     },
   },
 ];

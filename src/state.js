@@ -1,4 +1,5 @@
 import { supabase } from './supabase.js';
+import { createPresenceTracker } from './presence.js';
 
 /** Shared in-memory session state; single source of truth for the UI. */
 export const state = {
@@ -9,6 +10,8 @@ export const state = {
   room: null, // latest room row from Supabase
   roomPlayers: [], // players list of the current room
   channel: null, // realtime channel for the current room
+  roundStartedAt: null, // rooms.started_at of the round this client is playing (re-deal detector)
+  notice: null, // one-shot message for the home screen (NOT cleared by resetSession)
 };
 
 export function resetSession() {
@@ -18,9 +21,31 @@ export function resetSession() {
   state.isHost = false;
   state.room = null;
   state.roomPlayers = [];
+  state.roundStartedAt = null;
   if (state.channel) {
     state.channel.unsubscribe();
     state.channel = null;
+  }
+}
+
+/**
+ * A client that mounts mid-game (e.g. after a reload) does not know which
+ * round it is in: read rooms.started_at once so the first realtime event is
+ * not misread. Never throws; an unknown value is adopted from the first event.
+ */
+export async function ensureRoundStartedAt() {
+  if (state.roundStartedAt || !state.roomCode) return;
+  try {
+    const { data } = await supabase
+      .from('rooms')
+      .select('started_at')
+      .eq('id', state.roomCode)
+      .maybeSingle();
+    if (!state.roundStartedAt && typeof data?.started_at === 'string' && data.started_at) {
+      state.roundStartedAt = data.started_at;
+    }
+  } catch {
+    // ignore: the first event will be adopted instead
   }
 }
 
@@ -100,5 +125,46 @@ export function stopRoomHeartbeat() {
   if (heartbeat) {
     clearInterval(heartbeat);
     heartbeat = null;
+  }
+}
+
+/**
+ * Joiners watch the host: if `rooms.last_seen` stops changing (host tab
+ * closed without pressing Salir) or the room row vanished, call onGone once.
+ * Network errors are ignored: a failed request never kicks anyone.
+ */
+let hostWatch = null;
+
+export function startHostWatch(code, onGone) {
+  stopHostWatch();
+  const tracker = createPresenceTracker({ staleAfterMs: 120_000 });
+  let fired = false;
+  const fire = () => {
+    if (fired) return;
+    fired = true;
+    stopHostWatch();
+    onGone();
+  };
+  const check = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('rooms')
+        .select('last_seen')
+        .eq('id', code)
+        .maybeSingle();
+      if (error) return;
+      if (!data) return fire();
+      if (tracker.observe(data.last_seen, Date.now()) === 'gone') fire();
+    } catch {
+      // ignore: offline is not the host leaving
+    }
+  };
+  hostWatch = setInterval(check, 30_000);
+}
+
+export function stopHostWatch() {
+  if (hostWatch) {
+    clearInterval(hostWatch);
+    hostWatch = null;
   }
 }
