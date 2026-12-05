@@ -498,3 +498,9 @@ html, body {
 .redeal-help { margin: 0 0 0.6rem; font-size: 0.85rem; text-align: center; }
 .redeal-error { color: var(--accent); text-align: center; }
 .redeal-error[hidden] { display: none; }
+.redeal-sub { margin: 0.8rem 0 0.3rem; font-size: 0.9rem; text-align: center; color: var(--text-dim); font-weight: 600; }
+.redeal-chips { justify-content: center; }
+.redeal-ai { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.4rem; }
+.redeal-ai[hidden] { display: none; }
+.redeal-input { width: 100%; padding: 0.7rem 0.9rem; border-radius: 0.8rem; border: 1px solid var(--surface-3); background: var(--surface-2); color: inherit; font: inherit; box-sizing: border-box; }
+.redeal-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

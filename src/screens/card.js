@@ -3,6 +3,7 @@ import { supabase, freshChannel } from '../supabase.js';
 import { state, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch, ensureRoundStartedAt } from '../state.js';
 import { isNewRound } from '../redeal.js';
 import { icons, CATEGORY_ICONS } from '../icons.js';
+import { CATEGORIES } from '../wordpacks.js';
 import { buildQuery, buildUrl, parseInfo, titleMatches, firstSentence } from '../wiki-info.js';
 import { describeWord } from '../descriptions.js';
 import { englishName, fandomUrl, parseFandomImage } from '../fandom-image.js';
@@ -69,11 +70,76 @@ registerScreen('card', () => {
       err.hidden = false;
     };
     const sameBtn = el('button', { class: 'btn primary redeal-btn', type: 'button' }, 'Otra palabra (misma categoría)');
-    const catBtn = el('button', { class: 'btn redeal-btn', type: 'button' }, 'Cambiar de categoría');
-    const buttons = [sameBtn, catBtn];
+    const buttons = [sameBtn];
     const setBusy = (busy) => {
       for (const b of buttons) b.disabled = busy;
     };
+
+    /** Write the room config (category only changes), then deal with it. */
+    const redealWith = async (nextConfig, busyBtn) => {
+      setBusy(true);
+      redealing = true;
+      err.hidden = true;
+      const label = busyBtn.textContent;
+      busyBtn.textContent = 'Repartiendo…';
+      const writeConfig = (config) => supabase.from('rooms').update({ config }).eq('id', state.roomCode);
+      let previous = null;
+      let data = null;
+      let fnErr = null;
+      try {
+        const { data: row, error: readErr } = await supabase.from('rooms').select('config').eq('id', state.roomCode).maybeSingle();
+        if (readErr || !row) throw readErr ?? new Error('la sala no respondió');
+        previous = row.config ?? {};
+        const { error: upErr } = await writeConfig({ ...previous, ...nextConfig });
+        if (upErr) throw upErr;
+        ({ data, error: fnErr } = await supabase.functions.invoke('start-round', {
+          body: { room_code: state.roomCode },
+        }));
+      } catch (e) {
+        fnErr = fnErr ?? e;
+      }
+      if (sheet === null) return; // sheet torn down meanwhile (left the screen)
+      if (fnErr || !data?.ok) {
+        // Keep the previous category when the deal fails.
+        if (previous) await writeConfig(previous);
+        redealing = false;
+        setBusy(false);
+        busyBtn.textContent = label;
+        showError(`El reparto falló: ${fnErr?.message ?? data?.error ?? 'desconocido'}`);
+        return;
+      }
+      closeSheet();
+      watch.unsubscribe();
+      state.channel = null;
+      state.roundStartedAt = data.round.started_at;
+      go('countdown', { startedAt: data.round.started_at, label: 'Repartiendo otra palabra…' });
+    };
+
+    // Categories: one tap deals a word from that pack right away.
+    const chips = CATEGORIES.map((c) => {
+      const chip = el('button', { class: 'cat-chip', type: 'button' },
+        (icons[CATEGORY_ICONS[c.id]] ?? icons.tags)('ic-inline'), ` ${c.name}`);
+      chip.onclick = () => redealWith({ category: c.id, custom_category: undefined, custom_level: undefined }, chip);
+      buttons.push(chip);
+      return chip;
+    });
+
+    // AI: the word comes from a topic the host writes (min 2 letters, server rule).
+    const aiInput = el('input', { class: 'redeal-input', type: 'text', maxlength: '40', placeholder: 'Tema, ej. animales marinos', autocomplete: 'off' });
+    const aiSend = el('button', { class: 'btn primary redeal-btn', type: 'button' }, 'Repartir con IA');
+    const aiBox = el('div', { class: 'redeal-ai' }, aiInput, aiSend);
+    aiBox.hidden = true;
+    const aiChip = el('button', { class: 'cat-chip', type: 'button' }, icons.sparkles('ic-inline'), ' Pedir a la IA');
+    aiChip.onclick = () => {
+      aiBox.hidden = !aiBox.hidden;
+      if (!aiBox.hidden) aiInput.focus();
+    };
+    aiSend.onclick = () => {
+      const topic = aiInput.value.trim();
+      if (topic.length < 2) return showError('Escribe una categoría de al menos 2 letras.');
+      redealWith({ category: 'custom', custom_category: topic, custom_level: 'medium' }, aiSend);
+    };
+    buttons.push(aiChip, aiSend);
 
     sameBtn.onclick = async () => {
       setBusy(true);
@@ -104,44 +170,15 @@ registerScreen('card', () => {
       go('countdown', { startedAt: data.round.started_at, label: 'Repartiendo otra palabra…' });
     };
 
-    catBtn.onclick = async () => {
-      setBusy(true);
-      redealing = true;
-      err.hidden = true;
-      let config = {};
-      try {
-        const { data: row } = await supabase.from('rooms').select('config').eq('id', state.roomCode).maybeSingle();
-        if (Array.isArray(row?.config?.recent_words)) config = { recent_words: row.config.recent_words };
-      } catch {
-        // a failed read must not block the change
-      }
-      let upErr = null;
-      try {
-        ({ error: upErr } = await supabase.from('rooms').update({ state: 'lobby', config }).eq('id', state.roomCode));
-      } catch (e) {
-        upErr = e;
-      }
-      if (sheet === null) return;
-      if (upErr) {
-        redealing = false;
-        setBusy(false);
-        showError(`No se pudo cambiar de categoría: ${upErr.message ?? 'desconocido'}`);
-        return;
-      }
-      closeSheet();
-      watch.unsubscribe();
-      state.channel = null;
-      go('lobby');
-    };
-
     const overlay = el('div', { class: 'info-overlay', onclick: (e) => e.target === overlay && !redealing && closeSheet() },
       el('div', { class: 'info-sheet redeal-sheet', role: 'dialog', 'aria-label': 'Cambiar palabra' },
         el('button', { class: 'icon-btn info-close', type: 'button', 'aria-label': 'Cerrar', onclick: () => !redealing && closeSheet() }, '✕'),
         el('h3', {}, 'Cambiar palabra'),
         sameBtn,
         el('p', { class: 'hint redeal-help' }, 'Reparte una palabra nueva a todos con la misma configuración.'),
-        catBtn,
-        el('p', { class: 'hint redeal-help' }, 'Vuelve al lobby para elegir otra categoría y repartir de nuevo.'),
+        el('h4', { class: 'redeal-sub' }, 'O elige una categoría'),
+        el('div', { class: 'cat-chips redeal-chips' }, ...chips, aiChip),
+        aiBox,
         err,
       ),
     );
