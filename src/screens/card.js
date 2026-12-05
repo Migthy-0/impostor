@@ -127,7 +127,28 @@ registerScreen('card', () => {
     // AI: the word comes from a topic the host writes (min 2 letters, server rule).
     const aiInput = el('input', { class: 'redeal-input', type: 'text', maxlength: '40', placeholder: 'Tema, ej. animales marinos', autocomplete: 'off' });
     const aiSend = el('button', { class: 'btn primary redeal-btn', type: 'button' }, 'Repartir con IA');
-    const aiBox = el('div', { class: 'redeal-ai' }, aiInput, aiSend);
+    // Difficulty traffic light, same markup and classes as the initial config.
+    let aiLevel = 'easy';
+    const LEVEL_OPTIONS = [
+      { id: 'easy', label: 'Fácil' },
+      { id: 'medium', label: 'Medio' },
+      { id: 'hard', label: 'Difícil' },
+    ];
+    const levelBtns = LEVEL_OPTIONS.map((o) => {
+      const b = el('button', { class: `cat-chip level-chip level-${o.id}`, type: 'button' },
+        el('span', { class: 'level-dot', 'aria-hidden': 'true' }), o.label);
+      b.onclick = () => {
+        aiLevel = o.id;
+        paintLevels();
+      };
+      return b;
+    });
+    const paintLevels = () => {
+      LEVEL_OPTIONS.forEach((o, i) => levelBtns[i].setAttribute('aria-pressed', String(o.id === aiLevel)));
+    };
+    paintLevels();
+    const levelGroup = el('div', { class: 'cat-chips', role: 'group', 'aria-label': 'Dificultad de la palabra' }, ...levelBtns);
+    const aiBox = el('div', { class: 'redeal-ai' }, aiInput, levelGroup, aiSend);
     aiBox.hidden = true;
     const aiChip = el('button', { class: 'cat-chip', type: 'button' }, icons.sparkles('ic-inline'), ' Pedir a la IA');
     aiChip.onclick = () => {
@@ -137,7 +158,7 @@ registerScreen('card', () => {
     aiSend.onclick = () => {
       const topic = aiInput.value.trim();
       if (topic.length < 2) return showError('Escribe una categoría de al menos 2 letras.');
-      redealWith({ category: 'custom', custom_category: topic, custom_level: 'medium' }, aiSend);
+      redealWith({ category: 'custom', custom_category: topic, custom_level: aiLevel }, aiSend);
     };
     buttons.push(aiChip, aiSend);
 
