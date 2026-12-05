@@ -2,6 +2,7 @@ import { registerScreen, go, el, topbar } from '../ui.js';
 import { supabase, ensurePlayerIdentity } from '../supabase.js';
 import { state, saveSession } from '../state.js';
 import { icons } from '../icons.js';
+import { loadName, saveName } from '../saved-name.js';
 
 registerScreen('name', ({ mode }) => {
   const input = el('input', {
@@ -11,7 +12,7 @@ registerScreen('name', ({ mode }) => {
     placeholder: 'Tu nombre',
     autocomplete: 'off',
     enterkeyhint: 'go',
-    value: state.playerName ?? '',
+    value: state.playerName || loadName(),
   });
 
   // Errors used to be written into the input's placeholder, which is invisible
@@ -44,6 +45,7 @@ registerScreen('name', ({ mode }) => {
       // mint a brand-new user on every visit and burn the per-IP signup limit.
       state.playerId = await ensurePlayerIdentity();
       state.playerName = name;
+      saveName(name);
 
       if (mode === 'join') {
         go('join');
