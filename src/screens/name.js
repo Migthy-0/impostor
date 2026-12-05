@@ -3,6 +3,7 @@ import { supabase, ensurePlayerIdentity } from '../supabase.js';
 import { state, saveSession } from '../state.js';
 import { icons } from '../icons.js';
 import { loadName, saveName } from '../saved-name.js';
+import { isOutdated, OUTDATED_MSG } from '../version.js';
 
 registerScreen('name', ({ mode }) => {
   const input = el('input', {
@@ -33,6 +34,9 @@ registerScreen('name', ({ mode }) => {
       input.focus();
       return;
     }
+
+    // An old build must not create or join rooms: its protocol may differ.
+    if (await isOutdated()) return fail(OUTDATED_MSG);
 
     busy = true;
     submit.disabled = true;

@@ -2,6 +2,7 @@ import { registerScreen, go, el } from '../ui.js';
 import { supabase, ensurePlayerIdentity } from '../supabase.js';
 import { state, saveSession } from '../state.js';
 import { icons } from '../icons.js';
+import { isOutdated, OUTDATED_MSG } from '../version.js';
 
 registerScreen('join', () => {
   const input = el('input', {
@@ -19,6 +20,12 @@ registerScreen('join', () => {
     code = (code ?? input.value).trim().toUpperCase();
     if (code.length !== 4) {
       input.focus();
+      return;
+    }
+
+    // An old build must not join rooms: its protocol may differ.
+    if (await isOutdated()) {
+      hint.replaceChildren(icons.alert('ic-inline'), ` ${OUTDATED_MSG}`);
       return;
     }
 
