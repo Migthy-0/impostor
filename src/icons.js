@@ -20,6 +20,7 @@ import mapPin from 'lucide-static/icons/map-pin.svg?raw';
 import volleyball from 'lucide-static/icons/volleyball.svg?raw';
 import globe from 'lucide-static/icons/globe.svg?raw';
 import secret from 'lucide-static/icons/venetian-mask.svg?raw';
+import cards from 'lucide-static/icons/rectangle-vertical.svg?raw';
 import categoryTags from 'lucide-static/icons/tags.svg?raw';
 import sparkles from 'lucide-static/icons/sparkles.svg?raw';
 import film from 'lucide-static/icons/film.svg?raw';
@@ -68,6 +69,7 @@ export const icons = {
   volleyball: (c) => icon(volleyball, c),
   globe: (c) => icon(globe, c),
   secret: (c) => icon(secret, c),
+  cards: (c) => icon(cards, c),
   tags: (c) => icon(categoryTags, c),
   sparkles: (c) => icon(sparkles, c),
   film: (c) => icon(film, c),

@@ -148,7 +148,7 @@ registerScreen('result', () => {
           : el('p', { class: 'waiting-chip' }, icons.timer('ic-inline pulse-soft'), ' Esperando al host…'),
         state.isHost
           ? el('button', { class: 'btn ghost', onclick: () => roundAction('continue') },
-              icons.trophy('ic-inline'), ' Continuar')
+              icons.cards('ic-inline'), ' Volver a las cartas')
           : null,
       ].filter(Boolean));
       return;
