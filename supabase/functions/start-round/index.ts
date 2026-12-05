@@ -1,6 +1,6 @@
 // deno-lint-ignore-file no-explicit-any
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-import { normalizeCategory, pickLetter, buildPrompt, extractText, parseWord } from '../_shared/custom-word.js';
+import { normalizeCategory, buildPrompt, extractText, parseWord } from '../_shared/custom-word.js';
 
 // CORS: the PWA runs on a different origin than the functions host, so every
 // response (including preflight) needs these headers or the browser blocks it.
@@ -132,7 +132,7 @@ async function pickWordWithAI(rawCategory: unknown): Promise<{ ok: true; word: s
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: buildPrompt({ category, letter: pickLetter() }) }] }],
+          contents: [{ parts: [{ text: buildPrompt({ category }) }] }],
           generationConfig: { temperature: 1.2, maxOutputTokens: 200 },
         }),
         signal: AbortSignal.timeout(8000),

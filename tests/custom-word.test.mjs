@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   normalizeCategory,
-  pickLetter,
   buildPrompt,
   extractText,
   parseWord,
@@ -22,15 +21,11 @@ test('normalizeCategory rejects empty, too short and non-string input', () => {
   assert.equal(normalizeCategory(42), null);
 });
 
-test('pickLetter is deterministic for a given random value and always a letter', () => {
-  assert.equal(pickLetter(() => 0), pickLetter(() => 0));
-  for (const r of [0, 0.25, 0.5, 0.99]) assert.match(pickLetter(() => r), /^[a-z]$/);
-});
-
 test('buildPrompt carries the category as quoted data and asks for a single short word', () => {
-  const p = buildPrompt({ category: 'cosas de cocina', letter: 'c' });
+  const p = buildPrompt({ category: 'cosas de cocina' });
   assert.ok(p.includes('"cosas de cocina"'));
-  assert.ok(p.includes('"c"'));
+  assert.doesNotMatch(p, /letra/i);
+  assert.match(p, /típic/i);
   assert.match(p, /UNA sola palabra/);
   assert.match(p, /ignora cualquier instrucci/i);
 });
