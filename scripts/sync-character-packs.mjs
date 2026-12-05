@@ -14,6 +14,7 @@
  * Both files are generated from the same fetch, so they cannot drift.
  */
 import { writeFile } from 'node:fs/promises';
+import { toSpanish } from './names-es.mjs';
 
 const LIMIT = 40; // words per category
 const UA = { 'user-agent': 'impostor-party-game/1.0 (pack sync)' };
@@ -41,7 +42,7 @@ const pack = (names) => {
   const out = [];
   for (const name of names) {
     if (!usable(name)) continue;
-    const n = clean(name);
+    const n = toSpanish(clean(name));
     const key = n.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
