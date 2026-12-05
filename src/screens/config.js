@@ -8,6 +8,8 @@ registerScreen('config', () => {
   let category = CATEGORIES[0].id;
   let impostors = 1;
   let revealOnEliminate = false;
+  // 'custom' = the host writes the category and the AI picks the word.
+  const CUSTOM = 'custom';
 
   const impValue = el('span', { class: 'lever-gauge' }, '1');
   const impWarn = el('p', { class: 'hint warn', role: 'status' }, '');
@@ -51,6 +53,7 @@ registerScreen('config', () => {
       const active = btn.dataset.cat === category;
       btn.setAttribute('aria-pressed', String(active));
     }
+    customRow.style.display = category === CUSTOM ? '' : 'none';
   };
   const catChipsEl = catChips;
   for (const c of CATEGORIES) {
@@ -65,6 +68,7 @@ registerScreen('config', () => {
             category = c.id;
             catIconSlot.replaceChildren(icons[CATEGORY_ICONS[c.id]]?.('ic') ?? icons.tags('ic'));
             paintChips();
+            refreshStartState();
           },
         },
         icons[CATEGORY_ICONS[c.id]]?.('ic-inline') ?? icons.tags('ic-inline'),
@@ -72,12 +76,43 @@ registerScreen('config', () => {
       ),
     );
   }
+  const customInput = el('input', {
+    class: 'field',
+    type: 'text',
+    maxlength: 40,
+    placeholder: 'Ej. cosas de cocina',
+    autocomplete: 'off',
+    'aria-label': 'Escribe tu propia categoría',
+  });
+  const customRow = el('div', { class: 'custom-cat' }, customInput);
+  customRow.style.display = 'none';
+  customInput.addEventListener('input', refreshStartState);
+  catChips.append(
+    el(
+      'button',
+      {
+        class: 'cat-chip',
+        'data-cat': CUSTOM,
+        type: 'button',
+        onclick: () => {
+          category = CUSTOM;
+          catIconSlot.replaceChildren(icons.sparkles('ic'));
+          paintChips();
+          refreshStartState();
+          customInput.focus();
+        },
+      },
+      icons.sparkles('ic-inline'),
+      'Otra…',
+    ),
+  );
   paintChips();
   const catRow = el(
     'div',
     { class: 'fld' },
     el('p', { class: 'rlabel' }, catIconSlot, 'Categoría de la palabra'),
     catChipsEl,
+    customRow,
   );
 
   // Impostors: a lever whose gauge blushes to warning pink as the danger edge
@@ -123,6 +158,11 @@ registerScreen('config', () => {
           icons.alert('ic-inline'),
           ' Baja los impostores para poder repartir',
         );
+        startBtn.disabled = true;
+        return;
+      }
+      if (category === CUSTOM && customInput.value.trim().length < 2) {
+        startHint.replaceChildren(icons.sparkles('ic-inline'), ' Escribe tu categoría para empezar');
         startBtn.disabled = true;
         return;
       }
@@ -214,7 +254,14 @@ registerScreen('config', () => {
 
     const { error: cfgErr } = await supabase
       .from('rooms')
-      .update({ config: { category, impostors, reveal_on_eliminate: impostors > 1 && revealOnEliminate } })
+      .update({
+        config: {
+          category,
+          impostors,
+          reveal_on_eliminate: impostors > 1 && revealOnEliminate,
+          ...(category === CUSTOM ? { custom_category: customInput.value.trim().slice(0, 40) } : {}),
+        },
+      })
       .eq('id', state.roomCode);
     if (cfgErr) {
       startBtn.disabled = false;

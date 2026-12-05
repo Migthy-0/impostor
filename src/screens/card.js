@@ -98,6 +98,7 @@ registerScreen('card', () => {
 
   const categoryLabel = () => {
     const id = state.room?.config?.category;
+    if (id === 'custom') return state.room?.config?.custom_category ?? '';
     return CATEGORIES.find((c) => c.id === id)?.name ?? '';
   };
 

@@ -1,5 +1,6 @@
 // deno-lint-ignore-file no-explicit-any
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { normalizeCategory, pickLetter, buildPrompt, extractText, parseWord } from '../_shared/custom-word.js';
 
 // CORS: the PWA runs on a different origin than the functions host, so every
 // response (including preflight) needs these headers or the browser blocks it.
@@ -48,11 +49,20 @@ Deno.serve(async (req) => {
     const shuffled = [...playerIds].sort(() => Math.random() - 0.5);
     const impostorSet = new Set(shuffled.slice(0, impostors));
 
-    // Pick a random word from the pack (packs mirrored server-side).
-    const { CATEGORIES } = await import('./wordpacks.ts');
-    const words = CATEGORIES[category];
-    if (!words) throw new Error(`unknown category: ${category}`);
-    const word = words[Math.floor(Math.random() * words.length)];
+    // The word comes from a pack, or from the AI for a host-written category.
+    // It is resolved BEFORE any delete below, so a failure leaves the room as it was.
+    let word: string;
+    if (category === 'custom') {
+      const picked = await pickWordWithAI(room.config.custom_category);
+      if (!picked.ok) return json({ ok: false, error: picked.message });
+      word = picked.word;
+    } else {
+      // Packs are mirrored server-side.
+      const { CATEGORIES } = await import('./wordpacks.ts');
+      const words = CATEGORIES[category];
+      if (!words) throw new Error(`unknown category: ${category}`);
+      word = words[Math.floor(Math.random() * words.length)];
+    }
 
     // A new round must start from zero: votes persist across rounds, and stale
     // rows made cast-vote reach "everyone voted" after the first fresh vote.
@@ -93,3 +103,51 @@ Deno.serve(async (req) => {
     });
   }
 });
+
+function json(body: unknown) {
+  return new Response(JSON.stringify(body), {
+    headers: { ...corsHeaders, 'content-type': 'application/json' },
+  });
+}
+
+const AI_MODEL = Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.5-flash-lite';
+
+/**
+ * Ask Gemini for ONE word of the host's category. Expected failures return a
+ * Spanish message the host can read (the client shows data.error as is); the
+ * API key is never part of any message or log.
+ */
+async function pickWordWithAI(rawCategory: unknown): Promise<{ ok: true; word: string } | { ok: false; message: string }> {
+  const category = normalizeCategory(rawCategory);
+  if (!category) return { ok: false, message: 'Escribe una categoría de al menos 2 letras.' };
+
+  const key = Deno.env.get('GEMINI_API_KEY');
+  if (!key) return { ok: false, message: 'La IA no está configurada en el servidor (falta GEMINI_API_KEY).' };
+
+  const retry = 'Intenta de nuevo o elige una categoría de la lista.';
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${AI_MODEL}:generateContent`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: buildPrompt({ category, letter: pickLetter() }) }] }],
+          generationConfig: { temperature: 1.2, maxOutputTokens: 200 },
+        }),
+        signal: AbortSignal.timeout(8000),
+      },
+    );
+    if (res.status === 429) return { ok: false, message: `La IA llegó a su límite por ahora. ${retry}` };
+    if (!res.ok) {
+      console.error(`gemini http ${res.status}`);
+      return { ok: false, message: `La IA no respondió (error ${res.status}). ${retry}` };
+    }
+    const word = parseWord(extractText(await res.json()));
+    if (!word) return { ok: false, message: `La IA no dio una palabra válida. ${retry}` };
+    return { ok: true, word };
+  } catch (e) {
+    console.error('gemini call failed', (e as Error).name);
+    return { ok: false, message: `No se pudo contactar a la IA. ${retry}` };
+  }
+}
