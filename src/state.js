@@ -10,6 +10,7 @@ export const state = {
   room: null, // latest room row from Supabase
   roomPlayers: [], // players list of the current room
   channel: null, // realtime channel for the current room
+  roundStartedAt: null, // rooms.started_at of the round this client is playing (re-deal detector)
   notice: null, // one-shot message for the home screen (NOT cleared by resetSession)
 };
 
@@ -20,9 +21,31 @@ export function resetSession() {
   state.isHost = false;
   state.room = null;
   state.roomPlayers = [];
+  state.roundStartedAt = null;
   if (state.channel) {
     state.channel.unsubscribe();
     state.channel = null;
+  }
+}
+
+/**
+ * A client that mounts mid-game (e.g. after a reload) does not know which
+ * round it is in: read rooms.started_at once so the first realtime event is
+ * not misread. Never throws; an unknown value is adopted from the first event.
+ */
+export async function ensureRoundStartedAt() {
+  if (state.roundStartedAt || !state.roomCode) return;
+  try {
+    const { data } = await supabase
+      .from('rooms')
+      .select('started_at')
+      .eq('id', state.roomCode)
+      .maybeSingle();
+    if (!state.roundStartedAt && typeof data?.started_at === 'string' && data.started_at) {
+      state.roundStartedAt = data.started_at;
+    }
+  } catch {
+    // ignore: the first event will be adopted instead
   }
 }
 

@@ -490,3 +490,11 @@ html, body {
 .info-src { font-size: 0.8rem; color: var(--text-dim); }
 @keyframes info-slide-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .info-sheet { animation: none; } }
+
+/* Host "Cambiar palabra" sheet (reuses .info-overlay / .info-sheet) */
+.redeal-open { align-self: center; }
+.redeal-sheet { display: flex; flex-direction: column; gap: 0.4rem; }
+.redeal-btn { width: 100%; justify-content: center; }
+.redeal-help { margin: 0 0 0.6rem; font-size: 0.85rem; text-align: center; }
+.redeal-error { color: var(--accent); text-align: center; }
+.redeal-error[hidden] { display: none; }

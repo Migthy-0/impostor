@@ -5,10 +5,11 @@ import { state } from '../state.js';
  * Countdown 3→0, synced to the server's started_at timestamp so every device
  * flips together. Big number, pop animation, haptic ticks, drumroll feel.
  */
-registerScreen('countdown', ({ startedAt } = {}) => {
+registerScreen('countdown', ({ startedAt, label: labelText = 'Revelando cartas en…' } = {}) => {
+  if (startedAt) state.roundStartedAt = startedAt;
   const shell = el('main', { class: 'screen countdown-screen' });
   const stack = el('div', { class: 'count-stack' });
-  const label = el('p', { class: 'hint countdown-label' }, 'Revelando cartas en…');
+  const label = el('p', { class: 'hint countdown-label' }, labelText);
   const num = el('div', { class: 'countdown', 'aria-live': 'assertive' }, '3');
   stack.append(label, num);
   shell.append(stack);

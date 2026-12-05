@@ -1,6 +1,7 @@
 import { registerScreen, go, el, topbar } from '../ui.js';
 import { supabase } from '../supabase.js';
-import { state, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch } from '../state.js';
+import { state, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch, ensureRoundStartedAt } from '../state.js';
+import { isNewRound } from '../redeal.js';
 import { icons, CATEGORY_ICONS } from '../icons.js';
 import { buildQuery, buildUrl, parseInfo, titleMatches, firstSentence } from '../wiki-info.js';
 import { describeWord } from '../descriptions.js';
@@ -12,7 +13,7 @@ registerScreen('card', () => {
   container.append(el('p', { class: 'hint' }, 'Cargando tu carta…'));
   let sheet = null;
   let infoAbort = null;
-  const onSheetKey = (e) => e.key === 'Escape' && closeSheet();
+  const onSheetKey = (e) => e.key === 'Escape' && !redealing && closeSheet();
   /** Single teardown for the info sheet: DOM, key listener and pending fetch. */
   const closeSheet = () => {
     document.removeEventListener('keydown', onSheetKey);
@@ -25,6 +26,136 @@ registerScreen('card', () => {
     closeSheet();
     leaveRoom().finally(() => go('home'));
   };
+
+  // Re-deal: know which round we are in before reacting to any room event.
+  const roundReady = ensureRoundStartedAt();
+  // True while THIS host's own re-deal/category change runs: its own realtime
+  // echo must not navigate a second time.
+  let redealing = false;
+
+  /**
+   * Room UPDATE shared by the card and expelled watchers. Returns true when
+   * the event moved this client (new round -> countdown, lobby -> lobby).
+   */
+  const followRoom = async (payload, watch) => {
+    if (redealing) return true;
+    const next = payload.new;
+    if (next?.state === 'lobby') {
+      closeSheet();
+      watch.unsubscribe();
+      go('lobby');
+      return true;
+    }
+    if (next?.state === 'playing') {
+      await roundReady;
+      if (isNewRound(state.roundStartedAt, next.started_at)) {
+        closeSheet();
+        watch.unsubscribe();
+        go('countdown', { startedAt: next.started_at, label: 'El host está cambiando la palabra…' });
+        return true;
+      }
+      if (!state.roundStartedAt && next.started_at) state.roundStartedAt = next.started_at;
+    }
+    return false;
+  };
+
+  /** Host-only sheet: re-deal the word (same category) or go pick another category. */
+  const openRedealSheet = (watch) => {
+    closeSheet();
+    const err = el('p', { class: 'hint redeal-error', role: 'alert' });
+    err.hidden = true;
+    const showError = (msg) => {
+      err.replaceChildren(icons.alert('ic-inline'), ` ${msg}`);
+      err.hidden = false;
+    };
+    const sameBtn = el('button', { class: 'btn primary redeal-btn', type: 'button' }, 'Otra palabra (misma categoría)');
+    const catBtn = el('button', { class: 'btn redeal-btn', type: 'button' }, 'Cambiar de categoría');
+    const buttons = [sameBtn, catBtn];
+    const setBusy = (busy) => {
+      for (const b of buttons) b.disabled = busy;
+    };
+
+    sameBtn.onclick = async () => {
+      setBusy(true);
+      redealing = true;
+      err.hidden = true;
+      sameBtn.textContent = 'Repartiendo…';
+      let data = null;
+      let fnErr = null;
+      try {
+        ({ data, error: fnErr } = await supabase.functions.invoke('start-round', {
+          body: { room_code: state.roomCode },
+        }));
+      } catch (e) {
+        fnErr = e;
+      }
+      if (sheet === null) return; // sheet torn down meanwhile (left the screen)
+      if (fnErr || !data?.ok) {
+        redealing = false;
+        setBusy(false);
+        sameBtn.textContent = 'Otra palabra (misma categoría)';
+        showError(`El reparto falló: ${fnErr?.message ?? data?.error ?? 'desconocido'}`);
+        return;
+      }
+      closeSheet();
+      watch.unsubscribe();
+      state.channel = null;
+      state.roundStartedAt = data.round.started_at;
+      go('countdown', { startedAt: data.round.started_at, label: 'Repartiendo otra palabra…' });
+    };
+
+    catBtn.onclick = async () => {
+      setBusy(true);
+      redealing = true;
+      err.hidden = true;
+      let config = {};
+      try {
+        const { data: row } = await supabase.from('rooms').select('config').eq('id', state.roomCode).maybeSingle();
+        if (Array.isArray(row?.config?.recent_words)) config = { recent_words: row.config.recent_words };
+      } catch {
+        // a failed read must not block the change
+      }
+      let upErr = null;
+      try {
+        ({ error: upErr } = await supabase.from('rooms').update({ state: 'lobby', config }).eq('id', state.roomCode));
+      } catch (e) {
+        upErr = e;
+      }
+      if (sheet === null) return;
+      if (upErr) {
+        redealing = false;
+        setBusy(false);
+        showError(`No se pudo cambiar de categoría: ${upErr.message ?? 'desconocido'}`);
+        return;
+      }
+      closeSheet();
+      watch.unsubscribe();
+      state.channel = null;
+      go('lobby');
+    };
+
+    const overlay = el('div', { class: 'info-overlay', onclick: (e) => e.target === overlay && !redealing && closeSheet() },
+      el('div', { class: 'info-sheet redeal-sheet', role: 'dialog', 'aria-label': 'Cambiar palabra' },
+        el('button', { class: 'icon-btn info-close', type: 'button', 'aria-label': 'Cerrar', onclick: () => !redealing && closeSheet() }, '✕'),
+        el('h3', {}, 'Cambiar palabra'),
+        sameBtn,
+        el('p', { class: 'hint redeal-help' }, 'Reparte una palabra nueva a todos con la misma configuración.'),
+        catBtn,
+        el('p', { class: 'hint redeal-help' }, 'Vuelve al lobby para elegir otra categoría y repartir de nuevo.'),
+        err,
+      ),
+    );
+    sheet = overlay;
+    document.body.append(overlay);
+    document.addEventListener('keydown', onSheetKey);
+  };
+
+  /** Secondary host button; null for everybody else. */
+  const redealButton = (getWatch) =>
+    state.isHost
+      ? el('button', { class: 'btn ghost redeal-open', type: 'button', onclick: () => openRedealSheet(getWatch()) },
+          icons.refresh('ic-inline'), ' Cambiar palabra')
+      : null;
   const infoCache = new Map();
   const loadInfo = async (word) => {
     if (infoCache.has(word)) return infoCache.get(word);
@@ -146,7 +277,7 @@ registerScreen('card', () => {
     card.addEventListener('click', flip);
     card.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), flip()));
 
-    container.replaceChildren(
+    container.replaceChildren(...[
       topbar(leave, 'Salir'),
       el('p', { class: 'hint' }, `Carta de ${state.playerName ?? 'ti'} · sala ${state.roomCode ?? ''}`),
       card,
@@ -158,7 +289,8 @@ registerScreen('card', () => {
           go('vote');
         },
       }, icons.vote('ic-inline'), ' Todos listos, a votar'),
-    );
+      redealButton(() => roomWatch),
+    ].filter(Boolean));
     paint();
 
     // The host closed the room: nobody is left to play with, back to start.
@@ -166,11 +298,15 @@ registerScreen('card', () => {
       .channel(`cardwatch:${state.roomCode}`)
       .on(
         'postgres_changes',
-        { event: 'DELETE', schema: 'public', table: 'rooms', filter: `id=eq.${state.roomCode}` },
-        () => {
-          closeSheet();
-          roomWatch.unsubscribe();
-          leaveRoom().finally(() => go('home'));
+        { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${state.roomCode}` },
+        (payload) => {
+          if (isRoomDeleted(payload)) {
+            closeSheet();
+            roomWatch.unsubscribe();
+            leaveRoom().finally(() => go('home'));
+            return;
+          }
+          followRoom(payload, roomWatch);
         },
       )
       .subscribe();
@@ -180,7 +316,7 @@ registerScreen('card', () => {
   // Among Us rule: an expelled player no longer plays. No card, no vote
   // button; they watch and follow the room to the final result.
   const buildExpelled = () => {
-    container.replaceChildren(
+    container.replaceChildren(...[
       topbar(leave, 'Salir'),
       el('div', { class: 'verdict lose' },
         icons.ghost('ic verdict-glyph'),
@@ -188,25 +324,25 @@ registerScreen('card', () => {
       ),
       el('p', { class: 'verdict-kicker' }, 'Ya no juegas esta ronda. Mira cómo sigue la partida.'),
       el('p', { class: 'waiting-chip' }, icons.timer('ic-inline pulse-soft'), ' Esperando el resultado…'),
-    );
+      redealButton(() => watched),
+    ].filter(Boolean));
     const watched = supabase
       .channel(`expelled:${state.roomCode}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${state.roomCode}` },
-        (payload) => {
+        async (payload) => {
           if (isRoomDeleted(payload)) {
+            closeSheet();
             watched.unsubscribe();
             go('home');
             return;
           }
-          const next = payload.new?.state;
-          if (next === 'result') {
+          if (await followRoom(payload, watched)) return;
+          if (payload.new?.state === 'result') {
+            closeSheet();
             watched.unsubscribe();
             go('result');
-          } else if (next === 'lobby') {
-            watched.unsubscribe();
-            go('lobby');
           }
         },
       )

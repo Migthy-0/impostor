@@ -1,7 +1,33 @@
 import { registerScreen, go, el, topbar } from '../ui.js';
 import { supabase } from '../supabase.js';
-import { state, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch } from '../state.js';
+import { state, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch, ensureRoundStartedAt } from '../state.js';
 import { icons } from '../icons.js';
+import { isNewRound } from '../redeal.js';
+
+/**
+ * Room UPDATE shared by the vote and result watchers. Returns true when the
+ * event moved this client: lobby -> lobby, or a re-deal (playing with a
+ * DIFFERENT started_at) -> countdown. The host's "continue" keeps started_at,
+ * so it falls through to the screen's own logic.
+ */
+async function followRoom(payload, ready, stopWatching) {
+  const next = payload.new;
+  if (next?.state === 'lobby') {
+    stopWatching();
+    go('lobby');
+    return true;
+  }
+  if (next?.state === 'playing') {
+    await ready;
+    if (isNewRound(state.roundStartedAt, next.started_at)) {
+      stopWatching();
+      go('countdown', { startedAt: next.started_at, label: 'El host está cambiando la palabra…' });
+      return true;
+    }
+    if (!state.roundStartedAt && next.started_at) state.roundStartedAt = next.started_at;
+  }
+  return false;
+}
 
 /** Vote phase: each player still in the game votes another one by name; result is server-tallied. */
 registerScreen('vote', () => {
@@ -91,6 +117,7 @@ registerScreen('vote', () => {
     );
   })();
 
+  const roundReady = ensureRoundStartedAt();
   // Only the LAST voter gets done:true from cast-vote; everybody else must be
   // carried to the result by realtime, or they sit frozen on this screen.
   const watched = supabase
@@ -98,12 +125,13 @@ registerScreen('vote', () => {
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${state.roomCode}` },
-      (payload) => {
+      async (payload) => {
         if (isRoomDeleted(payload)) {
           watched.unsubscribe();
           go('home');
           return;
         }
+        if (await followRoom(payload, roundReady, () => watched.unsubscribe())) return;
         if (payload.new?.state === 'result') {
           watched.unsubscribe();
           go('result');
@@ -143,7 +171,15 @@ registerScreen('result', () => {
   let selfIsImpostor = null;
 
   const restartRound = async () => {
-    await supabase.from('rooms').update({ state: 'lobby', config: {} }).eq('id', state.roomCode);
+    // Keep recent_words so the next deal still avoids repeats; a failed read must not block.
+    let config = {};
+    try {
+      const { data: row } = await supabase.from('rooms').select('config').eq('id', state.roomCode).maybeSingle();
+      if (Array.isArray(row?.config?.recent_words)) config = { recent_words: row.config.recent_words };
+    } catch {
+      // ignore
+    }
+    await supabase.from('rooms').update({ state: 'lobby', config }).eq('id', state.roomCode);
     go('lobby');
   };
 
@@ -306,6 +342,7 @@ registerScreen('result', () => {
     }
   })();
 
+  const roundReady = ensureRoundStartedAt();
   // Live update while the tally lands.
   const channel = supabase
     .channel(`result:${state.roomCode}`)
@@ -319,6 +356,7 @@ registerScreen('result', () => {
           leaveRoom().finally(() => go('home'));
           return;
         }
+        if (await followRoom(payload, roundReady, () => channel.unsubscribe())) return;
         state.room = payload.new;
         // Host restarted the round: room is back in lobby, follow it.
         if (payload.new.state === 'lobby') {
