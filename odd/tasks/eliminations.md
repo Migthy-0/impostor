@@ -12,7 +12,7 @@ keeps the original flow.
 - S3: after an elimination the game continues while impostors remain alive and are fewer than the remaining crewmates; only the host gets "Otra votación" (vote again among the players still in the game) and "Terminar ronda".
 - S4: a second vote excludes eliminated players as voters and as targets.
 - S5: with one impostor, the original flow is unchanged (elimination ends the round).
-- S6: a tie keeps the original behavior: the round ends and the impostor walks free.
+- S6: a tie does NOT end the round and nobody is eliminated. The vote is cleared, everyone goes back to the cards, and the card shows "Empate: nadie fue eliminado. Vuelvan a votar cuando estén listos." until the next vote starts. (Changed from the first rule, where a tie ended the round.)
 - S7: "Terminar ronda" ends the round; the crew wins only if every impostor was eliminated.
 - S8: the impostor count rule `2*impostors < players` is unchanged; the config screen keeps the free number input.
 
