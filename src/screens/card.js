@@ -1,6 +1,6 @@
 import { registerScreen, go, el, topbar } from '../ui.js';
 import { supabase } from '../supabase.js';
-import { state, leaveRoom, isRoomDeleted } from '../state.js';
+import { state, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch } from '../state.js';
 import { icons, CATEGORY_ICONS } from '../icons.js';
 import { buildQuery, buildUrl, parseInfo, titleMatches, firstSentence } from '../wiki-info.js';
 import { describeWord } from '../descriptions.js';
@@ -235,6 +235,16 @@ registerScreen('card', () => {
     }
     build(hand);
   })();
+
+  // Heartbeat for the host; joiners notice a host that vanished without Salir.
+  if (state.isHost) startRoomHeartbeat(state.roomCode);
+  else {
+    startHostWatch(state.roomCode, () => {
+      
+      state.notice = 'El host salió de la sala.';
+      leaveRoom().finally(() => go('home'));
+    });
+  }
 
   return container;
 });

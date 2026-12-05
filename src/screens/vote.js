@@ -1,6 +1,6 @@
 import { registerScreen, go, el, topbar } from '../ui.js';
 import { supabase } from '../supabase.js';
-import { state, leaveRoom, isRoomDeleted } from '../state.js';
+import { state, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch } from '../state.js';
 import { icons } from '../icons.js';
 
 /** Vote phase: each player still in the game votes another one by name; result is server-tallied. */
@@ -112,6 +112,16 @@ registerScreen('vote', () => {
     )
     .subscribe();
   state.channel = watched;
+
+  // Heartbeat for the host; joiners notice a host that vanished without Salir.
+  if (state.isHost) startRoomHeartbeat(state.roomCode);
+  else {
+    startHostWatch(state.roomCode, () => {
+      watched.unsubscribe();
+      state.notice = 'El host salió de la sala.';
+      leaveRoom().finally(() => go('home'));
+    });
+  }
 
   return el(
     'main',
@@ -338,6 +348,16 @@ registerScreen('result', () => {
   const leave = () => {
     leaveRoom().finally(() => go('home'));
   };
+
+  // Heartbeat for the host; joiners notice a host that vanished without Salir.
+  if (state.isHost) startRoomHeartbeat(state.roomCode);
+  else {
+    startHostWatch(state.roomCode, () => {
+      channel.unsubscribe();
+      state.notice = 'El host salió de la sala.';
+      leaveRoom().finally(() => go('home'));
+    });
+  }
 
   return el(
     'main',

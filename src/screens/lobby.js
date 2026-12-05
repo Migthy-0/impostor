@@ -1,6 +1,6 @@
 import { registerScreen, go, el, topbar } from '../ui.js';
 import { supabase } from '../supabase.js';
-import { state, saveSession, leaveRoom, isRoomDeleted, startRoomHeartbeat } from '../state.js';
+import { state, saveSession, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch } from '../state.js';
 import { icons } from '../icons.js';
 
 /** Live lobby: realtime subscriptions on the room row and the players table. */
@@ -80,6 +80,14 @@ registerScreen('lobby', () => {
   state.channel = channel;
   // Host proves the room is alive; stopping happens on every navigation.
   if (state.isHost) startRoomHeartbeat(code);
+  else {
+    startHostWatch(code, () => {
+      gone = true;
+      channel.unsubscribe();
+      state.notice = 'El host salió de la sala.';
+      leaveRoom().finally(() => go('home'));
+    });
+  }
 
   function resetSessionSoft() {
     state.playerId = null;
