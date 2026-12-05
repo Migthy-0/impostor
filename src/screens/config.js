@@ -391,12 +391,31 @@ registerScreen('config', () => {
   (async () => {
     const [{ data: players }, { data: room }] = await Promise.all([
       supabase.from('players').select('id, name').eq('room_code', state.roomCode).order('joined_at'),
-      supabase.from('rooms').select('host_id, is_public').eq('id', state.roomCode).single(),
+      supabase.from('rooms').select('host_id, is_public, config').eq('id', state.roomCode).single(),
     ]);
     state.room = room ? { ...state.room, ...room } : state.room;
     state.roomPlayers = players ?? [];
     renderPlayers();
     pubToggle.checked = !!room?.is_public;
+    // Start from the last setup of this room (category, AI topic, difficulty, impostors, reveal).
+    const saved = room?.config;
+    if (saved && typeof saved === 'object') {
+      if (saved.category === CUSTOM) {
+        mode = 'ai';
+        customInput.value = typeof saved.custom_category === 'string' ? saved.custom_category : '';
+        if (LEVEL_OPTIONS.some((o) => o.id === saved.custom_level)) customLevel = saved.custom_level;
+      } else if (CATEGORIES.some((c) => c.id === saved.category)) {
+        listCategory = saved.category;
+      }
+      if (Number.isInteger(saved.impostors) && saved.impostors >= 1) impostors = saved.impostors;
+      revealOnEliminate = saved.reveal_on_eliminate === true;
+      revealToggle.checked = revealOnEliminate;
+      impValue.textContent = String(impostors);
+      paintLevels();
+      paintCategory();
+      syncRevealRow();
+      refreshStartState();
+    }
   })();
 
   const leave = () => {

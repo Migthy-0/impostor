@@ -170,11 +170,12 @@ registerScreen('result', () => {
   let selfIsImpostor = null;
 
   const restartRound = async () => {
-    // Keep recent_words so the next deal still avoids repeats; a failed read must not block.
+    // Keep the whole config (category, impostors, reveal, custom AI topic, recent_words)
+    // so the lobby still shows the last setup; a failed read must not block.
     let config = {};
     try {
       const { data: row } = await supabase.from('rooms').select('config').eq('id', state.roomCode).maybeSingle();
-      if (Array.isArray(row?.config?.recent_words)) config = { recent_words: row.config.recent_words };
+      if (row?.config && typeof row.config === 'object') config = { ...row.config };
     } catch {
       // ignore
     }
