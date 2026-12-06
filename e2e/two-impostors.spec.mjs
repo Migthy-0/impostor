@@ -54,7 +54,11 @@ for (const choice of ['Otra votación', 'Volver a las cartas']) test(`five phone
     const impostors = [];
     for (let i = 0; i < players.length; i++) {
       await players[i].page.getByRole('button', { name: 'Toca para revelar tu carta' }).click();
-      if (await players[i].page.getByText('IMPOSTOR', { exact: true }).isVisible()) impostors.push(i);
+      if (await players[i].page.getByText('IMPOSTOR', { exact: true }).isVisible()) {
+        impostors.push(i);
+        // Each impostor sees the other impostor's name, and only that.
+        await expect(players[i].page.getByText(/Compañero: /)).toBeVisible();
+      }
       await players[i].page.getByRole('button', { name: 'Toca para ocultar' }).click().catch(() => {});
     }
     expect(impostors, 'exactly two impostors').toHaveLength(2);

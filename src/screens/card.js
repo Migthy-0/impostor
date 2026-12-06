@@ -290,7 +290,7 @@ registerScreen('card', () => {
     });
   };
 
-  const build = (hand, tie = false) => {
+  const build = (hand, tie = false, info = null) => {
     const card = el('div', { class: 'card face-down', role: 'button', tabindex: '0', 'aria-label': 'Toca para revelar tu carta' });
     let revealed = false;
 
@@ -311,6 +311,9 @@ registerScreen('card', () => {
           icons.secret('ic card-glyph'),
           el('span', { class: 'impostor-label' }, 'IMPOSTOR'),
           el('span', { class: 'card-sub' }, 'No tienes palabra — inventa y que no te descubran'),
+          ...(hand.companions?.length
+            ? [el('span', { class: 'card-companions' }, `${hand.companions.length > 1 ? 'Compañeros' : 'Compañero'}: ${hand.companions.join(', ')}`)]
+            : []),
         );
       } else {
         card.append(
@@ -343,6 +346,13 @@ registerScreen('card', () => {
       el('p', { class: 'hint' }, `Carta de ${state.playerName ?? 'ti'} · sala ${state.roomCode ?? ''}`),
       tie ? el('p', { class: 'hint tie-note', role: 'status' }, icons.alert('ic-inline'), ' Empate: nadie fue eliminado. Vuelvan a votar cuando estén listos.') : null,
       card,
+      info
+        ? el('div', { class: 'card-rules' },
+            el('p', { class: 'hint' }, `${info.players} jugadores · ${info.impostors} ${info.impostors === 1 ? 'impostor' : 'impostores'} · ${info.voteSeconds} s para votar`),
+            el('p', { class: 'hint' }, info.players >= 5
+              ? 'Expulsar a un tripulante no termina la partida si quedan más tripulantes que impostores.'
+              : 'Con menos de 5 jugadores, la primera expulsión termina la ronda.'))
+        : null,
       el('button', {
         class: 'btn primary',
         onclick: async (e) => {
@@ -368,6 +378,13 @@ registerScreen('card', () => {
       redealButton(() => roomWatch),
     ].filter(Boolean));
     paint();
+
+    // Everybody reads the card and the rules for a few seconds before voting.
+    const readyBtn = [...container.querySelectorAll('button')].find((b) => b.textContent.includes('Todos listos'));
+    if (readyBtn) {
+      readyBtn.disabled = true;
+      setTimeout(() => { readyBtn.disabled = false; }, 5000);
+    }
 
     // The host closed the room: nobody is left to play with, back to start.
     const roomWatch = freshChannel(`cardwatch:${state.roomCode}`)
@@ -425,14 +442,15 @@ registerScreen('card', () => {
   };
 
   (async () => {
-    const [{ data: hand, error }, { data: room }] = await Promise.all([
+    const [{ data: hand, error }, { data: room }, { count: playerCount }] = await Promise.all([
       supabase
         .from('hands')
-        .select('word, is_impostor, room_code')
+        .select('word, is_impostor, room_code, companions')
         .eq('room_code', state.roomCode)
         .eq('player_id', state.playerId)
         .single(),
       supabase.from('rooms').select('config').eq('id', state.roomCode).single(),
+      supabase.from('players').select('id', { count: 'exact', head: true }).eq('room_code', state.roomCode),
     ]);
     if (room?.config) state.room = { ...state.room, config: room.config };
     if ((room?.config?.eliminated ?? []).includes(state.playerId)) {
@@ -443,7 +461,11 @@ registerScreen('card', () => {
       container.replaceChildren(el('p', { class: 'hint' }, 'No se pudo cargar tu carta 😿'));
       return;
     }
-    build(hand, room?.config?.result?.phase === 'tie');
+    build(hand, room?.config?.result?.phase === 'tie', {
+      players: playerCount ?? 0,
+      impostors: room?.config?.impostors ?? 1,
+      voteSeconds: room?.config?.vote_seconds ?? 25,
+    });
   })();
 
   // Heartbeat for the host; joiners notice a host that vanished without Salir.

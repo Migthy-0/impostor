@@ -39,11 +39,12 @@ Deno.serve(async (req) => {
 
     const { data: players, error: playersErr } = await admin
       .from('players')
-      .select('id')
+      .select('id, name')
       .eq('room_code', room_code)
       .order('joined_at');
     if (playersErr || !players) throw new Error('players query failed');
     const playerIds: string[] = players.map((p: any) => p.id);
+    const nameOf = new Map<string, string>(players.map((p: any) => [p.id, p.name]));
 
     const { category, impostors } = room.config;
     if (playerIds.length < 3) throw new Error('need at least 3 players');
@@ -102,11 +103,16 @@ Deno.serve(async (req) => {
     const { error: handClearErr } = await admin.from('hands').delete().eq('room_code', room_code);
     if (handClearErr) throw handClearErr;
 
+    // Each impostor sees the names of the other impostors (never a crew member's role).
+    const impostorIds = playerIds.filter((id) => impostorSet.has(id));
     const rows = playerIds.map((id) => ({
       room_code,
       player_id: id,
       word: impostorSet.has(id) ? 'IMPOSTOR' : word,
       is_impostor: impostorSet.has(id),
+      companions: impostorSet.has(id)
+        ? impostorIds.filter((other) => other !== id).map((other) => nameOf.get(other) ?? '')
+        : [],
     }));
     const { error: handErr } = await admin.from('hands').upsert(rows);
     if (handErr) throw handErr;
