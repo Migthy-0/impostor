@@ -15,6 +15,30 @@ registerScreen('join', () => {
     'aria-label': 'Código de sala',
   });
   const hint = el('p', { class: 'hint', role: 'status' }, '');
+  // Shown only when the name is already taken in the room: the player keeps the
+  // code and types another name here, no going back.
+  const renameBox = el('div', { class: 'rename-box' });
+  let lastCode = '';
+  const showRename = () => {
+    const nameInput = el('input', {
+      class: 'field',
+      type: 'text',
+      maxlength: '16',
+      placeholder: 'Otro nombre',
+      'aria-label': 'Otro nombre',
+    });
+    const retry = el('button', {
+      class: 'btn primary',
+      onclick: () => {
+        const n = nameInput.value.trim();
+        if (!n) return nameInput.focus();
+        state.playerName = n;
+        join(lastCode);
+      },
+    }, 'Entrar con otro nombre');
+    renameBox.replaceChildren(nameInput, retry);
+    nameInput.focus();
+  };
 
   const join = async (code) => {
     code = (code ?? input.value).trim().toUpperCase();
@@ -49,12 +73,14 @@ registerScreen('join', () => {
       return;
     }
 
+    lastCode = code;
     const { error: joinErr } = await supabase.rpc('join_room', {
       p_code: code,
       p_name: state.playerName,
     });
     if (joinErr) {
       hint.replaceChildren(icons.alert('ic-inline'), ` ${joinErr.message}`);
+      if (/ya está en la sala/.test(joinErr.message)) showRename();
       return;
     }
 
@@ -143,6 +169,7 @@ registerScreen('join', () => {
     el('p', { class: 'hint' }, 'Escribe el código de tu amigo'),
     input,
     hint,
+    renameBox,
     el('button', { class: 'btn primary', onclick: () => join() }, 'Entrar'),
     el('div', { class: 'divider' }, el('span', { class: 'divider-text' }, 'o entra a una sala pública')),
     list,
