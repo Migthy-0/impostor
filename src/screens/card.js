@@ -2,6 +2,7 @@ import { registerScreen, go, el, topbar } from '../ui.js';
 import { supabase, freshChannel } from '../supabase.js';
 import { state, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch, ensureRoundStartedAt } from '../state.js';
 import { isNewRound } from '../redeal.js';
+import { isOutdated, OUTDATED_MSG } from '../version.js';
 import { icons, CATEGORY_ICONS } from '../icons.js';
 import { CATEGORIES } from '../wordpacks.js';
 import { buildQuery, buildUrl, parseInfo, titleMatches, firstSentence } from '../wiki-info.js';
@@ -345,6 +346,10 @@ registerScreen('card', () => {
         class: 'btn primary',
         onclick: async (e) => {
           const btn = e.currentTarget;
+          if (await isOutdated()) {
+            readyMsg.replaceChildren(icons.alert('ic-inline'), ` ${OUTDATED_MSG}`);
+            return;
+          }
           btn.disabled = true;
           // Server-side ready mark: the vote opens for all when the last one taps.
           const { error: readyErr } = await supabase.rpc('vote_ready', { p_code: state.roomCode });

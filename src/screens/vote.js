@@ -3,6 +3,7 @@ import { supabase, freshChannel } from '../supabase.js';
 import { state, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch, ensureRoundStartedAt } from '../state.js';
 import { icons } from '../icons.js';
 import { isNewRound } from '../redeal.js';
+import { isOutdated, OUTDATED_MSG } from '../version.js';
 
 /**
  * Room UPDATE shared by the vote and result watchers. Returns true when the
@@ -157,10 +158,18 @@ registerScreen('vote', () => {
     if (deadline) {
       renderVoting(deadline);
     } else {
-      container.replaceChildren(
-        el('h2', {}, '¿Quién es el impostor?'),
-        el('p', { class: 'waiting-chip' }, icons.timer('ic-inline pulse-soft'), ' Esperando a que todos toquen “Todos listos”…'),
-      );
+      const waitMsg = el('p', { class: 'waiting-chip' }, icons.timer('ic-inline pulse-soft'), ' Esperando a que todos toquen “Todos listos”…');
+      container.replaceChildren(el('h2', {}, '¿Quién es el impostor?'), waitMsg);
+      // A tab opened before a deploy can never send “listo”, so the vote would
+      // wait forever. Tell the player to reload as soon as a newer build exists.
+      const staleWatch = setInterval(async () => {
+        if (!container.isConnected) return clearInterval(staleWatch);
+        if (!(await isOutdated())) return;
+        clearInterval(staleWatch);
+        const reload = el('button', { class: 'btn', onclick: () => location.reload() }, 'Recargar');
+        waitMsg.replaceChildren(OUTDATED_MSG + ' ');
+        waitMsg.append(reload);
+      }, 5000);
     }
     loaded = true;
     if (pendingDeadline && !armed) renderVoting(pendingDeadline);
