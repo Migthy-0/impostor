@@ -12,5 +12,6 @@ export async function phoneCheck(page, label) {
       .filter((b) => b.h > 0 && b.h < 44),
   );
   expect(small, `${label}: buttons under 44px ${JSON.stringify(small)}`).toEqual([]);
+  await page.waitForTimeout(800); // let the screen-in animation finish before the shot
   await page.screenshot({ path: `e2e/shots/${label}.png`, fullPage: true });
 }
