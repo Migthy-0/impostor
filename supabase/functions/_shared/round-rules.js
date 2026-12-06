@@ -1,8 +1,12 @@
 // Pure round rules shared by the Edge Functions (cast-vote, round-action).
 // No Deno or Supabase APIs here, so node --test can exercise the real logic.
 
-/** With this many impostors or more, an elimination does not end the round. */
-export const MULTI_IMPOSTOR_MIN = 2;
+/**
+ * From this many players in the room, an elimination does not end the round:
+ * the game goes on until the impostors are all out or they equal the crew.
+ * Below it (3 or 4 players) the first elimination ends the round.
+ */
+export const CONTINUE_MIN_PLAYERS = 5;
 
 /** Players still in the game, keeping the join order. */
 export function alivePlayers(playerIds, eliminated = []) {
@@ -46,7 +50,7 @@ export function resolveVote({ playerIds, impostorIds, eliminated = [], votes }) 
   const impostorsLeft = impostorIds.filter((id) => !eliminated.includes(id) && id !== target).length;
   const crewLeft = alive.length - 1 - impostorsLeft;
   const continues =
-    impostorIds.length >= MULTI_IMPOSTOR_MIN && impostorsLeft > 0 && impostorsLeft < crewLeft;
+    playerIds.length >= CONTINUE_MIN_PLAYERS && impostorsLeft > 0 && impostorsLeft < crewLeft;
 
   return { kind: 'eliminated', target, wasImpostor, impostorsLeft, crewLeft, continues, counts };
 }

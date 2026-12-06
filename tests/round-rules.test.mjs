@@ -186,3 +186,43 @@ test('a player with more votes than any skip is still eliminated', async () => {
   assert.equal(r.kind, 'eliminated');
   assert.equal(r.target, 'c');
 });
+
+test('one impostor, five players: a crewmate voted out and the crew still outnumbers: game continues', () => {
+  // 5 players, 1 impostor a. Vote out crewmate e: 1 impostor vs 3 crew.
+  const r = resolveVote({
+    playerIds: players,
+    impostorIds: ['a'],
+    eliminated: [],
+    votes: [vote('a', 'e'), vote('b', 'e'), vote('c', 'e'), vote('d', 'e'), vote('e', 'a')],
+  });
+  assert.equal(r.kind, 'eliminated');
+  assert.equal(r.wasImpostor, false);
+  assert.equal(r.impostorsLeft, 1);
+  assert.equal(r.crewLeft, 3);
+  assert.equal(r.continues, true);
+});
+
+test('one impostor, four players: the first elimination of a crewmate ends the round', () => {
+  const four = ['a', 'b', 'c', 'd'];
+  const r = resolveVote({
+    playerIds: four,
+    impostorIds: ['a'],
+    eliminated: [],
+    votes: [vote('a', 'd'), vote('b', 'd'), vote('c', 'd'), vote('d', 'a')],
+  });
+  assert.equal(r.kind, 'eliminated');
+  assert.equal(r.wasImpostor, false);
+  assert.equal(r.continues, false);
+});
+
+test('one impostor, three players: the first elimination ends the round', () => {
+  const three = ['a', 'b', 'c'];
+  const r = resolveVote({
+    playerIds: three,
+    impostorIds: ['a'],
+    eliminated: [],
+    votes: [vote('a', 'c'), vote('b', 'c'), vote('c', 'b')],
+  });
+  assert.equal(r.kind, 'eliminated');
+  assert.equal(r.continues, false);
+});
