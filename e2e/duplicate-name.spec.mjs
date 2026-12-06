@@ -2,6 +2,7 @@
 // name on the spot (same room code), and the player gets in with it.
 // It creates ONE room; the host leaves at the end.
 import { test, expect, chromium } from '@playwright/test';
+import { phoneCheck } from './phone-check.mjs';
 
 const BASE = process.env.E2E_URL ?? 'http://localhost:4173';
 
@@ -45,6 +46,7 @@ test('a taken name is refused and the player picks another one in place', async 
     await tres.page.getByRole('button', { name: 'Entrar' }).click();
     await expect(tres.page.getByText('Ese nombre ya está en la sala. Elige otro.')).toBeVisible({ timeout: 15_000 });
     await expect(tres.page.getByPlaceholder('Otro nombre')).toBeVisible();
+    await phoneCheck(tres.page, 'taken-name-join');
 
     // Same code, another name: gets in without going back.
     await tres.page.getByPlaceholder('Otro nombre').fill('QaTres');

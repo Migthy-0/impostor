@@ -116,6 +116,9 @@ html, body {
 }
 .field:focus-visible { outline: none; border-color: var(--accent-2); }
 .field.code { font-size: 2rem; letter-spacing: 0.3em; }
+/* Taken-name fallback on the join screen: same width as the code field, stacked and centered. */
+.rename-box { width: min(20rem, 100%); display: flex; flex-direction: column; align-items: stretch; gap: 0.6rem; }
+.rename-box .field { width: 100%; text-align: center; }
 
 /* Logo */
 .logo-wrap { position: relative; display: grid; place-items: center; }
