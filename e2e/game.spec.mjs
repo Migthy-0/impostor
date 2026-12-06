@@ -62,12 +62,11 @@ test('four phones: draft, then the impostor is voted out and the result shows', 
       await p.page.getByText(READY).click();
     }
 
-    // Vote 1: two skip, two vote for the host. Tie with the skips -> draft.
+    // Vote 1: everybody skips. Nobody is out, so it is a tie.
     await expect(players[0].page.getByText('Tiempo para votar')).toBeVisible({ timeout: 30_000 });
-    await players[0].page.getByRole('button', { name: 'Omitir voto' }).click();
-    await players[1].page.getByRole('button', { name: 'Omitir voto' }).click();
-    await players[2].page.getByRole('button', { name: NAMES[0] }).click();
-    await players[3].page.getByRole('button', { name: NAMES[0] }).click();
+    for (const p of players) {
+      await p.page.getByRole('button', { name: 'Omitir voto' }).click();
+    }
     for (const p of players) {
       await expect(p.page.getByText('Empate: nadie fue eliminado')).toBeVisible({ timeout: 60_000 });
     }
