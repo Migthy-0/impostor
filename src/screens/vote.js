@@ -213,7 +213,14 @@ registerScreen('vote', () => {
           if (loaded && !armed && renderVotingFn) renderVotingFn(dl);
         }
         // Tie: nobody was eliminated, the round goes back to the cards.
-        if (payload.new?.state === 'playing' && payload.new.config?.result?.phase === 'tie') {
+        // A tie sends everybody back to the cards. A new vote's timer also writes
+        // state 'playing' while the OLD tie result is still in config, so the timer
+        // update (it carries vote_deadline) must not count as a tie.
+        if (
+          payload.new?.state === 'playing' &&
+          payload.new.config?.result?.phase === 'tie' &&
+          !payload.new.config?.vote_deadline
+        ) {
           watched.unsubscribe();
           go('card');
           return;
