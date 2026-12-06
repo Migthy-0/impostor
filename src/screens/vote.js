@@ -92,6 +92,8 @@ registerScreen('vote', () => {
             : `Tu voto quedó registrado (${data.votes_cast} de ${data.expected})`),
       );
       if (data.done) go('result');
+      // Tie: this vote closed it with nobody eliminated; back to the cards.
+      if (data.tie) go('card');
     };
 
     const others = alive.filter((p) => p.id !== state.playerId);
