@@ -12,7 +12,8 @@ import { englishName, fandomUrl, parseFandomImage } from '../fandom-image.js';
 /** Card reveal: only the owner sees their card; can hide it again. */
 registerScreen('card', () => {
   const container = el('main', { class: 'screen card-screen' });
-  container.append(el('p', { class: 'hint' }, 'Cargando tu carta…'));
+  // While the hand loads, show the face-down card itself: the swap is card to card, not text to card (the flash after a tie).
+  container.append(el('div', { class: 'card face-down card-loading', 'aria-hidden': 'true' }));
   let sheet = null;
   let infoAbort = null;
   const onSheetKey = (e) => e.key === 'Escape' && !redealing && closeSheet();
