@@ -53,7 +53,11 @@ test('four phones: draft by skips, room cleaned up', async () => {
     for (const p of players) {
       await expect(p.page.getByText('Todos listos, a votar')).toBeVisible({ timeout: 40_000 });
     }
-    for (const p of players) {
+    // First tap: the waiting screen names who is still missing.
+    await players[0].page.getByText('Todos listos, a votar').click();
+    await expect(players[0].page.getByText(/Faltan:/)).toBeVisible({ timeout: 15_000 });
+    await phoneCheck(players[0].page, 'waiting-player');
+    for (const p of players.slice(1)) {
       await p.page.getByText('Todos listos, a votar').click();
     }
 

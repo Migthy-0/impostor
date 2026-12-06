@@ -504,3 +504,8 @@ html, body {
 .redeal-ai[hidden] { display: none; }
 .redeal-input { width: 100%; padding: 0.7rem 0.9rem; border-radius: 0.8rem; border: 1px solid var(--surface-3); background: var(--surface-2); color: inherit; font: inherit; box-sizing: border-box; }
 .redeal-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Vote timer: the last five seconds turn accent-coloured so the phone says "hurry". */
+.vote-timer { font-variant-numeric: tabular-nums; font-weight: 600; transition: color 0.2s; }
+.vote-timer.urgent { color: var(--accent); }
+.wait-missing { font-size: 0.95rem; }

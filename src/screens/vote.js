@@ -37,6 +37,7 @@ registerScreen('vote', () => {
   let waiting = null;
   let voted = false;
   let armed = false;
+  let waitTimer = null;
   let loaded = false;
   let pendingDeadline = 0;
   let renderVotingFn = null;
@@ -114,6 +115,7 @@ registerScreen('vote', () => {
     const renderVoting = (deadline) => {
       if (armed) return;
       armed = true;
+      clearInterval(waitTimer);
       list = el('div', { class: 'vote-list' });
       for (const p of others) {
         const b = el(
@@ -132,6 +134,7 @@ registerScreen('vote', () => {
       const tick = () => {
         const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
         timer.textContent = `Tiempo para votar: ${left} s`;
+        timer.classList.toggle('urgent', left <= 5);
         if (left === 0 && !voted) {
           clearInterval(clock);
           castVote(skipBtn, 'skip'); // time is up: the vote counts as skipped
@@ -159,7 +162,22 @@ registerScreen('vote', () => {
       renderVoting(deadline);
     } else {
       const waitMsg = el('p', { class: 'waiting-chip' }, icons.timer('ic-inline'), ' Esperando a que todos toquen “Todos listos”…');
-      container.replaceChildren(el('h2', {}, '¿Quién es el impostor?'), waitMsg);
+      // Who still has to tap "listo": the name list updates by itself while waiting.
+      const missing = el('p', { class: 'hint wait-missing', role: 'status' }, 'Revisando quién falta…');
+      container.replaceChildren(el('h2', {}, '¿Quién es el impostor?'), waitMsg, missing);
+      const refreshMissing = async () => {
+        if (!container.isConnected) return clearInterval(waitTimer);
+        const { data } = await supabase.from('players').select('id, name, ready_at').eq('room_code', state.roomCode);
+        if (!data) return;
+        const pending = data
+          .filter((p) => !eliminated.includes(p.id) && !p.ready_at)
+          .map((p) => p.name);
+        missing.textContent = pending.length
+          ? `Faltan: ${pending.join(', ')}`
+          : 'Todos listos, el reloj arranca…';
+      };
+      refreshMissing();
+      waitTimer = setInterval(refreshMissing, 2000);
       // A tab opened before a deploy can never send “listo”, so the vote would
       // wait forever. Tell the player to reload as soon as a newer build exists.
       const staleWatch = setInterval(async () => {
