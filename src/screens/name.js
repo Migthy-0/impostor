@@ -95,6 +95,8 @@ registerScreen('name', ({ mode }) => {
       go('lobby');
     } catch (error) {
       // Any failure is shown to the player instead of dying in a promise.
+      // 42501 = the database refused a page that predates the protocol header (migration 0014).
+      if (error?.code === '42501') return fail(OUTDATED_MSG);
       fail(`No se pudo entrar: ${error?.message ?? error}`);
       submit.disabled = false;
       submit.textContent = label;

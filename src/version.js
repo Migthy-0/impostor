@@ -17,3 +17,10 @@ export async function isOutdated() {
     return false;
   }
 }
+
+/**
+ * Protocol the database expects on every join and room creation. Bump it when
+ * the server contract changes; pages that predate this header send nothing and
+ * are refused by the database (migration 0014), so cached tabs cannot join.
+ */
+export const APP_PROTO = '2';

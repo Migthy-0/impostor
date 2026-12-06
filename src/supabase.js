@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { APP_PROTO } from './version.js';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -9,6 +10,8 @@ if (!url || !anonKey) {
 
 export const supabase = createClient(url, anonKey, {
   auth: { persistSession: true, autoRefreshToken: true },
+  // Every request says which protocol this page speaks; see migration 0014.
+  global: { headers: { 'x-app-proto': APP_PROTO } },
 });
 
 /**
