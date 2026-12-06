@@ -2,6 +2,7 @@
 // plays one vote (two skips and two votes for the host = draft, nobody out),
 // then the host leaves, which deletes that room. It never touches other rooms.
 import { test, expect, chromium } from '@playwright/test';
+import { phoneCheck } from './phone-check.mjs';
 
 const BASE = process.env.E2E_URL ?? 'http://localhost:4173';
 const NAMES = ['QaHost', 'QaDos', 'QaTres', 'QaCuatro'];
@@ -25,6 +26,7 @@ test('four phones: draft by skips, room cleaned up', async () => {
     await host.page.getByPlaceholder('Tu nombre').fill(NAMES[0]);
     await host.page.getByRole('button', { name: 'Continuar' }).click();
     await expect(host.page.getByText('Comparte este código')).toBeVisible({ timeout: 20_000 });
+    await phoneCheck(host.page, 'lobby-host');
     const code = await host.page.evaluate(() => JSON.parse(localStorage.getItem('impostor:session') ?? '{}').roomCode);
     expect(code, 'room code from session').toBeTruthy();
 
@@ -43,6 +45,8 @@ test('four phones: draft by skips, room cleaned up', async () => {
     // Host starts the round from the config screen, once the lobby shows all four.
     await expect(host.page.getByText(NAMES[3], { exact: true })).toBeVisible({ timeout: 20_000 });
     await host.page.getByText('Configurar partida').click();
+    await expect(host.page.getByRole('button', { name: /Iniciar partida/ })).toBeVisible();
+    await phoneCheck(host.page, 'config-host');
     await host.page.getByRole('button', { name: /Iniciar partida/ }).click();
 
     // Everybody gets a card and taps "Todos listos, a votar".
@@ -53,6 +57,8 @@ test('four phones: draft by skips, room cleaned up', async () => {
       await p.page.getByText('Todos listos, a votar').click();
     }
 
+    await phoneCheck(players[0].page, 'card-player');
+
     // Vote: two skip, two vote for the host. Tie with the skips -> draft.
     await expect(players[0].page.getByText('Tiempo para votar')).toBeVisible({ timeout: 30_000 });
     await players[0].page.getByRole('button', { name: 'Omitir voto' }).click();
@@ -60,6 +66,7 @@ test('four phones: draft by skips, room cleaned up', async () => {
     await players[2].page.getByRole('button', { name: NAMES[0] }).click();
     await players[3].page.getByRole('button', { name: NAMES[0] }).click();
 
+    await phoneCheck(players[0].page, 'after-tie-player');
     // Everybody goes back to the cards with the draft message.
     for (const p of players) {
       await expect(p.page.getByText('Empate: nadie fue eliminado')).toBeVisible({ timeout: 60_000 });

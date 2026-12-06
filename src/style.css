@@ -99,7 +99,7 @@ html, body {
 .btn.ghost { background: transparent; border-color: transparent; box-shadow: none; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
-.btn.ghost.back { color: var(--text-dim); padding: 0.55rem 0.85rem; font-size: 0.95rem; }
+.btn.ghost.back { color: var(--text-dim); padding: 0.55rem 0.85rem; font-size: 0.95rem; min-height: 44px; }
 .btn.ghost.back:hover { color: var(--text); border-color: transparent; }
 
 .field {

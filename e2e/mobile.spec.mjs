@@ -2,6 +2,7 @@
 // Read-only: it only opens the home screen and the join screen, so it never
 // writes rooms or players. Point E2E_URL at any deployed build.
 import { test, expect } from '@playwright/test';
+import { phoneCheck } from './phone-check.mjs';
 
 const BASE = process.env.E2E_URL ?? 'http://localhost:4173';
 const PHONES = [
@@ -26,7 +27,20 @@ for (const phone of PHONES) {
       );
       expect(small, 'buttons under 44px tall').toEqual([]);
 
-      await page.screenshot({ path: `e2e/shots/${phone.name}-home.png`, fullPage: true });
+      await phoneCheck(page, `${phone.name}-home`);
+    });
+
+    test('name and join screens fit the phone (no writes: stops before Continuar)', async ({ page }) => {
+      await page.goto(BASE, { waitUntil: 'networkidle' });
+      await page.getByRole('button', { name: 'Crear sala' }).click();
+      await expect(page.getByPlaceholder('Tu nombre')).toBeVisible();
+      await phoneCheck(page, `${phone.name}-name`);
+      await page.goto(BASE, { waitUntil: 'networkidle' });
+      await page.getByRole('button', { name: 'Unirme' }).click();
+      await page.getByPlaceholder('Tu nombre').fill('Revision');
+      await page.getByRole('button', { name: 'Continuar' }).click();
+      await expect(page.getByPlaceholder('CÓDIGO')).toBeVisible();
+      await phoneCheck(page, `${phone.name}-join`);
     });
   });
 }
