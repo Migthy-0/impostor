@@ -119,7 +119,7 @@ registerScreen('lobby', () => {
     : el(
         'p',
         { class: 'waiting-chip' },
-        icons.timer('ic-inline pulse-soft'),
+        icons.timer('ic-inline'),
         'Esperando al host…',
       );
 

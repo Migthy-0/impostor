@@ -397,7 +397,7 @@ registerScreen('card', () => {
         el('h3', {}, 'Fuiste expulsado'),
       ),
       el('p', { class: 'verdict-kicker' }, 'Ya no juegas esta ronda. Mira cómo sigue la partida.'),
-      el('p', { class: 'waiting-chip' }, icons.timer('ic-inline pulse-soft'), ' Esperando el resultado…'),
+      el('p', { class: 'waiting-chip' }, icons.timer('ic-inline'), ' Esperando el resultado…'),
       redealButton(() => watched),
     ].filter(Boolean));
     const watched = freshChannel(`expelled:${state.roomCode}`)

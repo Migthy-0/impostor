@@ -98,7 +98,7 @@ registerScreen('vote', () => {
       }
       waiting.replaceChildren(
         el('p', { class: 'waiting-chip' },
-          icons.timer('ic-inline pulse-soft'),
+          icons.timer('ic-inline'),
           data.done
             ? '¡Ya votaron todos! Revelando…'
             : `Tu voto quedó registrado (${data.votes_cast} de ${data.expected})`),
@@ -158,7 +158,7 @@ registerScreen('vote', () => {
     if (deadline) {
       renderVoting(deadline);
     } else {
-      const waitMsg = el('p', { class: 'waiting-chip' }, icons.timer('ic-inline pulse-soft'), ' Esperando a que todos toquen “Todos listos”…');
+      const waitMsg = el('p', { class: 'waiting-chip' }, icons.timer('ic-inline'), ' Esperando a que todos toquen “Todos listos”…');
       container.replaceChildren(el('h2', {}, '¿Quién es el impostor?'), waitMsg);
       // A tab opened before a deploy can never send “listo”, so the vote would
       // wait forever. Tell the player to reload as soon as a newer build exists.
@@ -260,7 +260,7 @@ registerScreen('result', () => {
         state.isHost
           ? el('button', { class: 'btn primary', onclick: () => roundAction('next-vote') },
               icons.refresh('ic-inline'), ' Otra votación')
-          : el('p', { class: 'waiting-chip' }, icons.timer('ic-inline pulse-soft'), ' Esperando al host…'),
+          : el('p', { class: 'waiting-chip' }, icons.timer('ic-inline'), ' Esperando al host…'),
         state.isHost
           ? el('button', { class: 'btn ghost', onclick: () => roundAction('continue') },
               icons.cards('ic-inline'), ' Volver a las cartas')
@@ -271,7 +271,7 @@ registerScreen('result', () => {
     controls.replaceChildren(
       state.isHost
         ? el('button', { class: 'btn primary', onclick: restartRound }, icons.refresh('ic-inline'), ' Jugar otra ronda')
-        : el('p', { class: 'waiting-chip' }, icons.timer('ic-inline pulse-soft'), ' Esperando al host para otra ronda…'),
+        : el('p', { class: 'waiting-chip' }, icons.timer('ic-inline'), ' Esperando al host para otra ronda…'),
     );
   };
 
@@ -381,7 +381,7 @@ registerScreen('result', () => {
   const render = (r) => {
     const res = r?.config?.result;
     if (!res) {
-      box.replaceChildren(el('p', { class: 'waiting-chip' }, icons.timer('ic-inline pulse-soft'), ' Esperando resultado…'));
+      box.replaceChildren(el('p', { class: 'waiting-chip' }, icons.timer('ic-inline'), ' Esperando resultado…'));
       return;
     }
     if (res.phase === 'eliminated') {
