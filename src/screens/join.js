@@ -71,6 +71,8 @@ registerScreen('join', () => {
   const list = el('div', { class: 'players public-list' });
   const LIVE_WINDOW_MS = 10 * 60 * 1000; // host heartbeat tolerance
 
+  let lastSignature = '';
+
   async function refreshPublic() {
     const fresh = new Date(Date.now() - LIVE_WINDOW_MS).toISOString();
     // Only rooms whose host is still around: a closed tab never deletes its
@@ -101,6 +103,11 @@ registerScreen('join', () => {
       if (!byRoom.has(p.room_code)) byRoom.set(p.room_code, []);
       byRoom.get(p.room_code).push(p.name);
     }
+
+    // The list refreshes every 5 s; rebuilding identical rows made them blink.
+    const signature = JSON.stringify(rooms.map((r) => [r.id, byRoom.get(r.id) ?? []]));
+    if (signature === lastSignature) return;
+    lastSignature = signature;
 
     list.replaceChildren(
       ...rooms.map((r) => {
