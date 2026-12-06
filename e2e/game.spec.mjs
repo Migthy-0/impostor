@@ -80,11 +80,13 @@ test('four phones: draft by skips, room cleaned up', async () => {
     await players[2].page.getByRole('button', { name: NAMES[0] }).click();
     await players[3].page.getByRole('button', { name: NAMES[0] }).click();
 
-    await phoneCheck(players[0].page, 'after-tie-player');
+    await phoneCheck(players[0].page, 'vote-player');
     // Everybody goes back to the cards with the draft message.
     for (const p of players.slice(0, 4)) {
       await expect(p.page.getByText('Empate: nadie fue eliminado')).toBeVisible({ timeout: 60_000 });
     }
+
+    await phoneCheck(players[0].page, 'after-tie-player');
 
     // Host leaves mid-game: the room is deleted, so every phone is sent home.
     await host.page.getByRole('button', { name: 'Salir' }).first().click();
