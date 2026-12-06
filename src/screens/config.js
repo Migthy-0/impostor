@@ -8,6 +8,23 @@ registerScreen('config', () => {
   let category = CATEGORIES[0].id;
   let impostors = 1;
   let revealOnEliminate = false;
+  // Seconds each vote lasts once everybody is ready; a player who does not vote in time is skipped.
+  let voteSeconds = 25;
+  const voteSecondsInput = el('input', {
+    class: 'field',
+    type: 'number',
+    min: '10',
+    max: '120',
+    step: '1',
+    value: '25',
+    'aria-label': 'Tiempo para votar en segundos',
+  });
+  voteSecondsInput.addEventListener('change', () => {
+    const n = Math.round(Number(voteSecondsInput.value));
+    voteSeconds = Number.isFinite(n) ? Math.min(120, Math.max(10, n)) : 25;
+    voteSecondsInput.value = String(voteSeconds);
+  });
+  const voteRow = el('div', { class: 'cfg-row' }, el('span', {}, 'Tiempo para votar (seg)'), voteSecondsInput);
   // 'custom' = the host writes the category and the AI picks the word.
   const CUSTOM = 'custom';
 
@@ -339,6 +356,7 @@ registerScreen('config', () => {
           category,
           impostors,
           reveal_on_eliminate: impostors > 1 && revealOnEliminate,
+          vote_seconds: voteSeconds,
           ...(category === CUSTOM ? { custom_category: customInput.value.trim().slice(0, 40), custom_level: customLevel } : {}),
         },
       })
@@ -410,6 +428,10 @@ registerScreen('config', () => {
       if (Number.isInteger(saved.impostors) && saved.impostors >= 1) impostors = saved.impostors;
       revealOnEliminate = saved.reveal_on_eliminate === true;
       revealToggle.checked = revealOnEliminate;
+      if (Number.isInteger(saved.vote_seconds)) {
+        voteSeconds = Math.min(120, Math.max(10, saved.vote_seconds));
+        voteSecondsInput.value = String(voteSeconds);
+      }
       impValue.textContent = String(impostors);
       paintLevels();
       paintCategory();
@@ -431,6 +453,7 @@ registerScreen('config', () => {
     catRow,
     impRow,
     revealRow,
+    voteRow,
     playersCard,
     pubLabel,
     startHint,

@@ -335,6 +335,7 @@ registerScreen('card', () => {
     card.addEventListener('click', flip);
     card.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), flip()));
 
+    const readyMsg = el('p', { class: 'hint redeal-error', role: 'alert' });
     container.replaceChildren(...[
       topbar(leave, 'Salir'),
       el('p', { class: 'hint' }, `Carta de ${state.playerName ?? 'ti'} · sala ${state.roomCode ?? ''}`),
@@ -342,12 +343,22 @@ registerScreen('card', () => {
       card,
       el('button', {
         class: 'btn primary',
-        onclick: () => {
+        onclick: async (e) => {
+          const btn = e.currentTarget;
+          btn.disabled = true;
+          // Server-side ready mark: the vote opens for all when the last one taps.
+          const { error: readyErr } = await supabase.rpc('vote_ready', { p_code: state.roomCode });
+          if (readyErr) {
+            btn.disabled = false;
+            readyMsg.replaceChildren(icons.alert('ic-inline'), ` ${readyErr.message}`);
+            return;
+          }
           closeSheet();
           roomWatch?.unsubscribe();
           go('vote');
         },
       }, icons.vote('ic-inline'), ' Todos listos, a votar'),
+      readyMsg,
       redealButton(() => roomWatch),
     ].filter(Boolean));
     paint();

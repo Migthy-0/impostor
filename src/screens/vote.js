@@ -31,6 +31,14 @@ async function followRoom(payload, ready, stopWatching) {
 
 /** Vote phase: each player still in the game votes another one by name; result is server-tallied. */
 registerScreen('vote', () => {
+  // Shared between the first load and the realtime deadline.
+  let list = null;
+  let waiting = null;
+  let voted = false;
+  let armed = false;
+  let loaded = false;
+  let pendingDeadline = 0;
+  let renderVotingFn = null;
   const container = el('div', { class: 'vote-body' },
     el('h2', {}, '¿Quién es el impostor?'),
     el('p', { class: 'hint' }, 'Cargando jugadores…'),
@@ -68,6 +76,8 @@ registerScreen('vote', () => {
     }
 
     const castVote = async (btn, targetId) => {
+      if (voted) return;
+      voted = true;
       for (const b of list.querySelectorAll('button')) b.disabled = true;
       btn.classList.add('chosen');
       const { data, error: fnErr } = await supabase.functions.invoke('cast-vote', {
@@ -81,6 +91,7 @@ registerScreen('vote', () => {
             ` No se pudo votar: ${fnErr?.message ?? data?.error ?? 'desconocido'}`),
         );
         btn.classList.remove('chosen');
+        voted = false;
         for (const b of list.querySelectorAll('button')) b.disabled = false;
         return;
       }
@@ -97,26 +108,62 @@ registerScreen('vote', () => {
     };
 
     const others = alive.filter((p) => p.id !== state.playerId);
-    const list = el('div', { class: 'vote-list' });
-    for (const p of others) {
-      const b = el(
-        'button',
-        { class: 'btn vote-btn', onclick: () => castVote(b, p.id) },
-        icons.users('ic-inline'),
-        el('span', {}, p.name),
-      );
-      list.append(b);
-    }
-    const waiting = el('div', {}, el('p', { class: 'waiting-chip' }, icons.vote('ic-inline'), ' Elige a quién acusan…'));
 
-    container.replaceChildren(
-      el('h2', {}, '¿Quién es el impostor?'),
-      el('p', { class: 'hint' }, afterElimination
-        ? `${alive.length} siguen en la partida`
-        : `${players.length} juegan — uno no sabe su palabra`),
-      list,
-      waiting,
-    );
+    // Voting opens for everybody only when all are ready; the server sets the deadline.
+    const renderVoting = (deadline) => {
+      if (armed) return;
+      armed = true;
+      list = el('div', { class: 'vote-list' });
+      for (const p of others) {
+        const b = el(
+          'button',
+          { class: 'btn vote-btn', onclick: () => castVote(b, p.id) },
+          icons.users('ic-inline'),
+          el('span', {}, p.name),
+        );
+        list.append(b);
+      }
+      const skipBtn = el('button', { class: 'btn ghost vote-btn skip-btn', onclick: () => castVote(skipBtn, 'skip') },
+        icons.eyeOff('ic-inline'), el('span', {}, 'Omitir voto'));
+      list.append(skipBtn);
+      waiting = el('div', {}, el('p', { class: 'waiting-chip' }, icons.vote('ic-inline'), ' Elige a quién acusan…'));
+      const timer = el('p', { class: 'hint vote-timer', role: 'timer' });
+      const tick = () => {
+        const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+        timer.textContent = `Tiempo para votar: ${left} s`;
+        if (left === 0 && !voted) {
+          clearInterval(clock);
+          castVote(skipBtn, 'skip'); // time is up: the vote counts as skipped
+        }
+      };
+      const clock = setInterval(() => {
+        if (!container.isConnected) return clearInterval(clock);
+        tick();
+      }, 250);
+      tick();
+      container.replaceChildren(
+        el('h2', {}, '¿Quién es el impostor?'),
+        el('p', { class: 'hint' }, afterElimination
+          ? `${alive.length} siguen en la partida`
+          : `${players.length} juegan — uno no sabe su palabra`),
+        timer,
+        list,
+        waiting,
+      );
+    };
+    renderVotingFn = renderVoting;
+
+    const deadline = Number(room?.config?.vote_deadline ?? 0);
+    if (deadline) {
+      renderVoting(deadline);
+    } else {
+      container.replaceChildren(
+        el('h2', {}, '¿Quién es el impostor?'),
+        el('p', { class: 'waiting-chip' }, icons.timer('ic-inline pulse-soft'), ' Esperando a que todos toquen “Todos listos”…'),
+      );
+    }
+    loaded = true;
+    if (pendingDeadline && !armed) renderVoting(pendingDeadline);
   })();
 
   const roundReady = ensureRoundStartedAt();
@@ -133,6 +180,11 @@ registerScreen('vote', () => {
           return;
         }
         if (await followRoom(payload, roundReady, () => watched.unsubscribe())) return;
+        const dl = Number(payload.new?.config?.vote_deadline ?? 0);
+        if (dl) {
+          pendingDeadline = dl;
+          if (loaded && !armed && renderVotingFn) renderVotingFn(dl);
+        }
         // Tie: nobody was eliminated, the round goes back to the cards.
         if (payload.new?.state === 'playing' && payload.new.config?.result?.phase === 'tie') {
           watched.unsubscribe();
