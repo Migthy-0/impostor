@@ -9,3 +9,4 @@ dev-dist/
 supabase/.temp
 .vercel
 .env*
+e2e/shots/
