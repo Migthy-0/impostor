@@ -58,6 +58,7 @@ for (const choice of ['Otra votación', 'Volver a las cartas']) test(`five phone
         impostors.push(i);
         // Each impostor sees the other impostor's name, and only that.
         await expect(players[i].page.getByText(/Compañero: /)).toBeVisible();
+        if (impostors.length === 1) await phoneCheck(players[i].page, 'impostor-card');
       }
       await players[i].page.getByRole('button', { name: 'Toca para ocultar' }).click().catch(() => {});
     }
