@@ -11,3 +11,4 @@ supabase/.temp
 .env*
 e2e/shots/
 test-results/
+backups/

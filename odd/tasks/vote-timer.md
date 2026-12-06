@@ -24,3 +24,4 @@ Branch main (approved by Ale). Needs migration 0013 and a redeploy of cast-vote,
 - L3: Decision (implementer): a skip is stored with the nil UUID in `votes.target`, so the table needs no change. The deadline is one epoch-ms value so clocks on the phones only affect the display, never the result.
 - L4: Limit: no browser and no Deno here. Rules tested with node --test; server files checked with esbuild; the flow must be played.
 - L5: The earlier "stuck after everyone voted" report was old code kept by the service worker, not this logic (captured with 4 browsers).
+- L6: Migration history repaired on production: 12 orphan remote versions marked reverted (their objects stay; full schema and data backup taken first); local 0001-0003, 0007, 0010-0014 marked applied after checking every named object exists. db push --dry-run: up to date.
