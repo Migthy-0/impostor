@@ -25,3 +25,8 @@ Branch main (approved by Ale). Needs migration 0013 and a redeploy of cast-vote,
 - L4: Limit: no browser and no Deno here. Rules tested with node --test; server files checked with esbuild; the flow must be played.
 - L5: The earlier "stuck after everyone voted" report was old code kept by the service worker, not this logic (captured with 4 browsers).
 - L6: Migration history repaired on production: 12 orphan remote versions marked reverted (their objects stay; full schema and data backup taken first); local 0001-0003, 0007, 0010-0014 marked applied after checking every named object exists. db push --dry-run: up to date.
+- L7: Stale tabs (pages from before the protocol header) cannot join or create rooms: migration 0014 gates join_room, room creation and player inserts on the x-app-proto header. CORS allow-list in the three functions includes it (5867687).
+- L8: Migration 0015: players can only be inserted into a room still in the lobby (the direct insert policy did not check the state).
+- L9: Bugs fixed while playing the full round (e2e/game.spec.mjs): a new vote's timer and the host heartbeat no longer send players back to the cards after a tie (1ebeccb, bd7b018); the waiting screen names who is missing (1ebeccb).
+- L10: Verified in production with four browsers: tie by skips, host waits after a heartbeat, vote against the impostor, result screen, "Jugar otra ronda" back to the lobby, host leaves and the room is deleted (e4ce493, 0 rooms left).
+- L11: Not verified: the late-join message in a real phone; the flash after a tie (card placeholder changed, not reproduced); two-impostor eliminations (next-vote and continue buttons).

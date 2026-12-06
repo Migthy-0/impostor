@@ -120,6 +120,13 @@ test('four phones: draft, then the impostor is voted out and the result shows', 
     await phoneCheck(table[0].page, 'result-host');
     await phoneCheck(table[1].page, 'result-player');
 
+    // Host plays another round: everybody goes back to the lobby together.
+    await table[0].page.getByRole('button', { name: /Jugar otra ronda/ }).click();
+    await expect(table[0].page.getByText('Comparte este código')).toBeVisible({ timeout: 30_000 });
+    for (const p of table.slice(1)) {
+      await expect(p.page.getByText('Ya estás dentro')).toBeVisible({ timeout: 30_000 });
+    }
+
     // Host leaves: the room is deleted, so every phone is sent home.
     await host.page.getByRole('button', { name: 'Salir' }).first().click();
     await expect(host.page.getByRole('button', { name: 'Crear sala' })).toBeVisible({ timeout: 20_000 });
