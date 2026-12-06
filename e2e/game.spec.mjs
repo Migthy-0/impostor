@@ -72,8 +72,12 @@ test('four phones: draft by skips, room cleaned up', async () => {
       await expect(p.page.getByText('Empate: nadie fue eliminado')).toBeVisible({ timeout: 60_000 });
     }
 
-    // Host leaves: the room is deleted and the others are sent home.
+    // Host leaves mid-game: the room is deleted, so every phone is sent home.
     await host.page.getByRole('button', { name: 'Salir' }).first().click();
+    await expect(host.page.getByRole('button', { name: 'Crear sala' })).toBeVisible({ timeout: 20_000 });
+    for (const p of players.slice(1)) {
+      await expect(p.page.getByRole('button', { name: 'Crear sala' })).toBeVisible({ timeout: 30_000 });
+    }
   } finally {
     for (const p of players) await p.ctx.close();
     await browser.close();
