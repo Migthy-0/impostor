@@ -37,6 +37,9 @@ registerScreen('vote', () => {
   let waiting = null;
   let voted = false;
   let armed = false;
+  // Last room config+state this screen acted on. The host heartbeat rewrites the
+  // room every 30 s with the same config; that must not count as a new event.
+  let lastRoomKey = null;
   let waitTimer = null;
   let loaded = false;
   let pendingDeadline = 0;
@@ -66,6 +69,7 @@ registerScreen('vote', () => {
 
     // Eliminated players sit out every later vote, as voters and as targets.
     const eliminated = room?.config?.eliminated ?? [];
+    lastRoomKey = JSON.stringify(room?.config ?? null) + '|playing';
     const alive = players.filter((p) => !eliminated.includes(p.id));
     const afterElimination = eliminated.length > 0;
 
@@ -206,6 +210,10 @@ registerScreen('vote', () => {
           go('home');
           return;
         }
+        // Same config and state as the last event (a heartbeat touches only last_seen): nothing to do.
+        const roomKey = JSON.stringify(payload.new?.config ?? null) + '|' + (payload.new?.state ?? '');
+        if (roomKey === lastRoomKey) return;
+        lastRoomKey = roomKey;
         if (await followRoom(payload, roundReady, () => watched.unsubscribe())) return;
         const dl = Number(payload.new?.config?.vote_deadline ?? 0);
         if (dl) {

@@ -97,7 +97,13 @@ test('four phones: draft, then the impostor is voted out and the result shows', 
     for (const p of table) {
       await expect(p.page.getByText(READY)).toBeVisible({ timeout: 30_000 });
     }
-    for (const p of table) {
+    // After the tie, the host taps first and must STAY on the waiting screen,
+    // even while the room heartbeat (every 30 s) keeps writing to the room.
+    await table[0].page.getByText(READY).click();
+    await expect(table[0].page.getByText(/Faltan:/)).toBeVisible({ timeout: 15_000 });
+    await table[0].page.waitForTimeout(35_000);
+    await expect(table[0].page.getByText(/Faltan:/), 'host still waiting after the heartbeat').toBeVisible({ timeout: 5_000 });
+    for (const p of table.slice(1)) {
       await p.page.getByText(READY).click();
     }
     const accused = NAMES[impostor];
