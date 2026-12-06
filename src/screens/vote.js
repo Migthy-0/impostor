@@ -2,6 +2,7 @@ import { registerScreen, go, el, topbar } from '../ui.js';
 import { supabase, freshChannel } from '../supabase.js';
 import { state, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch, ensureRoundStartedAt } from '../state.js';
 import { icons } from '../icons.js';
+import { colorFor } from '../avatar.js';
 import { isNewRound } from '../redeal.js';
 import { isOutdated, OUTDATED_MSG } from '../version.js';
 
@@ -126,6 +127,7 @@ registerScreen('vote', () => {
           'button',
           { class: 'btn vote-btn', onclick: () => castVote(b, p.id) },
           icons.users('ic-inline'),
+          el('span', { class: 'player-dot', 'aria-hidden': 'true', style: `background:${colorFor(p.id)}` }),
           el('span', {}, p.name),
         );
         list.append(b);
@@ -334,6 +336,7 @@ registerScreen('result', () => {
         .sort((a, b) => b.votes - a.votes)
         .map((v) =>
           el('p', { class: `tally-row${v.id === state.playerId ? ' me' : ''}` },
+            el('span', { class: 'player-dot', 'aria-hidden': 'true', style: `background:${colorFor(v.id)}` }),
             el('span', { class: 'tally-name' }, v.name),
             el('span', { class: 'tally-count' }, `${v.votes} ${v.votes === 1 ? 'voto' : 'votos'}`),
           ),

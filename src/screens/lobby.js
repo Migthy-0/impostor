@@ -2,6 +2,7 @@ import { registerScreen, go, el, topbar } from '../ui.js';
 import { supabase, freshChannel } from '../supabase.js';
 import { state, saveSession, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch } from '../state.js';
 import { icons } from '../icons.js';
+import { colorFor } from '../avatar.js';
 
 /** Live lobby: realtime subscriptions on the room row and the players table. */
 registerScreen('lobby', () => {
@@ -24,6 +25,7 @@ registerScreen('lobby', () => {
           'li',
           {},
           p.id === roomRow?.host_id ? icons.crown('ic-inline crown-gold') : icons.users('ic-inline dim'),
+          el('span', { class: 'player-dot', 'aria-hidden': 'true', style: `background:${colorFor(p.id)}` }),
           p.name,
         ),
       ),

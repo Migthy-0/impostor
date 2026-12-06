@@ -124,6 +124,8 @@ html, body {
 /* Players, impostors and rules, shown under the card while everyone reads it. */
 .card-rules { display: grid; gap: 0.2rem; text-align: center; max-width: 22rem; }
 .card-rules .hint { margin: 0; font-size: 0.85rem; }
+/* Each player's color, from the player id (src/avatar.js). Decorative. */
+.player-dot { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; margin-right: 0.4rem; vertical-align: middle; box-shadow: 0 0 0 2px rgba(255,255,255,0.08); }
 
 /* Logo */
 .logo-wrap { position: relative; display: grid; place-items: center; }
