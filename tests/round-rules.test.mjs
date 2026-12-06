@@ -155,3 +155,34 @@ test('publicElimination leaks no role hint when the reveal option is off', async
   const on = publicElimination({ revealOnEliminate: true, wasImpostor: false, impostorsLeft: 2 });
   assert.deepEqual(on, { revealed: { was_impostor: false }, impostors_left: 2 });
 });
+
+test('a skipped vote ties with a player that shares the most votes: nobody is eliminated', async () => {
+  const { SKIP } = await import('../supabase/functions/_shared/round-rules.js');
+  const r = resolveVote({
+    playerIds: players,
+    impostorIds: ['a'],
+    votes: [vote('a', 'c'), vote('b', 'c'), vote('c', 'a'), vote('d', SKIP), vote('e', SKIP)],
+  });
+  assert.equal(r.kind, 'tie');
+});
+
+test('when most votes are skips, nobody is eliminated', async () => {
+  const { SKIP } = await import('../supabase/functions/_shared/round-rules.js');
+  const r = resolveVote({
+    playerIds: players,
+    impostorIds: ['a'],
+    votes: [vote('a', SKIP), vote('b', SKIP), vote('c', SKIP), vote('d', 'a'), vote('e', 'c')],
+  });
+  assert.equal(r.kind, 'tie');
+});
+
+test('a player with more votes than any skip is still eliminated', async () => {
+  const { SKIP } = await import('../supabase/functions/_shared/round-rules.js');
+  const r = resolveVote({
+    playerIds: players,
+    impostorIds: ['a'],
+    votes: [vote('a', 'c'), vote('b', 'c'), vote('c', 'd'), vote('d', 'c'), vote('e', SKIP)],
+  });
+  assert.equal(r.kind, 'eliminated');
+  assert.equal(r.target, 'c');
+});

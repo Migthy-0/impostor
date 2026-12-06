@@ -1,5 +1,5 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-import { alivePlayers, resolveVote, finalResult, publicElimination } from '../_shared/round-rules.js';
+import { alivePlayers, resolveVote, finalResult, publicElimination, SKIP } from '../_shared/round-rules.js';
 
 // CORS: the PWA runs on a different origin than the functions host, so every
 // response (including preflight) needs these headers or the browser blocks it.
@@ -52,13 +52,36 @@ Deno.serve(async (req) => {
     const eliminated: string[] = room.config?.eliminated ?? [];
     const alive = alivePlayers(ids, eliminated);
     if (!alive.includes(user.id)) throw new Error('you were eliminated from this game');
-    if (!alive.includes(target)) throw new Error('target is not a player');
-    if (target === user.id) throw new Error('you cannot vote for yourself');
 
-    const { error: voteErr } = await admin
-      .from('votes')
-      .upsert({ room_code, voter: user.id, target }, { onConflict: 'room_code,voter' });
-    if (voteErr) throw voteErr;
+    // "skip" (omitir) is a vote for nobody; the client never sends the nil UUID.
+    const choice = target === 'skip' ? SKIP : target;
+    if (choice !== SKIP && !alive.includes(choice)) throw new Error('target is not a player');
+    if (choice === user.id) throw new Error('you cannot vote for yourself');
+
+    const deadline = Number(room.config?.vote_deadline ?? 0);
+    const expired = deadline > 0 && Date.now() > deadline;
+    if (expired) {
+      // Time is up: every alive player who has not voted is recorded as skipped.
+      // A late vote is not accepted after this, so nobody can change a skip.
+      const { data: cast, error: castErr } = await admin
+        .from('votes')
+        .select('voter')
+        .eq('room_code', room_code);
+      if (castErr) throw castErr;
+      const done = new Set((cast ?? []).map((v: any) => v.voter));
+      const missing = alive
+        .filter((id: string) => !done.has(id))
+        .map((id: string) => ({ room_code, voter: id, target: SKIP }));
+      if (missing.length) {
+        const { error: fillErr } = await admin.from('votes').insert(missing);
+        if (fillErr) throw fillErr;
+      }
+    } else {
+      const { error: voteErr } = await admin
+        .from('votes')
+        .upsert({ room_code, voter: user.id, target: choice }, { onConflict: 'room_code,voter' });
+      if (voteErr) throw voteErr;
+    }
 
     const { data: voteRows, error: votesErr } = await admin
       .from('votes')
@@ -69,6 +92,15 @@ Deno.serve(async (req) => {
 
     const config: Record<string, unknown> = { ...room.config, votes_cast: votes.length };
     const updates: Record<string, unknown> = { config };
+    // A finished vote closes its timer: the next vote waits for everybody to be ready again.
+    const closeVoteTimer = async () => {
+      delete config.vote_deadline;
+      const { error: readyErr } = await admin
+        .from('players')
+        .update({ ready_at: null })
+        .eq('room_code', room_code);
+      if (readyErr) throw readyErr;
+    };
 
     const { data: hands, error: handsErr } = await admin
       .from('hands')
@@ -99,6 +131,7 @@ Deno.serve(async (req) => {
       config.next_screen = 'card';
       config.result = { phase: 'tie', votes: tally };
       updates.state = 'playing';
+      await closeVoteTimer();
       const { error: tieErr } = await admin.from('rooms').update(updates).eq('id', room_code);
       if (tieErr) throw tieErr;
       return json({ ok: true, votes_cast: votes.length, expected: alive.length, done: false, tie: true });
@@ -141,6 +174,7 @@ Deno.serve(async (req) => {
       updates.state = 'result';
     }
 
+    await closeVoteTimer();
     const { error: updErr } = await admin.from('rooms').update(updates).eq('id', room_code);
     if (updErr) throw updErr;
 

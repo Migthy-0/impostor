@@ -51,12 +51,16 @@ Deno.serve(async (req) => {
     const { error: clearErr } = await admin.from('votes').delete().eq('room_code', room_code);
     if (clearErr) throw clearErr;
 
+    // Both moves send everyone to the cards; the vote opens again only when all are ready.
     const config = {
       ...room.config,
       votes_cast: 0,
       result: null,
-      next_screen: action === 'next-vote' ? 'vote' : 'card',
+      next_screen: 'card',
+      vote_deadline: undefined,
     };
+    const { error: readyErr } = await admin.from('players').update({ ready_at: null }).eq('room_code', room_code);
+    if (readyErr) throw readyErr;
     const { error } = await admin.from('rooms').update({ config, state: 'playing' }).eq('id', room_code);
     if (error) throw error;
     return json({ ok: true });

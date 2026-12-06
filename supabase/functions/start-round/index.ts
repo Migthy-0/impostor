@@ -33,6 +33,10 @@ Deno.serve(async (req) => {
       .single();
     if (roomErr || !room) throw new Error('room not found');
 
+    // "Listo" from a previous round must not count for this one.
+    const { error: readyErr } = await admin.from('players').update({ ready_at: null }).eq('room_code', room_code);
+    if (readyErr) throw readyErr;
+
     const { data: players, error: playersErr } = await admin
       .from('players')
       .select('id')
@@ -114,7 +118,7 @@ Deno.serve(async (req) => {
       .update({
         state: 'playing',
         started_at: startedAt,
-        config: { ...room.config, eliminated: [], result: null, votes_cast: 0, recent_words: recent },
+        config: { ...room.config, eliminated: [], result: null, votes_cast: 0, recent_words: recent, vote_deadline: undefined },
       })
       .eq('id', room_code);
 

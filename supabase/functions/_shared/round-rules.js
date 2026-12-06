@@ -10,6 +10,9 @@ export function alivePlayers(playerIds, eliminated = []) {
   return playerIds.filter((id) => !out.has(id));
 }
 
+/** Target stored for a skipped vote (timeout or "omitir"): the nil UUID, never a player. */
+export const SKIP = '00000000-0000-0000-0000-000000000000';
+
 /**
  * Decide what the current vote round is.
  *   pending  -> not everyone alive has voted yet
@@ -24,15 +27,19 @@ export function resolveVote({ playerIds, impostorIds, eliminated = [], votes }) 
     return { kind: 'pending', expected: alive.length, cast: votes.length };
   }
 
-  const counts = Object.fromEntries(alive.map((id) => [id, 0]));
+  // A skipped vote (timeout or "omitir") counts as a vote for nobody. It competes
+  // like a candidate: if it shares the most votes, or has them alone, nobody is
+  // eliminated and the round is a tie.
+  const counts = Object.fromEntries([...alive, SKIP].map((id) => [id, 0]));
   for (const v of votes) {
     if (v.target in counts) counts[v.target] += 1;
   }
   const max = Math.max(...Object.values(counts));
-  const winners = alive.filter((id) => counts[id] === max);
-  if (winners.length > 1) {
-    return { kind: 'tie', winners, counts };
+  const candidates = [...alive, SKIP].filter((id) => counts[id] === max);
+  if (candidates.length > 1 || candidates[0] === SKIP) {
+    return { kind: 'tie', winners: candidates.filter((id) => id !== SKIP), counts };
   }
+  const winners = candidates;
 
   const target = winners[0];
   const wasImpostor = impostorIds.includes(target);
