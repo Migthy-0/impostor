@@ -59,6 +59,16 @@ test('four phones: draft by skips, room cleaned up', async () => {
 
     await phoneCheck(players[0].page, 'card-player');
 
+    // A late player tries to join the running game with the room code: refused.
+    const late = await newPlayer(browser);
+    players.push(late);
+    await late.page.getByRole('button', { name: 'Unirme' }).click();
+    await late.page.getByPlaceholder('Tu nombre').fill('QaTarde');
+    await late.page.getByRole('button', { name: 'Continuar' }).click();
+    await late.page.getByPlaceholder('CÓDIGO').fill(code);
+    await late.page.getByRole('button', { name: 'Entrar' }).click();
+    await expect(late.page.getByText('La partida ya empezó')).toBeVisible({ timeout: 15_000 });
+
     // Vote: two skip, two vote for the host. Tie with the skips -> draft.
     await expect(players[0].page.getByText('Tiempo para votar')).toBeVisible({ timeout: 30_000 });
     await players[0].page.getByRole('button', { name: 'Omitir voto' }).click();
@@ -68,14 +78,14 @@ test('four phones: draft by skips, room cleaned up', async () => {
 
     await phoneCheck(players[0].page, 'after-tie-player');
     // Everybody goes back to the cards with the draft message.
-    for (const p of players) {
+    for (const p of players.slice(0, 4)) {
       await expect(p.page.getByText('Empate: nadie fue eliminado')).toBeVisible({ timeout: 60_000 });
     }
 
     // Host leaves mid-game: the room is deleted, so every phone is sent home.
     await host.page.getByRole('button', { name: 'Salir' }).first().click();
     await expect(host.page.getByRole('button', { name: 'Crear sala' })).toBeVisible({ timeout: 20_000 });
-    for (const p of players.slice(1)) {
+    for (const p of players.slice(1, 4)) {
       await expect(p.page.getByRole('button', { name: 'Crear sala' })).toBeVisible({ timeout: 30_000 });
     }
   } finally {
