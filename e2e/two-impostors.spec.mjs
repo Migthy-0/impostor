@@ -15,7 +15,7 @@ async function newPlayer(browser) {
   return { ctx, page };
 }
 
-test('five phones, two impostors: one out, then the second, round ends', async () => {
+for (const choice of ['Otra votación', 'Volver a las cartas']) test(`five phones, two impostors, host picks "${choice}"`, async () => {
   test.setTimeout(420_000);
   const browser = await chromium.launch();
   const players = [];
@@ -70,12 +70,12 @@ test('five phones, two impostors: one out, then the second, round ends', async (
     }
 
     // Game goes on: the host sees both choices, the others wait for the host.
-    await expect(host.page.getByRole('button', { name: 'Otra votación' })).toBeVisible({ timeout: 60_000 });
+    await expect(host.page.getByRole('button', { name: choice })).toBeVisible({ timeout: 60_000 });
     await phoneCheck(host.page, 'two-imp-eliminated-host');
     await expect(players[1].page.getByText('Esperando al host…')).toBeVisible({ timeout: 30_000 });
 
     // Host picks another vote: everybody back to the cards.
-    await host.page.getByRole('button', { name: 'Otra votación' }).click();
+    await host.page.getByRole('button', { name: choice }).click();
     const alive = players.filter((_, i) => i !== a);
     const aliveIdx = [0, 1, 2, 3, 4].filter((i) => i !== a);
     for (const i of aliveIdx) {
