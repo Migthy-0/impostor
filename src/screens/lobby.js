@@ -44,6 +44,7 @@ registerScreen('lobby', () => {
           go('home');
           return;
         }
+        const prevRoom = roomRow;
         roomRow = payload.new;
         // Any state beyond lobby means the room moved on (host started the
         // game or a tally landed): route ONE last time, then disconnect so
@@ -60,6 +61,11 @@ registerScreen('lobby', () => {
           go('result');
           return;
         }
+        // The host's heartbeat only touches last_seen every 30 s; repainting the
+        // whole list for it makes every row re-animate (the blink). Skip that case.
+        const { last_seen: _a, ...before } = prevRoom ?? {};
+        const { last_seen: _b, ...after } = roomRow ?? {};
+        if (prevRoom && JSON.stringify(before) === JSON.stringify(after)) return;
         render();
       },
     )
