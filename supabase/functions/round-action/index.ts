@@ -3,7 +3,7 @@ import { createClient } from 'jsr:@supabase/supabase-js@2';
 // CORS: same reasoning as cast-vote; the PWA and the functions host differ in origin.
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-app-proto',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
