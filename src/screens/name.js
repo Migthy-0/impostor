@@ -73,7 +73,7 @@ registerScreen('name', ({ mode }) => {
           id: code,
           host_id: state.playerId,
           state: 'lobby',
-          config: {},
+          config: { game: state.game ?? 'impostor' },
           // Rooms are public by default; the host flips it in Config.
           is_public: true,
         });

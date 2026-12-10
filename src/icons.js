@@ -32,6 +32,8 @@ import drama from 'lucide-static/icons/drama.svg?raw';
 import megaphone from 'lucide-static/icons/megaphone.svg?raw';
 import logOut from 'lucide-static/icons/log-out.svg?raw';
 import alertTriangle from 'lucide-static/icons/triangle-alert.svg?raw';
+import pencil from 'lucide-static/icons/pencil.svg?raw';
+import gavel from 'lucide-static/icons/gavel.svg?raw';
 
 const icon = (svg, cls = 'ic') => {
   if (!cls) return null;
@@ -81,6 +83,8 @@ export const icons = {
   megaphone: (c) => icon(megaphone, c),
   leave: (c) => icon(logOut, c),
   alert: (c) => icon(alertTriangle, c),
+  edit: (c) => icon(pencil, c),
+  gavel: (c) => icon(gavel, c),
 };
 
 export const CATEGORY_ICONS = {

@@ -26,6 +26,11 @@ export function el(tag, attrs = {}, ...children) {
   for (const [k, v] of Object.entries(attrs)) {
     if (k === 'class') node.className = v;
     else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+    else if (typeof v === 'boolean') {
+      // Boolean attributes (disabled, hidden, checked…): false must NOT set
+      // the attribute at all — a present "disabled=false" still disables.
+      if (v) node.setAttribute(k, '');
+    }
     else node.setAttribute(
       {
         for: 'htmlFor',

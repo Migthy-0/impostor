@@ -54,13 +54,15 @@ registerScreen('lobby', () => {
         if (roomRow.state === 'playing') {
           channel.unsubscribe();
           state.channel = null;
-          go('countdown', { startedAt: roomRow.started_at });
+          if ((roomRow.config?.game ?? 'impostor') === 'subasta') go('subasta-game');
+          else go('countdown', { startedAt: roomRow.started_at });
           return;
         }
         if (roomRow.state === 'result') {
           channel.unsubscribe();
           state.channel = null;
-          go('result');
+          if ((roomRow.config?.game ?? 'impostor') === 'subasta') go('subasta-end');
+          else go('result');
           return;
         }
         // The host's heartbeat only touches last_seen every 30 s; repainting the
@@ -111,10 +113,12 @@ registerScreen('lobby', () => {
     setTimeout(() => codeCopied.replaceChildren(), 1600);
   };
 
+  const isSubasta = (state.room?.config?.game ?? state.game) === 'subasta';
+
   const startBtn = state.isHost
     ? el(
         'button',
-        { class: 'btn primary', onclick: () => go('config') },
+        { class: 'btn primary', onclick: () => go(isSubasta ? 'subasta-config' : 'config') },
         icons.users('ic-inline'),
         el('span', {}, 'Configurar partida'),
       )
@@ -155,11 +159,13 @@ registerScreen('lobby', () => {
     if (room.state === 'playing') {
       channel.unsubscribe();
       state.channel = null;
-      go('countdown', { startedAt: room.started_at });
+      if ((room.config?.game ?? 'impostor') === 'subasta') go('subasta-game');
+      else go('countdown', { startedAt: room.started_at });
     } else if (room.state === 'result') {
       channel.unsubscribe();
       state.channel = null;
-      go('result');
+      if ((room.config?.game ?? 'impostor') === 'subasta') go('subasta-end');
+      else go('result');
     }
   })();
 

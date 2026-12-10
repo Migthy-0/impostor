@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "chosen": "01-sheet-registro.html",
+  "handoffs": {
+    "01-sheet-registro.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-12-10T18:05:16.016Z",
+      "startedAt": "2026-12-10T18:05:25.709Z",
+      "implementedAt": "2026-12-10T18:08:08.883Z",
+      "note": "Pantalla completa en src/screens/subasta.js + página en src/pages/subasta.astro + card en hub",
+      "previewUrl": "http://localhost:4322/subasta/"
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "comments": [
+    {
+      "id": "9kzvilhv",
+      "file": "01-sheet-registro.html",
+      "selector": "body > div:nth-of-type(2) > div > p:nth-of-type(2)",
+      "excerpt": "Máximo $20 (lo que le queda a Papá)",
+      "comment": "esto no amor",
+      "createdAt": "2026-12-10T17:59:47.586Z",
+      "status": "resolved",
+      "sentAt": "2026-12-10T18:00:22.218Z",
+      "resolvedAt": "2026-12-10T18:00:40.252Z",
+      "resolution": "Quité el hint del máximo y cambié el stepper por botones −1, +1, +5 para ajustar el precio más rápido."
+    },
+    {
+      "id": "gyehdsc8",
+      "file": "01-sheet-registro.html",
+      "selector": "body > div:nth-of-type(2) > div > div:nth-of-type(2)",
+      "excerpt": "− $3 +",
+      "comment": "aqui agrgea 2 botones uno que sea +5 y otro +1 para mas rapido no?",
+      "createdAt": "2026-12-10T18:00:10.762Z",
+      "status": "resolved",
+      "sentAt": "2026-12-10T18:00:22.218Z",
+      "resolvedAt": "2026-12-10T18:00:40.252Z",
+      "resolution": "Quité el hint del máximo y cambié el stepper por botones −1, +1, +5 para ajustar el precio más rápido."
+    }
+  ]
+}

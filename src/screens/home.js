@@ -6,6 +6,7 @@ registerScreen('home', () => {
   // One-shot message (e.g. the host left): show it once, then clear it.
   const notice = state.notice;
   state.notice = null;
+  const isSubasta = state.game === 'subasta';
   const hostBtn = el(
     'button',
     { class: 'btn primary', onclick: () => go('name', { mode: 'host' }) },
@@ -25,17 +26,21 @@ registerScreen('home', () => {
     el(
       'div',
       { class: 'logo-wrap' },
-      el('h1', { class: 'logo' }, 'IMPOSTOR'),
-      icons.secret('ic logo-mask'),
+      el('h1', { class: 'logo' }, isSubasta ? 'SUBASTA' : 'IMPOSTOR'),
+      isSubasta ? icons.gavel('ic logo-mask') : icons.secret('ic logo-mask'),
     ),
-    el('p', { class: 'tagline' }, 'Todos saben la palabra. Menos uno.'),
+    el(
+      'p',
+      { class: 'tagline' },
+      isSubasta ? 'Puja verbal. El último dice el precio.' : 'Todos saben la palabra. Menos uno.',
+    ),
     notice && el('p', { class: 'hint status-line', role: 'status' }, notice),
     el('div', { class: 'actions' }, hostBtn, joinBtn),
     el(
       'p',
       { class: 'footnote' },
       icons.users('ic-inline'),
-      ' Juega de 3 a 10 con un celular cada uno',
+      isSubasta ? ' $20 y 4 espacios por jugador: puja por los mejores' : ' Juega de 3 a 10 con un celular cada uno',
     ),
   );
 });

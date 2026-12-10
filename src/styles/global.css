@@ -129,6 +129,10 @@ a.game-card:hover {
   width: 1.5rem;
   height: 1.5rem;
 }
+.game-card__icon--gold {
+  color: #f7c948;
+  background: rgb(247 201 72 / 0.12);
+}
 
 .game-card__body {
   display: flex;

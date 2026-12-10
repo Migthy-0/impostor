@@ -1,0 +1,27 @@
+{
+  "title": "Subasta",
+  "brief": "Pantalla principal del juego de subasta verbal para familia en teléfonos: muestra el ítem en juego, indica quién empieza, permite registrar quién se lo quedó y muestra la tabla en vivo.",
+  "artboards": [
+    {
+      "file": "01-sheet-registro.html",
+      "title": "Sheet de registro",
+      "tradeoff": "El ítem destaca y el registro aparece como modal; más espacio para la tabla pero un toque extra para registrar",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "02-inline-registro.html",
+      "title": "Registro integrado",
+      "tradeoff": "Todo visible de un vistazo sin modales; el ítem se comprime para dar espacio al registro siempre visible",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "03-tarjeta-grande.html",
+      "title": "Tarjeta grande",
+      "tradeoff": "Máximo protagonismo al ítem como carta de lotería; la tabla está en drawer colapsable para no distraer",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

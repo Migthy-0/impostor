@@ -519,3 +519,401 @@ html, body {
 .vote-timer { font-variant-numeric: tabular-nums; font-weight: 600; transition: color 0.2s; }
 .vote-timer.urgent { color: var(--accent); }
 .wait-missing { font-size: 0.95rem; }
+
+/* ---- PriceStepper (Subasta) ---- */
+.price-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.step-btn {
+  min-width: 3rem;
+  height: 3rem;
+  padding: 0 0.8rem;
+  border-radius: 12px;
+  border: 1px solid var(--surface-3);
+  background: linear-gradient(rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.12)), var(--surface);
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease;
+}
+.step-btn:hover:not(:disabled) {
+  border-color: var(--accent-2);
+}
+.step-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+.step-btn:focus-visible {
+  outline: 2px solid var(--accent-2);
+  outline-offset: 2px;
+}
+.step-btn.minus {
+  color: var(--accent);
+}
+.step-btn:disabled,
+.step-btn.disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.step-value {
+  min-width: 4rem;
+  font-size: 2rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold);
+  text-align: center;
+}
+
+/* ---- RegisterSheet (Subasta) ---- */
+.register-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(0 0 0 / 0.55);
+  animation: overlay-in 0.2s ease;
+}
+@keyframes overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.register-sheet {
+  width: 100%;
+  max-width: 480px;
+  background: linear-gradient(180deg, var(--surface-2), var(--surface));
+  border: 1px solid rgb(244 242 255 / 0.09);
+  border-radius: var(--radius) var(--radius) 0 0;
+  padding: 1.5rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
+  box-shadow: 0 -12px 40px rgb(0 0 0 / 0.5);
+  animation: sheet-up 0.25s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+.register-title {
+  margin: 0 0 1rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+  text-align: center;
+}
+.player-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+  margin-bottom: 1.5rem;
+}
+.player-chip {
+  padding: 0.65rem 1.1rem;
+  border-radius: 999px;
+  border: 1px solid var(--surface-3);
+  background: rgb(0 0 0 / 0.3);
+  color: var(--text-dim);
+  font-size: 1rem;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+.player-chip:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--surface-3);
+}
+.player-chip.selected {
+  color: var(--gold);
+  border-color: var(--gold);
+  background: rgba(247, 201, 72, 0.1);
+  font-weight: 600;
+}
+.player-chip:disabled,
+.player-chip.disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.player-chip-full {
+  font-size: 0.75rem;
+  margin-left: 0.3rem;
+  opacity: 0.7;
+}
+.register-section {
+  margin-bottom: 1.5rem;
+}
+.register-label {
+  margin: 0 0 0.75rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-align: center;
+  color: var(--text);
+}
+.register-actions {
+  display: flex;
+  gap: 0.75rem;
+}
+.register-cancel {
+  flex: 1;
+}
+.register-confirm {
+  flex: 2;
+}
+
+/* Desktop: centered dialog, more spacious */
+@media (min-width: 640px) {
+  .register-overlay {
+    align-items: center;
+  }
+  .register-sheet {
+    max-width: 540px;
+    border-radius: var(--radius);
+    padding: 2rem 2.5rem;
+    animation-name: sheet-scale;
+  }
+  @keyframes sheet-scale {
+    from { transform: scale(0.95); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .register-title {
+    font-size: 1.3rem;
+    margin-bottom: 1.25rem;
+  }
+  .player-chips {
+    gap: 0.75rem;
+    margin-bottom: 2rem;
+  }
+  .player-chip {
+    padding: 0.8rem 1.4rem;
+    font-size: 1.05rem;
+  }
+  .register-section {
+    margin-bottom: 2rem;
+  }
+  .register-label {
+    font-size: 1rem;
+    margin-bottom: 1rem;
+  }
+  .price-stepper {
+    gap: 0.75rem;
+  }
+  .step-btn {
+    min-width: 3.5rem;
+    height: 3.5rem;
+    font-size: 1.1rem;
+  }
+  .step-value {
+    min-width: 5rem;
+    font-size: 2.4rem;
+  }
+  .register-actions {
+    gap: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .register-overlay,
+  .register-sheet {
+    animation: none;
+  }
+}
+
+/* ---- Subasta Screen ---- */
+.subasta-screen {
+  padding-top: 0;
+}
+.subasta-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem 1.25rem 2rem;
+  max-width: 640px;
+  margin: 0 auto;
+  width: 100%;
+}
+.order-bar {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.order-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.8rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid rgb(244 242 255 / 0.1);
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+.order-chip.starter {
+  border-color: var(--gold);
+  color: var(--gold);
+  box-shadow: 0 0 0 2px rgba(247, 201, 72, 0.2);
+}
+.item-card {
+  text-align: center;
+  padding: 2rem 1.5rem;
+  background: linear-gradient(180deg, var(--surface-2), var(--surface));
+  border: 1px solid rgb(244 242 255 / 0.09);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.tier {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 4px 12px;
+  border-radius: 999px;
+  margin-bottom: 0.6rem;
+}
+.tier.popular {
+  background: rgba(74, 222, 128, 0.15);
+  color: var(--win);
+}
+.tier.medio {
+  background: rgba(77, 201, 255, 0.15);
+  color: var(--accent-2);
+}
+.tier.sabotaje {
+  background: rgba(255, 77, 109, 0.15);
+  color: var(--accent);
+}
+.item-name {
+  font-size: 2.2rem;
+  font-weight: 800;
+  margin: 0.3rem 0;
+}
+.item-note {
+  color: var(--text-dim);
+  font-size: 0.95rem;
+  margin: 0;
+}
+.item-hint {
+  margin-top: 1rem;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+.item-hint strong {
+  color: var(--gold);
+}
+.register-btn {
+  width: 100%;
+  justify-content: center;
+}
+.register-btn .ic {
+  width: 1.3em;
+  height: 1.3em;
+}
+.table-card {
+  background: linear-gradient(180deg, var(--surface-2), var(--surface));
+  border: 1px solid rgb(244 242 255 / 0.09);
+  border-radius: var(--radius);
+  padding: 1rem;
+  overflow-x: auto;
+}
+.subasta-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+.subasta-table th,
+.subasta-table td {
+  padding: 0.6rem 0.5rem;
+  text-align: left;
+  border-bottom: 1px solid rgb(244 242 255 / 0.08);
+}
+.subasta-table th {
+  color: var(--text-dim);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.slots {
+  display: flex;
+  gap: 3px;
+}
+.slot {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--surface-3);
+  border: 1px solid rgb(244 242 255 / 0.15);
+}
+.slot.full {
+  background: var(--accent-2);
+  border-color: var(--accent-2);
+}
+.items-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.mini {
+  font-size: 0.68rem;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--surface-3);
+}
+.empty-cell {
+  color: var(--text-dim);
+}
+.money-out {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.money-left {
+  color: var(--win);
+  font-variant-numeric: tabular-nums;
+}
+.topbar-title {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+.topbar-code {
+  margin-left: auto;
+  font-family: ui-monospace, monospace;
+  letter-spacing: 0.2em;
+  color: var(--accent-2);
+  font-size: 0.85rem;
+}
+.phase-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--accent-2);
+  font-size: 0.8rem;
+  font-weight: 600;
+  align-self: center;
+}
+.game-over-card {
+  background: linear-gradient(180deg, var(--surface-2), var(--surface));
+  border: 1px solid rgb(244 242 255 / 0.09);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  box-shadow: var(--shadow);
+}
+.game-over-card h2 {
+  margin: 0 0 1rem;
+  font-size: 1.2rem;
+}
+.squad-card {
+  border: 1px solid rgb(244 242 255 / 0.12);
+  border-radius: var(--radius);
+  padding: 1rem;
+  margin-bottom: 0.75rem;
+  background: var(--surface);
+}
+.squad-money {
+  font-size: 0.85rem;
+  color: var(--win);
+}

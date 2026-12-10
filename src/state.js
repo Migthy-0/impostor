@@ -7,6 +7,7 @@ export const state = {
   playerName: null,
   roomCode: null,
   isHost: false,
+  game: null, // 'impostor' | 'subasta' — set from the entry page / room config
   room: null, // latest room row from Supabase
   roomPlayers: [], // players list of the current room
   channel: null, // realtime channel for the current room
@@ -19,6 +20,7 @@ export function resetSession() {
   state.playerName = null;
   state.roomCode = null;
   state.isHost = false;
+  state.game = null;
   state.room = null;
   state.roomPlayers = [];
   state.roundStartedAt = null;

@@ -1,0 +1,56 @@
+---
+// Subasta game page — real flow (rooms + AI catalog). Demo only via ?demo=1.
+---
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Subasta · Mesa de Juegos</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+</head>
+<body>
+  <div id="app"></div>
+  <script type="module">
+    import '../style.css';
+    import '../ui.js';
+    import '../state.js';
+    // Real room flow needs these screens mounted on this page too.
+    import '../screens/home.js';
+    import '../screens/name.js';
+    import '../screens/join.js';
+    import '../screens/lobby.js';
+    import '../screens/subasta.js';
+    import { state } from '../state.js';
+    import { go } from '../ui.js';
+
+    state.game = 'subasta';
+
+    if (new URLSearchParams(location.search).has('demo')) {
+      // Standalone demo data (Dragon Ball Z) for UI testing.
+      const demoPlayers = [
+        { id: 'mama', name: 'Mamá' },
+        { id: 'papa', name: 'Papá' },
+        { id: 'ale', name: 'Ale' },
+      ];
+      const demoItems = [
+        { name: 'Goku', note: 'El protagonista. Todos lo quieren.', tier: 'popular' },
+        { name: 'Vegeta', note: 'El orgullo saiyajin.', tier: 'popular' },
+        { name: 'Uulong', note: 'Un cerdo que se transforma.', tier: 'sabotaje' },
+        { name: 'Krilin', note: 'Leal, pero muere seguido.', tier: 'medio' },
+        { name: 'Bulma', note: 'El cerebro del equipo.', tier: 'medio' },
+        { name: 'Mr. Popo', note: 'Misterioso… mejor no preguntar.', tier: 'sabotaje' },
+        { name: 'Piccolo', note: 'De villano a niñera.', tier: 'medio' },
+        { name: 'Trunks', note: 'Futuro prometedor, corte dudoso.', tier: 'medio' },
+        { name: 'Freezer', note: 'El villano favorito.', tier: 'popular' },
+        { name: 'Yamcha', note: 'Muere hasta en el menú.', tier: 'sabotaje' },
+        { name: 'Gohan', note: 'El niño que supera a todos.', tier: 'popular' },
+        { name: 'Chaoz', note: 'Más pequeño que su relevancia.', tier: 'sabotaje' },
+      ];
+      go('subasta-game', { roomCode: 'DEMO', players: demoPlayers, items: demoItems });
+    } else {
+      go('home');
+    }
+  </script>
+</body>
+</html>

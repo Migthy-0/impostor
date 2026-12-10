@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulación · Subasta</title>
+<style>
+  :root{--bg:#0d0b1e;--surface:#16122e;--surface2:#1f1a45;--surface3:#2a2358;--accent:#ff4d6d;--accent2:#4dc9ff;--gold:#f7c948;--green:#4ade80;--text:#f4f2ff;--dim:#9b94c0;--radius:16px}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif;min-height:100dvh;background-image:radial-gradient(1100px 480px at 50% -12%, rgba(255,77,109,.16), transparent 60%),radial-gradient(800px 420px at 88% 108%, rgba(77,201,255,.10), transparent 55%),linear-gradient(transparent, rgba(0,0,0,.35))}
+  .wrap{max-width:640px;margin:0 auto;padding:20px 16px 44px}
+  h1{font-size:1.35rem;margin:0 0 4px}
+  .sub{color:var(--dim);font-size:.95rem;margin:0 0 16px}
+  .phase{display:inline-block;padding:4px 12px;border-radius:999px;background:var(--surface3);color:var(--accent2);font-size:.8rem;font-weight:600;margin-bottom:14px}
+  .card{background:linear-gradient(180deg,var(--surface2),var(--surface));border:1px solid rgba(244,242,255,.09);border-radius:var(--radius);padding:18px;box-shadow:0 18px 40px rgba(0,0,0,.45);margin-bottom:16px}
+  .item-card{text-align:center;padding:24px 18px}
+  .tier{display:inline-block;font-size:.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:3px 10px;border-radius:999px;margin-bottom:10px}
+  .tier.popular{background:rgba(74,222,128,.15);color:var(--green)}
+  .tier.medio{background:rgba(77,201,255,.15);color:var(--accent2)}
+  .tier.sabotaje{background:rgba(255,77,109,.15);color:var(--accent)}
+  .item-name{font-size:2rem;font-weight:800;margin:4px 0}
+  .item-note{color:var(--dim);font-size:.95rem}
+  .orderbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+  .chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--surface2);border:1px solid rgba(244,242,255,.12);font-size:.85rem;cursor:default}
+  .chip.pick{cursor:pointer}
+  .chip.on{border-color:var(--accent2);box-shadow:0 0 0 2px rgba(77,201,255,.25)}
+  .chip.starter{border-color:var(--gold);box-shadow:0 0 0 2px rgba(247,201,72,.25)}
+  .chip.sel{border-color:var(--gold);background:rgba(247,201,72,.12);color:var(--gold);font-weight:700}
+  .chip.off{opacity:.4}
+  .hint{color:var(--dim);font-size:.9rem;margin:10px 0 0;text-align:center}
+  .pickrow{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+  .stepper{display:flex;align-items:center;gap:14px;justify-content:center;margin-top:10px}
+  .step{width:42px;height:42px;border-radius:12px;background:var(--surface3);color:var(--text);border:1px solid rgba(244,242,255,.15);font-size:1.3rem;font-weight:700;cursor:pointer}
+  .amt{font-size:2rem;font-weight:800;color:var(--gold);min-width:56px;text-align:center}
+  .btns{display:flex;gap:10px;justify-content:center;margin-top:16px}
+  button{border:none;border-radius:12px;padding:11px 20px;font-size:1rem;font-weight:600;cursor:pointer;font-family:inherit}
+  .btn-primary{background:var(--accent2);color:#0d0b1e;width:100%;padding:14px}
+  .btn-ghost{background:var(--surface3);color:var(--text);border:1px solid rgba(244,242,255,.15)}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  .result{text-align:center;padding:24px 18px}
+  .result .who{font-size:1.15rem;color:var(--dim)}
+  .result .item{font-size:2rem;font-weight:800;margin:6px 0}
+  .result .price{font-size:1.2rem;color:var(--gold);font-weight:700}
+  .reg{display:flex;gap:8px;justify-content:center;margin:14px 0}
+  .chip.done{border-color:var(--green);color:var(--green)}
+  .table{width:100%;border-collapse:collapse}
+  .table th,.table td{text-align:left;padding:9px 8px;font-size:.88rem;border-bottom:1px solid rgba(244,242,255,.08)}
+  .table th{color:var(--dim);font-weight:600;font-size:.74rem;text-transform:uppercase;letter-spacing:.05em}
+  .slots{display:flex;gap:4px}
+  .slot{width:13px;height:13px;border-radius:4px;background:var(--surface3);border:1px solid rgba(244,242,255,.15)}
+  .slot.full{background:var(--accent2)}
+  .items-list{display:flex;flex-wrap:wrap;gap:4px}
+  .mini{font-size:.72rem;padding:3px 8px;border-radius:999px;background:var(--surface3)}
+  .money-out{color:var(--accent)}
+  .money-left{color:var(--green)}
+  .done h2{margin-top:0}
+  .squad{border:1px solid rgba(244,242,255,.12);border-radius:var(--radius);padding:14px;margin-bottom:12px;background:var(--surface)}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+(function(){
+  try{
+    window.parent.postMessage({jsonrpc:'2.0',id:1,method:'ui/initialize',params:{protocolVersion:'2026-01-26',appInfo:{name:'subasta-sim',version:'2.0'},appCapabilities:{}}},'*');
+    window.parent.postMessage({jsonrpc:'2.0',method:'ui/notifications/initialized',params:{}},'*');
+  }catch(e){}
+
+  const PLAYERS=['Mamá','Papá','Ale'];
+  const ITEMS=[
+    {name:'Goku',note:'El protagonista. Todos lo quieren.',tier:'popular'},
+    {name:'Vegeta',note:'El orgullo saiyajin.',tier:'popular'},
+    {name:'Uulong',note:'Un cerdo que se transforma. «Nha, no lo quiero».',tier:'sabotaje'},
+    {name:'Krilin',note:'Leal, pero muere seguido.',tier:'medio'},
+    {name:'Bulma',note:'El cerebro del equipo.',tier:'medio'},
+    {name:'Mr. Popo',note:'Misterioso… mejor no preguntar.',tier:'sabotaje'},
+    {name:'Piccolo',note:'De villano a niñera.',tier:'medio'},
+    {name:'Trunks',note:'Futuro prometedor, corte dudoso.',tier:'medio'},
+    {name:'Freezer',note:'El villano favorito.',tier:'popular'},
+    {name:'Yamcha',note:'Muere hasta en el menú.',tier:'sabotaje'},
+    {name:'Gohan',note:'El niño que supera a todos.',tier:'popular'},
+    {name:'Chaoz',note:'Más pequeño que su relevancia.',tier:'sabotaje'}
+  ];
+
+  const state={players:PLAYERS.map(n=>({name:n,money:20,items:[],slots:4})),order:[],startPos:0,itemIdx:0,phase:'setup',winner:-1,amount:1,regCount:0};
+  const app=document.getElementById('app');
+
+  function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+  function full(p){return state.players[p].items.length>=state.players[p].slots;}
+  function allFull(){return state.players.every((p,i)=>full(i));}
+  function starter(){for(let i=0;i<state.order.length;i++){const p=state.order[(state.startPos+i)%state.order.length];if(!full(p))return p;}return -1;}
+  function tierLabel(t){return t==='popular'?'Popular':t==='medio'?'Medio':'Sabotaje';}
+
+  function startGame(){state.order=shuffle([0,1,2]);state.startPos=0;state.itemIdx=0;state.phase='countdown';render();setTimeout(function(){state.phase='item';render();},1400);}
+
+  function openRegister(){state.winner=-1;state.amount=1;state.phase='register';render();}
+  function pickWinner(p){if(full(p))return;state.winner=p;state.amount=1;render();}
+  function stepAmount(d){const max=state.winner>=0?state.players[state.winner].money:1;state.amount=Math.min(max,Math.max(1,state.amount+d));render();}
+
+  function confirmRegister(){if(state.winner<0)return;const p=state.winner;const item=ITEMS[state.itemIdx];if(state.amount>state.players[p].money)return;state.players[p].items.push({name:item.name,cost:state.amount});state.players[p].money-=state.amount;state.startPos=(state.order.indexOf(p)+1)%state.order.length;state.phase='result';state.regCount=0;render();runReg();}
+
+  function runReg(){let i=0;const t=setInterval(function(){state.regCount=i+1;render();i++;if(i>=state.players.length)clearInterval(t);},450);}
+
+  function nextItem(){state.itemIdx++;if(state.itemIdx>=ITEMS.length||allFull()){state.phase='done';render();return;}state.phase='item';render();}
+
+  function render(){
+    const s=state;const cur=ITEMS[s.itemIdx];
+    let html='<h1>Subasta · simulación</h1><p class="sub">3 jugadores · $20 · 4 espacios · puja verbal</p>';
+
+    if(s.phase==='setup'){
+      html+='<div class="phase">Preparación</div>';
+      html+='<div class="card" style="text-align:center"><p>Los 3 jugadores entran a la sala. El host escribe el tema y la IA genera el catálogo (populares, medios y sabotajes).</p><p class="hint">La puja es <strong>verbal</strong>: la app solo muestra el ítem y registra quién se lo quedó.</p><button class="btn-primary" onclick="window.__sim.start()">Iniciar partida</button></div>';
+    }else if(s.phase==='countdown'){
+      html+='<div class="card item-card"><div class="item-name" style="font-size:2.6rem">3… 2… 1…</div><p class="item-note">Sincronizando los teléfonos</p></div>';
+    }else if(s.phase==='item'){
+      const st=starter();
+      html+='<div class="orderbar">';
+      s.order.forEach(function(p){let cls='chip';if(p===st)cls+=' starter';html+='<span class="'+cls+'">'+(p===st?'▶ ':'')+s.players[p].name+'</span>';});
+      html+='</div>';
+      html+='<div class="card item-card"><span class="tier '+cur.tier+'">'+tierLabel(cur.tier)+'</span><div class="item-name">'+cur.name+'</div><div class="item-note">'+cur.note+'</div><p class="hint">Empieza la puja (verbal): <strong>'+s.players[st].name+'</strong>. El último en decir precio se lo queda sí o sí.</p></div>';
+      html+='<div class="card"><button class="btn-primary" onclick="window.__sim.openRegister()">Registrar quién se lo quedó</button></div>';
+    }else if(s.phase==='register'){
+      html+='<div class="card item-card"><span class="tier '+cur.tier+'">'+tierLabel(cur.tier)+'</span><div class="item-name">'+cur.name+'</div><div class="item-note">'+cur.note+'</div></div>';
+      html+='<div class="card"><div style="text-align:center;font-weight:700">¿Quién se lo quedó?</div><div class="pickrow">';
+      s.players.forEach(function(pl,i){let cls='chip pick';if(full(i))cls+=' off';if(s.winner===i)cls+=' sel';html+='<span class="'+cls+'" onclick="window.__sim.pickWinner('+i+')">'+pl.name+'</span>';});
+      html+='</div>';
+      html+='<div style="text-align:center;font-weight:700;margin-top:16px">¿Por cuánto?</div><div class="stepper"><button class="step" onclick="window.__sim.stepAmount(-1)">−</button><div class="amt">$'+s.amount+'</div><button class="step" onclick="window.__sim.stepAmount(1)">+</button></div>';
+      html+='<p class="hint">'+(s.winner>=0?('Máximo $'+s.players[s.winner].money+' (lo que le queda a '+s.players[s.winner].name+')'):'Elige a quién se lo quedó')+'</p>';
+      html+='<div class="btns"><button class="btn-ghost" onclick="window.__sim.backToItem()">Volver</button><button class="btn-primary" style="width:auto" '+(s.winner<0?'disabled':'')+' onclick="window.__sim.confirmRegister()">Confirmar</button></div></div>';
+    }else if(s.phase==='result'){
+      const p=s.winner;const item=ITEMS[s.itemIdx];
+      html+='<div class="card result"><div class="who">'+s.players[p].name+' se queda con</div><div class="item">'+item.name+'</div><div class="price">por $'+s.amount+'</div>';
+      html+='<div class="turn-label" style="margin-top:12px;color:var(--dim)">Todos deben registrar antes del siguiente ítem</div><div class="reg">';
+      s.players.forEach(function(pl,i){const done=i<s.regCount;html+='<span class="chip '+(done?'done':'')+'">'+(done?'✓ ':'')+pl.name+'</span>';});
+      html+='</div>';
+      if(s.regCount>=s.players.length){html+='<button class="btn-primary" onclick="window.__sim.next()">Siguiente ítem →</button>';}
+      html+='</div>';
+    }else if(s.phase==='done'){
+      html+='<div class="phase">Fin · puro mame</div><div class="card done"><h2>Así quedaron los equipos</h2>';
+      s.players.forEach(function(pl){html+='<div class="squad"><strong>'+pl.name+'</strong> · $'+pl.money+' sobrante<br><div class="items-list">'+pl.items.map(function(it){return '<span class="mini">'+it.name+' ($'+it.cost+')</span>';}).join('')+'</div></div>';});
+      html+='</div>';
+    }
+
+    if(s.phase!=='setup'&&s.phase!=='countdown'){
+      html+='<div class="card"><table class="table"><thead><tr><th>Jugador</th><th>Espacios</th><th>Ítems</th><th>Gastado</th><th>Sobra</th></tr></thead><tbody>';
+      s.players.forEach(function(pl){
+        const spent=20-pl.money;
+        const slots=pl.items.map(function(){return '<span class="slot full"></span>';}).join('')+Array(pl.slots-pl.items.length).fill('<span class="slot"></span>').join('');
+        html+='<tr><td>'+pl.name+'</td><td><div class="slots">'+slots+'</div></td><td><div class="items-list">'+(pl.items.map(function(it){return '<span class="mini">'+it.name+'</span>';}).join('')||'<span style="color:var(--dim)">—</span>')+'</div></td><td class="money-out">$'+spent+'</td><td class="money-left">$'+pl.money+'</td></tr>';
+      });
+      html+='</tbody></table></div>';
+    }
+
+    app.innerHTML=html;
+  }
+
+  window.__sim={start:startGame,openRegister:openRegister,pickWinner:pickWinner,stepAmount:stepAmount,confirmRegister:confirmRegister,backToItem:function(){state.phase='item';render();},next:nextItem};
+  render();
+})();
+</script>
+</body>
+</html>

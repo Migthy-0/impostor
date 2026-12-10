@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import mask from 'lucide-static/icons/venetian-mask.svg?raw';
+import gavel from 'lucide-static/icons/gavel.svg?raw';
 import users from 'lucide-static/icons/users.svg?raw';
 import ghost from 'lucide-static/icons/ghost.svg?raw';
 ---
@@ -23,6 +24,15 @@ import ghost from 'lucide-static/icons/ghost.svg?raw';
           <span class="game-card__body">
             <span class="game-card__name">Impostor</span>
             <span class="game-card__desc">Todos saben la palabra, menos uno. Descúbrelo.</span>
+          </span>
+          <span class="game-card__cta">Jugar</span>
+        </a>
+
+        <a class="game-card" href="/subasta/">
+          <span class="game-card__icon game-card__icon--gold" set:html={gavel} />
+          <span class="game-card__body">
+            <span class="game-card__name">Subasta</span>
+            <span class="game-card__desc">Puja verbal por personajes: populares, medios y sabotajes.</span>
           </span>
           <span class="game-card__cta">Jugar</span>
         </a>

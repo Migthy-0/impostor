@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "parts": [
+    {
+      "id": "eb9f2713efbe",
+      "file": "01-sheet-registro.html",
+      "selector": "body > div:nth-of-type(2) > div > div:nth-of-type(2)",
+      "excerpt": "−1 $3 +1 +5",
+      "instruction": "falta un menos 5, los botones son reactivos al total real",
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-12-10T18:01:14.128Z",
+      "startedAt": "2026-12-10T18:01:22.210Z",
+      "implementedAt": "2026-12-10T18:02:05.956Z",
+      "note": "PriceStepper en src/components/price-stepper.js con estilos en src/style.css"
+    },
+    {
+      "id": "2c4aba2c4cef",
+      "file": "01-sheet-registro.html",
+      "selector": "body > div:nth-of-type(2)",
+      "excerpt": "¿Quién se lo quedó? Mamá Papá Ale ¿Por cuánto? −5 −1 $3 +1 +5 Volver Confirmar",
+      "instruction": "aprovecha mas el espacio amor, en desktop se ve muchiismo espacio pero no abandones para nada el responsive",
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-12-10T18:02:55.445Z",
+      "startedAt": "2026-12-10T18:03:03.041Z",
+      "implementedAt": "2026-12-10T18:03:44.531Z",
+      "note": "RegisterSheet en src/components/register-sheet.js con estilos responsive en src/style.css"
+    }
+  ]
+}

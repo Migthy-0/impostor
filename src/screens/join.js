@@ -63,7 +63,7 @@ registerScreen('join', () => {
     }
     const { data: room } = await supabase
       .from('rooms')
-      .select('id, state')
+      .select('id, state, config')
       .eq('id', code)
       .maybeSingle();
     if (!room) {
@@ -87,6 +87,7 @@ registerScreen('join', () => {
     state.playerId = playerId;
     state.roomCode = code;
     state.isHost = false;
+    state.game = room?.config?.game ?? 'impostor';
     saveSession();
     go('lobby');
   };

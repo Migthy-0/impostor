@@ -9,6 +9,7 @@ import './screens/config.js';
 import './screens/countdown.js';
 import './screens/card.js';
 import './screens/vote.js';
+import './screens/subasta.js';
 
 /**
  * Resume a saved session (same browser reload): re-join idempotently and go

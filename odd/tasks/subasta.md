@@ -1,0 +1,27 @@
+# Subasta — juego real con salas e IA
+
+## Specs
+- S1: El host crea una sala con código (reusando la infra de Impostor: tabla `rooms` + Supabase Realtime); los jugadores se unen con el código. El host también juega: es un jugador más.
+- S2: El host escribe el tema para la IA (ej. "Personajes de Dragon Ball"). La IA genera un catálogo de ítems con 3 niveles (populares, medios, sabotajes) — los niveles nunca se muestran a los jugadores ("no quiero que los players vean que es algo para sabotear").
+- S3: La llamada a la IA va en una Supabase Edge Function; la API key de NaN jamás llega al navegador.
+- S4: Reglas de la partida (todas verificadas en el demo): puja verbal cara a cara; el último en decir precio se lo queda sí o sí; $20 y 4 espacios por jugador; el registro ("¿Quién se lo quedó? ¿Por cuánto?") lo hace cualquiera y se sincroniza a todos antes del siguiente ítem; quien registra mueve el turno inicial al siguiente jugador en orden.
+- S5: Cuando todos menos uno están llenos (total_de_players - 1 con 4 ítems), los ítems restantes se asignan en automático al que falta, sin costo, y la partida termina.
+- S6: Al finalizar, todos ven el resumen de equipos. (UI final pendiente de rediseño — Ale quiere otra; funcionalidad primero.)
+- S7: Los botones de salida (Salir, Volver al inicio) van a rutas reales del juego ahora que hay sala.
+
+## Tasks
+- T1 (S1): Reusar flujo de sala existente: crear/unirse, lobby, estado en tabla rooms. Route: inline. Commit: T1
+- T2 (S2+S3): Edge Function `subasta-catalog` con prompt a NaN (deepseek-v4-flash): tema → N ítems {name, note, tier}. Route: inline. Commit: pending
+- T3 (S4): Pantalla de configuración de subasta (tema + botón generar) y transición lobby → partida con catálogo. Route: inline. Commit: pending
+- T4 (S4+S5): Estado de partida compartido en Realtime: ítem actual, turno inicial, tabla por jugador, registro sincronizado. Route: inline. Commit: pending
+- T5 (S5+S6): Fin de partida compartido + auto-asignación ya portada del demo. Route: inline. Commit: pending
+- T6 (S7): Rutas reales de salida. Route: inline. Commit: pending
+
+## Log
+- L1: "el segundo juego es bastante sencillo... tengo una skill que uso en gemini web" — petición original del juego de subasta basada en la skill subasta-draft.
+- L2: "el flujo es mas o menos asi, se crea una sala, se unen los players, a la IA se le manda el prompt sobre lo que debe traer, por ejemplo personajes de DBZ... 3 niveles los populares, los que pueden..." — catálogo por IA con 3 niveles.
+- L3: "el host es solo host pero si puede jugar... todos los jugadores incluido el host... todos deben registrar" — host juega, registro obligatorio de todos antes del siguiente ítem.
+- L4: "realmente el juego es verbal, las pujas son verbales... mama dice 1, y el siguiente en turno puede decir 2 o quedatelo" — la app no maneja pujas, solo muestra ítem y registra resultado.
+- L5: "no quiero que los players vean que es algo para sabotear" — el tier nunca se muestra en la card.
+- L6: "cuando total_de_players - 1 tienen 4 items, al player que le faltan se le asignan en automatico" — auto-asignación al único jugador con espacios (implementado y probado en demo).
+- L7: "al finalizar quiero otra ui... pero primero funcionalidad" — pantalla final pendiente de rediseño; prioridad: salas + IA + sync.
