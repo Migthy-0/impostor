@@ -13,8 +13,10 @@ import { colorFor } from '../avatar.js';
  */
 export function loteriaCards(teams) {
   const spent = (t) => 20 - (t.money ?? 0);
+  // div, not main: hosts wrap it (demo game-over screen and subasta-end are
+  // both <main> already).
   return el(
-    'main',
+    'div',
     { class: 'subasta-main subasta-end-main' },
     el(
       'div',

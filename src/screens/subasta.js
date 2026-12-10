@@ -164,17 +164,31 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
     return false;
   };
 
-  const handleRegister = async () => {
-    const eligiblePlayers = gameState.players
-      .filter((p) => !isFull(p))
-      .map((p) => ({
-        id: p.id,
-        name: p.name,
-        money: p.money,
-        full: isFull(p),
-      }));
+  let sheetBusy = false;
 
-    const result = await showRegisterSheet(eligiblePlayers);
+  const handleRegister = async () => {
+    // One sheet at a time: a second tap while one is open must not stack
+    // another overlay on top (the stuck-empty-sheet bug).
+    if (sheetBusy) return;
+    sheetBusy = true;
+    try {
+      const eligiblePlayers = gameState.players
+        .filter((p) => !isFull(p))
+        .map((p) => ({
+          id: p.id,
+          name: p.name,
+          money: p.money,
+          full: isFull(p),
+        }));
+
+      if (eligiblePlayers.length === 0) {
+        // Nobody can bid: finish the game with what there is.
+        currentItemIndex = itemsOf().length;
+        renderGameOver();
+        return;
+      }
+
+      const result = await showRegisterSheet(eligiblePlayers);
 
     if (result) {
       const { playerId, price } = result;
@@ -211,6 +225,9 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
         // Check if game is over
         if (!finishIfNeeded()) render();
       }
+    }
+    } finally {
+      sheetBusy = false;
     }
   };
 
