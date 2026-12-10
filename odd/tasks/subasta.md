@@ -27,3 +27,4 @@
 - L7: "al finalizar quiero otra ui... pero primero funcionalidad" — pantalla final pendiente de rediseño; prioridad: salas + IA + sync.
 - L8: Implementación T1-T6 completa y probada en demo (86/86 tests). Pendiente de despliegue: la Edge Function `subasta-catalog` (supabase functions deploy) y el secreto `NAN_API_KEY`; hasta entonces la generación de catálogo muestra error elegante.
 - L9: Rediseño de la pantalla final: creado design/subasta-final/ con 3 direcciones (01-coleccion, 02-marcador, 03-cartas-loteria). Edge Function subasta-catalog desplegada en producción (--use-api); falta el secreto NAN_API_KEY (lo pone Ale).
+- L10: Ale eligió "03 · Cartas de lotería": implementada como componente compartido components/loteria-cards.js usada por el game-over del demo y subasta-end (sala). Bonus: guard de una sola sheet a la vez.
