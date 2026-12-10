@@ -1,4 +1,4 @@
-import { registerScreen, go, el } from '../ui.js';
+import { registerScreen, go, el, topbar } from '../ui.js';
 import { icons } from '../icons.js';
 import { state } from '../state.js';
 
@@ -23,6 +23,7 @@ registerScreen('home', () => {
   return el(
     'main',
     { class: 'screen home' },
+    topbar(() => { window.location.href = '/'; }, 'Volver'),
     el(
       'div',
       { class: 'logo-wrap' },
