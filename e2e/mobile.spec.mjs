@@ -4,7 +4,7 @@
 import { test, expect } from '@playwright/test';
 import { phoneCheck } from './phone-check.mjs';
 
-const BASE = process.env.E2E_URL ?? 'http://localhost:4173';
+const BASE = process.env.E2E_URL ?? 'http://localhost:4321/impostor/';
 const PHONES = [
   { name: 'android-360', width: 360, height: 800 },
   { name: 'iphone-390', width: 390, height: 844 },

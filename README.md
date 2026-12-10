@@ -1,11 +1,13 @@
-# Impostor PWA
+# Mesa de Juegos
 
-Multiplayer party game: crewmates share a secret word, impostors get nothing.
-Find the impostor.
+Family game hub built with Astro: a landing page with a menu that links to the
+games. The first game is **Impostor**: crewmates share a secret word, impostors
+get nothing. Find the impostor.
 
 ## Stack
 
-- Vite + vanilla JS (no framework, keeps the bundle tiny for a party game)
+- Astro (static site) for the hub shell; the game itself stays vanilla JS
+  (no framework, keeps the bundle tiny for a party game)
 - Supabase: Postgres + Realtime (lobby presence/state) + Edge Function for the
   server-side deal (a client can never read another player's word — RLS)
 - PWA via `vite-plugin-pwa`
@@ -38,8 +40,17 @@ Find the impostor.
 
 ## Flow
 
-home (Host/Join) → name → lobby (realtime) → host config → countdown 3-0 →
-card reveal (own card only) → vote → result.
+hub (`/`) → choose a game → **Impostor** (`/impostor/`): home (Host/Join) →
+name → lobby (realtime) → host config → countdown 3-0 → card reveal (own card
+only) → vote → result.
+
+## Layout
+
+- `src/pages/` — Astro routes: `index.astro` (hub) and `impostor.astro` (game).
+- `src/layouts/Layout.astro` — hub shell (header + global styles).
+- `src/` — the Impostor game source (vanilla JS, unchanged); `main.js` is the
+  game entry, mounted by `impostor.astro`.
+- `src/styles/global.css` — hub styles; `src/style.css` — game styles.
 
 ## Deploy
 

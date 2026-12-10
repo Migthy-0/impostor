@@ -6,7 +6,7 @@
 import { test, expect, chromium } from '@playwright/test';
 import { phoneCheck } from './phone-check.mjs';
 
-const BASE = process.env.E2E_URL ?? 'http://localhost:4173';
+const BASE = process.env.E2E_URL ?? 'http://localhost:4321/impostor/';
 const NAMES = ['QaHost', 'QaDos', 'QaTres', 'QaCuatro'];
 const READY = 'Todos listos, a votar';
 

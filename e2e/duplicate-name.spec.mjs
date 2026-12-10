@@ -4,7 +4,7 @@
 import { test, expect, chromium } from '@playwright/test';
 import { phoneCheck } from './phone-check.mjs';
 
-const BASE = process.env.E2E_URL ?? 'http://localhost:4173';
+const BASE = process.env.E2E_URL ?? 'http://localhost:4321/impostor/';
 
 async function newPlayer(browser) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
