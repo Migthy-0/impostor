@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "chosen": "03-cartas-loteria.html",
+  "handoffs": {
+    "03-cartas-loteria.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-12-10T18:56:48.497Z",
+      "startedAt": null,
+      "implementedAt": "2026-12-10T18:56:48.497Z",
+      "note": "Implementada la dirección 03: components/loteria-cards.js compartida por demo y sala; preview en /subasta/?demo=1 jugando una partida completa"
+    }
+  }
+}

@@ -233,11 +233,13 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
 
   // ---- Room mode: shared state in rooms.config.game_state + Realtime ----
 
-  /** Serialize the local game state for the room row. */
+  /** Serialize the local game state for the room row (names included: the
+   *  realtime repaint uses this snapshot verbatim). */
   const snapshot = () => ({
     item_index: currentItemIndex,
     players: gameState.players.map((p) => ({
       id: p.id,
+      name: p.name,
       money: p.money,
       items: p.items,
       slots: p.slots,

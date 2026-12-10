@@ -44,12 +44,22 @@ test('buildCatalogPrompt quotes the theme as data and demands Name | note', () =
 test('parseCatalogLine accepts clean lines and rejects junk', () => {
   assert.deepEqual(parseCatalogLine('Goku | El protagonista. Todos lo quieren.'), {
     name: 'Goku',
-    note: 'El protagonista. Todos lo quieren.',
+    note: 'El protagonista.',
   });
   assert.deepEqual(parseCatalogLine('- 1. Bulma | El cerebro del equipo.'), {
     name: 'Bulma',
     note: 'El cerebro del equipo.',
   });
+  // Bare number prefix without a dot still strips.
+  assert.deepEqual(parseCatalogLine('11 Maestro Roshi | Sabio entrenador legendario.'), {
+    name: 'Maestro Roshi',
+    note: 'Sabio entrenador legendario.',
+  });
+  // The model's rambling after the first sentence never reaches the note.
+  assert.deepEqual(
+    parseCatalogLine('Roshi | Sabio entrenador con tecnicas. Hmm maybe not. Weird.'),
+    { name: 'Roshi', note: 'Sabio entrenador con tecnicas.' },
+  );
   assert.equal(parseCatalogLine('sin separador'), null);
   assert.equal(parseCatalogLine('Nombre muy larguisimo que excede el limite permitido | nota'), null);
   assert.equal(parseCatalogLine('Goku | mira https://evil.com'), null);

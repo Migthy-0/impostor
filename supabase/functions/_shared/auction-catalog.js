@@ -3,7 +3,9 @@
 
 const MAX_THEME = 60;
 const MAX_NAME = 30;
-const MAX_NOTE = 90;
+// The model tends to write livelier, longer notes than asked; truncate
+// instead of rejecting the whole line.
+const MAX_NOTE = 140;
 const MAX_AVOID = 24;
 
 // Per-player load is fixed by the game: $20 and 4 slots each. The catalog is
@@ -64,7 +66,7 @@ export function buildCatalogPrompt({ theme, size, avoid }) {
 export function parseCatalogLine(line) {
   if (typeof line !== 'string') return null;
   const cleaned = line
-    .replace(/^\s*(?:[-*•]\s*)?(?:\d+[.)]\s*)?[-*•]?\s*/, '')
+    .replace(/^\s*(?:[-*•]\s*)?(?:\d+[.)]?\s+)?[-*•]?\s*/, '')
     .replace(/[*_`]/g, '')
     .trim();
   if (!cleaned || !cleaned.includes('|')) return null;
@@ -72,6 +74,7 @@ export function parseCatalogLine(line) {
   const name = cleaned
     .slice(0, sep)
     .replace(/["“”«»]/g, '')
+    .replace(/^[.\d\s]+/, '')
     .replace(/[.,;:!?¡¿]+$/g, '')
     .replace(/\s+/g, ' ')
     .trim();
@@ -81,10 +84,17 @@ export function parseCatalogLine(line) {
     .replace(/\s+/g, ' ')
     .trim();
   if (!name || !note) return null;
-  if (name.length > MAX_NAME || note.length > MAX_NOTE) return null;
-  if (name.split(' ').length > 3 || note.split(' ').length > 14) return null;
+  if (name.length > MAX_NAME) return null;
+  if (name.split(' ').length > 3) return null;
   if (/https?|www\./i.test(name + note)) return null;
-  return { name, note };
+  // The model sometimes rambles after its first sentence ("Hmm maybe not…"):
+  // keep only the first sentence, at a sensible cap.
+  const cut = note.search(/(?<=[a-záéíóúñ])\.\s/);
+  const firstSentence = cut >= 0 ? note.slice(0, cut + 1) : note;
+  const noteClean = firstSentence.length > MAX_NOTE
+    ? firstSentence.slice(0, MAX_NOTE - 1).trimEnd() + '…'
+    : firstSentence;
+  return { name, note: noteClean };
 }
 
 /** All valid lines of a model answer, deduped, at most max. */

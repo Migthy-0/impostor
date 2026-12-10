@@ -57,14 +57,26 @@ Deno.serve(async (req) => {
 
     let picked = await generateCatalog(theme, size.items, avoid);
     if (!picked.ok) return json({ ok: false, error: picked.message });
-    // One retry when the model answered with too few usable items.
-    if (picked.items.length < size.items) {
-      const again = await generateCatalog(theme, size.items, [
-        ...picked.items.map((i) => i.name),
+
+    // Top-up loop: the model sometimes returns fewer valid lines than asked
+    // (or an empty answer). Up to 3 calls, merging fresh names into the set.
+    const seen = new Set(picked.items.map((i) => i.name.toLowerCase()));
+    for (let round = 0; picked.items.length < size.items && round < 3; round++) {
+      const again = await generateCatalog(theme, size.items - picked.items + 2, [
+        ...seen,
         ...avoid,
       ]);
-      if (again.ok && again.items.length > picked.items.length) picked = again;
+      if (!again.ok) break;
+      let added = 0;
+      for (const item of again.items) {
+        if (seen.has(item.name.toLowerCase())) continue;
+        seen.add(item.name.toLowerCase());
+        picked.items.push(item);
+        added++;
+      }
+      if (added === 0) break; // the model keeps repeating: stop asking
     }
+
     if (picked.items.length < players.length * 4) {
       return json({
         ok: false,
@@ -72,7 +84,12 @@ Deno.serve(async (req) => {
       });
     }
 
-    const catalog = assignTiers({ items: picked.items, ...size });
+    const catalog = assignTiers({
+      items: picked.items,
+      popular: size.popular,
+      medio: size.medio,
+      sabotaje: size.sabotaje,
+    });
     const { error: updateErr } = await admin
       .from('rooms')
       .update({
@@ -129,7 +146,7 @@ async function generateCatalog(
           { role: 'user', content: buildCatalogPrompt({ theme, size: { items }, avoid }) },
         ],
         temperature: 1.1,
-        max_tokens: 1600,
+        max_tokens: 2000,
       }),
       signal: AbortSignal.timeout(20000),
     });
@@ -139,8 +156,42 @@ async function generateCatalog(
       return { ok: false, message: `La IA no respondió (error ${res.status}). ${retry}` };
     }
     const data = await res.json();
-    const text: string = data?.choices?.[0]?.message?.content ?? '';
+    // Some OpenAI-compatible models put the text in content, reasoning_content
+    // or the legacy .text field; take the first that has anything.
+    const msg = data?.choices?.[0]?.message ?? {};
+    const text: string =
+      (typeof msg.content === 'string' && msg.content) ||
+      (typeof msg.reasoning_content === 'string' ? msg.reasoning_content : '') ||
+      (typeof data?.choices?.[0]?.text === 'string' ? data.choices[0].text : '') ||
+      '';
     const parsed = parseCatalog(text, items);
+    // Empty answers are transient with this provider: one silent retry.
+    if (parsed.length === 0) {
+      const retryRes = await fetch(`${NAN_BASE}/chat/completions`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+        body: JSON.stringify({
+          model: NAN_MODEL,
+          messages: [
+            { role: 'system', content: 'Responde solo con las líneas pedidas, sin introducción ni cierre.' },
+            { role: 'user', content: buildCatalogPrompt({ theme, size: { items }, avoid }) },
+          ],
+          temperature: 1.1,
+          max_tokens: 2000,
+        }),
+        signal: AbortSignal.timeout(20000),
+      });
+      if (retryRes.ok) {
+        const retryData = await retryRes.json();
+        const retryMsg = retryData?.choices?.[0]?.message ?? {};
+        const retryText =
+          (typeof retryMsg.content === 'string' && retryMsg.content) ||
+          (typeof retryMsg.reasoning_content === 'string' ? retryMsg.reasoning_content : '') ||
+          '';
+        const retryParsed = parseCatalog(retryText, items);
+        if (retryParsed.length > 0) return { ok: true, items: retryParsed };
+      }
+    }
     // Drop names the model repeated despite the avoid list.
     const fresh = parsed.filter((e) => !avoid.some((a) => isRepeatName(e.name, [a])));
     const final = fresh.length >= 4 ? fresh : parsed;
