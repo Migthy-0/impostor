@@ -16,6 +16,7 @@
 - T4 (S4+S5): Estado de partida compartido en Realtime: ítem actual, turno inicial, tabla por jugador, registro sincronizado. Route: inline. Commit: feat(subasta) T3-T6
 - T5 (S5+S6): Fin de partida compartido + auto-asignación ya portada del demo. Route: inline. Commit: feat(subasta) T3-T6
 - T6 (S7): Rutas reales de salida. Route: inline. Commit: feat(subasta) T3-T6
+- T7 (UX): Pantalla de partida: la card del ítem no debe quedar bajo el topbar fijo y el bloque card+botón+tabla debe centrarse verticalmente en el espacio libre (no amontonado arriba). Las salas 'playing'/'result' abandonadas se limpian a 1 h (antes 3 h). Route: gentle-ai-worker. Commit: T7
 
 ## Log
 - L1: "el segundo juego es bastante sencillo... tengo una skill que uso en gemini web" — petición original del juego de subasta basada en la skill subasta-draft.

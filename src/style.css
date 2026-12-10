@@ -723,8 +723,10 @@ html, body {
 }
 
 /* ---- Subasta Screen ---- */
+/* Reserve room for the fixed topbar (never 0: the item card used to hide
+ * underneath it). */
 .subasta-screen {
-  padding-top: 0;
+  padding-top: calc(5rem + env(safe-area-inset-top));
 }
 .subasta-main {
   flex: 1;
@@ -735,6 +737,17 @@ html, body {
   max-width: 640px;
   margin: 0 auto;
   width: 100%;
+}
+/* Center the card+button+table group in the space left under the topbar.
+ * Auto margins (instead of justify-content: center) absorb the free space
+ * when the group fits, and collapse to 0 when it is taller than the
+ * viewport — so content starts right below the topbar and scrolls normally,
+ * never clipped above it (the flex-centering overflow trap). */
+.subasta-main > :first-child {
+  margin-top: auto;
+}
+.subasta-main > :last-child {
+  margin-bottom: auto;
 }
 .order-bar {
   display: flex;
