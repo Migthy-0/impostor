@@ -54,7 +54,8 @@ only) → vote → result.
 
 ## Deploy
 
-Production runs on Vercel at <https://impostor-migthy-devs-projects.vercel.app>.
+Production runs on Vercel at <https://migthy-patio-de-juegos.vercel.app>
+(alias of the production deployment; also `migthy-playground.vercel.app`).
 
 ```bash
 ./scripts/deploy.sh    # pull env, build locally, deploy prebuilt to production
