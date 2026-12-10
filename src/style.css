@@ -67,7 +67,8 @@ html, body {
   align-items: center;
   gap: 0.5rem;
   padding: 0.7rem max(1rem, env(safe-area-inset-left));
-  background: linear-gradient(rgb(13 11 30 / 0.85), transparent);
+  background: var(--bg);
+  border-bottom: 1px solid var(--surface-2);
   z-index: 10;
   pointer-events: none;
 }
@@ -936,27 +937,46 @@ html, body {
   text-align: center;
 }
 .consensus-proposal {
-  font-size: 1.15rem;
+  font-size: 1.1rem;
   margin: 0.2rem 0 0.6rem;
 }
 .consensus-proposal strong {
   color: var(--gold);
 }
-.consensus-title {
-  margin: 0.2rem 0 0.6rem;
-  font-size: 1.2rem;
+.reg-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.4rem 0 0.2rem;
+  font-size: 0.95rem;
 }
-.consensus-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  justify-content: center;
-  margin: 0.8rem 0 0.4rem;
+.reg-table th {
+  color: var(--text-dim);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.35rem 0.4rem;
+  border-bottom: 1px solid var(--surface-2);
 }
-.order-chip.consensus-ok {
-  border-color: var(--win);
-  color: var(--win);
-  background: rgba(74, 222, 128, 0.1);
+.reg-table td {
+  padding: 0.5rem 0.4rem;
+  border-bottom: 1px solid var(--surface-2);
+}
+.reg-table td.reg-price {
+  font-variant-numeric: tabular-nums;
+  color: var(--gold);
+}
+.reg-table tr.reg-off td {
+  color: var(--accent);
+}
+.reg-table tr.reg-pending td {
+  opacity: 0.45;
+  font-style: italic;
+}
+.reg-alert {
+  color: var(--accent);
+  font-size: 0.92rem;
+  margin: 0.2rem 0 0.4rem;
 }
 
 /* ---- Generating overlay (AI catalog) ---- */

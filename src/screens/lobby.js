@@ -98,6 +98,48 @@ registerScreen('lobby', () => {
     });
   }
 
+  // Poll fallback: mobile browsers freeze websockets in the background, so a
+  // joiner could sit in the lobby forever while the room already started
+  // (Ale's stuck-joiner bug). The realtime channel stays the fast path; this
+  // 8 s read-only poll is the net underneath it.
+  const pollRoom = async () => {
+    if (gone) {
+      clearInterval(pollTimer);
+      return;
+    }
+    const { data: row } = await supabase
+      .from('rooms')
+      .select('state, config')
+      .eq('id', code)
+      .maybeSingle();
+    if (!row) {
+      gone = true;
+      clearInterval(pollTimer);
+      localStorage.removeItem('impostor:session');
+      resetSessionSoft();
+      go('home');
+      return;
+    }
+    if (row.state === 'playing') {
+      gone = true;
+      clearInterval(pollTimer);
+      channel.unsubscribe();
+      state.channel = null;
+      if ((row.config?.game ?? 'impostor') === 'subasta') go('subasta-game');
+      else go('countdown', { startedAt: undefined });
+      return;
+    }
+    if (row.state === 'result') {
+      gone = true;
+      clearInterval(pollTimer);
+      channel.unsubscribe();
+      state.channel = null;
+      if ((row.config?.game ?? 'impostor') === 'subasta') go('subasta-end');
+      else go('result');
+    }
+  };
+  const pollTimer = setInterval(pollRoom, 8000);
+
   function resetSessionSoft() {
     state.playerId = null;
     state.playerName = state.playerName; // keep the name for the next game

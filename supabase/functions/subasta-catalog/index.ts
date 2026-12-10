@@ -142,7 +142,7 @@ async function generateCatalog(
       body: JSON.stringify({
         model: NAN_MODEL,
         messages: [
-          { role: 'system', content: 'Responde solo con las líneas pedidas, sin introducción ni cierre.' },
+          { role: 'system', content: 'Responde SIEMPRE en español latino neutro (nombres propios pueden conservar su idioma original). Solo con las líneas pedidas, sin introducción ni cierre.' },
           { role: 'user', content: buildCatalogPrompt({ theme, size: { items }, avoid }) },
         ],
         temperature: 1.1,
@@ -173,7 +173,7 @@ async function generateCatalog(
         body: JSON.stringify({
           model: NAN_MODEL,
           messages: [
-            { role: 'system', content: 'Responde solo con las líneas pedidas, sin introducción ni cierre.' },
+            { role: 'system', content: 'Responde SIEMPRE en español latino neutro (nombres propios pueden conservar su idioma original). Solo con las líneas pedidas, sin introducción ni cierre.' },
             { role: 'user', content: buildCatalogPrompt({ theme, size: { items }, avoid }) },
           ],
           temperature: 1.1,

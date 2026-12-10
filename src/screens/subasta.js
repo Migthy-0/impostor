@@ -190,15 +190,15 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
 
       const result = await showRegisterSheet(eligiblePlayers);
 
-      if (!result) return; // sheet closed without a proposal
+      if (!result) return; // sheet closed without submitting
 
       const { playerId, price } = result;
 
-      // Consensus protocol: the proposer writes their proposal row; every
-      // player then confirms the SAME winner+price. Only full agreement
-      // resolves the item (main says 5 and Cel says 3 = no advance).
       if (isRoomMode) {
-        const { error: propErr } = await supabase
+        // Registration protocol: my row = MY version of what happened.
+        // The live table (realtime) compares everyone's rows; the item only
+        // resolves when all rows say the same winner+price.
+        const { error: regErr } = await supabase
           .from('subasta_registrations')
           .upsert({
             room_code: code,
@@ -208,17 +208,15 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
             price,
             confirmed: true,
           });
-        if (propErr) {
-          console.error('subasta proposal', propErr.message);
+        if (regErr) {
+          console.error('subasta register', regErr.message);
           return;
         }
-        // The Realtime handler collects confirms; the resolver below fires
-        // on every update. Local echo renders the waiting state now.
-        renderWaitingConsensus({ winnerId: playerId, price });
+        await resolveRegistrations();
         return;
       }
 
-      // Demo mode: single proposer, straight to the outcome.
+      // Demo mode: single player, straight to the outcome.
       applyResult(playerId, price);
 
     } finally {
@@ -292,7 +290,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'subasta_registrations', filter: `room_code=eq.${code}` },
-        () => { if (!gone) resolveIfAgreed(); },
+        () => { if (!gone) resolveRegistrations(); },
       )
       .subscribe();
     state.channel = channel;
@@ -387,20 +385,133 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
     if (!finishIfNeeded()) render();
   };
 
-  /** Waiting-for-consensus panel: who has confirmed the proposal. */
-  const renderWaitingConsensus = ({ winnerId, price }) => {
-    const winner = gameState.players.find((p) => p.id === winnerId);
-    const item = getCurrentItem();
-    const confirmed = new Set([state.playerId]);
-    consensus = { winnerId, price, confirmed };
-    renderConsensusPanel(winner, item, price, confirmed);
+  /** Live registration panel: every player registers their own version
+   *  (who got it and for how much); the table fills in real time and the
+   *  item only resolves when every row says the SAME thing. Nobody
+   *  confirms anybody else's word — you can't vouch for a liar. */
+  let registering = false;
+
+  const openMyRegistration = async () => {
+    if (registering) return;
+    registering = true;
+    try {
+      const candidates = gameState.players.map((p) => ({
+        id: p.id,
+        name: p.name,
+        money: p.money,
+        full: isFull(p),
+      }));
+      const result = await showRegisterSheet(candidates);
+      if (!result) return; // closed without submitting
+
+      const { error } = await supabase
+        .from('subasta_registrations')
+        .upsert({
+          room_code: code,
+          item_index: currentItemIndex,
+          player_id: state.playerId,
+          winner_id: result.playerId,
+          price: result.price,
+          confirmed: true,
+        });
+      if (error) return console.error('subasta register', error.message);
+      // Realtime may lag or swallow own-row events: evaluate directly too.
+      await resolveRegistrations();
+    } finally {
+      registering = false;
+    }
   };
 
-  let consensus = null;
+  /** Read every registration for the current item, paint the live table,
+   *  and resolve only when ALL players submitted the same winner+price.
+   *  Safe to call repeatedly (does not depend on local memory: a reloaded
+   *  client can drive the resolution too). */
+  const resolveRegistrations = async () => {
+    const { data: rows, error } = await supabase
+      .from('subasta_registrations')
+      .select('player_id, winner_id, price, confirmed')
+      .eq('room_code', code)
+      .eq('item_index', currentItemIndex);
+    if (error || !rows) return;
+    const submitted = rows.filter((r) => r.confirmed);
 
-  /** Shared waiting panel; realtime updates re-render it as confirms land. */
-  const renderConsensusPanel = (winner, item, price, confirmedSet) => {
-    const pending = gameState.players.filter((p) => !confirmedSet.has(p.id));
+    const pairs = new Set(submitted.map((r) => `${r.winner_id}:${r.price}`));
+    const allIn = submitted.length >= gameState.players.length;
+
+    // Full agreement: apply once, then clear the rows for this item.
+    if (allIn && pairs.size === 1) {
+      const { winner_id: winnerId, price } = submitted[0];
+      await supabase
+        .from('subasta_registrations')
+        .delete()
+        .eq('room_code', code)
+        .eq('item_index', currentItemIndex);
+      applyResult(winnerId, price);
+      return;
+    }
+
+    renderRegistrationPanel(submitted, allIn && pairs.size > 1);
+  };
+
+  /** The live table; disputed marks rows that don't match the majority. */
+  const renderRegistrationPanel = (submitted, disputed) => {
+    const item = getCurrentItem();
+    const nameOf = (id) => gameState.players.find((p) => p.id === id)?.name ?? '¿?';
+
+    // Mark the minority rows when the records disagree.
+    const counts = new Map();
+    for (const r of submitted) {
+      const k = `${r.winner_id}:${r.price}`;
+      counts.set(k, (counts.get(k) ?? 0) + 1);
+    }
+    const best = Math.max(0, ...counts.values());
+    const offRow = (r) => disputed && counts.get(`${r.winner_id}:${r.price}`) < best;
+
+    const pending = gameState.players.filter(
+      (p) => !submitted.some((r) => r.player_id === p.id),
+    );
+
+    const body =
+      submitted.length === 0
+        ? el('p', { class: 'hint' }, 'Nadie ha registrado todavía.')
+        : el(
+            'table',
+            { class: 'reg-table' },
+            el(
+              'thead',
+              {},
+              el(
+                'tr',
+                {},
+                el('th', {}, 'Jugador'),
+                el('th', {}, 'Adquirió'),
+                el('th', {}, 'Cantidad'),
+              ),
+            ),
+            el(
+              'tbody',
+              {},
+              ...submitted.map((r) =>
+                el(
+                  'tr',
+                  { class: offRow(r) ? 'reg-off' : '' },
+                  el('td', {}, nameOf(r.player_id)),
+                  el('td', {}, nameOf(r.winner_id)),
+                  el('td', { class: 'reg-price' }, `$${r.price}`),
+                ),
+              ),
+              ...pending.map((p) =>
+                el(
+                  'tr',
+                  { class: 'reg-pending' },
+                  el('td', {}, p.name),
+                  el('td', {}, 'registrando…'),
+                  el('td', {}, '—'),
+                ),
+              ),
+            ),
+          );
+
     screen.replaceChildren(
       renderTopbar(),
       el(
@@ -410,125 +521,27 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
           'div',
           { class: 'item-card consensus-card' },
           el('p', { class: 'consensus-proposal' },
-            el('strong', {}, winner?.name ?? '¿?'),
-            ' se queda con ',
-            el('strong', {}, item?.name ?? '¿?'),
-            ` por $${price}`,
+            '¿Quién se quedó con ',
+            el('strong', {}, item?.name ?? 'este ítem'),
+            ' y por cuánto?',
           ),
-          el('p', { class: 'hint' }, 'Confirma quien registró — y que todos estén de acuerdo:'),
-          el(
-            'div',
-            { class: 'consensus-chips' },
-            ...gameState.players.map((p) =>
-              el(
-                'span',
-                { class: `order-chip${confirmedSet.has(p.id) ? ' consensus-ok' : ''}` },
-                confirmedSet.has(p.id) ? '✓ ' : '',
-                p.name,
-              ),
-            ),
-          ),
-          pending.length === 0
-            ? el('p', { class: 'hint' }, '¡Todos de acuerdo! Resolviendo…')
-            : el('p', { class: 'hint' }, `Faltan: ${pending.map((p) => p.name).join(', ')}`),
+          disputed
+            ? el('p', { class: 'reg-alert' },
+                'Los registros no coinciden — platican y cada quien corrige el suyo.')
+            : el('p', { class: 'hint' }, 'Cada quien registra lo que escuchó; la tabla se arma en vivo.'),
+          body,
         ),
         el(
           'button',
-          { class: 'btn primary register-btn', onclick: confirmConsensus },
-          icons.check('ic-inline'),
-          'Estoy de acuerdo',
-        ),
-        renderTable(),
-      ),
-    );
-  };
-
-  /** Confirm (or correct) the current consensus proposal as this player. */
-  const confirmConsensus = async () => {
-    if (!consensus) return;
-    const { winnerId, price } = consensus;
-    const { error } = await supabase
-      .from('subasta_registrations')
-      .upsert({
-        room_code: code,
-        item_index: currentItemIndex,
-        player_id: state.playerId,
-        winner_id: winnerId,
-        price,
-        confirmed: true,
-      });
-    if (error) return console.error('subasta confirm', error.message);
-    // Realtime may lag or swallow own-row events: resolve directly from the
-    // table too. Both paths are idempotent (applyResult guards by index).
-    resolveIfAgreed();
-  };
-
-  /** Read all confirmations for the current item and resolve on full, equal
-   *  agreement. Safe to call repeatedly (does not depend on local memory:
-   *  a reloaded client must be able to drive the resolution too). */
-  const resolveIfAgreed = async () => {
-    const { data: rows, error } = await supabase
-      .from('subasta_registrations')
-      .select('player_id, winner_id, price, confirmed')
-      .eq('room_code', code)
-      .eq('item_index', currentItemIndex);
-    if (error || !rows) return;
-    const confirmedRows = rows.filter((r) => r.confirmed);
-    if (confirmedRows.length === 0) return;
-
-    const pairs = new Set(confirmedRows.map((r) => `${r.winner_id}:${r.price}`));
-    if (pairs.size > 1) {
-      consensus = null;
-      renderDisagreement();
-      return;
-    }
-
-    const confirmedSet = new Set(confirmedRows.map((r) => r.player_id));
-    const { winner_id: winnerId, price } = confirmedRows[0];
-    if (confirmedSet.size < gameState.players.length) {
-      const winner = gameState.players.find((p) => p.id === winnerId);
-      consensus = { winnerId, price, confirmed: confirmedSet };
-      renderConsensusPanel(winner, getCurrentItem(), price, confirmedSet);
-      return;
-    }
-
-    consensus = null;
-    await supabase
-      .from('subasta_registrations')
-      .delete()
-      .eq('room_code', code)
-      .eq('item_index', currentItemIndex);
-    applyResult(winnerId, price);
-  };
-
-  /** Consensus failed: someone registered a different winner or price. */
-  const renderDisagreement = () => {
-    screen.replaceChildren(
-      renderTopbar(),
-      el(
-        'main',
-        { class: 'subasta-main' },
-        el(
-          'div',
-          { class: 'item-card consensus-card' },
-          el('h2', { class: 'consensus-title' }, 'Hay una discrepancia'),
-          el(
-            'p',
-            { class: 'hint' },
-            'Se registraron resultados distintos para ', el('strong', {}, getCurrentItem()?.name ?? 'este ítem'),
-            '. Hablemos y vuelvan a registrar.',
-          ),
-        ),
-        el(
-          'button',
-          { class: 'btn primary register-btn', onclick: () => { consensus = null; render(); } },
+          { class: 'btn primary register-btn', onclick: openMyRegistration },
           icons.edit(),
-          'Registrar de nuevo',
+          'Registrar mi versión',
         ),
         renderTable(),
       ),
     );
   };
+
 
   /** Shared topbar (consensus/waiting/disagreement panels reuse it). */
   const renderTopbar = () =>
