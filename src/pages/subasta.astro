@@ -23,9 +23,44 @@
     import '../screens/subasta.js';
     import '../screens/subasta-config.js';
     import { state } from '../state.js';
+    import { loadSession } from '../state.js';
+    import { supabase } from '../supabase.js';
     import { go } from '../ui.js';
 
     state.game = 'subasta';
+
+    /** Same survival rule as the Impostor page: a reload re-joins the room
+     *  and lands where the game is, instead of dropping the player out. */
+    async function resume() {
+      const s = loadSession();
+      if (!s.roomCode || !s.playerName) return go('home');
+
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return go('home');
+
+      const { data: room } = await supabase
+        .from('rooms')
+        .select('id, host_id, state, config')
+        .eq('id', s.roomCode)
+        .maybeSingle();
+      if (!room) {
+        localStorage.removeItem('impostor:session');
+        return go('home');
+      }
+
+      state.playerId = user.id;
+      state.playerName = s.playerName;
+      state.roomCode = s.roomCode;
+      state.isHost = room.host_id === user.id;
+      state.game = room.config?.game ?? 'subasta';
+
+      if (room.state === 'playing') go('subasta-game');
+      else if (room.state === 'result') go('subasta-end', { fromRoom: true });
+      else {
+        await supabase.rpc('join_room', { p_code: s.roomCode, p_name: s.playerName });
+        go('lobby');
+      }
+    }
 
     if (new URLSearchParams(location.search).has('demo')) {
       // Standalone demo data (Dragon Ball Z) for UI testing.
@@ -50,7 +85,7 @@
       ];
       go('subasta-game', { roomCode: 'DEMO', players: demoPlayers, items: demoItems });
     } else {
-      go('home');
+      resume();
     }
   </script>
 </body>

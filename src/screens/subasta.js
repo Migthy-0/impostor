@@ -437,7 +437,12 @@ registerScreen('subasta-end', ({ fromRoom }) => {
       loteriaCards(teams),
       el(
         'button',
-        { class: 'btn primary', onclick: () => { window.location.href = '/'; } },
+        { class: 'btn primary', onclick: async () => {
+          // End of game: leaving clears the session AND, as host, deletes the
+          // room — no more ghost rooms surviving their own end screen.
+          await leaveRoom().catch(() => {});
+          window.location.href = '/';
+        } },
         'Volver al inicio',
       ),
     );

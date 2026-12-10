@@ -59,9 +59,9 @@ Deno.serve(async (req) => {
     if (!picked.ok) return json({ ok: false, error: picked.message });
 
     // Top-up loop: the model sometimes returns fewer valid lines than asked
-    // (or an empty answer). Up to 3 calls, merging fresh names into the set.
+    // (or an empty answer). Up to 2 calls, merging fresh names into the set.
     const seen = new Set(picked.items.map((i) => i.name.toLowerCase()));
-    for (let round = 0; picked.items.length < size.items && round < 3; round++) {
+    for (let round = 0; picked.items.length < size.items && round < 2; round++) {
       const again = await generateCatalog(theme, size.items - picked.items + 2, [
         ...seen,
         ...avoid,
@@ -148,7 +148,7 @@ async function generateCatalog(
         temperature: 1.1,
         max_tokens: 2000,
       }),
-      signal: AbortSignal.timeout(20000),
+      signal: AbortSignal.timeout(15000),
     });
     if (res.status === 429) return { ok: false, message: `La IA llegó a su límite por ahora. ${retry}` };
     if (!res.ok) {
@@ -179,7 +179,7 @@ async function generateCatalog(
           temperature: 1.1,
           max_tokens: 2000,
         }),
-        signal: AbortSignal.timeout(20000),
+        signal: AbortSignal.timeout(15000),
       });
       if (retryRes.ok) {
         const retryData = await retryRes.json();

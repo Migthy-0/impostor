@@ -155,7 +155,7 @@ registerScreen('join', () => {
 
   refreshPublic();
   // Keep the list fresh without a socket: cheap poll.
-  const pollTimer = setInterval(refreshPublic, 5000);
+  const pollTimer = setInterval(refreshPublic, 10000);
 
   return el(
     'main',

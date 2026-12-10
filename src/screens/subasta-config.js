@@ -39,7 +39,9 @@ registerScreen('subasta-config', () => {
 
     submit.disabled = true;
     submit.replaceChildren(icons.sparkles('ic-inline pulse-soft'), el('span', {}, 'Generando…'));
-    status.textContent = '';
+    status.replaceChildren(
+      'La IA está armando el catálogo… puede tardar hasta un minuto, no recargues.',
+    );
 
     try {
       // Save the theme so the edge function reads it from the room config.
@@ -81,7 +83,7 @@ registerScreen('subasta-config', () => {
     { class: 'screen subasta-config' },
     topbar(() => go('lobby'), 'Volver'),
     el('h2', {}, 'Configurar subasta'),
-    el('p', { class: 'hint' }, '¿Qué quieres subastar? La IA arma el catálogo.'),
+    el('p', { class: 'hint' }, 'Tema de la subasta: la IA inventa los ítems (personajes, armas, comida…).'),
     input,
     status,
     submit,
