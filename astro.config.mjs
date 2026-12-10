@@ -6,6 +6,25 @@ import { fileURLToPath } from 'node:url';
 /** One id per build; the page bakes it in and the server publishes it in version.json. */
 const BUILD_ID = process.env.VERCEL_GIT_COMMIT_SHA ?? Date.now().toString(36);
 
+/**
+ * Registers the service worker on every page. Astro 7 does not apply Vite's
+ * `transformIndexHtml` hook, so the integration's `injectRegister` never reaches
+ * the built HTML; inject the same call the generated `registerSW.js` would make.
+ */
+function registerServiceWorker() {
+  return {
+    name: 'register-service-worker',
+    hooks: {
+      'astro:config:setup': ({ injectScript }) => {
+        injectScript(
+          'head-inline',
+          "if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/', type: 'classic', updateViaCache: 'imports' });",
+        );
+      },
+    },
+  };
+}
+
 function buildVersion() {
   return {
     name: 'build-version',
@@ -24,8 +43,14 @@ function buildVersion() {
 export default defineConfig({
   integrations: [
     buildVersion(),
+    registerServiceWorker(),
     AstroPWAIntegration({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
+      injectRegister: false,
+      generateSW: {
+        skipWaiting: false,
+        clientsClaim: false,
+      },
       manifest: {
         name: 'Mesa de Juegos',
         short_name: 'Juegos',
