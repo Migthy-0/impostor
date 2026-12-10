@@ -1,7 +1,7 @@
 import { registerScreen, go, el, topbar } from '../ui.js';
 import { icons } from '../icons.js';
 import { supabase, freshChannel } from '../supabase.js';
-import { state, leaveRoom } from '../state.js';
+import { state, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch } from '../state.js';
 import { colorFor } from '../avatar.js';
 import { showRegisterSheet } from '../components/register-sheet.js';
 import { loteriaCards } from '../components/loteria-cards.js';
@@ -20,9 +20,15 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
   // Remote shared state (room mode). Local fallback in demo mode.
   let remote = null;
   let gone = false;
+  // Last rooms row seen on the realtime channel (heartbeat-blink guard).
+  let prevRow = null;
 
   // Game state
   let currentItemIndex = 0;
+  // Idempotency guard: a resolved item index is applied once per client, so
+  // concurrent resolvers (the direct call plus a late realtime event) cannot
+  // double-apply and skip an item.
+  let lastAppliedIndex = -1;
   let gameState = {
     players: (players ?? []).map((p) => ({
       ...p,
@@ -272,6 +278,16 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
         { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${code}` },
         (payload) => {
           if (gone) return;
+          // Host destroyed the room (or it vanished): everyone goes home.
+          if (isRoomDeleted(payload)) {
+            gone = true;
+            channel.unsubscribe();
+            state.channel = null;
+            document.querySelector('.gen-overlay')?.remove();
+            state.notice = 'El host salió de la sala.';
+            go('home');
+            return;
+          }
           const row = payload.new;
           if (!row) return;
           remote = { items: row.config?.catalog ?? [], config: row.config };
@@ -284,7 +300,16 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
             go('subasta-end', { fromRoom: true });
             return;
           }
-          if (row.state === 'playing') render();
+          if (row.state === 'playing') {
+            // The host heartbeat only touches last_seen every 30 s; repainting
+            // the whole screen for it blinks. Skip when nothing else changed.
+            const prev = prevRow;
+            prevRow = row;
+            const { last_seen: _a, ...before } = prev ?? {};
+            const { last_seen: _b, ...after } = row ?? {};
+            if (prev && JSON.stringify(before) === JSON.stringify(after)) return;
+            render();
+          }
         },
       )
       .on(
@@ -294,16 +319,32 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
       )
       .subscribe();
     state.channel = channel;
+    // Keep the room alive (host) or detect a vanished host (joiner), exactly
+    // like the lobby: without this, a long game gets deleted by the 1 h
+    // cleanup cron and joiners sit forever after the host tab closes.
+    if (state.isHost) {
+      startRoomHeartbeat(code);
+    } else {
+      startHostWatch(code, () => {
+        if (gone) return;
+        gone = true;
+        channel.unsubscribe();
+        state.notice = 'El host salió de la sala.';
+        document.querySelector('.gen-overlay')?.remove();
+        leaveRoom().finally(() => go('home'));
+      });
+    }
   };
 
   (async () => {
     if (!isRoomMode) return;
     const { data: room } = await supabase
       .from('rooms')
-      .select('config')
+      .select('*')
       .eq('id', code)
       .single();
     if (!room) return;
+    prevRow = room;
     remote = { items: room.config?.catalog ?? [], config: room.config };
     if (room.config?.game_state) {
       applySnapshot(room.config.game_state);
@@ -319,6 +360,19 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
       await saveRemote();
     }
     startRealtime();
+    // Close the subscribe race: a redundant route (e.g. the lobby's 8 s poll
+    // fallback) can fetch a stale snapshot before the channel subscribes and
+    // then miss the update broadcast in between. Re-read now that we are live.
+    const { data: fresh } = await supabase
+      .from('rooms')
+      .select('*')
+      .eq('id', code)
+      .maybeSingle();
+    if (fresh) {
+      prevRow = fresh;
+      remote = { items: fresh.config?.catalog ?? [], config: fresh.config };
+      if (fresh.config?.game_state) applySnapshot(fresh.config.game_state);
+    }
     render();
   })();
 
@@ -358,10 +412,15 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
   };
 
   /** Apply a consensual result to the local state and advance. */
-  const applyResult = (playerId, price) => {
+  const applyResult = (playerId, price, itemIndex = currentItemIndex) => {
+    // Idempotent per item index: concurrent resolvers (the direct call plus a
+    // late realtime event) must not apply the same result twice and skip an
+    // item. Each index advances the game exactly once.
+    if (lastAppliedIndex === itemIndex) return;
     const player = gameState.players.find((p) => p.id === playerId);
-    const item = getCurrentItem();
+    const item = itemsOf()[itemIndex];
     if (!player || !item) return;
+    lastAppliedIndex = itemIndex;
 
     player.items.push({ name: item.name, cost: price });
     player.money -= price;
@@ -374,7 +433,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
 
     if (onRegister) onRegister({ playerId, itemName: item.name, price });
 
-    currentItemIndex++;
+    currentItemIndex = itemIndex + 1;
 
     // Only one player left with slots: no auction is possible, so the
     // remaining items are auto-assigned to them and the game ends.
@@ -427,13 +486,23 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
    *  Safe to call repeatedly (does not depend on local memory: a reloaded
    *  client can drive the resolution too). */
   const resolveRegistrations = async () => {
+    const itemIndex = currentItemIndex;
     const { data: rows, error } = await supabase
       .from('subasta_registrations')
       .select('player_id, winner_id, price, confirmed')
       .eq('room_code', code)
-      .eq('item_index', currentItemIndex);
+      .eq('item_index', itemIndex);
     if (error || !rows) return;
     const submitted = rows.filter((r) => r.confirmed);
+
+    // When the resolver deletes the resolved item's rows, everyone else's
+    // rooms update already advanced currentItemIndex, so the next read for
+    // the NEW index returns zero rows. That is a normal empty state, not a
+    // consensus panel — stay on the normal game view (the item card).
+    if (submitted.length === 0) {
+      render();
+      return;
+    }
 
     const pairs = new Set(submitted.map((r) => `${r.winner_id}:${r.price}`));
     const allIn = submitted.length >= gameState.players.length;
@@ -445,8 +514,8 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
         .from('subasta_registrations')
         .delete()
         .eq('room_code', code)
-        .eq('item_index', currentItemIndex);
-      applyResult(winnerId, price);
+        .eq('item_index', itemIndex);
+      applyResult(winnerId, price, itemIndex);
       return;
     }
 

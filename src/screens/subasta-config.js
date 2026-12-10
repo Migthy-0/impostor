@@ -1,7 +1,7 @@
 import { registerScreen, go, el, topbar } from '../ui.js';
 import { supabase } from '../supabase.js';
 import { icons } from '../icons.js';
-import { state } from '../state.js';
+import { state, isRoomDeleted } from '../state.js';
 import { generatingOverlay } from '../components/generating-overlay.js';
 
 /**
@@ -95,6 +95,19 @@ registerScreen('subasta-config', () => {
       'postgres_changes',
       { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${state.roomCode}` },
       (payload) => {
+        // Host destroyed the room (or it vanished) while we were configuring:
+        // there is no lobby to return to — go home.
+        if (isRoomDeleted(payload)) {
+          watcher.unsubscribe();
+          if (state.channel) {
+            state.channel.unsubscribe();
+            state.channel = null;
+          }
+          document.querySelector('.gen-overlay')?.remove();
+          state.notice = 'El host salió de la sala.';
+          go('home');
+          return;
+        }
         const row = payload.new;
         if (!row) return;
         if (row.state === 'playing') {
