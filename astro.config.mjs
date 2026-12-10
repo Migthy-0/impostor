@@ -48,7 +48,8 @@ export default defineConfig({
       registerType: 'prompt',
       injectRegister: false,
       generateSW: {
-        skipWaiting: false,
+        navigateFallback: null,
+        skipWaiting: true,
         clientsClaim: false,
       },
       manifest: {
