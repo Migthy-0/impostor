@@ -2,7 +2,9 @@ import { registerScreen, go, el, topbar } from '../ui.js';
 import { icons } from '../icons.js';
 import { supabase, freshChannel } from '../supabase.js';
 import { state, leaveRoom } from '../state.js';
+import { colorFor } from '../avatar.js';
 import { showRegisterSheet } from '../components/register-sheet.js';
+import { loteriaCards } from '../components/loteria-cards.js';
 
 /**
  * Subasta game screen.
@@ -321,27 +323,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
       el(
         'main',
         { class: 'subasta-main' },
-        el('span', { class: 'phase-badge' }, 'Fin · puro mame'),
-        el(
-          'div',
-          { class: 'game-over-card' },
-          el('h2', {}, 'Así quedaron los equipos'),
-          ...gameState.players.map((p) =>
-            el(
-              'div',
-              { class: 'squad-card' },
-              el('strong', {}, p.name),
-              el('span', { class: 'squad-money' }, ` · $${p.money} sobrante`),
-              el(
-                'div',
-                { class: 'items-list' },
-                ...p.items.map((it) =>
-                  el('span', { class: 'mini' }, `${it.name} ($${it.cost})`)
-                ),
-              ),
-            )
-          ),
-        ),
+        loteriaCards(gameState.players),
         el(
           'button',
           { class: 'btn primary', onclick: async () => {
@@ -433,25 +415,7 @@ registerScreen('subasta-end', ({ fromRoom }) => {
     }
 
     screen.replaceChildren(
-      el('span', { class: 'phase-badge' }, 'Fin · puro mame'),
-      el(
-        'div',
-        { class: 'game-over-card' },
-        el('h2', {}, 'Así quedaron los equipos'),
-        ...teams.map((p) =>
-          el(
-            'div',
-            { class: 'squad-card' },
-            el('strong', {}, p.name),
-            el('span', { class: 'squad-money' }, ` · $${p.money} sobrante`),
-            el(
-              'div',
-              { class: 'items-list' },
-              ...p.items.map((it) => el('span', { class: 'mini' }, `${it.name} ($${it.cost})`)),
-            ),
-          ),
-        ),
-      ),
+      loteriaCards(teams),
       el(
         'button',
         { class: 'btn primary', onclick: () => { window.location.href = '/'; } },

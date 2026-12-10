@@ -917,3 +917,98 @@ html, body {
   font-size: 0.85rem;
   color: var(--win);
 }
+
+/* ---- Lottery cards (end screen, design/subasta-final/03) ---- */
+.subasta-end-main {
+  gap: 1.1rem;
+}
+.headline {
+  text-align: center;
+  padding: 0.5rem 0 0.25rem;
+}
+.headline-kicker {
+  display: inline-block;
+  padding: 4px 14px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.headline-kicker.kicker-accent {
+  background: rgba(255, 77, 109, 0.12);
+  color: var(--accent);
+}
+.headline-title {
+  font-size: 1.7rem;
+  font-weight: 800;
+  margin: 0.6rem 0 0;
+}
+.headline-sub {
+  color: var(--text-dim);
+  font-size: 0.9rem;
+  margin: 0.3rem 0 0;
+}
+.lcard {
+  border-radius: 20px;
+  background: linear-gradient(160deg, var(--surface-2), var(--surface));
+  border: 1.5px solid var(--surface-3);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.08);
+  padding: 0.9rem;
+  position: relative;
+  overflow: hidden;
+}
+.lcard::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.03) 0 12px,
+    transparent 12px 24px
+  );
+  pointer-events: none;
+}
+.lcard-head {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 0.7rem;
+  position: relative;
+}
+.lcard-name {
+  font-weight: 800;
+  font-size: 1.05rem;
+}
+.lcard-money {
+  margin-left: auto;
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.lcard-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem;
+}
+.cell {
+  background: rgb(0 0 0 / 0.35);
+  border: 1px solid var(--surface-3);
+  border-radius: 12px;
+  padding: 0.55rem 0.6rem;
+  display: grid;
+  gap: 0.1rem;
+  min-height: 3.4rem;
+  align-content: center;
+}
+.cell-name {
+  font-size: 0.85rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.cell-cost {
+  font-size: 0.72rem;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
