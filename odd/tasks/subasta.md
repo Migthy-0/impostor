@@ -11,11 +11,11 @@
 
 ## Tasks
 - T1 (S1): Reusar flujo de sala existente: crear/unirse, lobby, estado en tabla rooms. Route: inline. Commit: T1
-- T2 (S2+S3): Edge Function `subasta-catalog` con prompt a NaN (deepseek-v4-flash): tema → N ítems {name, note, tier}. Route: inline. Commit: pending
-- T3 (S4): Pantalla de configuración de subasta (tema + botón generar) y transición lobby → partida con catálogo. Route: inline. Commit: pending
-- T4 (S4+S5): Estado de partida compartido en Realtime: ítem actual, turno inicial, tabla por jugador, registro sincronizado. Route: inline. Commit: pending
-- T5 (S5+S6): Fin de partida compartido + auto-asignación ya portada del demo. Route: inline. Commit: pending
-- T6 (S7): Rutas reales de salida. Route: inline. Commit: pending
+- T2 (S2+S3): Edge Function `subasta-catalog` con prompt a NaN (deepseek-v4-flash): tema → N ítems {name, note, tier}. Route: inline. Commit: 73538e2 (T2)
+- T3 (S4): Pantalla de configuración de subasta (tema + botón generar) y transición lobby → partida con catálogo. Route: inline. Commit: feat(subasta) T3-T6
+- T4 (S4+S5): Estado de partida compartido en Realtime: ítem actual, turno inicial, tabla por jugador, registro sincronizado. Route: inline. Commit: feat(subasta) T3-T6
+- T5 (S5+S6): Fin de partida compartido + auto-asignación ya portada del demo. Route: inline. Commit: feat(subasta) T3-T6
+- T6 (S7): Rutas reales de salida. Route: inline. Commit: feat(subasta) T3-T6
 
 ## Log
 - L1: "el segundo juego es bastante sencillo... tengo una skill que uso en gemini web" — petición original del juego de subasta basada en la skill subasta-draft.
@@ -25,3 +25,4 @@
 - L5: "no quiero que los players vean que es algo para sabotear" — el tier nunca se muestra en la card.
 - L6: "cuando total_de_players - 1 tienen 4 items, al player que le faltan se le asignan en automatico" — auto-asignación al único jugador con espacios (implementado y probado en demo).
 - L7: "al finalizar quiero otra ui... pero primero funcionalidad" — pantalla final pendiente de rediseño; prioridad: salas + IA + sync.
+- L8: Implementación T1-T6 completa y probada en demo (86/86 tests). Pendiente de despliegue: la Edge Function `subasta-catalog` (supabase functions deploy) y el secreto `NAN_API_KEY`; hasta entonces la generación de catálogo muestra error elegante.
