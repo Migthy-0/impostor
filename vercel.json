@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "pnpm build",
   "outputDirectory": "dist",
-  "framework": "vite",
+  "framework": "astro",
   "cleanUrls": true,
   "headers": [
     {

@@ -1,4 +1,3 @@
-import './style.css';
 import { go } from './ui.js';
 import { state, loadSession } from './state.js';
 import { supabase } from './supabase.js';

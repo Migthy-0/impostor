@@ -1,0 +1,29 @@
+---
+import '../styles/global.css';
+import sparkles from 'lucide-static/icons/sparkles.svg?raw';
+
+interface Props {
+  title?: string;
+}
+const { title = 'Mesa de Juegos' } = Astro.props;
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0d0b1e" />
+    <meta name="description" content="Juegos para compartir en familia: descubre al impostor y más." />
+    <title>{title}</title>
+  </head>
+  <body>
+    <header class="hub-header">
+      <a class="hub-brand" href="/">
+        <span class="hub-brand__mark" set:html={sparkles} />
+        <span class="hub-brand__name">Mesa de Juegos</span>
+      </a>
+    </header>
+    <slot />
+  </body>
+</html>

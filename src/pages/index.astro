@@ -1,0 +1,50 @@
+---
+import Layout from '../layouts/Layout.astro';
+import mask from 'lucide-static/icons/venetian-mask.svg?raw';
+import users from 'lucide-static/icons/users.svg?raw';
+import ghost from 'lucide-static/icons/ghost.svg?raw';
+---
+
+<Layout>
+  <main class="hub">
+    <section class="hero">
+      <h1 class="hero__title">Junta a la familia y a jugar</h1>
+      <p class="hero__sub">
+        Un lugar para tus juegos de mesa digitales: todos entran desde el teléfono,
+        sin descargar nada.
+      </p>
+    </section>
+
+    <section class="games" aria-label="Juegos">
+      <h2 class="games__title">Elige un juego</h2>
+      <div class="games__grid">
+        <a class="game-card" href="/impostor/">
+          <span class="game-card__icon" set:html={mask} />
+          <span class="game-card__body">
+            <span class="game-card__name">Impostor</span>
+            <span class="game-card__desc">Todos saben la palabra, menos uno. Descúbrelo.</span>
+          </span>
+          <span class="game-card__cta">Jugar</span>
+        </a>
+
+        <div class="game-card game-card--soon">
+          <span class="game-card__icon" set:html={users} />
+          <span class="game-card__body">
+            <span class="game-card__name">Tu próximo juego</span>
+            <span class="game-card__desc">Se está cocinando. Vuelve pronto.</span>
+          </span>
+          <span class="game-card__badge">Próximamente</span>
+        </div>
+
+        <div class="game-card game-card--soon">
+          <span class="game-card__icon" set:html={ghost} />
+          <span class="game-card__body">
+            <span class="game-card__name">Sorpresa</span>
+            <span class="game-card__desc">Otra idea para la mesa.</span>
+          </span>
+          <span class="game-card__badge">Próximamente</span>
+        </div>
+      </div>
+    </section>
+  </main>
+</Layout>
