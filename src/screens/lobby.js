@@ -3,6 +3,7 @@ import { supabase, freshChannel } from '../supabase.js';
 import { state, saveSession, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch } from '../state.js';
 import { icons } from '../icons.js';
 import { colorFor } from '../avatar.js';
+import { generatingOverlay } from '../components/generating-overlay.js';
 
 /** Live lobby: realtime subscriptions on the room row and the players table. */
 registerScreen('lobby', () => {
@@ -13,6 +14,24 @@ registerScreen('lobby', () => {
   let roomRow = null;
   let playerRows = [];
   let gone = false;
+
+  /** Joiners must see the same "creating" animation as the host: while the
+   *  room sits in lobby with an auction theme but no catalog yet, the AI is
+   *  working — cover the lobby with the blocking overlay for EVERYONE. */
+  const syncGenOverlay = (row) => {
+    const generating =
+      row &&
+      row.state === 'lobby' &&
+      (row.config?.game ?? 'impostor') === 'subasta' &&
+      row.config?.auction_theme &&
+      !row.config?.catalog;
+    const existing = document.querySelector('.gen-overlay');
+    if (generating && !existing) {
+      document.body.append(generatingOverlay('Creando el catálogo…'));
+    } else if (!generating && existing) {
+      existing.remove();
+    }
+  };
 
   const render = () => {
     if (gone) return;
@@ -43,11 +62,13 @@ registerScreen('lobby', () => {
           channel.unsubscribe();
           localStorage.removeItem('impostor:session');
           resetSessionSoft();
+          document.querySelector('.gen-overlay')?.remove();
           go('home');
           return;
         }
         const prevRoom = roomRow;
         roomRow = payload.new;
+        syncGenOverlay(roomRow);
         // Any state beyond lobby means the room moved on (host started the
         // game or a tally landed): route ONE last time, then disconnect so
         // stale lobby events never re-launch the countdown on later screens.
@@ -94,6 +115,7 @@ registerScreen('lobby', () => {
       gone = true;
       channel.unsubscribe();
       state.notice = 'El host salió de la sala.';
+      document.querySelector('.gen-overlay')?.remove();
       leaveRoom().finally(() => go('home'));
     });
   }
@@ -117,9 +139,11 @@ registerScreen('lobby', () => {
       clearInterval(pollTimer);
       localStorage.removeItem('impostor:session');
       resetSessionSoft();
+      document.querySelector('.gen-overlay')?.remove();
       go('home');
       return;
     }
+    syncGenOverlay(row);
     if (row.state === 'playing') {
       gone = true;
       clearInterval(pollTimer);
@@ -198,6 +222,7 @@ registerScreen('lobby', () => {
     roomRow = room;
     playerRows = players ?? [];
     render();
+    syncGenOverlay(room);
     if (room.state === 'playing') {
       channel.unsubscribe();
       state.channel = null;
@@ -213,6 +238,7 @@ registerScreen('lobby', () => {
 
   const leave = () => {
     gone = true;
+    document.querySelector('.gen-overlay')?.remove();
     leaveRoom().finally(() => go('home'));
   };
 
