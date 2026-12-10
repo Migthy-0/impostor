@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fin de subasta · Colección</title>
+<style>
+:root {
+  --bg: #0d0b1e;
+  --surface: #16122e;
+  --surface-2: #1f1a45;
+  --surface-3: #2a2358;
+  --accent: #ff4d6d;
+  --accent-2: #4dc9ff;
+  --gold: #f7c948;
+  --win: #4ade80;
+  --text: #f4f2ff;
+  --text-dim: #9b94c0;
+  --radius: 16px;
+  --shadow: 0 18px 40px rgb(0 0 0 / 0.45);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1100px 480px at 50% -12%, rgb(255 77 109 / 0.16), transparent 60%),
+    radial-gradient(800px 420px at 88% 108%, rgb(77 201 255 / 0.1), transparent 55%),
+    linear-gradient(transparent, rgb(0 0 0 / 0.35));
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: system-ui, -apple-system, sans-serif;
+  min-height: 100dvh;
+}
+.phone { max-width: 390px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; }
+
+.topbar {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; gap: .6rem;
+  padding: .8rem 1rem;
+  background: rgb(13 11 30 / 0.85);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgb(244 242 255 / 0.08);
+}
+.btn-back {
+  display: inline-flex; align-items: center; gap: .4rem;
+  padding: .5rem .8rem; border-radius: 999px;
+  background: transparent; border: none;
+  color: var(--text-dim); font-size: .9rem; font-family: inherit; cursor: pointer;
+}
+
+.main { flex: 1; padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem; }
+
+/* Headline */
+.headline { text-align: center; padding: .5rem 0 .25rem; }
+.headline-kicker {
+  display: inline-block; padding: 4px 14px; border-radius: 999px;
+  background: rgba(247, 201, 72, 0.12); color: var(--gold);
+  font-size: .75rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+}
+.headline h1 { font-size: 1.6rem; font-weight: 800; margin: .6rem 0 0; }
+.headline p { color: var(--text-dim); font-size: .9rem; margin: .3rem 0 0; }
+
+/* Squad cards: the drafted collection */
+.squad {
+  background: linear-gradient(180deg, var(--surface-2), var(--surface));
+  border: 1px solid rgb(244 242 255 / 0.09);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 1rem 1.1rem;
+}
+.squad-head { display: flex; align-items: center; gap: .6rem; margin-bottom: .7rem; }
+.squad-dot { width: .7rem; height: .7rem; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255,255,255,0.08); }
+.squad-name { font-weight: 700; font-size: 1.05rem; }
+.squad-left {
+  margin-left: auto; font-size: .8rem; color: var(--win);
+  background: rgba(74, 222, 128, 0.1); border: 1px solid rgba(74, 222, 128, 0.3);
+  padding: .25rem .65rem; border-radius: 999px; font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.squad-items { display: flex; flex-wrap: wrap; gap: .4rem; }
+.prize {
+  display: inline-flex; align-items: baseline; gap: .4rem;
+  background: rgb(0 0 0 / 0.3); border: 1px solid var(--surface-3);
+  border-radius: 10px; padding: .4rem .65rem;
+}
+.prize-name { font-size: .88rem; font-weight: 600; }
+.prize-cost { font-size: .72rem; color: var(--gold); font-variant-numeric: tabular-nums; }
+
+/* CTA */
+.btn-home {
+  display: flex; align-items: center; justify-content: center; gap: .5rem;
+  width: 100%; padding: 1rem; margin-top: .5rem;
+  border-radius: var(--radius); border: none;
+  background: linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--accent);
+  box-shadow: 0 4px 16px rgb(255 77 109 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.2);
+  color: var(--text); font-size: 1.05rem; font-weight: 600; font-family: inherit; cursor: pointer;
+}
+
+svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ic { width: 1.25em; height: 1.25em; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <header class="topbar">
+    <button class="btn-back">
+      <svg class="ic" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+      Salir
+    </button>
+  </header>
+
+  <main class="main">
+    <div class="headline">
+      <span class="headline-kicker">Fin · puro mame</span>
+      <h1>Las colecciones</h1>
+      <p>Así cerró la puja cada quien</p>
+    </div>
+
+    <section class="squad">
+      <div class="squad-head">
+        <span class="squad-dot" style="background:#ff4d6d"></span>
+        <span class="squad-name">Mamá</span>
+        <span class="squad-left">$16 sobrante</span>
+      </div>
+      <div class="squad-items">
+        <span class="prize"><span class="prize-name">Goku</span><span class="prize-cost">$3</span></span>
+        <span class="prize"><span class="prize-name">Vegeta</span><span class="prize-cost">$5</span></span>
+        <span class="prize"><span class="prize-name">Krilin</span><span class="prize-cost">$1</span></span>
+        <span class="prize"><span class="prize-name">Mr. Popo</span><span class="prize-cost">$7</span></span>
+      </div>
+    </section>
+
+    <section class="squad">
+      <div class="squad-head">
+        <span class="squad-dot" style="background:#4dc9ff"></span>
+        <span class="squad-name">Papá</span>
+        <span class="squad-left">$20 sobrante</span>
+      </div>
+      <div class="squad-items">
+        <span class="prize"><span class="prize-name">Freezer</span><span class="prize-cost">gratis</span></span>
+        <span class="prize"><span class="prize-name">Yamcha</span><span class="prize-cost">gratis</span></span>
+        <span class="prize"><span class="prize-name">Gohan</span><span class="prize-cost">gratis</span></span>
+        <span class="prize"><span class="prize-name">Chaoz</span><span class="prize-cost">gratis</span></span>
+      </div>
+    </section>
+
+    <section class="squad">
+      <div class="squad-head">
+        <span class="squad-dot" style="background:#f7c948"></span>
+        <span class="squad-name">Ale</span>
+        <span class="squad-left">$16 sobrante</span>
+      </div>
+      <div class="squad-items">
+        <span class="prize"><span class="prize-name">Uulong</span><span class="prize-cost">$2</span></span>
+        <span class="prize"><span class="prize-name">Bulma</span><span class="prize-cost">$4</span></span>
+        <span class="prize"><span class="prize-name">Piccolo</span><span class="prize-cost">$1</span></span>
+        <span class="prize"><span class="prize-name">Trunks</span><span class="prize-cost">$9</span></span>
+      </div>
+    </section>
+
+    <button class="btn-home">
+      <svg class="ic" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg>
+      Volver a la mesa
+    </button>
+  </main>
+</div>
+</body>
+</html>

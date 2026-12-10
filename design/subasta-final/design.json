@@ -1,0 +1,28 @@
+{
+  "title": "Fin de subasta",
+  "brief": "Rediseño de la pantalla final de la subasta: resumen de los equipos de cada jugador con lo que se quedó y cuánto gastó, sin ganador (el mame es el trofeo).",
+  "feature": "odd/tasks/subasta.md",
+  "artboards": [
+    {
+      "file": "01-coleccion.html",
+      "title": "Colección",
+      "tradeoff": "Cada jugador es una tarjeta con sus premios como chips con precio; muestra orgullo de colección, compacta",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "02-marcador.html",
+      "title": "Marcador",
+      "tradeoff": "Barras de dinero gastado al inicio; responde a 'quién gastó más' de un vistazo, los equipos quedan al final",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "03-cartas-loteria.html",
+      "title": "Cartas de lotería",
+      "tradeoff": "Cada equipo como carta de lotería con cuadrícula 2x2; más dramático y juguetón, más alto",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

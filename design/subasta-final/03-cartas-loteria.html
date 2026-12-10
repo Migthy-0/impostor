@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fin de subasta · Cartas de lotería</title>
+<style>
+:root {
+  --bg: #0d0b1e;
+  --surface: #16122e;
+  --surface-2: #1f1a45;
+  --surface-3: #2a2358;
+  --accent: #ff4d6d;
+  --accent-2: #4dc9ff;
+  --gold: #f7c948;
+  --win: #4ade80;
+  --text: #f4f2ff;
+  --text-dim: #9b94c0;
+  --radius: 16px;
+  --shadow: 0 18px 40px rgb(0 0 0 / 0.45);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1100px 480px at 50% -12%, rgb(255 77 109 / 0.16), transparent 60%),
+    radial-gradient(800px 420px at 88% 108%, rgb(77 201 255 / 0.1), transparent 55%),
+    linear-gradient(transparent, rgb(0 0 0 / 0.35));
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: system-ui, -apple-system, sans-serif;
+  min-height: 100dvh;
+}
+.phone { max-width: 390px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; }
+
+.topbar {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; gap: .6rem;
+  padding: .8rem 1rem;
+  background: rgb(13 11 30 / 0.85);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgb(244 242 255 / 0.08);
+}
+.btn-back {
+  display: inline-flex; align-items: center; gap: .4rem;
+  padding: .5rem .8rem; border-radius: 999px;
+  background: transparent; border: none;
+  color: var(--text-dim); font-size: .9rem; font-family: inherit; cursor: pointer;
+}
+
+.main { flex: 1; padding: 1.25rem; display: flex; flex-direction: column; gap: 1.1rem; }
+
+.headline { text-align: center; padding: .5rem 0 .25rem; }
+.headline-kicker {
+  display: inline-block; padding: 4px 14px; border-radius: 999px;
+  background: rgba(255, 77, 109, 0.12); color: var(--accent);
+  font-size: .75rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+}
+.headline h1 { font-size: 1.7rem; font-weight: 800; margin: .6rem 0 0; }
+.headline p { color: var(--text-dim); font-size: .9rem; margin: .3rem 0 0; }
+
+/* Each player is a lottery card: name header + 2x2 item grid */
+.lcard {
+  border-radius: 20px;
+  background: linear-gradient(160deg, var(--surface-2), var(--surface));
+  border: 1.5px solid var(--surface-3);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.08);
+  padding: .9rem;
+  position: relative;
+  overflow: hidden;
+}
+.lcard::before {
+  content: "";
+  position: absolute; inset: 0;
+  background: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.03) 0 12px, transparent 12px 24px);
+  pointer-events: none;
+}
+.lcard-head {
+  display: flex; align-items: center; gap: .55rem;
+  margin-bottom: .7rem; position: relative;
+}
+.lcard-dot { width: .7rem; height: .7rem; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255,255,255,0.08); }
+.lcard-name { font-weight: 800; font-size: 1.05rem; }
+.lcard-money {
+  margin-left: auto; font-size: .78rem; color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.lcard-grid {
+  position: relative;
+  display: grid; grid-template-columns: 1fr 1fr; gap: .45rem;
+}
+.cell {
+  background: rgb(0 0 0 / 0.35);
+  border: 1px solid var(--surface-3);
+  border-radius: 12px;
+  padding: .55rem .6rem;
+  display: grid; gap: .1rem;
+  min-height: 3.4rem;
+}
+.cell-name { font-size: .85rem; font-weight: 700; }
+.cell-cost { font-size: .72rem; color: var(--gold); font-variant-numeric: tabular-nums; }
+
+.btn-home {
+  display: flex; align-items: center; justify-content: center; gap: .5rem;
+  width: 100%; padding: 1rem; margin-top: .5rem;
+  border-radius: var(--radius); border: none;
+  background: linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--accent);
+  box-shadow: 0 4px 16px rgb(255 77 109 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.2);
+  color: var(--text); font-size: 1.05rem; font-weight: 600; font-family: inherit; cursor: pointer;
+}
+
+svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ic { width: 1.25em; height: 1.25em; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <header class="topbar">
+    <button class="btn-back">
+      <svg class="ic" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+      Salir
+    </button>
+  </header>
+
+  <main class="main">
+    <div class="headline">
+      <span class="headline-kicker">Fin · puro mame</span>
+      <h1>Las cartas ganadoras</h1>
+      <p>Tu tabla de la lotería, armada a pujas</p>
+    </div>
+
+    <section class="lcard">
+      <div class="lcard-head">
+        <span class="lcard-dot" style="background:#ff4d6d"></span>
+        <span class="lcard-name">Mamá</span>
+        <span class="lcard-money">$4 gastados</span>
+      </div>
+      <div class="lcard-grid">
+        <div class="cell"><span class="cell-name">Goku</span><span class="cell-cost">$3</span></div>
+        <div class="cell"><span class="cell-name">Vegeta</span><span class="cell-cost">$5</span></div>
+        <div class="cell"><span class="cell-name">Krilin</span><span class="cell-cost">$1</span></div>
+        <div class="cell"><span class="cell-name">Mr. Popo</span><span class="cell-cost">$7</span></div>
+      </div>
+    </section>
+
+    <section class="lcard">
+      <div class="lcard-head">
+        <span class="lcard-dot" style="background:#4dc9ff"></span>
+        <span class="lcard-name">Papá</span>
+        <span class="lcard-money">$0 gastados</span>
+      </div>
+      <div class="lcard-grid">
+        <div class="cell"><span class="cell-name">Freezer</span><span class="cell-cost">regalado</span></div>
+        <div class="cell"><span class="cell-name">Yamcha</span><span class="cell-cost">regalado</span></div>
+        <div class="cell"><span class="cell-name">Gohan</span><span class="cell-cost">regalado</span></div>
+        <div class="cell"><span class="cell-name">Chaoz</span><span class="cell-cost">regalado</span></div>
+      </div>
+    </section>
+
+    <section class="lcard">
+      <div class="lcard-head">
+        <span class="lcard-dot" style="background:#f7c948"></span>
+        <span class="lcard-name">Ale</span>
+        <span class="lcard-money">$16 gastados</span>
+      </div>
+      <div class="lcard-grid">
+        <div class="cell"><span class="cell-name">Uulong</span><span class="cell-cost">$2</span></div>
+        <div class="cell"><span class="cell-name">Bulma</span><span class="cell-cost">$4</span></div>
+        <div class="cell"><span class="cell-name">Piccolo</span><span class="cell-cost">$1</span></div>
+        <div class="cell"><span class="cell-name">Trunks</span><span class="cell-cost">$9</span></div>
+      </div>
+    </section>
+
+    <button class="btn-home">
+      <svg class="ic" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg>
+      Volver a la mesa
+    </button>
+  </main>
+</div>
+</body>
+</html>
