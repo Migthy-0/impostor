@@ -23,3 +23,5 @@ game menu (the hub) that links to the game, which keeps its vanilla JS SPA.
 
 - L1: "quiero crear una web mas completa, primero lo primero migramos a algo como astro? por que quiero poner una pagina de inicie con un menu super chulo que lleve a diferentes jueguitos que tengo en mente, todos pensando asi para compartir con la familia hablar y cosas asi"
 - L2: Decision: one Astro site (monolith), keeping the game's vanilla JS untouched; Ale chose "hazlo tú" (I execute).
+- L3: Implemented and verified (T1-T5 closed): `pnpm build` green (2 pages: `/` and `/impostor/`), PWA manifest + sw.js generated, version.json + __APP_BUILD__ inlined. Gotcha: Astro defaults Vite envPrefix to "PUBLIC_", so `import.meta.env.VITE_*` was NOT inlined into the client bundle (Supabase URL/anon key never reached it); fixed with `vite: { envPrefix: ['PUBLIC_', 'VITE_'] }`. 79/79 unit tests green; headless render confirmed (hub shows 3 cards, game shows Crear sala/Unirme). @vite-pwa/astro v2 exports `AstroPWAIntegration` (named), not a default.
+- L4: Committed on feature/astro-hub in 2 slices (428 authored lines): 6f4a35a (migration) and a0f6882 (docs + e2e). Not pushed.
