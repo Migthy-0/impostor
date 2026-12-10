@@ -190,42 +190,37 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
 
       const result = await showRegisterSheet(eligiblePlayers);
 
-    if (result) {
+      if (!result) return; // sheet closed without a proposal
+
       const { playerId, price } = result;
-      const player = gameState.players.find((p) => p.id === playerId);
-      const item = getCurrentItem();
 
-      if (player && item) {
-        // Update player state
-        player.items.push({ name: item.name, cost: price });
-        player.money -= price;
-
-        // Move to next starter (player after winner)
-        const winnerOrderIdx = gameState.order.indexOf(
-          gameState.players.indexOf(player)
-        );
-        gameState.starterIndex = (winnerOrderIdx + 1) % gameState.order.length;
-
-        // Notify parent if callback provided
-        if (onRegister) {
-          onRegister({ playerId, itemName: item.name, price });
+      // Consensus protocol: the proposer writes their proposal row; every
+      // player then confirms the SAME winner+price. Only full agreement
+      // resolves the item (main says 5 and Cel says 3 = no advance).
+      if (isRoomMode) {
+        const { error: propErr } = await supabase
+          .from('subasta_registrations')
+          .upsert({
+            room_code: code,
+            item_index: currentItemIndex,
+            player_id: state.playerId,
+            winner_id: playerId,
+            price,
+            confirmed: true,
+          });
+        if (propErr) {
+          console.error('subasta proposal', propErr.message);
+          return;
         }
-
-        // Move to next item
-        currentItemIndex++;
-
-        // Only one player left with slots: no auction is possible, so the
-        // remaining items are auto-assigned to them and the game ends.
-        const autoDone = autoAssignRemaining();
-
-        // Persist the shared state so every phone repaints the same table.
-        if (isRoomMode) await saveRemote(autoDone);
-
-        if (autoDone) return;
-        // Check if game is over
-        if (!finishIfNeeded()) render();
+        // The Realtime handler collects confirms; the resolver below fires
+        // on every update. Local echo renders the waiting state now.
+        renderWaitingConsensus({ winnerId: playerId, price });
+        return;
       }
-    }
+
+      // Demo mode: single proposer, straight to the outcome.
+      applyResult(playerId, price);
+
     } finally {
       sheetBusy = false;
     }
@@ -294,6 +289,11 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
           if (row.state === 'playing') render();
         },
       )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'subasta_registrations', filter: `room_code=eq.${code}` },
+        () => { if (!gone) resolveIfAgreed(); },
+      )
       .subscribe();
     state.channel = channel;
   };
@@ -359,27 +359,200 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
     );
   };
 
-  const render = () => {
+  /** Apply a consensual result to the local state and advance. */
+  const applyResult = (playerId, price) => {
+    const player = gameState.players.find((p) => p.id === playerId);
+    const item = getCurrentItem();
+    if (!player || !item) return;
+
+    player.items.push({ name: item.name, cost: price });
+    player.money -= price;
+
+    // Move to next starter (player after winner)
+    const winnerOrderIdx = gameState.order.indexOf(
+      gameState.players.indexOf(player)
+    );
+    gameState.starterIndex = (winnerOrderIdx + 1) % gameState.order.length;
+
+    if (onRegister) onRegister({ playerId, itemName: item.name, price });
+
+    currentItemIndex++;
+
+    // Only one player left with slots: no auction is possible, so the
+    // remaining items are auto-assigned to them and the game ends.
+    const autoDone = autoAssignRemaining();
+
+    if (isRoomMode) saveRemote(autoDone);
+    if (autoDone) return;
+    if (!finishIfNeeded()) render();
+  };
+
+  /** Waiting-for-consensus panel: who has confirmed the proposal. */
+  const renderWaitingConsensus = ({ winnerId, price }) => {
+    const winner = gameState.players.find((p) => p.id === winnerId);
+    const item = getCurrentItem();
+    const confirmed = new Set([state.playerId]);
+    consensus = { winnerId, price, confirmed };
+    renderConsensusPanel(winner, item, price, confirmed);
+  };
+
+  let consensus = null;
+
+  /** Shared waiting panel; realtime updates re-render it as confirms land. */
+  const renderConsensusPanel = (winner, item, price, confirmedSet) => {
+    const pending = gameState.players.filter((p) => !confirmedSet.has(p.id));
     screen.replaceChildren(
+      renderTopbar(),
       el(
-        'header',
-        { class: 'topbar' },
+        'main',
+        { class: 'subasta-main' },
+        el(
+          'div',
+          { class: 'item-card consensus-card' },
+          el('p', { class: 'consensus-proposal' },
+            el('strong', {}, winner?.name ?? '¿?'),
+            ' se queda con ',
+            el('strong', {}, item?.name ?? '¿?'),
+            ` por $${price}`,
+          ),
+          el('p', { class: 'hint' }, 'Confirma quien registró — y que todos estén de acuerdo:'),
+          el(
+            'div',
+            { class: 'consensus-chips' },
+            ...gameState.players.map((p) =>
+              el(
+                'span',
+                { class: `order-chip${confirmedSet.has(p.id) ? ' consensus-ok' : ''}` },
+                confirmedSet.has(p.id) ? '✓ ' : '',
+                p.name,
+              ),
+            ),
+          ),
+          pending.length === 0
+            ? el('p', { class: 'hint' }, '¡Todos de acuerdo! Resolviendo…')
+            : el('p', { class: 'hint' }, `Faltan: ${pending.map((p) => p.name).join(', ')}`),
+        ),
         el(
           'button',
-          { class: 'btn ghost back', onclick: async () => {
-            if (isRoomMode) {
-              await leaveRoom().catch(() => {});
-              window.location.href = '/';
-            } else {
-              window.location.href = '/';
-            }
-          } },
-          icons.leave(),
-          'Salir',
+          { class: 'btn primary register-btn', onclick: confirmConsensus },
+          icons.check('ic-inline'),
+          'Estoy de acuerdo',
         ),
-        el('span', { class: 'topbar-title' }, 'Subasta'),
-        el('span', { class: 'topbar-code' }, code),
+        renderTable(),
       ),
+    );
+  };
+
+  /** Confirm (or correct) the current consensus proposal as this player. */
+  const confirmConsensus = async () => {
+    if (!consensus) return;
+    const { winnerId, price } = consensus;
+    const { error } = await supabase
+      .from('subasta_registrations')
+      .upsert({
+        room_code: code,
+        item_index: currentItemIndex,
+        player_id: state.playerId,
+        winner_id: winnerId,
+        price,
+        confirmed: true,
+      });
+    if (error) return console.error('subasta confirm', error.message);
+    // Realtime may lag or swallow own-row events: resolve directly from the
+    // table too. Both paths are idempotent (applyResult guards by index).
+    resolveIfAgreed();
+  };
+
+  /** Read all confirmations for the current item and resolve on full, equal
+   *  agreement. Safe to call repeatedly (does not depend on local memory:
+   *  a reloaded client must be able to drive the resolution too). */
+  const resolveIfAgreed = async () => {
+    const { data: rows, error } = await supabase
+      .from('subasta_registrations')
+      .select('player_id, winner_id, price, confirmed')
+      .eq('room_code', code)
+      .eq('item_index', currentItemIndex);
+    if (error || !rows) return;
+    const confirmedRows = rows.filter((r) => r.confirmed);
+    if (confirmedRows.length === 0) return;
+
+    const pairs = new Set(confirmedRows.map((r) => `${r.winner_id}:${r.price}`));
+    if (pairs.size > 1) {
+      consensus = null;
+      renderDisagreement();
+      return;
+    }
+
+    const confirmedSet = new Set(confirmedRows.map((r) => r.player_id));
+    const { winner_id: winnerId, price } = confirmedRows[0];
+    if (confirmedSet.size < gameState.players.length) {
+      const winner = gameState.players.find((p) => p.id === winnerId);
+      consensus = { winnerId, price, confirmed: confirmedSet };
+      renderConsensusPanel(winner, getCurrentItem(), price, confirmedSet);
+      return;
+    }
+
+    consensus = null;
+    await supabase
+      .from('subasta_registrations')
+      .delete()
+      .eq('room_code', code)
+      .eq('item_index', currentItemIndex);
+    applyResult(winnerId, price);
+  };
+
+  /** Consensus failed: someone registered a different winner or price. */
+  const renderDisagreement = () => {
+    screen.replaceChildren(
+      renderTopbar(),
+      el(
+        'main',
+        { class: 'subasta-main' },
+        el(
+          'div',
+          { class: 'item-card consensus-card' },
+          el('h2', { class: 'consensus-title' }, 'Hay una discrepancia'),
+          el(
+            'p',
+            { class: 'hint' },
+            'Se registraron resultados distintos para ', el('strong', {}, getCurrentItem()?.name ?? 'este ítem'),
+            '. Hablemos y vuelvan a registrar.',
+          ),
+        ),
+        el(
+          'button',
+          { class: 'btn primary register-btn', onclick: () => { consensus = null; render(); } },
+          icons.edit(),
+          'Registrar de nuevo',
+        ),
+        renderTable(),
+      ),
+    );
+  };
+
+  /** Shared topbar (consensus/waiting/disagreement panels reuse it). */
+  const renderTopbar = () =>
+    el(
+      'header',
+      { class: 'topbar' },
+      el(
+        'button',
+        { class: 'btn ghost back', onclick: async () => {
+          if (isRoomMode) {
+            await leaveRoom().catch(() => {});
+          }
+          window.location.href = '/';
+        } },
+        icons.leave(),
+        'Salir',
+      ),
+      el('span', { class: 'topbar-title' }, 'Subasta'),
+      el('span', { class: 'topbar-code' }, code),
+    );
+
+  const render = () => {
+    screen.replaceChildren(
+      renderTopbar(),
       el(
         'main',
         { class: 'subasta-main' },

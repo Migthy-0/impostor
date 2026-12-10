@@ -2,6 +2,7 @@ import { registerScreen, go, el, topbar } from '../ui.js';
 import { supabase } from '../supabase.js';
 import { icons } from '../icons.js';
 import { state } from '../state.js';
+import { generatingOverlay } from '../components/generating-overlay.js';
 
 /**
  * Subasta config (host): theme for the AI, generate the catalog server-side,
@@ -16,7 +17,8 @@ registerScreen('subasta-config', () => {
     'aria-label': 'Tema para la IA',
     autocomplete: 'off',
   });
-  const status = el('p', { class: 'status-line', role: 'status' }, '');
+  const status = el('p', { class: 'status-line', role: 'alert' }, '');
+  status.hidden = true;
   const submit = el(
     'button',
     { class: 'btn primary', onclick: generate },
@@ -26,22 +28,24 @@ registerScreen('subasta-config', () => {
   let busy = false;
 
   const fail = (msg) => {
-    status.textContent = msg;
+    status.replaceChildren(icons.alert('ic-inline'), ` ${msg}`);
+    status.hidden = false;
     submit.disabled = false;
     submit.replaceChildren(icons.sparkles('ic-inline'), el('span', {}, 'Generar catálogo'));
+    busy = false;
   };
 
   async function generate() {
     if (busy) return;
-    busy = true;
     const theme = input.value.trim();
     if (theme.length < 3) return fail('Escribe un tema de al menos 3 letras.');
 
+    busy = true;
     submit.disabled = true;
-    submit.replaceChildren(icons.sparkles('ic-inline pulse-soft'), el('span', {}, 'Generando…'));
-    status.replaceChildren(
-      'La IA está armando el catálogo… puede tardar hasta un minuto, no recargues.',
-    );
+    // Blocking overlay: the AI takes up to a minute; the page must say so
+    // instead of looking frozen (a reload here orphans the room).
+    const overlay = generatingOverlay();
+    document.body.append(overlay);
 
     try {
       // Save the theme so the edge function reads it from the room config.
@@ -64,7 +68,11 @@ registerScreen('subasta-config', () => {
         .update({ state: 'playing', started_at: new Date().toISOString() })
         .eq('id', state.roomCode);
       if (startErr) throw startErr;
+      // Success: the screen change takes over; drop the overlay only if we
+      // are still on this screen when the watcher fires.
+      setTimeout(() => overlay.remove(), 4000);
     } catch (error) {
+      overlay.remove();
       fail(error?.message ?? 'Algo salió mal');
     } finally {
       busy = false;
@@ -78,12 +86,31 @@ registerScreen('subasta-config', () => {
     }
   });
 
+  // The config screen replaces the lobby, whose channel died on navigation.
+  // Without its own watcher the host never learns the room went 'playing'
+  // (the screen just sat there after the AI answered — Ale's frozen bug).
+  const watcher = supabase
+    .channel(`subasta-config:${state.roomCode}`)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${state.roomCode}` },
+      (payload) => {
+        const row = payload.new;
+        if (!row) return;
+        if (row.state === 'playing') {
+          watcher.unsubscribe();
+          document.querySelector('.gen-overlay')?.remove();
+          go('subasta-game');
+        }
+      },
+    )
+    .subscribe();
+
   return el(
     'main',
     { class: 'screen subasta-config' },
     topbar(() => go('lobby'), 'Volver'),
     el('h2', {}, 'Configurar subasta'),
-    el('p', { class: 'hint' }, 'Tema de la subasta: la IA inventa los ítems (personajes, armas, comida…).'),
     input,
     status,
     submit,
