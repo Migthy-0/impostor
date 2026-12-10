@@ -1,28 +1,41 @@
 import { registerScreen, go, el, topbar } from '../ui.js';
 import { icons } from '../icons.js';
+import { supabase, freshChannel } from '../supabase.js';
+import { state, leaveRoom } from '../state.js';
 import { showRegisterSheet } from '../components/register-sheet.js';
 
 /**
  * Subasta game screen.
- * Shows current item, player order, live table, and register button.
+ * Two modes:
+ * - Demo: players + items arrive via params, all state is local.
+ * - Room: state lives in rooms.config.game_state and syncs over Realtime;
+ *   any player registers a result, everyone sees the same table.
  */
 registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
+  const isRoomMode = !players && !items && state.roomCode;
+  const code = roomCode ?? state.roomCode ?? 'DEMO';
+
+  // Remote shared state (room mode). Local fallback in demo mode.
+  let remote = null;
+  let gone = false;
+
   // Game state
   let currentItemIndex = 0;
   let gameState = {
-    players: players.map((p) => ({
+    players: (players ?? []).map((p) => ({
       ...p,
       money: 20,
       items: [],
       slots: 4,
     })),
-    order: [...players.map((_, i) => i)],
+    order: [...(players ?? []).map((_, i) => i)],
     starterIndex: 0,
   };
 
   const screen = el('div', { class: 'screen subasta-screen' });
 
-  const getCurrentItem = () => items[currentItemIndex];
+  const itemsOf = () => (isRoomMode ? remote?.items ?? [] : items);
+  const getCurrentItem = () => itemsOf()[currentItemIndex];
   const getStarter = () => gameState.players[gameState.order[gameState.starterIndex]];
   const isFull = (p) => p.items.length >= p.slots;
 
@@ -134,12 +147,19 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
     const open = gameState.players.filter((p) => !isFull(p));
     if (open.length !== 1) return false;
     const last = open[0];
-    while (currentItemIndex < items.length && !isFull(last)) {
-      const item = items[currentItemIndex++];
+    while (currentItemIndex < itemsOf().length && !isFull(last)) {
+      const item = itemsOf()[currentItemIndex++];
       last.items.push({ name: item.name, cost: 0 });
     }
-    renderGameOver();
     return true;
+  };
+
+  const finishIfNeeded = () => {
+    if (currentItemIndex >= itemsOf().length || gameState.players.every(isFull)) {
+      renderGameOver();
+      return true;
+    }
+    return false;
   };
 
   const handleRegister = async () => {
@@ -180,19 +200,122 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
 
         // Only one player left with slots: no auction is possible, so the
         // remaining items are auto-assigned to them and the game ends.
-        if (autoAssignRemaining()) return;
+        const autoDone = autoAssignRemaining();
 
+        // Persist the shared state so every phone repaints the same table.
+        if (isRoomMode) await saveRemote(autoDone);
+
+        if (autoDone) return;
         // Check if game is over
-        if (currentItemIndex >= items.length || gameState.players.every(isFull)) {
-          renderGameOver();
-        } else {
-          render();
-        }
+        if (!finishIfNeeded()) render();
       }
     }
   };
 
+  // ---- Room mode: shared state in rooms.config.game_state + Realtime ----
+
+  /** Serialize the local game state for the room row. */
+  const snapshot = () => ({
+    item_index: currentItemIndex,
+    players: gameState.players.map((p) => ({
+      id: p.id,
+      money: p.money,
+      items: p.items,
+      slots: p.slots,
+    })),
+    order: gameState.order,
+    starter_index: gameState.starterIndex,
+  });
+
+  /** Apply a remote snapshot to the local game state. */
+  const applySnapshot = (snap) => {
+    if (!snap || typeof snap !== 'object') return;
+    currentItemIndex = Number(snap.item_index) || 0;
+    gameState.players = (snap.players ?? []).map((p) => ({
+      ...p,
+      items: Array.isArray(p.items) ? p.items : [],
+    }));
+    gameState.order = Array.isArray(snap.order) ? snap.order : gameState.order;
+    gameState.starterIndex = Number(snap.starter_index) || 0;
+  };
+
+  /** Push the local state; the realtime update repaints everyone (incl. us). */
+  const saveRemote = async (finished = false) => {
+    const config = {
+      ...(state.room?.config ?? remote?.config ?? {}),
+      game_state: snapshot(),
+    };
+    const patch = { config };
+    if (finished) patch.state = 'result';
+    const { error } = await supabase.from('rooms').update(patch).eq('id', code);
+    if (error) console.error('subasta save', error.message);
+  };
+
+  const startRealtime = () => {
+    const channel = freshChannel(`subasta:${code}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${code}` },
+        (payload) => {
+          if (gone) return;
+          const row = payload.new;
+          if (!row) return;
+          remote = { items: row.config?.catalog ?? [], config: row.config };
+          if (row.config?.game_state) applySnapshot(row.config.game_state);
+          // Someone finished the game: everyone routes to the shared end screen.
+          if (row.state === 'result') {
+            gone = true;
+            channel.unsubscribe();
+            state.channel = null;
+            go('subasta-end', { fromRoom: true });
+            return;
+          }
+          if (row.state === 'playing') render();
+        },
+      )
+      .subscribe();
+    state.channel = channel;
+  };
+
+  (async () => {
+    if (!isRoomMode) return;
+    const { data: room } = await supabase
+      .from('rooms')
+      .select('config')
+      .eq('id', code)
+      .single();
+    if (!room) return;
+    remote = { items: room.config?.catalog ?? [], config: room.config };
+    if (room.config?.game_state) {
+      applySnapshot(room.config.game_state);
+    } else {
+      // First entry into the game: seed players from the real room roster.
+      const { data: roster } = await supabase
+        .from('players')
+        .select('id, name')
+        .eq('room_code', code)
+        .order('joined_at');
+      gameState.players = (roster ?? []).map((p) => ({ ...p, money: 20, items: [], slots: 4 }));
+      gameState.order = [...gameState.players.map((_, i) => i)];
+      await saveRemote();
+    }
+    startRealtime();
+    render();
+  })();
+
   const renderGameOver = () => {
+    const finish = async () => {
+      if (isRoomMode) {
+        await saveRemote(true);
+        go('subasta-end', { fromRoom: true });
+      } else {
+        showLocalGameOver();
+      }
+    };
+    finish();
+  };
+
+  const showLocalGameOver = () => {
     screen.replaceChildren(
       topbar(() => { window.location.href = '/'; }, 'Salir'),
       el(
@@ -221,7 +344,14 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
         ),
         el(
           'button',
-          { class: 'btn primary', onclick: () => { window.location.href = '/'; } },
+          { class: 'btn primary', onclick: async () => {
+            if (isRoomMode) {
+              await saveRemote(true);
+              go('subasta-end', { fromRoom: true });
+            } else {
+              window.location.href = '/';
+            }
+          } },
           'Volver al inicio',
         ),
       ),
@@ -235,12 +365,19 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
         { class: 'topbar' },
         el(
           'button',
-          { class: 'btn ghost back', onclick: () => { window.location.href = '/'; } },
+          { class: 'btn ghost back', onclick: async () => {
+            if (isRoomMode) {
+              await leaveRoom().catch(() => {});
+              window.location.href = '/';
+            } else {
+              window.location.href = '/';
+            }
+          } },
           icons.leave(),
           'Salir',
         ),
         el('span', { class: 'topbar-title' }, 'Subasta'),
-        el('span', { class: 'topbar-code' }, roomCode || 'DEMO'),
+        el('span', { class: 'topbar-code' }, code),
       ),
       el(
         'main',
@@ -273,14 +410,57 @@ registerScreen('subasta-config', () => {
   );
 });
 
-/** End-of-game placeholder (T5): shared final summary. */
-registerScreen('subasta-end', () => {
-  return el(
-    'main',
-    { class: 'screen subasta-end' },
-    el('span', { class: 'phase-badge' }, 'Fin · puro mame'),
-    el('button', { class: 'btn primary', onclick: () => { window.location.href = '/'; } }, 'Volver al inicio'),
-  );
+/** Shared end-of-game screen: local teams summary, or realtime room result. */
+registerScreen('subasta-end', ({ fromRoom }) => {
+  const screen = el('main', { class: 'screen subasta-end' });
+
+  (async () => {
+    let teams = [];
+    if (fromRoom && state.roomCode) {
+      const { data: room } = await supabase
+        .from('rooms')
+        .select('config')
+        .eq('id', state.roomCode)
+        .single();
+      const snap = room?.config?.game_state;
+      if (snap?.players) {
+        teams = snap.players.map((p) => ({
+          name: p.name ?? p.id,
+          money: p.money ?? 0,
+          items: p.items ?? [],
+        }));
+      }
+    }
+
+    screen.replaceChildren(
+      el('span', { class: 'phase-badge' }, 'Fin · puro mame'),
+      el(
+        'div',
+        { class: 'game-over-card' },
+        el('h2', {}, 'Así quedaron los equipos'),
+        ...teams.map((p) =>
+          el(
+            'div',
+            { class: 'squad-card' },
+            el('strong', {}, p.name),
+            el('span', { class: 'squad-money' }, ` · $${p.money} sobrante`),
+            el(
+              'div',
+              { class: 'items-list' },
+              ...p.items.map((it) => el('span', { class: 'mini' }, `${it.name} ($${it.cost})`)),
+            ),
+          ),
+        ),
+      ),
+      el(
+        'button',
+        { class: 'btn primary', onclick: () => { window.location.href = '/'; } },
+        'Volver al inicio',
+      ),
+    );
+  })();
+
+  return screen;
 });
 
 export {};
