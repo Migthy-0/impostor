@@ -2,16 +2,15 @@
 import Layout from '../layouts/Layout.astro';
 import mask from 'lucide-static/icons/venetian-mask.svg?raw';
 import gavel from 'lucide-static/icons/gavel.svg?raw';
-import users from 'lucide-static/icons/users.svg?raw';
-import ghost from 'lucide-static/icons/ghost.svg?raw';
+import circleHelp from 'lucide-static/icons/circle-help.svg?raw';
 ---
 
 <Layout>
   <main class="hub">
     <section class="hero">
-      <h1 class="hero__title">Se armó la partida</h1>
+      <h1 class="hero__title">Bienvenidos a ciudad batallas</h1>
       <p class="hero__sub">
-        Cada quien desde su teléfono. Sin apps ni descargas: abren el enlace y juegan.
+        Castiguense solitos... pero disfruten
       </p>
     </section>
 
@@ -37,19 +36,10 @@ import ghost from 'lucide-static/icons/ghost.svg?raw';
         </a>
 
         <div class="game-card game-card--soon">
-          <span class="game-card__icon" set:html={users} />
+          <span class="game-card__icon" set:html={circleHelp} />
           <span class="game-card__body">
-            <span class="game-card__name">Tu próximo juego</span>
-            <span class="game-card__desc">Se está cocinando. Vuelve pronto.</span>
-          </span>
-          <span class="game-card__badge">Próximamente</span>
-        </div>
-
-        <div class="game-card game-card--soon">
-          <span class="game-card__icon" set:html={ghost} />
-          <span class="game-card__body">
-            <span class="game-card__name">Sorpresa</span>
-            <span class="game-card__desc">Otra idea para la mesa.</span>
+            <span class="game-card__name">Coming soon</span>
+            <span class="game-card__desc">proximamente pa los que no saben ingles...</span>
           </span>
           <span class="game-card__badge">Próximamente</span>
         </div>
