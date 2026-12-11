@@ -34,6 +34,30 @@ export function buildUrl(query) {
   return `https://es.wikipedia.org/w/api.php?${params.toString().replace(/\+/g, '%20')}&origin=*`;
 }
 
+/**
+ * Exact-title lookup: ask Wikipedia for the page at the word's own title,
+ * following its curated redirects. Unlike buildUrl this does not run a
+ * full-text search, so the result is the redirect target itself (e.g.
+ * "Pulpo" -> "Octopoda") and can be trusted without a title gate.
+ */
+export function buildExactUrl(word) {
+  const params = new URLSearchParams({
+    action: 'query',
+    titles: String(word ?? '').trim(),
+    redirects: '1',
+    prop: 'pageimages|extracts|info',
+    inprop: 'url',
+    exintro: '1',
+    explaintext: '1',
+    exsentences: '2',
+    piprop: 'thumbnail',
+    pithumbsize: '480',
+    format: 'json',
+  });
+  // `origin=*` must stay literal for CORS.
+  return `https://es.wikipedia.org/w/api.php?${params.toString().replace(/\+/g, '%20')}&origin=*`;
+}
+
 /** -> { title, extract, image, url } | null. Never throws. */
 export function parseInfo(json) {
   try {

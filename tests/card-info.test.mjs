@@ -428,7 +428,18 @@ test('non-ok response counts as a failure and shows the retry message', async ()
 });
 
 test('genuine no-match keeps "No encontré información de esto."', async () => {
-  fetchImpl = async () => okJson(wikiPage({ title: 'Comida mexicana', extract: 'La comida mexicana incluye tacos.' }));
+  let exactCalls = 0;
+  fetchImpl = async (url) => {
+    if (url.includes('generator=search')) {
+      return okJson(wikiPage({ title: 'Comida mexicana', extract: 'La comida mexicana incluye tacos.' }));
+    }
+    if (url.includes('titles=')) {
+      exactCalls += 1;
+      // Wikipedia's "missing page" response: the exact title has no article.
+      return okJson({ query: { pages: { '-1': { ns: 0, title: 'Taco', missing: '' } } } });
+    }
+    throw new Error('unexpected url ' + url);
+  };
   const container = mountCard({ word: 'taco', category: 'custom' });
   await flush();
   const card = revealCard(container);
@@ -437,6 +448,97 @@ test('genuine no-match keeps "No encontré información de esto."', async () => 
   const body = infoBody();
   assert.equal(body.textContent, 'No encontré información de esto.');
   assert.ok(!body.children.some((c) => c.tag === 'button'), 'no retry button on a genuine no-match');
+  assert.equal(exactCalls, 1, 'exact lookup was attempted before deciding no-match');
+});
+
+test('redirect from the exact title is trusted when search hits a different article', async () => {
+  let searchCalls = 0;
+  let exactCalls = 0;
+  fetchImpl = async (url) => {
+    if (url.includes('generator=search')) {
+      searchCalls += 1;
+      // Live evidence: gsrsearch=pulpo returns the "Octopoda" article, whose
+      // title fails the titleMatches gate for "pulpo".
+      return okJson(wikiPage({ title: 'Octopoda', extract: 'Los octópodos son conocidos como pulpos.', image: 'https://img/octopoda.jpg', url: 'https://es.wikipedia.org/wiki/Octopoda' }));
+    }
+    if (url.includes('titles=')) {
+      exactCalls += 1;
+      return okJson({
+        query: {
+          redirects: [{ from: 'Pulpo', to: 'Octopoda' }],
+          pages: { 26744: { index: 1, title: 'Octopoda', extract: 'Los octópodos son conocidos comúnmente como pulpos.', thumbnail: { source: 'https://img/octopoda.jpg' }, fullurl: 'https://es.wikipedia.org/wiki/Octopoda' } },
+        },
+      });
+    }
+    throw new Error('unexpected url ' + url);
+  };
+  const container = mountCard({ word: 'pulpo', category: 'custom' });
+  await flush();
+  const card = revealCard(container);
+  await clickEye(card);
+
+  const body = infoBody();
+  assert.equal(searchCalls, 1, 'search called once');
+  assert.equal(exactCalls, 1, 'exact lookup called once after the gate rejected the search hit');
+  assert.ok(body.textContent.includes('Los octópodos son conocidos comúnmente como pulpos.'), 'article text from the exact page');
+  const img = body.children.find((c) => c.tag === 'img');
+  assert.ok(img, 'expected an image');
+  assert.equal(img.attrs.src, 'https://img/octopoda.jpg');
+});
+
+test('exact lookup network failure after a gated search is a failure, not a no-match, and is not cached', async () => {
+  let exactFails = true;
+  let searchCalls = 0;
+  let exactCalls = 0;
+  fetchImpl = async (url) => {
+    if (url.includes('generator=search')) {
+      searchCalls += 1;
+      return okJson(wikiPage({ title: 'Octopoda', extract: 'Los octópodos.', image: 'https://img/octopoda.jpg', url: 'https://x' }));
+    }
+    if (url.includes('titles=')) {
+      exactCalls += 1;
+      if (exactFails) throw new Error('exact network down');
+      return okJson({ query: { pages: { 26744: { index: 1, title: 'Octopoda', extract: 'Los octópodos son pulpos.', thumbnail: { source: 'https://img/octopoda.jpg' }, fullurl: 'https://x' } } } });
+    }
+    throw new Error('unexpected url ' + url);
+  };
+  const container = mountCard({ word: 'pulpo', category: 'custom' });
+  await flush();
+  const card = revealCard(container);
+  await clickEye(card);
+
+  let body = infoBody();
+  assert.ok(body.textContent.includes('No pude cargar la información. Revisa tu conexión.'), 'exact failure is a failure, not a no-match');
+  const retry = body.children.find((c) => c.tag === 'button' && c.textContent === 'Reintentar');
+  assert.ok(retry, 'Reintentar button missing');
+
+  exactFails = false;
+  retry.onclick({});
+  await flush();
+  body = infoBody();
+  assert.ok(body.textContent.includes('Los octópodos son pulpos.'), 'info shown after retry (failure was not cached)');
+  assert.equal(searchCalls, 2, 'search re-ran on retry');
+  assert.equal(exactCalls, 2, 'exact re-ran on retry');
+});
+
+test('a failed search request does not trigger the exact lookup', async () => {
+  let searchCalls = 0;
+  let exactCalls = 0;
+  fetchImpl = async (url) => {
+    if (url.includes('generator=search')) { searchCalls += 1; throw new Error('search down'); }
+    if (url.includes('titles=')) { exactCalls += 1; return okJson({ query: { pages: { 1: { index: 1, title: 'Pulpo', extract: 'x', thumbnail: { source: 'y' }, fullurl: 'z' } } } }); }
+    throw new Error('unexpected url ' + url);
+  };
+  const container = mountCard({ word: 'pulpo', category: 'custom' });
+  await flush();
+  const card = revealCard(container);
+  await clickEye(card);
+
+  const body = infoBody();
+  assert.equal(searchCalls, 1, 'search called once');
+  assert.equal(exactCalls, 0, 'exact lookup must not run after a failed search');
+  assert.ok(body.textContent.includes('No pude cargar la información. Revisa tu conexión.'), 'failure message');
+  assert.ok(body.children.some((c) => c.tag === 'button' && c.textContent === 'Reintentar'));
 });
 
 test('franchise fandom path is unchanged: own description + fandom image, no Wikipedia link', async () => {

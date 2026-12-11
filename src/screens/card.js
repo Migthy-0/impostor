@@ -5,7 +5,7 @@ import { isNewRound } from '../redeal.js';
 import { isOutdated, OUTDATED_MSG } from '../version.js';
 import { icons, CATEGORY_ICONS } from '../icons.js';
 import { CATEGORIES } from '../wordpacks.js';
-import { buildQuery, buildUrl, parseInfo, titleMatches, firstSentence } from '../wiki-info.js';
+import { buildQuery, buildUrl, buildExactUrl, parseInfo, titleMatches, firstSentence } from '../wiki-info.js';
 import { describeWord } from '../descriptions.js';
 import { englishName, fandomUrl, parseFandomImage } from '../fandom-image.js';
 
@@ -256,6 +256,18 @@ registerScreen('card', () => {
           if (!own) {
             text = firstSentence(wiki.extract);
             url = wiki.url;
+          }
+        } else if (!failed) {
+          // The search hit is not this exact word (e.g. "pulpo" -> "Octopoda").
+          // Ask Wikipedia for the exact title; its curated redirect is
+          // trustworthy, so accept the returned page without the title gate.
+          const exact = parseInfo(await getJson(buildExactUrl(word)));
+          if (exact) {
+            image = exact.image;
+            if (!own) {
+              text = firstSentence(exact.extract);
+              url = exact.url;
+            }
           }
         }
       }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildQuery, buildUrl, parseInfo, titleMatches, firstSentence } from '../src/wiki-info.js';
+import { buildQuery, buildUrl, buildExactUrl, parseInfo, titleMatches, firstSentence } from '../src/wiki-info.js';
 
 test('buildQuery appends the franchise for franchise packs', () => {
   assert.equal(buildQuery('Mate', 'pixar'), 'Mate Pixar');
@@ -33,6 +33,27 @@ test('buildUrl targets es.wikipedia with encoded query and required params', () 
   assert.equal(p.get('pithumbsize'), '480');
   assert.equal(p.get('format'), 'json');
   assert.equal(p.get('redirects'), '1');
+});
+
+test('buildExactUrl targets the exact title with redirects and no search generator', () => {
+  const u = buildExactUrl('  Pulpo ');
+  assert.ok(u.startsWith('https://es.wikipedia.org/w/api.php?'));
+  const p = new URL(u).searchParams;
+  assert.equal(p.get('titles'), 'Pulpo');
+  assert.equal(p.get('redirects'), '1');
+  assert.equal(p.get('generator'), null);
+  assert.equal(p.get('gsrsearch'), null);
+  assert.equal(p.get('gsrlimit'), null);
+  assert.equal(p.get('prop'), 'pageimages|extracts|info');
+  assert.equal(p.get('inprop'), 'url');
+  assert.equal(p.get('exintro'), '1');
+  assert.equal(p.get('explaintext'), '1');
+  assert.equal(p.get('exsentences'), '2');
+  assert.equal(p.get('piprop'), 'thumbnail');
+  assert.equal(p.get('pithumbsize'), '480');
+  assert.equal(p.get('format'), 'json');
+  assert.ok(u.includes('origin=*'));
+  assert.ok(buildExactUrl('Pato Donald').includes('titles=Pato%20Donald'), 'spaces encoded as %20, not +');
 });
 
 const full = {
