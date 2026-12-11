@@ -218,15 +218,21 @@ registerScreen('card', () => {
       : null;
   const infoCache = new Map();
   const loadInfo = async (word) => {
-    if (infoCache.has(word)) return infoCache.get(word);
+    if (infoCache.has(word)) return { info: infoCache.get(word), failed: false };
     const ctrl = new AbortController();
     infoAbort = ctrl;
     const timer = setTimeout(() => ctrl.abort(), 8000);
+    let failed = false;
     const getJson = async (url) => {
       try {
         const res = await fetch(url, { signal: ctrl.signal });
-        return res.ok ? await res.json() : null;
+        if (!res.ok) {
+          failed = true;
+          return null;
+        }
+        return await res.json();
       } catch {
+        failed = true;
         return null;
       }
     };
@@ -254,10 +260,13 @@ registerScreen('card', () => {
         }
       }
       const info = image || text ? { title: word, extract: text, image, url } : null;
-      if (!ctrl.signal.aborted) infoCache.set(word, info);
-      return info;
+      // A failed lookup must never stick: only a real result is cached, so a
+      // later retry re-runs the request instead of returning a cached empty.
+      if (info && !ctrl.signal.aborted) infoCache.set(word, info);
+      return { info, failed };
     } catch {
-      return null;
+      failed = true;
+      return { info: null, failed: true };
     } finally {
       clearTimeout(timer);
     }
@@ -275,9 +284,19 @@ registerScreen('card', () => {
     sheet = overlay;
     document.body.append(overlay);
     document.addEventListener('keydown', onSheetKey);
-    loadInfo(word).then((info) => {
+
+    /** Render one loadInfo result; ignore it if the sheet was closed/replaced. */
+    const show = (result) => {
       if (sheet !== overlay) return;
+      const { info, failed } = result;
       if (!info) {
+        if (failed) {
+          body.replaceChildren(
+            el('p', { class: 'hint' }, 'No pude cargar la información. Revisa tu conexión.'),
+            el('button', { class: 'btn primary', type: 'button', onclick: () => loadInfo(word).then(show) }, 'Reintentar'),
+          );
+          return;
+        }
         body.replaceChildren(el('p', { class: 'hint' }, 'No encontré información de esto.'));
         return;
       }
@@ -287,7 +306,9 @@ registerScreen('card', () => {
         info.extract ? el('p', {}, info.extract) : el('p', { class: 'hint' }, 'No encontré una descripción en español.'),
         ...(info.url ? [el('a', { class: 'info-src', href: info.url, target: '_blank', rel: 'noopener' }, 'Fuente: Wikipedia')] : []),
       );
-    });
+    };
+
+    loadInfo(word).then(show);
   };
 
   const build = (hand, tie = false, info = null) => {

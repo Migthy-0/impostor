@@ -66,17 +66,27 @@ const fold = (t) =>
     .trim();
 
 /**
+ * True when two folded words are the same, or differ only by the Spanish
+ * plural suffixes "s"/"es" (tacos/taco, colores/color, tamal/tamales).
+ * Exact equality is checked first so every previously accepted form still
+ * matches; prefix/substring matches are intentionally NOT accepted.
+ */
+const pluralEquivalent = (a, b) =>
+  a === b || a + 's' === b || b + 's' === a || a + 'es' === b || b + 'es' === a;
+
+/**
  * Wikipedia's full-text search often lands on an article that only MENTIONS the
  * word ("Mate" -> "Cars 2"). The text is trusted only when the article title is
  * the word itself (or one of its alternative names), ignoring accents, case and
- * a trailing "(disambiguation)".
+ * a trailing "(disambiguation)". AI words often differ only in number
+ * ("tacos" -> "Taco"), so a folded singular/plural match is accepted too.
  */
 export function titleMatches(word, title, alternatives = []) {
   const t = fold(title);
   if (!t) return false;
   return [word, ...alternatives].some((w) => {
     const f = fold(w);
-    return f !== '' && f === t;
+    return f !== '' && pluralEquivalent(f, t);
   });
 }
 
