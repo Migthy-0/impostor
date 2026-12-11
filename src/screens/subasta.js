@@ -10,8 +10,11 @@ import { loteriaCards } from '../components/loteria-cards.js';
  * Subasta game screen.
  * Two modes:
  * - Demo: players + items arrive via params, all state is local.
- * - Room: state lives in rooms.config.game_state and syncs over Realtime;
- *   any player registers a result, everyone sees the same table.
+ * - Room: state lives in rooms.config.game_state and syncs over Realtime.
+ *   The HOST is the only arbiter and writer: it collects every player's
+ *   registration row and, when they all agree, applies the result, saves the
+ *   shared snapshot and clears the rows. Joiners advance ONLY from the
+ *   snapshot (realtime or their poll) — they never resolve, write or delete.
  */
 registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
   const isRoomMode = !players && !items && state.roomCode;
@@ -22,6 +25,23 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
   let gone = false;
   // Last rooms row seen on the realtime channel (heartbeat-blink guard).
   let prevRow = null;
+
+  // Poll nets under the realtime channel (a dead or stale channel must never
+  // freeze the game): the host re-runs the arbiter every 4 s, a joiner
+  // re-reads the room every 6 s. Stopped on every exit path, lobby-style.
+  let pollTimer = null;
+  const stopPolls = () => {
+    if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  };
+  // Last snapshot applied (JSON): the joiner poll only repaints when the
+  // shared game_state actually changed.
+  let lastSnapJson = null;
+  // Last registration rows painted in the live panel: keeps the host's 4 s
+  // poll from re-rendering an unchanged panel (blink churn).
+  let lastPanelKey = null;
 
   // Game state
   let currentItemIndex = 0;
@@ -188,7 +208,10 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
         }));
 
       if (eligiblePlayers.length === 0) {
-        // Nobody can bid: finish the game with what there is.
+        // Nobody can bid: finish the game with what there is. Only the host
+        // may write the finishing state (rooms UPDATE is host-only); a joiner
+        // just waits for the host's result instead of a doomed update.
+        if (isRoomMode && !state.isHost) return;
         currentItemIndex = itemsOf().length;
         renderGameOver();
         return;
@@ -201,9 +224,13 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
       const { playerId, price } = result;
 
       if (isRoomMode) {
-        // Registration protocol: my row = MY version of what happened.
-        // The live table (realtime) compares everyone's rows; the item only
-        // resolves when all rows say the same winner+price.
+        // Registration protocol: my row = MY version of what happened. The
+        // live table (realtime) compares everyone's rows; the item only
+        // resolves when all rows say the same winner+price — and only the
+        // HOST resolves it (joiners never apply, write or delete).
+        // Guard the seeding race: the button renders before the async roster
+        // seed lands; registering with zero players would end the game.
+        if (gameState.players.length === 0) return;
         const { error: regErr } = await supabase
           .from('subasta_registrations')
           .upsert({
@@ -218,7 +245,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
           console.error('subasta register', regErr.message);
           return;
         }
-        await resolveRegistrations();
+        await afterMyRegistration();
         return;
       }
 
@@ -250,6 +277,8 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
   /** Apply a remote snapshot to the local game state. */
   const applySnapshot = (snap) => {
     if (!snap || typeof snap !== 'object') return;
+    lastSnapJson = JSON.stringify(snap);
+    lastPanelKey = null;
     currentItemIndex = Number(snap.item_index) || 0;
     gameState.players = (snap.players ?? []).map((p) => ({
       ...p,
@@ -271,54 +300,117 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
     if (error) console.error('subasta save', error.message);
   };
 
+  /** Host poll: re-run the arbiter — the net under a dead/stale channel. */
+  const pollRegistrations = async () => {
+    if (gone) {
+      stopPolls();
+      return;
+    }
+    await arbitrate();
+  };
+
+  /** Joiner poll: re-read the room — the net under a dead/stale channel. */
+  const pollRoom = async () => {
+    if (gone) {
+      stopPolls();
+      return;
+    }
+    const { data: row } = await supabase
+      .from('rooms')
+      .select('state, config')
+      .eq('id', code)
+      .maybeSingle();
+    if (!row) {
+      // Room gone (host left): home with a notice, like the realtime DELETE.
+      gone = true;
+      stopPolls();
+      state.channel?.unsubscribe();
+      state.channel = null;
+      document.querySelector('.gen-overlay')?.remove();
+      state.notice = 'El host salió de la sala.';
+      go('home');
+      return;
+    }
+    if (row.state === 'result') {
+      gone = true;
+      stopPolls();
+      state.channel?.unsubscribe();
+      state.channel = null;
+      go('subasta-end', { fromRoom: true });
+      return;
+    }
+    const snap = row.config?.game_state;
+    if (!snap || row.state !== 'playing') return;
+    if (JSON.stringify(snap) === lastSnapJson) return;
+    remote = { items: row.config?.catalog ?? remote?.items ?? [], config: row.config };
+    applySnapshot(snap);
+    // Repaint from the fresh snapshot; if a registration round is already
+    // underway for the new item, the live panel comes back too.
+    await refreshRegistrationPanel();
+  };
+
   const startRealtime = () => {
-    const channel = freshChannel(`subasta:${code}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${code}` },
-        (payload) => {
-          if (gone) return;
-          // Host destroyed the room (or it vanished): everyone goes home.
-          if (isRoomDeleted(payload)) {
-            gone = true;
-            channel.unsubscribe();
-            state.channel = null;
-            document.querySelector('.gen-overlay')?.remove();
-            state.notice = 'El host salió de la sala.';
-            go('home');
-            return;
-          }
-          const row = payload.new;
-          if (!row) return;
-          remote = { items: row.config?.catalog ?? [], config: row.config };
-          if (row.config?.game_state) applySnapshot(row.config.game_state);
-          // Someone finished the game: everyone routes to the shared end screen.
-          if (row.state === 'result') {
-            gone = true;
-            channel.unsubscribe();
-            state.channel = null;
-            go('subasta-end', { fromRoom: true });
-            return;
-          }
-          if (row.state === 'playing') {
-            // The host heartbeat only touches last_seen every 30 s; repainting
-            // the whole screen for it blinks. Skip when nothing else changed.
-            const prev = prevRow;
-            prevRow = row;
-            const { last_seen: _a, ...before } = prev ?? {};
-            const { last_seen: _b, ...after } = row ?? {};
-            if (prev && JSON.stringify(before) === JSON.stringify(after)) return;
-            render();
-          }
-        },
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'subasta_registrations', filter: `room_code=eq.${code}` },
-        () => { if (!gone) resolveRegistrations(); },
-      )
-      .subscribe();
-    state.channel = channel;
+    let channel = null;
+    try {
+      channel = freshChannel(`subasta:${code}`)
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${code}` },
+          (payload) => {
+            if (gone) return;
+            // Host destroyed the room (or it vanished): everyone goes home.
+            if (isRoomDeleted(payload)) {
+              gone = true;
+              stopPolls();
+              channel.unsubscribe();
+              state.channel = null;
+              document.querySelector('.gen-overlay')?.remove();
+              state.notice = 'El host salió de la sala.';
+              go('home');
+              return;
+            }
+            const row = payload.new;
+            if (!row) return;
+            remote = { items: row.config?.catalog ?? [], config: row.config };
+            if (row.config?.game_state) applySnapshot(row.config.game_state);
+            // Someone finished the game: everyone routes to the shared end screen.
+            if (row.state === 'result') {
+              gone = true;
+              stopPolls();
+              channel.unsubscribe();
+              state.channel = null;
+              go('subasta-end', { fromRoom: true });
+              return;
+            }
+            if (row.state === 'playing') {
+              // The host heartbeat only touches last_seen every 30 s; repainting
+              // the whole screen for it blinks. Skip when nothing else changed.
+              const prev = prevRow;
+              prevRow = row;
+              const { last_seen: _a, ...before } = prev ?? {};
+              const { last_seen: _b, ...after } = row ?? {};
+              if (prev && JSON.stringify(before) === JSON.stringify(after)) return;
+              render();
+            }
+          },
+        )
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'subasta_registrations', filter: `room_code=eq.${code}` },
+          () => {
+            if (gone) return;
+            // Live panel for everyone; the resolution itself is host-only.
+            if (state.isHost) arbitrate();
+            else refreshRegistrationPanel();
+          },
+        )
+        .subscribe();
+      state.channel = channel;
+    } catch (err) {
+      // A websocket that cannot even be created (blocked, unsupported) must
+      // not take the screen down: the polls below keep the game alive.
+      console.error('subasta realtime subscribe:', err?.message ?? err);
+    }
     // Keep the room alive (host) or detect a vanished host (joiner), exactly
     // like the lobby: without this, a long game gets deleted by the 1 h
     // cleanup cron and joiners sit forever after the host tab closes.
@@ -328,12 +420,20 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
       startHostWatch(code, () => {
         if (gone) return;
         gone = true;
-        channel.unsubscribe();
+        stopPolls();
+        channel?.unsubscribe();
+        if (state.channel) state.channel = null;
         state.notice = 'El host salió de la sala.';
         document.querySelector('.gen-overlay')?.remove();
         leaveRoom().finally(() => go('home'));
       });
     }
+    // Poll nets under the realtime channel: channels created before the
+    // publication fix stay dead, and backgrounded mobile browsers freeze
+    // websockets anyway. The host re-runs the arbiter every 4 s; a joiner
+    // re-reads the room every 6 s. Stopped on every exit path (lobby style).
+    stopPolls();
+    pollTimer = setInterval(state.isHost ? pollRegistrations : pollRoom, state.isHost ? 4000 : 6000);
   };
 
   (async () => {
@@ -357,7 +457,9 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
         .order('joined_at');
       gameState.players = (roster ?? []).map((p) => ({ ...p, money: 20, items: [], slots: 4 }));
       gameState.order = [...gameState.players.map((_, i) => i)];
-      await saveRemote();
+      // Only the host seeds the shared snapshot (rooms UPDATE is host-only);
+      // a joiner keeps the local seed until the host's snapshot arrives.
+      if (state.isHost) await saveRemote();
     }
     startRealtime();
     // Close the subscribe race: a redundant route (e.g. the lobby's 8 s poll
@@ -380,6 +482,8 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
     const finish = async () => {
       if (isRoomMode) {
         await saveRemote(true);
+        gone = true;
+        stopPolls();
         go('subasta-end', { fromRoom: true });
       } else {
         showLocalGameOver();
@@ -412,7 +516,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
   };
 
   /** Apply a consensual result to the local state and advance. */
-  const applyResult = (playerId, price, itemIndex = currentItemIndex) => {
+  const applyResult = async (playerId, price, itemIndex = currentItemIndex) => {
     // Idempotent per item index: concurrent resolvers (the direct call plus a
     // late realtime event) must not apply the same result twice and skip an
     // item. Each index advances the game exactly once.
@@ -439,8 +543,18 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
     // remaining items are auto-assigned to them and the game ends.
     const autoDone = autoAssignRemaining();
 
-    if (isRoomMode) saveRemote(autoDone);
-    if (autoDone) return;
+    if (isRoomMode) {
+      // Persist the snapshot BEFORE the arbiter clears the registration rows:
+      // a crash in between always leaves a recoverable state (rows of an
+      // already-applied item are ignored once item_index moved past them).
+      await saveRemote(autoDone);
+      if (autoDone) {
+        gone = true;
+        stopPolls();
+        go('subasta-end', { fromRoom: true });
+        return;
+      }
+    }
     if (!finishIfNeeded()) render();
   };
 
@@ -475,55 +589,91 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
         });
       if (error) return console.error('subasta register', error.message);
       // Realtime may lag or swallow own-row events: evaluate directly too.
-      await resolveRegistrations();
+      await afterMyRegistration();
     } finally {
       registering = false;
     }
   };
 
-  /** Read every registration for the current item, paint the live table,
-   *  and resolve only when ALL players submitted the same winner+price.
-   *  Safe to call repeatedly (does not depend on local memory: a reloaded
-   *  client can drive the resolution too). */
-  const resolveRegistrations = async () => {
-    const itemIndex = currentItemIndex;
+  /** Read the confirmed registration rows for one item index. */
+  const readRegistrations = async (itemIndex) => {
     const { data: rows, error } = await supabase
       .from('subasta_registrations')
       .select('player_id, winner_id, price, confirmed')
       .eq('room_code', code)
       .eq('item_index', itemIndex);
-    if (error || !rows) return;
-    const submitted = rows.filter((r) => r.confirmed);
+    if (error || !rows) return null;
+    return rows.filter((r) => r.confirmed);
+  };
 
-    // When the resolver deletes the resolved item's rows, everyone else's
-    // rooms update already advanced currentItemIndex, so the next read for
-    // the NEW index returns zero rows. That is a normal empty state, not a
-    // consensus panel — stay on the normal game view (the item card).
-    if (submitted.length === 0) {
-      render();
-      return;
-    }
+  /** After my row lands: the host arbitrates immediately, a joiner just
+   *  refreshes the live panel (realtime may lag or swallow own-row events). */
+  const afterMyRegistration = async () => {
+    if (state.isHost) await arbitrate();
+    else await refreshRegistrationPanel();
+  };
+
+  /**
+   * HOST-ONLY arbiter: read the registration rows for the current item and
+   * resolve only when EVERY player submitted the same winner+price. The host
+   * applies the result locally, persists the snapshot (only the host can
+   * update rooms) and only THEN clears the rows, so a crash between the two
+   * always leaves a recoverable state. Joiners never run this: they advance
+   * from the shared snapshot instead, which kills the resolve/delete race
+   * where the loser read zero rows, rendered without applying, and a joiner
+   * "resolved" an item its RLS-blocked saveRemote could never publish.
+   */
+  const arbitrate = async () => {
+    if (gone || !isRoomMode || !state.isHost) return;
+    const itemIndex = currentItemIndex;
+    const submitted = await readRegistrations(itemIndex);
+    if (!submitted || submitted.length === 0) return;
 
     const pairs = new Set(submitted.map((r) => `${r.winner_id}:${r.price}`));
     const allIn = submitted.length >= gameState.players.length;
 
-    // Full agreement: apply once, then clear the rows for this item.
+    // Full agreement: apply once (idempotent per index), then clear the rows.
     if (allIn && pairs.size === 1) {
       const { winner_id: winnerId, price } = submitted[0];
+      await applyResult(winnerId, price, itemIndex);
       await supabase
         .from('subasta_registrations')
         .delete()
         .eq('room_code', code)
         .eq('item_index', itemIndex);
-      applyResult(winnerId, price, itemIndex);
       return;
     }
 
     renderRegistrationPanel(submitted, allIn && pairs.size > 1);
   };
 
+  /**
+   * JOINER panel refresh (display-only): repaint the live table from the
+   * rows everyone can read. A joiner NEVER applies a result from the rows —
+   * only the shared snapshot (realtime or the poll) advances its game. Zero
+   * rows for the current index is the normal empty state after the host
+   * cleared them: back to the normal view, never an empty panel.
+   */
+  const refreshRegistrationPanel = async () => {
+    if (gone || !isRoomMode || state.isHost) return;
+    const submitted = await readRegistrations(currentItemIndex);
+    if (!submitted) return;
+    if (submitted.length === 0) {
+      render();
+      return;
+    }
+    const pairs = new Set(submitted.map((r) => `${r.winner_id}:${r.price}`));
+    const allIn = submitted.length >= gameState.players.length;
+    renderRegistrationPanel(submitted, allIn && pairs.size > 1);
+  };
+
   /** The live table; disputed marks rows that don't match the majority. */
   const renderRegistrationPanel = (submitted, disputed) => {
+    // Poll churn guard: the host's 4 s poll re-renders this panel on every
+    // tick; skip when the rows (and thus the whole panel) are unchanged.
+    const key = JSON.stringify(submitted);
+    if (key === lastPanelKey) return;
+    lastPanelKey = key;
     const item = getCurrentItem();
     const nameOf = (id) => gameState.players.find((p) => p.id === id)?.name ?? '¿?';
 
@@ -620,6 +770,8 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
       el(
         'button',
         { class: 'btn ghost back', onclick: async () => {
+          gone = true;
+          stopPolls();
           if (isRoomMode) {
             await leaveRoom().catch(() => {});
           }
@@ -633,6 +785,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
     );
 
   const render = () => {
+    lastPanelKey = null;
     screen.replaceChildren(
       renderTopbar(),
       el(
