@@ -56,6 +56,10 @@ registerScreen('lobby', () => {
       'postgres_changes',
       { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${code}` },
       (payload) => {
+        // A previous branch (poll, initial fetch, or an earlier event) already
+        // routed away from the lobby: ignore any stale realtime event so it can
+        // never re-launch the countdown on a later screen.
+        if (gone) return;
         // Host destroyed the room (or it vanished): everyone goes home.
         if (isRoomDeleted(payload)) {
           gone = true;
@@ -70,9 +74,11 @@ registerScreen('lobby', () => {
         roomRow = payload.new;
         syncGenOverlay(roomRow);
         // Any state beyond lobby means the room moved on (host started the
-        // game or a tally landed): route ONE last time, then disconnect so
-        // stale lobby events never re-launch the countdown on later screens.
+        // game or a tally landed): route ONE last time, then fully shut the
+        // lobby down so stale events and the poll fallback never re-launch it.
         if (roomRow.state === 'playing') {
+          gone = true;
+          clearInterval(pollTimer);
           channel.unsubscribe();
           state.channel = null;
           if ((roomRow.config?.game ?? 'impostor') === 'subasta') go('subasta-game');
@@ -80,6 +86,8 @@ registerScreen('lobby', () => {
           return;
         }
         if (roomRow.state === 'result') {
+          gone = true;
+          clearInterval(pollTimer);
           channel.unsubscribe();
           state.channel = null;
           if ((roomRow.config?.game ?? 'impostor') === 'subasta') go('subasta-end');
@@ -131,7 +139,7 @@ registerScreen('lobby', () => {
     }
     const { data: row } = await supabase
       .from('rooms')
-      .select('state, config')
+      .select('state, config, started_at')
       .eq('id', code)
       .maybeSingle();
     if (!row) {
@@ -150,7 +158,7 @@ registerScreen('lobby', () => {
       channel.unsubscribe();
       state.channel = null;
       if ((row.config?.game ?? 'impostor') === 'subasta') go('subasta-game');
-      else go('countdown', { startedAt: undefined });
+      else go('countdown', { startedAt: row.started_at });
       return;
     }
     if (row.state === 'result') {
@@ -210,6 +218,9 @@ registerScreen('lobby', () => {
       supabase.from('rooms').select('*').eq('id', code).single(),
       supabase.from('players').select('id, name').eq('room_code', code).order('joined_at'),
     ]);
+    // The realtime channel may have already routed us away while this fetch was
+    // in flight: only the first route wins.
+    if (gone) return;
     if (!room) {
       // Room already gone (host destroyed it before we fetched).
       gone = true;
@@ -224,11 +235,15 @@ registerScreen('lobby', () => {
     render();
     syncGenOverlay(room);
     if (room.state === 'playing') {
+      gone = true;
+      clearInterval(pollTimer);
       channel.unsubscribe();
       state.channel = null;
       if ((room.config?.game ?? 'impostor') === 'subasta') go('subasta-game');
       else go('countdown', { startedAt: room.started_at });
     } else if (room.state === 'result') {
+      gone = true;
+      clearInterval(pollTimer);
       channel.unsubscribe();
       state.channel = null;
       if ((room.config?.game ?? 'impostor') === 'subasta') go('subasta-end');

@@ -16,14 +16,28 @@ registerScreen('countdown', ({ startedAt, label: labelText = 'Revelando cartas e
   num.classList.add('pulse');
 
   const vibrate = (ms) => navigator.vibrate?.(ms);
-  const end = startedAt ? Date.parse(startedAt) + 4000 : Date.now() + 4000;
+  // Devices that missed the realtime UPDATE still know the round's absolute
+  // start via state.roundStartedAt (kept in sync across screens); only a
+  // genuinely local round (no server timestamp anywhere) starts a fresh 4s
+  // count.
+  const roundStart = startedAt || state.roundStartedAt;
+  const end = roundStart ? Date.parse(roundStart) + 4000 : Date.now() + 4000;
+  // Late arrival: the round's absolute end already passed — flip straight to
+  // the card instead of counting down for a round that is already over.
+  if (roundStart && end <= Date.now()) {
+    setTimeout(() => go('card'), 0);
+    return shell;
+  }
   let shown = null;
   let timer = null;
 
   const tick = () => {
     const remaining = Math.max(0, Math.ceil((end - Date.now()) / 1000));
-    if (remaining !== shown) {
-      shown = remaining;
+    // `end` stays the absolute started_at + 4s (unchanged, so devices stay
+    // synced); only the DISPLAY is clamped so a fresh round never flashes "4".
+    const shownNum = Math.min(3, remaining);
+    if (shownNum !== shown) {
+      shown = shownNum;
       vibrate(remaining === 0 ? [80, 60, 240] : 150);
       // Screen quivers in rhythm with the haptic tick.
       stack.classList.remove('tick');
@@ -35,7 +49,7 @@ registerScreen('countdown', ({ startedAt, label: labelText = 'Revelando cartas e
         setTimeout(() => go('card'), 350);
         return;
       }
-      num.textContent = String(remaining);
+      num.textContent = String(shownNum);
       num.classList.remove('pulse');
       void num.offsetWidth; // restart the pop animation
       num.classList.add('pulse');
