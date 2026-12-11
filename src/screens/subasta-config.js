@@ -48,10 +48,27 @@ registerScreen('subasta-config', () => {
     document.body.append(overlay);
 
     try {
+      // Never build the config from client memory: if the lobby's initial
+      // fetch had not landed yet, state.room is null and this update would
+      // REPLACE the room config, dropping config.game ('subasta') — the
+      // joiners would then take the impostor branch on /subasta and crash
+      // into a screen that page never mounts. Re-read the row instead and
+      // merge the theme into THAT.
+      const { data: room, error: readErr } = await supabase
+        .from('rooms')
+        .select('config')
+        .eq('id', state.roomCode)
+        .maybeSingle();
+      if (readErr || !room) throw new Error('No se pudo leer la sala, intenta de nuevo');
+
       // Save the theme so the edge function reads it from the room config.
+      // This screen only exists for subasta: force the marker so a stale or
+      // partial row can never turn the room into an impostor room.
       const { error: cfgErr } = await supabase
         .from('rooms')
-        .update({ config: { ...(state.room?.config ?? {}), auction_theme: theme } })
+        .update({
+          config: { ...(room.config ?? {}), auction_theme: theme, game: 'subasta' },
+        })
         .eq('id', state.roomCode);
       if (cfgErr) throw new Error('No se pudo guardar el tema');
 
