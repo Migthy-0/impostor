@@ -288,12 +288,22 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
     gameState.starterIndex = Number(snap.starter_index) || 0;
   };
 
-  /** Push the local state; the realtime update repaints everyone (incl. us). */
+  /** Push the local state; the realtime update repaints everyone (incl. us).
+   *
+   *  The merge base must be the FRESHEST known config: `remote.config` (kept
+   *  current by the initial fetch, realtime and the poll from the rooms row)
+   *  wins over `state.room.config`, which is the lobby-time snapshot and can
+   *  predate the edge function's catalog write — basing the merge on it wiped
+   *  catalog/auction_theme/recent_catalog for every joiner (the host kept
+   *  playing from memory and only a page refresh recovered the items). The
+   *  stale lobby keys only fill gaps the fresh row lacks. The catalog gets an
+   *  extra guarantee: when even the freshest config arrived without one (a
+   *  catalog-less realtime update), the last known `remote.items` are
+   *  re-attached so the write can never publish a catalog-less room. */
   const saveRemote = async (finished = false) => {
-    const config = {
-      ...(state.room?.config ?? remote?.config ?? {}),
-      game_state: snapshot(),
-    };
+    const base = { ...(state.room?.config ?? {}), ...(remote?.config ?? {}) };
+    if (!base.catalog?.length && remote?.items?.length) base.catalog = remote.items;
+    const config = { ...base, game_state: snapshot() };
     const patch = { config };
     if (finished) patch.state = 'result';
     const { error } = await supabase.from('rooms').update(patch).eq('id', code);
@@ -371,7 +381,10 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
             }
             const row = payload.new;
             if (!row) return;
-            remote = { items: row.config?.catalog ?? [], config: row.config };
+            // Mirror the joiner poll: an update whose config lost the catalog
+            // must never blank the items we already know — joiners would see
+            // "no more items" until a page refresh.
+            remote = { items: row.config?.catalog ?? remote?.items ?? [], config: row.config };
             if (row.config?.game_state) applySnapshot(row.config.game_state);
             // Someone finished the game: everyone routes to the shared end screen.
             if (row.state === 'result') {
