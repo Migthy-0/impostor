@@ -18,8 +18,8 @@ Full visual redesign of the Astro game hub and both games. Ale picks a design di
 
 ## Tasks
 
-- T1 (S2) — Sync design system (`design/system.md`, `design/system.html`) from current CSS. Route: gentle-ai-worker. Commit: pending.
-- T2 (S1, S3–S6) — Write 3 direction artboards + manifest in `design/rediseno-mesa/`; open canvas. Route: gentle-ai-worker (after T1). Commit: pending.
+- T1 (S2) — Sync design system (`design/system.md`, `design/system.html`) from current CSS. Route: gentle-ai-worker. DONE. Commit: 6b4b2ea (plan doc: c9aedf3), branch feature/rediseno-ui.
+- T2 (S1, S3–S6) — Write 3 direction artboards + manifest in `design/rediseno-mesa/`; open canvas. Route: gentle-ai-worker (after T1). DONE. Artboards: 01-mesa-loteria.html, 02-cabina-arcade.html, 03-poster-zine.html + design.json. Commit: pending.
 - T3 (S1, S6) — Ale chooses a direction on the canvas. Route: human decision.
 - T4 (S1, S3–S5, S7) — Implement chosen direction across hub + Impostor + Subasta in reviewable work units. Route: gentle-ai-worker units (after T3). Commit: pending.
 - T5 (S7) — Verify (suite + focused checks), report, deploy on Ale's OK. Route: parent + verify. Commit: pending.
@@ -29,3 +29,5 @@ Full visual redesign of the Astro game hub and both games. Ale picks a design di
 - L1 — User (verbatim): «hola hermosita wneos dias, podemos seguir con los juegos?»
 - L2 — User selections (verbatim): question «¿Qué seguimos con los juegos, mi cielo?» → «Rediseñar la UI»; question «¿Qué alcance tiene el rediseño, mi cielo? ¿Qué pantallas quieres que cambien de look?» → «Todo el sitio»; question «¿Actualizo primero el librito de estilos (design/system.md) con los CSS actuales?…» → «Sí, sincroniza primero (recomendado)».
 - L3 — gentle_design list: `design/system.md` older than changed sources `src/style.css`, `src/styles/global.css`; existing designs subasta, subasta-final, config (all implemented). New slug `rediseno-mesa` chosen; never overwrite existing designs.
+- L4 — T1 done: worker synced both files; parent spot check passed (no external URLs in system.html, only the two design files modified, token tables faithful to sources). Slice boundary: commits c9aedf3 + 6b4b2ea = 961 authored changed lines, one coherent docs-only unit (sync + plan), past the ~400-line guideline; delivery shape decided at publish time. Known gap recorded: hub `src/styles/global.css` has no prefers-reduced-motion rule — close in T2/T4.
+- L5 — Design `design/rediseno-mesa/` created (T2): 01-mesa-loteria.html (card-table metaphor; dense on small screens), 02-cabina-arcade.html (one stage per action + one big CTA; more taps, CRT slide transition, reduced-motion respected), 03-poster-zine.html (editorial poster, rotated stickers; less conventional to scan). Each shows hub + lobby + Impostor card + Subasta item/registration via inline tabs, 390×844 mobile-first. Parent spot check: 0 external URLs, manifest valid with feature link, S3 strings verbatim in all 3, no tier leak. Canvas opened for Ale's choice (T3).

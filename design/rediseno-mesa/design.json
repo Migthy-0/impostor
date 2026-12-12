@@ -1,0 +1,28 @@
+{
+  "title": "Mesa de Juegos",
+  "brief": "Rediseño completo del sitio (hub Mesa de Juegos + Impostor + Subasta) para una noche de juegos en familia, jugada sobre todo en celular. Trabajo principal: elegir un juego, unirse a una sala y jugar juntos sin confusión. Tono divertido, atrevido y coqueto, con copy corto.",
+  "feature": "odd/tasks/rediseno-ui.md",
+  "artboards": [
+    {
+      "file": "01-mesa-loteria.html",
+      "title": "Mesa de lotería",
+      "tradeoff": "Todo es una carta (grid de cartas, carta de palabra, ítem como carta); táctil y familiar, pero más denso en pantalla chica. En escritorio el hub pasa a dos columnas.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "02-cabina-arcade.html",
+      "title": "Cabina arcade",
+      "tradeoff": "Una pantalla por acción con tipo display y un solo botón grande abajo; la energía más 'retadora' y menos confusión, a cambio de más toques y transición de pantalla (respetando reduced-motion). En escritorio los juegos van a dos columnas.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "03-poster-zine.html",
+      "title": "Póster zine",
+      "tradeoff": "Cartel editorial con stickers rotados y composición asimétrica; identidad más coqueta y memorable, pero menos convencional de escanear para los abuelos. En escritorio la cuadrícula se vuelve de dos columnas.",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Póster zine · Rediseño mesa de juegos</title>
+<style>
+:root {
+  --bg: #0d0b1e;
+  --surface: #16122e;
+  --surface-2: #1f1a45;
+  --surface-3: #2a2358;
+  --accent: #ff4d6d;
+  --accent-deep: #c9184a;
+  --accent-2: #4dc9ff;
+  --gold: #f7c948;
+  --win: #4ade80;
+  --text: #f4f2ff;
+  --text-dim: #9b94c0;
+  --radius: 16px;
+  --shadow: 0 18px 40px rgb(0 0 0 / 0.45);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100dvh; }
+body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1100px 480px at 50% -12%, rgb(255 77 109 / 0.16), transparent 60%),
+    radial-gradient(800px 420px at 88% 108%, rgb(77 201 255 / 0.1), transparent 55%),
+    linear-gradient(transparent, rgb(0 0 0 / 0.35));
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: system-ui, -apple-system, sans-serif;
+  display: flex; justify-content: center;
+}
+.stage { width: 100%; max-width: 390px; min-height: 100dvh; display: flex; flex-direction: column; }
+
+/* ---- Índice switcher (editorial) ---- */
+.switcher {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; gap: .2rem; padding: .7rem .75rem .5rem;
+  background: rgb(13 11 30 / 0.72); backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgb(244 242 255 / 0.08);
+}
+.switcher [role="tab"] {
+  flex: 1; min-height: 2.4rem; background: transparent; border: 0; border-bottom: 2px solid transparent;
+  color: var(--text-dim); font: 800 .72rem system-ui, -apple-system, sans-serif;
+  text-transform: uppercase; letter-spacing: .1em; cursor: pointer;
+  transition: color .15s ease, border-color .15s ease;
+}
+.switcher [role="tab"][aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+.switcher [role="tab"]:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+
+.main { flex: 1; display: flex; flex-direction: column; padding: 1.25rem; }
+[role="tabpanel"][hidden] { display: none; }
+
+.kicker {
+  display: inline-block; padding: .25rem .6rem; border-radius: 999px;
+  border: 1.5px solid var(--accent); color: var(--accent);
+  font-size: .68rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
+  transform: rotate(-2deg);
+}
+
+/* ---- Sticker / poster surfaces ---- */
+.sticker {
+  position: relative; border-radius: 12px; padding: 1.1rem 1.2rem;
+  background: linear-gradient(160deg, var(--surface-2), var(--surface));
+  border: 1.5px solid var(--surface-3);
+  box-shadow: 0 12px 28px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+
+/* ---- Hub (poster) ---- */
+.hero { text-align: left; padding: 1.2rem .2rem 1rem; }
+.hero__title {
+  margin: .8rem 0 0; font-size: clamp(2.2rem, 10vw, 2.9rem); line-height: .98; font-weight: 900;
+  letter-spacing: -.02em;
+  background: linear-gradient(90deg, var(--text), var(--accent));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.hero__sub {
+  margin: .8rem 0 0; color: var(--text-dim); font-size: 1rem; line-height: 1.4;
+  transform: rotate(-.6deg);
+}
+.games { margin-top: 1.4rem; }
+.games__title { margin: 0 0 .9rem; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .16em; color: var(--text-dim); }
+.games__grid { display: grid; gap: 1.1rem; }
+.game-card {
+  display: flex; align-items: center; gap: .85rem;
+  text-decoration: none; color: var(--text);
+  transition: transform .15s ease;
+}
+.game-card:nth-child(1) { transform: rotate(-1.3deg); }
+.game-card:nth-child(2) { transform: rotate(1.2deg); }
+.game-card:nth-child(3) { transform: rotate(-.7deg); }
+.game-card:nth-child(1):hover { transform: rotate(-1.3deg) translateY(-3px); }
+.game-card:nth-child(2):hover { transform: rotate(1.2deg) translateY(-3px); }
+.game-card:nth-child(3):hover { transform: rotate(-.7deg) translateY(-3px); }
+.game-card__icon { display: grid; place-items: center; width: 3rem; height: 3rem; flex: none; border-radius: 10px; color: var(--accent); background: rgb(255 77 109 / 0.12); }
+.game-card__icon--gold { color: var(--gold); background: rgb(247 201 72 / 0.12); }
+.game-card__body { display: flex; flex-direction: column; gap: .1rem; min-width: 0; }
+.game-card__name { font-weight: 900; font-size: 1.05rem; text-transform: uppercase; letter-spacing: .02em; }
+.game-card__desc { color: var(--text-dim); font-size: .83rem; line-height: 1.3; }
+.game-card__cta {
+  margin-left: auto; flex: none; padding: .45rem .8rem; border-radius: 4px;
+  font-weight: 800; font-size: .78rem; text-transform: uppercase; letter-spacing: .06em;
+  color: #0d0b1e; background: var(--accent-2);
+}
+.game-card--soon { opacity: .55; pointer-events: none; }
+.game-card--soon .game-card__icon { color: var(--text-dim); background: rgb(244 242 255 / 0.06); }
+.game-card__badge {
+  margin-left: auto; flex: none; padding: .45rem .8rem; border-radius: 4px;
+  font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--text-dim); border: 1.5px dashed rgb(244 242 255 / 0.14);
+}
+
+/* ---- Topbar (game screens) ---- */
+.topbar { display: flex; align-items: center; gap: .5rem; padding: .55rem 0; }
+.btn-back {
+  display: inline-flex; align-items: center; gap: .35rem; padding: .4rem .6rem;
+  background: transparent; border: 0; border-bottom: 2px solid var(--surface-3);
+  color: var(--text-dim); font: 800 .85rem system-ui, -apple-system, sans-serif; cursor: pointer;
+}
+.btn-back:hover { color: var(--text); border-bottom-color: var(--accent-2); }
+.topbar-title { font-weight: 900; font-size: .9rem; text-transform: uppercase; letter-spacing: .1em; }
+.topbar-code { margin-left: auto; font-family: ui-monospace, monospace; letter-spacing: .2em; color: var(--accent-2); font-size: .8rem; }
+
+.hint { color: var(--text-dim); margin: 0; font-size: .85rem; }
+
+/* ---- Buttons ---- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+  width: 100%; padding: .9rem 1.25rem; border-radius: 10px;
+  border: 1.5px solid var(--surface-3);
+  background: linear-gradient(rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.12)), var(--surface);
+  color: var(--text); font: 800 1.05rem system-ui, -apple-system, sans-serif; cursor: pointer;
+  transition: transform .12s ease, border-color .15s ease;
+}
+.btn:hover { border-color: var(--accent-2); }
+.btn:active { transform: scale(0.97); }
+.btn.primary {
+  background: linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--accent);
+  border-color: var(--accent-deep);
+  box-shadow: 0 4px 16px rgb(255 77 109 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.2);
+}
+.btn.ghost { background: transparent; border: 0; color: var(--text-dim); text-decoration: underline; text-underline-offset: 3px; }
+.btn.ghost:hover { color: var(--text); }
+
+/* ---- Lobby ---- */
+.lobby { display: flex; flex-direction: column; align-items: center; gap: .85rem; }
+.poster-code { text-align: center; padding: 1.2rem 1rem; }
+.poster-code .label { font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .16em; color: var(--text-dim); }
+.poster-code .room-code { display: block; font-family: ui-monospace, monospace; font-size: 3rem; font-weight: 800; letter-spacing: .26em; color: var(--accent-2); text-shadow: 0 0 24px rgb(77 201 255 / 0.35); margin-top: .4rem; }
+.code-copy { display: inline-flex; align-items: center; gap: .4rem; margin-top: .7rem; padding: .4rem .8rem; border-radius: 999px; border: 1.5px dashed var(--accent-2); background: transparent; color: var(--accent-2); font: 700 .8rem system-ui, -apple-system, sans-serif; cursor: pointer; }
+.copied { color: var(--win); font-size: .85rem; }
+.player-count-badge { display: inline-flex; align-items: center; gap: .5rem; padding: .4rem .95rem; border-radius: 999px; background: rgb(0 0 0 / 0.3); border: 1px solid var(--surface-2); color: var(--text-dim); font-size: .9rem; }
+.players { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; width: 100%; }
+.players li {
+  display: flex; align-items: center; gap: .6rem; padding: .6rem .95rem;
+  background: linear-gradient(rgb(255 255 255 / 0.04), transparent), var(--surface);
+  border: 1px solid var(--surface-2); border-radius: 10px;
+}
+.players li:nth-child(2) { transform: rotate(.5deg); }
+.players li:nth-child(3) { transform: rotate(-.5deg); }
+.player-dot { width: .6rem; height: .6rem; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255,255,255,0.08); }
+.crown-gold { color: var(--gold); }
+.dim { opacity: .45; }
+
+/* ---- Impostor word card ---- */
+.card-screen { display: flex; flex-direction: column; align-items: center; gap: .9rem; }
+.word-card {
+  width: min(72vw, 15rem); aspect-ratio: 2.5 / 3.5; margin-top: .3rem;
+  display: grid; place-items: center; align-content: center; gap: .5rem; cursor: pointer;
+  border-radius: 16px; background: linear-gradient(160deg, var(--surface-2), var(--surface));
+  border: 2px solid var(--surface-3);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.08);
+  position: relative; overflow: hidden; transform: rotate(-2.5deg);
+}
+.word-card::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.03) 0 12px, transparent 12px 24px);
+}
+.word { font-size: 1.9rem; font-weight: 900; padding: 1rem; text-align: center; }
+.eye-btn { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; padding: 0; border-radius: 50%; border: 1px solid var(--surface-3); background: var(--surface-2); color: var(--text); cursor: pointer; }
+.eye-btn:hover { background: var(--surface-3); }
+.card-rules { text-align: center; }
+
+/* ---- Subasta ---- */
+.subasta-main { display: flex; flex-direction: column; gap: .9rem; }
+.order-bar { display: flex; gap: .5rem; flex-wrap: wrap; }
+.order-chip { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .65rem; border-radius: 4px; background: var(--surface-2); border: 1px solid rgb(244 242 255 / 0.1); font-size: .78rem; color: var(--text-dim); }
+.order-chip:nth-child(2) { transform: rotate(.6deg); }
+.order-chip:nth-child(3) { transform: rotate(-.6deg); }
+.order-chip.starter { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 0 2px rgba(247,201,72,0.2); }
+.item-card { text-align: center; padding: 1.6rem 1.3rem; }
+.item-name { font-size: 2.4rem; font-weight: 900; margin: 0 0 .2rem; text-transform: uppercase; letter-spacing: -.01em; }
+.item-note { color: var(--text-dim); font-size: .9rem; margin: 0; }
+.item-hint { margin: .9rem 0 0; font-size: .85rem; color: var(--text-dim); }
+.item-hint strong { color: var(--gold); }
+
+.register-panel { display: flex; flex-direction: column; gap: .7rem; padding: 1.1rem 1.2rem; background: rgb(0 0 0 / 0.3); border: 1.5px dashed var(--gold); border-radius: 6px; transform: rotate(1deg); }
+.register-title { margin: 0; font-size: .95rem; font-weight: 800; text-align: center; }
+.player-chips { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; }
+.player-chip { padding: .55rem .95rem; border-radius: 4px; border: 1.5px solid var(--surface-3); background: rgb(0 0 0 / 0.3); color: var(--text-dim); font: 700 .95rem system-ui, -apple-system, sans-serif; cursor: pointer; }
+.player-chip.selected { color: var(--gold); border-color: var(--gold); background: rgba(247,201,72,0.1); transform: rotate(-1deg); }
+.price-stepper { display: flex; align-items: center; justify-content: center; gap: .5rem; }
+.step-btn { min-width: 3rem; height: 3rem; border-radius: 8px; border: 1.5px solid var(--surface-3); background: linear-gradient(rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.12)), var(--surface); color: var(--text); font: 800 1.1rem system-ui, -apple-system, sans-serif; cursor: pointer; }
+.step-btn.minus { color: var(--accent); }
+.step-value { min-width: 4rem; font-size: 2rem; font-weight: 900; color: var(--gold); text-align: center; font-variant-numeric: tabular-nums; }
+
+.table-card { padding: .9rem; overflow-x: auto; border-radius: 10px; background: linear-gradient(180deg, var(--surface-2), var(--surface)); border: 1px solid rgb(244 242 255 / 0.09); transform: rotate(-.6deg); }
+.table { width: 100%; border-collapse: collapse; font-size: .8rem; }
+.table th, .table td { padding: .5rem .45rem; text-align: left; border-bottom: 1px solid rgb(244 242 255 / 0.08); }
+.table th { color: var(--text-dim); font-size: .66rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+.slots { display: flex; gap: 3px; }
+.slot { width: 12px; height: 12px; border-radius: 3px; background: var(--surface-3); border: 1px solid rgb(244 242 255 / 0.15); }
+.slot.full { background: var(--accent-2); border-color: var(--accent-2); }
+.mini { font-size: .64rem; padding: 2px 6px; border-radius: 4px; background: var(--surface-3); }
+.empty-cell { color: var(--text-dim); }
+.money-out { color: var(--accent); font-variant-numeric: tabular-nums; }
+.money-left { color: var(--win); font-variant-numeric: tabular-nums; }
+
+/* ---- Icons ---- */
+svg.ic { width: 1.25em; height: 1.25em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ic-inline { width: 1.1em; height: 1.1em; vertical-align: -.18em; }
+
+/* ---- Desktop adaptation ---- */
+@media (min-width: 720px) {
+  .stage { max-width: 720px; }
+  .games__grid { grid-template-columns: repeat(2, 1fr); }
+  .game-card--soon { grid-column: 1 / -1; }
+  .subasta-main { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
+  .subasta-main .order-bar, .subasta-main .table-card { grid-column: 1 / -1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="ic-mask" viewBox="0 0 24 24"><path d="M2 12a5 5 0 0 0 5 5 8 8 0 0 1 5 2 8 8 0 0 1 5-2 5 5 0 0 0 5-5V7h-5a8 8 0 0 0-5 2 8 8 0 0 0-5-2H2Z"/><path d="M6 11c2 0 2 2 2 2s0-2 2-2"/><path d="M14 11c2 0 2 2 2 2s0-2 2-2"/></symbol>
+    <symbol id="ic-gavel" viewBox="0 0 24 24"><path d="m14 13-7.5 7.5a2.12 2.12 0 0 1-3-3L11 10"/><path d="m16 16 6-6"/><path d="m8 8 6-6"/><path d="m9 7 8 8"/><path d="m21 11-8-8"/></symbol>
+    <symbol id="ic-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
+    <symbol id="ic-crown" viewBox="0 0 24 24"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.735H5.81a1 1 0 0 1-.957-.735L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/></symbol>
+    <symbol id="ic-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="ic-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="ic-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="ic-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="ic-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="ic-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+    <symbol id="ic-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+    <symbol id="ic-plus" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></symbol>
+    <symbol id="ic-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  </defs>
+</svg>
+
+<div class="stage">
+  <header class="switcher" role="tablist" aria-label="Pantallas del sitio">
+    <button role="tab" id="tab-mesa" aria-selected="true" aria-controls="screen-mesa">Mesa</button>
+    <button role="tab" id="tab-sala" aria-selected="false" aria-controls="screen-sala" tabindex="-1">Sala</button>
+    <button role="tab" id="tab-impostor" aria-selected="false" aria-controls="screen-impostor" tabindex="-1">Impostor</button>
+    <button role="tab" id="tab-subasta" aria-selected="false" aria-controls="screen-subasta" tabindex="-1">Subasta</button>
+  </header>
+
+  <main class="main">
+    <section id="screen-mesa" role="tabpanel" aria-labelledby="tab-mesa">
+      <div class="hero">
+        <span class="kicker">Noche de juegos</span>
+        <h1 class="hero__title">Bienvenidos a ciudad batallas</h1>
+        <p class="hero__sub">Castiguense solitos... pero disfruten</p>
+      </div>
+      <div class="games">
+        <h2 class="games__title">Elige un juego</h2>
+        <div class="games__grid">
+          <a class="game-card sticker" href="#screen-impostor" data-goto="screen-impostor">
+            <span class="game-card__icon"><svg class="ic"><use href="#ic-mask"/></svg></span>
+            <span class="game-card__body">
+              <span class="game-card__name">Impostor</span>
+              <span class="game-card__desc">Miente bonito… o delátate solito.</span>
+            </span>
+            <span class="game-card__cta">Jugar</span>
+          </a>
+          <a class="game-card sticker" href="#screen-subasta" data-goto="screen-subasta">
+            <span class="game-card__icon game-card__icon--gold"><svg class="ic"><use href="#ic-gavel"/></svg></span>
+            <span class="game-card__body">
+              <span class="game-card__name">Subasta</span>
+              <span class="game-card__desc">Puja bonito… o quédate con lo que nadie quiso.</span>
+            </span>
+            <span class="game-card__cta">Jugar</span>
+          </a>
+          <div class="game-card sticker game-card--soon">
+            <span class="game-card__icon"><svg class="ic"><use href="#ic-help"/></svg></span>
+            <span class="game-card__body">
+              <span class="game-card__name">Coming soon</span>
+              <span class="game-card__desc">proximamente pa los que no saben ingles...</span>
+            </span>
+            <span class="game-card__badge">Próximamente</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-sala" role="tabpanel" aria-labelledby="tab-sala" hidden>
+      <header class="topbar">
+        <button class="btn-back"><svg class="ic ic-inline"><use href="#ic-arrow-left"/></svg> Salir</button>
+        <span class="topbar-title">Sala</span>
+        <span class="topbar-code">B7KQ2</span>
+      </header>
+      <div class="lobby">
+        <p class="hint">Comparte este código con tus amigos</p>
+        <div class="poster-code sticker">
+          <span class="label">Código de la sala</span>
+          <span class="room-code">B7KQ2</span>
+          <button class="code-copy" type="button" id="copy-code"><svg class="ic ic-inline"><use href="#ic-copy"/></svg> Copiar</button>
+        </div>
+        <span class="copied" id="copied" hidden>Copiado</span>
+        <span class="player-count-badge"><svg class="ic ic-inline"><use href="#ic-users"/></svg> 3 en sala</span>
+        <ul class="players">
+          <li><svg class="ic ic-inline crown-gold"><use href="#ic-crown"/></svg><span class="player-dot" style="background:#ff4d6d"></span> Ma Vicky <span class="hint" style="margin-left:auto">host</span></li>
+          <li><svg class="ic ic-inline dim"><use href="#ic-users"/></svg><span class="player-dot" style="background:#4dc9ff"></span> Tau Tau</li>
+          <li><svg class="ic ic-inline dim"><use href="#ic-users"/></svg><span class="player-dot" style="background:#f7c948"></span> Peter Parker</li>
+        </ul>
+        <button class="btn primary" type="button">Configurar partida</button>
+      </div>
+    </section>
+
+    <section id="screen-impostor" role="tabpanel" aria-labelledby="tab-impostor" hidden>
+      <header class="topbar">
+        <button class="btn-back"><svg class="ic ic-inline"><use href="#ic-arrow-left"/></svg> Salir</button>
+        <span class="topbar-title">Impostor</span>
+        <span class="topbar-code">B7KQ2</span>
+      </header>
+      <div class="card-screen">
+        <p class="hint">Carta de Tau Tau · sala B7KQ2</p>
+        <div class="word-card" role="button" tabindex="0" aria-label="Carta revelada: Pulpo">
+          <span class="word">Pulpo</span>
+          <button class="eye-btn" type="button" aria-label="Ver qué es esto"><svg class="ic"><use href="#ic-eye"/></svg></button>
+        </div>
+        <div class="card-rules"><p class="hint">3 jugadores · 1 impostor · 25 s para votar</p></div>
+        <button class="btn primary" type="button">Todos listos, a votar</button>
+        <button class="btn ghost" type="button">Cambiar palabra</button>
+      </div>
+    </section>
+
+    <section id="screen-subasta" role="tabpanel" aria-labelledby="tab-subasta" hidden>
+      <header class="topbar">
+        <button class="btn-back"><svg class="ic ic-inline"><use href="#ic-arrow-left"/></svg> Salir</button>
+        <span class="topbar-title">Subasta</span>
+        <span class="topbar-code">B7KQ2</span>
+      </header>
+      <div class="subasta-main">
+        <div class="order-bar">
+          <span class="order-chip starter">▶ Tau Tau</span>
+          <span class="order-chip">Peter Parker</span>
+          <span class="order-chip">Ma Vicky</span>
+        </div>
+        <div class="item-card sticker">
+          <h1 class="item-name">Goku</h1>
+          <p class="item-note">El saiyajin que nunca se rinde</p>
+          <p class="item-hint">Empieza la puja: <strong>Tau Tau</strong></p>
+        </div>
+        <div class="register-panel">
+          <p class="register-title">¿Quién se quedó con Goku y por cuánto?</p>
+          <div class="player-chips">
+            <button class="player-chip" type="button">Ma Vicky</button>
+            <button class="player-chip selected" type="button" aria-pressed="true">Tau Tau</button>
+            <button class="player-chip" type="button">Peter Parker</button>
+          </div>
+          <div class="price-stepper">
+            <button class="step-btn minus" type="button" aria-label="Bajar precio">−</button>
+            <span class="step-value">$1</span>
+            <button class="step-btn" type="button" aria-label="Subir precio">+</button>
+          </div>
+          <button class="btn primary" type="button">Guardar</button>
+        </div>
+        <div class="table-card">
+          <table class="table">
+            <thead><tr><th>Jugador</th><th>Espacios</th><th>Ítems</th><th>Gastado</th><th>Sobra</th></tr></thead>
+            <tbody>
+              <tr><td>Ma Vicky</td><td><span class="slots"><span class="slot full"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span></span></td><td><span class="mini">Krilin</span></td><td class="money-out">$3</td><td class="money-left">$17</td></tr>
+              <tr><td>Tau Tau</td><td><span class="slots"><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span></span></td><td><span class="empty-cell">—</span></td><td class="money-out">$0</td><td class="money-left">$20</td></tr>
+              <tr><td>Peter Parker</td><td><span class="slots"><span class="slot full"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span></span></td><td><span class="mini">Vegeta</span></td><td class="money-out">$5</td><td class="money-left">$15</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(() => {
+  const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+  const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
+  function select(id) {
+    tabs.forEach((t) => {
+      const on = t.getAttribute('aria-controls') === id;
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+      t.tabIndex = on ? 0 : -1;
+    });
+    panels.forEach((p) => { p.hidden = p.id !== id; });
+  }
+  tabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => select(tab.getAttribute('aria-controls')));
+    tab.addEventListener('keydown', (e) => {
+      let next = null;
+      if (e.key === 'ArrowRight') next = tabs[(i + 1) % tabs.length];
+      else if (e.key === 'ArrowLeft') next = tabs[(i - 1 + tabs.length) % tabs.length];
+      else if (e.key === 'Home') next = tabs[0];
+      else if (e.key === 'End') next = tabs[tabs.length - 1];
+      if (next) { e.preventDefault(); next.focus(); select(next.getAttribute('aria-controls')); }
+    });
+  });
+  document.querySelectorAll('[data-goto]').forEach((el) => {
+    el.addEventListener('click', (e) => { e.preventDefault(); select(el.getAttribute('data-goto')); });
+  });
+  const copyBtn = document.getElementById('copy-code');
+  const copied = document.getElementById('copied');
+  if (copyBtn) {
+    copyBtn.addEventListener('click', () => {
+      copied.hidden = false;
+      setTimeout(() => { copied.hidden = true; }, 1600);
+    });
+  }
+})();
+</script>
+</body>
+</html>
