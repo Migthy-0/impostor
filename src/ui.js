@@ -1,6 +1,7 @@
 export const app = document.querySelector('#app');
 
 import { icons } from './icons.js';
+import { mountMusicButton } from './music.js';
 import { stopRoomHeartbeat, stopHostWatch } from './state.js';
 
 /** Minimal screen router: each screen is a function returning DOM content. */
@@ -47,7 +48,26 @@ export function el(tag, attrs = {}, ...children) {
   return node;
 }
 
-/** Fixed top bar with a back affordance; screens spawn it once. */
+/**
+ * Round speaker toggle for the background music. The two icons are both in the
+ * DOM and CSS shows the one that matches aria-pressed, so the state is painted
+ * without a re-render.
+ */
+export function musicButton(extraClass = '') {
+  const button = el(
+    'button',
+    {
+      class: `music-btn${extraClass ? ` ${extraClass}` : ''}`,
+      type: 'button',
+      'aria-label': 'Música',
+    },
+    el('span', { class: 'music-btn__ic music-btn__on' }, icons.volumeOn('ic')),
+    el('span', { class: 'music-btn__ic music-btn__off' }, icons.volumeOff('ic')),
+  );
+  return mountMusicButton(button);
+}
+
+/** Fixed top bar with a back affordance and the music toggle; spawned once per screen. */
 export function topbar(backTo, label = 'Volver') {
   return el(
     'nav',
@@ -58,5 +78,6 @@ export function topbar(backTo, label = 'Volver') {
       icons.leave(),
       el('span', {}, label),
     ),
+    musicButton(),
   );
 }

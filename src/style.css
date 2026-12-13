@@ -115,6 +115,31 @@ html, body {
 }
 .topbar .btn.back { flex: none; }
 
+/* Music on/off: a round speaker button at the right edge of the topbar (and in
+   the corner of the countdown, which has no bar). Lilac glow when it is ON. */
+.music-btn {
+  display: grid; place-items: center; flex: none;
+  width: 2.75rem; height: 2.75rem; padding: 0;
+  border-radius: 50%; border: 1.5px solid var(--line-soft);
+  background: rgb(0 0 0 / 0.35); color: var(--text-dim); cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.music-btn .music-btn__ic { display: grid; place-items: center; }
+.music-btn .ic { width: 1.25rem; height: 1.25rem; }
+.music-btn .music-btn__on { display: none; }
+.music-btn .music-btn__off { display: grid; }
+.music-btn:hover { color: var(--text); border-color: var(--lilac); }
+.music-btn[aria-pressed="true"] {
+  color: var(--lilac); border-color: var(--violet);
+  background: rgb(168 85 247 / 0.18); box-shadow: var(--glow-v);
+}
+.music-btn[aria-pressed="true"] .music-btn__on { display: grid; }
+.music-btn[aria-pressed="true"] .music-btn__off { display: none; }
+.music-btn:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+.topbar > .music-btn { margin-left: auto; }
+.topbar > .topbar-code + .music-btn { margin-left: 0.4rem; }
+.countdown-music { position: absolute; top: 0.9rem; right: 0.9rem; z-index: 2; }
+
 /* Buttons: violet border + glow on hover/focus; the primary is red passion. */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.55rem;
@@ -678,7 +703,7 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
   .screen, .players li, .tally-row { animation: none; }
   .countdown.pulse, .explode, .pulse-soft, .count-stack.tick { animation: none; }
-  .card, .btn, .step-btn { transition: none; }
+  .card, .btn, .step-btn, .music-btn { transition: none; }
   .info-sheet, .register-overlay, .register-sheet { animation: none; }
   .gen-ball { display: none; }
   .gen-icon { position: static; opacity: 1; animation: none; }

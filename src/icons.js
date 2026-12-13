@@ -34,6 +34,9 @@ import logOut from 'lucide-static/icons/log-out.svg?raw';
 import alertTriangle from 'lucide-static/icons/triangle-alert.svg?raw';
 import pencil from 'lucide-static/icons/pencil.svg?raw';
 import gavel from 'lucide-static/icons/gavel.svg?raw';
+// Music on/off toggle (topbar speaker button).
+import volume2 from 'lucide-static/icons/volume-2.svg?raw';
+import volumeX from 'lucide-static/icons/volume-x.svg?raw';
 // Player avatar gallery (src/avatars.js names them): playful, neon-friendly.
 import cat from 'lucide-static/icons/cat.svg?raw';
 import dog from 'lucide-static/icons/dog.svg?raw';
@@ -120,6 +123,8 @@ export const icons = {
   alert: (c) => icon(alertTriangle, c),
   edit: (c) => icon(pencil, c),
   gavel: (c) => icon(gavel, c),
+  volumeOn: (c) => icon(volume2, c),
+  volumeOff: (c) => icon(volumeX, c),
   /** One gallery avatar by id; unknown ids render nothing (the caller falls back). */
   avatar: (id, c = 'avatar-ic') =>
     Object.hasOwn(AVATAR_SVGS, id) ? icon(AVATAR_SVGS[id], c) : null,

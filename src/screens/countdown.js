@@ -1,4 +1,4 @@
-import { registerScreen, go, el } from '../ui.js';
+import { registerScreen, go, el, musicButton } from '../ui.js';
 import { state } from '../state.js';
 
 /**
@@ -12,7 +12,9 @@ registerScreen('countdown', ({ startedAt, label: labelText = 'Revelando cartas e
   const label = el('p', { class: 'hint countdown-label' }, labelText);
   const num = el('div', { class: 'countdown', 'aria-live': 'assertive' }, '3');
   stack.append(label, num);
-  shell.append(stack);
+  // No topbar here (the screen is a 4 second beat), but the music stays
+  // reachable: same round button, pinned to the corner.
+  shell.append(stack, musicButton('countdown-music'));
   num.classList.add('pulse');
 
   const vibrate = (ms) => navigator.vibrate?.(ms);

@@ -8,6 +8,9 @@
   --gold: #f7c948;
   --accent: #ff4d6d;
   --accent-2: #4dc9ff;
+  --violet: #a855f7;
+  --lilac: #d8b4fe;
+  --glow-v: 0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3);
   --text: #f4f2ff;
   --text-dim: #9b94c0;
   --radius: 18px;
@@ -34,11 +37,52 @@ body {
   position: sticky;
   top: 0;
   z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
   padding: 0.9rem 1.25rem;
   background: rgb(13 11 30 / 0.72);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid rgb(244 242 255 / 0.08);
 }
+
+/* Speaker toggle: round, violet glow when the music is on. Same button as the
+   game topbar; it sits in the header on the hub. */
+.music-btn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgb(168 85 247 / 0.4);
+  background: rgb(0 0 0 / 0.35);
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.music-btn .music-btn__ic {
+  display: grid;
+  place-items: center;
+}
+.music-btn .music-btn__ic svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.music-btn .music-btn__on { display: none; }
+.music-btn .music-btn__off { display: grid; }
+.music-btn:hover { color: var(--text); border-color: var(--lilac); }
+.music-btn[aria-pressed="true"] {
+  color: var(--lilac);
+  border-color: var(--violet);
+  background: rgb(168 85 247 / 0.18);
+  box-shadow: var(--glow-v);
+}
+.music-btn[aria-pressed="true"] .music-btn__on { display: grid; }
+.music-btn[aria-pressed="true"] .music-btn__off { display: none; }
+.music-btn:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
 
 .hub-brand {
   display: inline-flex;

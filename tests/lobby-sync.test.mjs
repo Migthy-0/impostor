@@ -152,6 +152,7 @@ export function registerScreen(name, render) { g().registerScreen(name, render);
 export function go(name, params) { g().go(name, params); }
 export function el(tag, attrs, ...children) { return g().el(tag, attrs, ...children); }
 export function topbar(backTo, label) { return g().topbar(backTo, label); }
+export function musicButton() { return null; }
 `;
 
 const ICONS_SRC = `

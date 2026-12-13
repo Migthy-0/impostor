@@ -62,6 +62,7 @@ export function registerScreen(name, render) { g().registerScreen(name, render);
 export function go(name, params) { g().go(name, params); }
 export function el(tag, attrs, ...children) { return g().el(tag, attrs, ...children); }
 export function topbar() { return g().el('nav'); }
+export function musicButton() { return g().el('button', { class: 'music-btn' }); }
 `;
 
 // state.js imports supabase/presence at module level; the countdown screen never

@@ -1,4 +1,4 @@
-import { registerScreen, go, el, topbar } from '../ui.js';
+import { registerScreen, go, el, topbar, musicButton } from '../ui.js';
 import { icons } from '../icons.js';
 import { supabase, freshChannel } from '../supabase.js';
 import { state, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch } from '../state.js';
@@ -800,6 +800,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
       ),
       el('span', { class: 'topbar-title' }, 'Subasta'),
       el('span', { class: 'topbar-code' }, code),
+      musicButton(),
     );
 
   const render = () => {

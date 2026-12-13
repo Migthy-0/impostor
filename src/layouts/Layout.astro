@@ -1,6 +1,8 @@
 ---
 import '../styles/global.css';
 import sparkles from 'lucide-static/icons/sparkles.svg?raw';
+import volume2 from 'lucide-static/icons/volume-2.svg?raw';
+import volumeX from 'lucide-static/icons/volume-x.svg?raw';
 
 interface Props {
   title?: string;
@@ -26,7 +28,15 @@ const { title = 'Mesa de Juegos' } = Astro.props;
         <span class="hub-brand__mark" set:html={sparkles} />
         <span class="hub-brand__name">Mesa de Juegos</span>
       </a>
+      <button class="music-btn" type="button" aria-label="Música" aria-pressed="true" data-music>
+        <span class="music-btn__ic music-btn__on" set:html={volume2} />
+        <span class="music-btn__ic music-btn__off" set:html={volumeX} />
+      </button>
     </header>
     <slot />
+    <script>
+      import { mountMusicButton } from '../music.js';
+      mountMusicButton(document.querySelector('.hub-header .music-btn'));
+    </script>
   </body>
 </html>

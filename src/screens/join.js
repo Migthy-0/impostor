@@ -1,4 +1,4 @@
-import { registerScreen, go, el } from '../ui.js';
+import { registerScreen, go, el, musicButton } from '../ui.js';
 import { supabase, ensurePlayerIdentity } from '../supabase.js';
 import { state, saveSession } from '../state.js';
 import { icons } from '../icons.js';
@@ -177,6 +177,7 @@ registerScreen('join', () => {
         icons.leave(),
         el('span', {}, 'Volver'),
       ),
+      musicButton(),
     ),
     el(
       'div',
