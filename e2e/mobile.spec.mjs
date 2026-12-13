@@ -138,7 +138,20 @@ test.describe('installed app safe areas', () => {
     await dockCheck(page, 'pwa-entry');
     const inset = await read();
     expect(inset.dockPadBottom, 'dock padding includes the gesture bar').toBeGreaterThanOrEqual(34 + 0.5 * inset.rem);
-    expect(inset.topbarPadTop, 'topbar padding includes the status bar').toBeGreaterThanOrEqual(44 + 0.6 * inset.rem);
+    // The topbar sits at y=0 and the status bar was drawn over it, so its own
+    // top padding IS the inset: adding a rem on top of it made the bar twice
+    // its height (Ale's Pixel 9 report).
+    expect(Math.abs(inset.topbarPadTop - 44), 'the topbar pads exactly the status bar').toBeLessThanOrEqual(1);
+    // And the screens reserve exactly the measured bar, not a guess. (The bar
+    // grew when the insets were pinned; this browser does not deliver
+    // ResizeObserver updates, so tell the page the viewport changed — the same
+    // path a rotation or a status bar appearing takes on a real phone.)
+    await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+    const reserved = await page.evaluate(() => ({
+      variable: getComputedStyle(document.documentElement).getPropertyValue('--topbar-h').trim(),
+      measured: `${Math.round(document.querySelector('.topbar').getBoundingClientRect().height)}px`,
+    }));
+    expect(reserved.variable, 'the content offset equals the real topbar height').toBe(reserved.measured);
     // Nothing sits where the pill is: the actions stay above the gesture area.
     const abovePill = await page.evaluate(() => {
       const buttons = [...document.querySelectorAll('.home-dock .btn')].map((b) => b.getBoundingClientRect().bottom);
@@ -170,5 +183,194 @@ test.describe('installed app safe areas', () => {
     for (const bottom of nameButtons) {
       expect(bottom, 'name action stays above the gesture bar').toBeLessThanOrEqual(nameDock.vh - 34);
     }
+  });
+});
+
+// The real phone gave the page a layout viewport taller than the area the user
+// can see (a system band painted over it): 100dvh followed the layout viewport,
+// so the dock sat under the band. src/viewport.js measures the visual viewport
+// into --app-h and every screen shell takes its height from there.
+test.describe('visual viewport shorter than the layout viewport', () => {
+  test.use({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2.625, isMobile: true, hasTouch: true });
+
+  test('the dock and its buttons stay inside the area the user can see', async ({ page }) => {
+    // 40px of system band over the page: visualViewport is shorter than
+    // innerHeight, which is exactly what the screenshots showed.
+    await page.addInitScript(() => {
+      const viewport = window.visualViewport;
+      if (!viewport) return;
+      const descriptor = Object.getOwnPropertyDescriptor(VisualViewport.prototype, 'height');
+      Object.defineProperty(viewport, 'height', {
+        configurable: true,
+        get() {
+          return descriptor.get.call(this) - 40;
+        },
+      });
+    });
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+
+    const measured = await page.evaluate(() => ({
+      innerHeight: window.innerHeight,
+      visualHeight: window.visualViewport.height,
+      appHeight: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-h')),
+    }));
+    expect(measured.visualHeight, 'the emulated visual viewport is 40px shorter').toBe(measured.innerHeight - 40);
+    expect(measured.appHeight, '--app-h follows the visual viewport').toBe(Math.round(measured.visualHeight));
+
+    const dock = await page.evaluate(() => {
+      const node = document.querySelector('.home-dock');
+      const buttons = [...node.querySelectorAll('.btn')].map((b) => b.getBoundingClientRect().bottom);
+      return { bottom: node.getBoundingClientRect().bottom, lowest: Math.max(...buttons) };
+    });
+    expect(dock.bottom, 'the dock ends where the visible area ends').toBeLessThanOrEqual(measured.visualHeight + 0.5);
+    expect(dock.lowest, 'every entry action is inside the visible area').toBeLessThanOrEqual(
+      measured.visualHeight + 0.5,
+    );
+    await dockCheck(page, 'visual-viewport-entry');
+
+    // The same on a screen without a dock: the shell is the visible height too.
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'Crear sala' }).click();
+    await expect(page.getByPlaceholder('Tu nombre')).toBeVisible();
+    // The screen slides in 8px while .screen-in runs: measure once it lands.
+    await page.waitForTimeout(450);
+    const nameDock = await page.evaluate(() => ({
+      bottom: document.querySelector('.dock').getBoundingClientRect().bottom,
+      visualHeight: window.visualViewport.height,
+    }));
+    expect(nameDock.bottom, 'the name dock ends where the visible area ends').toBeLessThanOrEqual(
+      nameDock.visualHeight + 0.5,
+    );
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow, 'horizontal overflow in px').toBeLessThanOrEqual(0);
+  });
+});
+
+// The other half of the installed-app problem: the system paints its
+// navigation band on top of the page and env(safe-area-inset-bottom) answers 0
+// (Ale's Pixel 9). Nothing can be measured from the page except that the layout
+// viewport already reaches the bottom of the screen, so src/viewport.js adds
+// .edge-nav to <html> and the dock keeps a reserved strip.
+test.describe('navigation band painted over the page', () => {
+  test.use({
+    viewport: { width: 412, height: 915 },
+    deviceScaleFactor: 2.625,
+    isMobile: true,
+    hasTouch: true,
+    userAgent:
+      'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36',
+  });
+
+  test('the dock reserves a strip even though env() reports no inset', async ({ page }) => {
+    // The installed app: display-mode standalone, and the page is given the
+    // whole screen (screen.height - innerHeight < 8).
+    await page.addInitScript(() => {
+      const original = window.matchMedia.bind(window);
+      window.matchMedia = (query) => {
+        const list = original(query);
+        if (!query.includes('display-mode: standalone')) return list;
+        return new Proxy(list, {
+          get: (target, prop) =>
+            prop === 'matches' ? true : typeof target[prop] === 'function' ? target[prop].bind(target) : target[prop],
+        });
+      };
+    });
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+
+    const flags = await page.evaluate(() => ({
+      edgeNav: document.documentElement.classList.contains('edge-nav'),
+      gap: window.screen.height - window.innerHeight,
+      envBottom: (() => {
+        const probe = document.createElement('div');
+        probe.style.paddingBottom = 'env(safe-area-inset-bottom, 0px)';
+        document.body.append(probe);
+        const value = parseFloat(getComputedStyle(probe).paddingBottom) || 0;
+        probe.remove();
+        return value;
+      })(),
+      rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
+      dockPad: parseFloat(getComputedStyle(document.querySelector('.home-dock')).paddingBottom),
+      dockBottom: document.querySelector('.home-dock').getBoundingClientRect().bottom,
+      innerHeight: window.innerHeight,
+    }));
+    expect(flags.gap, 'the layout already covers the whole screen').toBeLessThan(8);
+    expect(flags.envBottom, 'the platform reports no bottom inset').toBe(0);
+    expect(flags.edgeNav, 'the edge-nav reserve is on').toBe(true);
+    expect(flags.dockPad, 'the dock reserves the navigation band').toBeGreaterThanOrEqual(
+      Math.max(48, flags.rem * 0.75),
+    );
+    expect(flags.dockBottom, 'the dock still ends at the bottom edge').toBeLessThanOrEqual(flags.innerHeight + 0.5);
+    await dockCheck(page, 'edge-nav-entry');
+
+    // A browser tab on the same phone must not reserve anything extra: the
+    // browser chrome keeps innerHeight well below screen.height.
+    await page.evaluate(() => {
+      Object.defineProperty(window.screen, 'height', { value: window.innerHeight + 92, configurable: true });
+      window.dispatchEvent(new Event('resize'));
+    });
+    expect(await page.evaluate(() => document.documentElement.classList.contains('edge-nav'))).toBe(false);
+  });
+});
+
+// Hidden diagnostics: a long press on the music button shows the numbers we
+// cannot read from a screenshot on Ale's phone (and must not toggle the music).
+test.describe('screen diagnostics', () => {
+  test.use({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2.625, isMobile: true, hasTouch: true });
+
+  test('a long press shows the panel without toggling the music', async ({ page }) => {
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    const music = page.locator('.music-btn').first();
+    const before = await music.getAttribute('aria-pressed');
+    const box = await music.boundingBox();
+
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(1400);
+    const panel = page.locator('.vp-diag');
+    await expect(panel).toBeVisible();
+    await page.mouse.up();
+    await page.waitForTimeout(120);
+    expect(await music.getAttribute('aria-pressed'), 'the hold did not toggle the music').toBe(before);
+
+    const text = await panel.innerText();
+    for (const label of [
+      'innerWidth/innerHeight',
+      'outerHeight',
+      'visualViewport',
+      'screen',
+      'availHeight',
+      'devicePixelRatio',
+      'standalone',
+      '100dvh',
+      '100svh',
+      'env(safe-area-inset)',
+      '--app-h',
+      '--topbar-h',
+      'userAgent',
+    ]) {
+      expect(text, `the panel reports ${label}`).toContain(label);
+    }
+    const appH = await page.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue('--app-h').trim(),
+    );
+    expect(text, 'the panel reports the --app-h the page is using').toContain(appH);
+    await page.screenshot({ path: 'e2e/shots/diagnostics-panel.png' });
+
+    // A tap anywhere on it closes it; the panel never grows the page.
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow, 'horizontal overflow in px').toBeLessThanOrEqual(0);
+    // The release of the long press must not dismiss it either (phones dispatch
+    // a click after the hold): the panel ignores taps for a quarter second.
+    await page.waitForTimeout(300);
+    await panel.click();
+    await expect(page.locator('.vp-diag')).toHaveCount(0);
+
+    // A normal tap still toggles the music.
+    await music.click();
+    expect(await music.getAttribute('aria-pressed'), 'a tap toggles the music').not.toBe(before);
   });
 });

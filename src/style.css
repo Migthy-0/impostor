@@ -25,15 +25,21 @@
   /* Installed PWA: the manifest is display:standalone and the pages ask for
      viewport-fit=cover, so Android draws the app edge to edge — under the
      status bar at the top and the gesture pill at the bottom. These two hold
-     the real insets (0 in a normal browser tab, where the browser chrome
-     already keeps clear); they are vars so a test can pin a value, since
-     Playwright cannot emulate safe-area insets. */
+     the real insets as the platform reports them (0 in a normal browser tab,
+     where the browser chrome already keeps clear). They are vars so a test can
+     pin a value, since Playwright cannot emulate safe-area insets. No extra
+     minimum is added here: maxing the inset with a rem counted the space
+     twice and made the topbar look twice its height. */
   --sat: env(safe-area-inset-top, 0px);
   --sab: env(safe-area-inset-bottom, 0px);
-  /* Height of the fixed topbar (button + its padding + the status bar), so
-     every screen reserves it instead of guessing 4.2rem. Grows with the text
-     size because it is in rem. */
-  --topbar-h: calc(4.25rem + 1px + var(--sat));
+  /* Bottom strip reserved when the system paints its navigation band over the
+     page and env(safe-area-inset-bottom) reports 0 (see .edge-nav). */
+  --edge-nav: 0px;
+  /* Height of the fixed topbar. The fallback is a close guess for the first
+     paint; src/viewport.js replaces it with the measured height of the bar (the
+     old guess, 4.25rem + the status bar inset, was taller than the bar and
+     pushed every screen down). */
+  --topbar-h: calc(3.3rem + var(--sat));
   --shadow: 0 10px 34px rgb(0 0 0 / 0.5);
   --halo: 0 0 26px rgb(168 85 247 / 0.2), 0 12px 30px rgb(0 0 0 / 0.45);
   --glow-v: 0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3);
@@ -50,7 +56,9 @@ html, body {
   overflow-x: clip;
   color: var(--text);
   font-family: system-ui, -apple-system, sans-serif;
-  min-height: 100dvh;
+  /* --app-h is the measured visual viewport (src/viewport.js); 100dvh stays as
+     the fallback for the first paint and for browsers without the module. */
+  min-height: var(--app-h, 100dvh);
   background-color: var(--bg);
   background-image:
     radial-gradient(1000px 520px at 50% -12%, rgb(168 85 247 / 0.2), transparent 62%),
@@ -64,13 +72,13 @@ html, body {
 .screen {
   position: relative;
   isolation: isolate;
-  min-height: 100dvh;
+  min-height: var(--app-h, 100dvh);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 1rem;
-  padding: var(--topbar-h) 1.5rem 2rem;
+  padding: var(--topbar-h) 1.5rem calc(2rem + var(--sab));
   animation: screen-in 0.25s ease;
 }
 .screen:not(.home) {
@@ -104,11 +112,12 @@ html, body {
 .card-eye, .card-glyph { width: 2.5em; height: 2.5em; }
 .verdict-glyph { width: 2.2em !important; height: 2.2em !important; }
 
-/* Top bar */
+/* Top bar. Edge to edge: the bar starts at the very top of the screen, so the
+   status bar height is its own top padding — nothing else is added to it. */
 .topbar {
   position: fixed; top: 0; left: 0; right: 0;
   display: flex; align-items: center; gap: 0.5rem;
-  padding: calc(0.7rem + var(--sat)) max(1rem, env(safe-area-inset-left));
+  padding: var(--sat) max(1rem, env(safe-area-inset-left)) 0.5rem;
   background: rgb(13 11 30 / 0.88);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--line-soft);
@@ -269,8 +278,7 @@ html, body {
    system font size or long list can push the actions under the fold (Ale's
    Pixel 9 report: «se pierden un poco los botones»). */
 .screen.has-dock {
-  height: 100vh;
-  height: 100dvh;
+  height: var(--app-h, 100dvh);
   min-height: 0;
   justify-content: flex-start;
   gap: 0;
@@ -294,7 +302,7 @@ html, body {
 .dock {
   position: relative; z-index: 2; flex: none;
   width: 100%; max-width: 520px; display: grid; gap: 0.75rem;
-  justify-items: center; padding: 1rem 1.25rem calc(0.6rem + max(1rem, var(--sab)));
+  justify-items: center; padding: 1rem 1.25rem calc(0.75rem + max(0.75rem, var(--sab)));
   background: var(--panel); border-top: 1px solid var(--violet); border-radius: var(--radius) var(--radius) 0 0;
   box-shadow: 0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35);
 }
@@ -756,8 +764,7 @@ html, body {
 }
 .screen.home {
   --home-art: clamp(4rem, 30dvh, 17rem);
-  height: 100vh;
-  height: 100dvh;
+  height: var(--app-h, 100dvh);
   min-height: 0;
   justify-content: space-between; gap: 0; padding: var(--topbar-h) 0 0; overflow: hidden;
   background: radial-gradient(ellipse 70% 38% at 50% 58%, rgb(168 85 247 / 0.34), transparent 70%);
@@ -805,7 +812,7 @@ html, body {
 .home .tagline b { font-weight: 600; color: var(--lilac); text-shadow: 0 0 14px rgb(168 85 247 / 0.6); }
 .home-dock {
   position: relative; z-index: 2; flex: none; width: 100%; max-width: 520px; display: grid; gap: 0.75rem;
-  padding: 1rem 1.25rem calc(0.6rem + max(1rem, var(--sab)));
+  padding: 1rem 1.25rem calc(0.75rem + max(0.75rem, var(--sab)));
   background: linear-gradient(180deg, var(--surface-2), var(--surface));
   border-top: 1px solid var(--violet); border-radius: var(--radius) var(--radius) 0 0;
   box-shadow: 0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35);
@@ -879,9 +886,9 @@ html, body {
   .home .logo { font-size: clamp(2rem, 8dvh, 3rem); }
   .home .tagline { font-size: 1rem; }
   .home .home-art-wrap { width: min(56%, var(--home-art)); }
-  .home-dock { gap: 0.55rem; padding: 0.7rem 1.1rem calc(0.4rem + max(1rem, var(--sab))); }
+  .home-dock { gap: 0.55rem; padding: 0.7rem 1.1rem calc(0.4rem + max(0.75rem, var(--sab))); }
   .home .actions .btn { min-height: 3rem; }
-  .dock { gap: 0.55rem; padding: 0.7rem 1.1rem calc(0.4rem + max(1rem, var(--sab))); }
+  .dock { gap: 0.55rem; padding: 0.7rem 1.1rem calc(0.4rem + max(0.75rem, var(--sab))); }
   .dock > .btn { min-height: 3rem; }
 }
 
@@ -899,14 +906,28 @@ html, body {
 
 /* Installed app (the manifest asks for display:standalone and the pages for
    viewport-fit=cover): Android 15 draws it edge to edge, so the status bar and
-   the gesture pill lie ON the page instead of above it — the dock's buttons
-   ended up under the pill (Ale's Pixel 9 report) and the topbar under the
-   clock. env() already carries the real insets and the rules above use them;
-   the minimums here keep both clear on builds that report 0. Both are vars so
-   a test can pin a value: Playwright cannot emulate safe-area insets. */
-@media (display-mode: standalone) {
-  :root {
-    --sat: max(0.9rem, env(safe-area-inset-top, 0px));
-    --sab: max(1.25rem, env(safe-area-inset-bottom, 0px));
-  }
+   the gesture pill lie ON the page. env() is used as given — the old block here
+   raised both insets to a rem minimum, which double-counted the space the bar
+   already takes and made the topbar twice its height.
+
+   When the system paints its navigation band over the page, env() reports 0 for
+   the bottom inset; src/viewport.js detects that case (the layout already
+   reaches the bottom of the physical screen) and adds .edge-nav to <html>, so
+   the dock keeps a reserved strip instead of hiding its buttons under the
+   gesture pill (Ale's Pixel 9 screenshots). */
+html.edge-nav { --sab: max(var(--edge-nav, 48px), env(safe-area-inset-bottom, 0px)); }
+
+/* Screen diagnostics: the long press on the music button opens this. Tiny,
+   monospace, high contrast, dismissed by a tap on it. Never part of the UI. */
+.vp-diag {
+  position: fixed; inset: 0.5rem 0.5rem auto 0.5rem; z-index: 9999;
+  max-height: 80vh; overflow: auto; margin: 0;
+  font-family: ui-monospace, SFMono-Regular, monospace; font-size: 11px; line-height: 1.4;
+  color: #0d0b1e; background: #f4f2ff;
+  border: 2px solid var(--violet); border-radius: 8px;
+  padding: 0.55rem 0.65rem;
+  box-shadow: 0 0 0 2px #0d0b1e, 0 12px 40px rgb(0 0 0 / 0.6);
+  cursor: pointer; overflow-wrap: anywhere;
 }
+.vp-diag div { white-space: pre-wrap; }
+.vp-diag div + div { margin-top: 1px; }

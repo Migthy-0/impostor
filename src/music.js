@@ -15,6 +15,10 @@
  * audio engine only touches Web Audio when a browser is there.
  */
 
+// The long press opens the diagnostics panel; the constant lives with the
+// viewport measurements it reports.
+import { LONG_PRESS_MS, openDiagnostics } from './viewport.js';
+
 const BPM = 156;
 const STEP = 60 / BPM / 4; // one sixteenth note, in seconds
 const STEPS_PER_BAR = 16;
@@ -605,13 +609,44 @@ if (typeof window !== 'undefined') {
 /**
  * Wire a speaker button (the icon is markup): toggles the music and keeps
  * aria-pressed in sync. Safe to call with nothing (hub markup missing).
+ *
+ * A normal tap toggles the music; holding it for a second and a bit opens the
+ * screen diagnostics panel instead (the numbers we cannot read from a
+ * screenshot on Ale's phone). The click that closes a long press is swallowed,
+ * and the context menu a phone long-press would otherwise raise is cancelled,
+ * so the diagnostics never flip the music by accident.
  */
 export function mountMusicButton(button) {
   if (!button) return button;
   button.setAttribute('data-music', '');
   if (!button.hasAttribute('type')) button.setAttribute('type', 'button');
   const sync = () => button.setAttribute('aria-pressed', String(isMusicOn()));
-  button.addEventListener('click', () => {
+
+  let timer = null;
+  let held = false;
+  const stop = () => {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
+  button.addEventListener('pointerdown', () => {
+    held = false;
+    stop();
+    timer = setTimeout(() => {
+      timer = null;
+      held = true;
+      openDiagnostics();
+    }, LONG_PRESS_MS);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'pointerleave']) button.addEventListener(type, stop);
+  button.addEventListener('contextmenu', (event) => event.preventDefault());
+  button.addEventListener('click', (event) => {
+    if (held) {
+      held = false;
+      event.preventDefault();
+      return;
+    }
     toggleMusic();
     sync();
   });

@@ -1,3 +1,7 @@
+// The viewport measurements install themselves when this module loads in a
+// browser: the game pages get them through here.
+import './viewport.js';
+
 export const app = document.querySelector('#app');
 
 import { icons } from './icons.js';

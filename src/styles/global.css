@@ -24,7 +24,9 @@ body {
   margin: 0;
   color: var(--text);
   font-family: system-ui, -apple-system, sans-serif;
-  min-height: 100dvh;
+  /* --app-h is the measured visual viewport (src/viewport.js); 100dvh stays as
+     the fallback for the first paint and for browsers without the module. */
+  min-height: var(--app-h, 100dvh);
   background-color: var(--bg);
   background-image:
     radial-gradient(1100px 480px at 50% -12%, rgb(255 77 109 / 0.16), transparent 60%),
@@ -275,3 +277,19 @@ a.game-card:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 
   }
   a.game-card:hover { transform: none; }
 }
+
+/* Screen diagnostics: the long press on the music button opens this panel on
+   any page (hub included). Tiny, monospace, high contrast, dismissed by a tap
+   on it. Never part of the UI. */
+.vp-diag {
+  position: fixed; inset: 0.5rem 0.5rem auto 0.5rem; z-index: 9999;
+  max-height: 80vh; overflow: auto; margin: 0;
+  font-family: ui-monospace, SFMono-Regular, monospace; font-size: 11px; line-height: 1.4;
+  color: #0d0b1e; background: #f4f2ff;
+  border: 2px solid var(--violet); border-radius: 8px;
+  padding: 0.55rem 0.65rem;
+  box-shadow: 0 0 0 2px #0d0b1e, 0 12px 40px rgb(0 0 0 / 0.6);
+  cursor: pointer; overflow-wrap: anywhere;
+}
+.vp-diag div { white-space: pre-wrap; }
+.vp-diag div + div { margin-top: 1px; }

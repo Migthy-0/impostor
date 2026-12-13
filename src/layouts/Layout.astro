@@ -35,6 +35,7 @@ const { title = 'Mesa de Juegos' } = Astro.props;
     </header>
     <slot />
     <script>
+      import '../viewport.js';
       import { mountMusicButton } from '../music.js';
       mountMusicButton(document.querySelector('.hub-header .music-btn'));
     </script>
