@@ -259,12 +259,14 @@ registerScreen('lobby', () => {
 
   return el(
     'main',
-    { class: 'screen lobby' },
+    { class: 'screen lobby has-dock' },
     topbar(leave, 'Salir'),
-    el('p', { class: 'hint' }, state.isHost ? 'Comparte este código con tus amigos' : 'Ya estás dentro'),
-    shareButtons,
-    playerCount,
-    list,
-    startBtn,
+    el('div', { class: 'stage' },
+      el('p', { class: 'hint' }, state.isHost ? 'Comparte este código con tus amigos' : 'Ya estás dentro'),
+      shareButtons,
+      playerCount,
+      list,
+    ),
+    el('div', { class: 'dock' }, startBtn),
   );
 });

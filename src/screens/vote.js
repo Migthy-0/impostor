@@ -503,10 +503,9 @@ registerScreen('result', () => {
 
   return el(
     'main',
-    { class: 'screen result-screen' },
+    { class: 'screen result-screen has-dock' },
     topbar(leave, 'Salir'),
-    el('h2', {}, 'Resultado'),
-    box,
-    controls,
+    el('div', { class: 'stage' }, el('h2', {}, 'Resultado'), box),
+    el('div', { class: 'dock' }, controls),
   );
 });

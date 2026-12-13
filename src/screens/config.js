@@ -447,16 +447,17 @@ registerScreen('config', () => {
 
   return el(
     'main',
-    { class: 'screen config' },
+    { class: 'screen config has-dock' },
     topbar(leave, 'Volver'),
-    el('h2', {}, 'Configuración'),
-    catRow,
-    impRow,
-    revealRow,
-    voteRow,
-    playersCard,
-    pubLabel,
-    startHint,
-    startBtn,
+    el('div', { class: 'stage' },
+      el('h2', {}, 'Configuración'),
+      catRow,
+      impRow,
+      revealRow,
+      voteRow,
+      playersCard,
+      pubLabel,
+    ),
+    el('div', { class: 'dock' }, startHint, startBtn),
   );
 });

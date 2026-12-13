@@ -138,17 +138,18 @@ registerScreen('subasta-config', () => {
 
   return el(
     'main',
-    { class: 'screen subasta-config' },
+    { class: 'screen subasta-config has-dock' },
     topbar(() => go('lobby'), 'Volver'),
-    el('h2', {}, 'Configurar subasta'),
-    input,
-    status,
-    submit,
-    el(
-      'p',
-      { class: 'footnote' },
-      icons.users('ic-inline'),
-      ` Todos tienen $20 y 4 espacios (${state.roomPlayers.length} jugadores)`,
+    el('div', { class: 'stage' },
+      el('h2', {}, 'Configurar subasta'),
+      input,
+      el(
+        'p',
+        { class: 'footnote' },
+        icons.users('ic-inline'),
+        ` Todos tienen $20 y 4 espacios (${state.roomPlayers.length} jugadores)`,
+      ),
     ),
+    el('div', { class: 'dock' }, submit, status),
   );
 });

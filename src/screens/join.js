@@ -159,20 +159,28 @@ registerScreen('join', () => {
 
   return el(
     'main',
-    { class: 'screen join' },
+    { class: 'screen join has-dock' },
     el(
-      'button',
-      { class: 'btn ghost back', onclick: () => { clearInterval(pollTimer); go('home'); } },
-      icons.leave(),
-      el('span', {}, 'Volver'),
+      'nav',
+      { class: 'topbar' },
+      el(
+        'button',
+        { class: 'btn ghost back', onclick: () => { clearInterval(pollTimer); go('home'); } },
+        icons.leave(),
+        el('span', {}, 'Volver'),
+      ),
     ),
-    el('h2', {}, 'Unirme'),
-    el('p', { class: 'hint' }, 'Escribe el código de tu amigo'),
-    input,
-    hint,
-    renameBox,
-    el('button', { class: 'btn primary', onclick: () => join() }, 'Entrar'),
-    el('div', { class: 'divider' }, el('span', { class: 'divider-text' }, 'o entra a una sala pública')),
-    list,
+    el(
+      'div',
+      { class: 'stage' },
+      el('h2', {}, 'Unirme'),
+      el('p', { class: 'hint' }, 'Escribe el código de tu amigo'),
+      input,
+      hint,
+      renameBox,
+      el('div', { class: 'divider' }, el('span', { class: 'divider-text' }, 'o entra a una sala pública')),
+      list,
+    ),
+    el('div', { class: 'dock' }, el('button', { class: 'btn primary', onclick: () => join() }, 'Entrar')),
   );
 });

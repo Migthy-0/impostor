@@ -11,7 +11,7 @@ import { englishName, fandomUrl, parseFandomImage } from '../fandom-image.js';
 
 /** Card reveal: only the owner sees their card; can hide it again. */
 registerScreen('card', () => {
-  const container = el('main', { class: 'screen card-screen' });
+  const container = el('main', { class: 'screen card-screen has-dock' });
   // While the hand loads, show the face-down card itself: the swap is card to card, not text to card (the flash after a tie).
   container.append(el('div', { class: 'card face-down card-loading', 'aria-hidden': 'true' }));
   let sheet = null;
@@ -384,6 +384,7 @@ registerScreen('card', () => {
     const readyMsg = el('p', { class: 'hint redeal-error', role: 'alert' });
     container.replaceChildren(...[
       topbar(leave, 'Salir'),
+      el('div', { class: 'stage' },
       el('p', { class: 'hint' }, `Carta de ${state.playerName ?? 'ti'} · sala ${state.roomCode ?? ''}`),
       tie ? el('p', { class: 'hint tie-note', role: 'status' }, icons.alert('ic-inline'), ' Empate: nadie fue eliminado. Vuelvan a votar cuando estén listos.') : null,
       card,
@@ -394,7 +395,8 @@ registerScreen('card', () => {
               ? 'Expulsar a un tripulante no termina la partida si quedan más tripulantes que impostores.'
               : 'Con menos de 5 jugadores, la primera expulsión termina la ronda.'))
         : null,
-      el('button', {
+      ),
+      el('div', { class: 'dock' }, el('button', {
         class: 'btn primary',
         onclick: async (e) => {
           const btn = e.currentTarget;
@@ -417,6 +419,7 @@ registerScreen('card', () => {
       }, icons.vote('ic-inline'), ' Todos listos, a votar'),
       readyMsg,
       redealButton(() => roomWatch),
+      ),
     ].filter(Boolean));
     paint();
 
@@ -451,13 +454,15 @@ registerScreen('card', () => {
   const buildExpelled = () => {
     container.replaceChildren(...[
       topbar(leave, 'Salir'),
-      el('div', { class: 'verdict lose' },
-        icons.ghost('ic verdict-glyph'),
-        el('h3', {}, 'Fuiste expulsado'),
+      el('div', { class: 'stage' },
+        el('div', { class: 'verdict lose' },
+          icons.ghost('ic verdict-glyph'),
+          el('h3', {}, 'Fuiste expulsado'),
+        ),
+        el('p', { class: 'verdict-kicker' }, 'Ya no juegas esta ronda. Mira cómo sigue la partida.'),
+        el('p', { class: 'waiting-chip' }, icons.timer('ic-inline'), ' Esperando el resultado…'),
+        redealButton(() => watched),
       ),
-      el('p', { class: 'verdict-kicker' }, 'Ya no juegas esta ronda. Mira cómo sigue la partida.'),
-      el('p', { class: 'waiting-chip' }, icons.timer('ic-inline'), ' Esperando el resultado…'),
-      redealButton(() => watched),
     ].filter(Boolean));
     const watched = freshChannel(`expelled:${state.roomCode}`)
       .on(

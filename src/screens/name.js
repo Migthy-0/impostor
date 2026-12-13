@@ -114,12 +114,13 @@ registerScreen('name', ({ mode }) => {
 
   return el(
     'main',
-    { class: 'screen name' },
+    { class: 'screen name has-dock' },
     topbar(() => go('home')),
-    el('h2', {}, mode === 'host' ? 'Crear sala' : 'Unirme'),
-    el('p', { class: 'hint' }, '¿Cómo te llamamos?'),
-    input,
-    status,
-    submit,
+    el('div', { class: 'stage' },
+      el('h2', {}, mode === 'host' ? 'Crear sala' : 'Unirme'),
+      el('p', { class: 'hint' }, '¿Cómo te llamamos?'),
+      input,
+    ),
+    el('div', { class: 'dock' }, submit, status),
   );
 });
