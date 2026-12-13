@@ -284,7 +284,7 @@ registerScreen('card', () => {
     }
   };
 
-  const openSheet = (word) => {
+  const openSheet = (word, hint = '') => {
     closeSheet();
     const body = el('div', { class: 'info-body' }, el('p', { class: 'hint' }, 'Buscando…'));
     const overlay = el('div', { class: 'info-overlay', onclick: (e) => e.target === overlay && closeSheet() },
@@ -301,6 +301,13 @@ registerScreen('card', () => {
     const show = (result) => {
       if (sheet !== overlay) return;
       const { info, failed } = result;
+      // The AI's own comment for this character (custom categories) is shown
+      // even when the web lookup finds nothing.
+      const note = hint ? el('p', { class: 'info-note' }, hint) : null;
+      if (!info && note) {
+        body.replaceChildren(el('h3', {}, word), note);
+        return;
+      }
       if (!info) {
         if (failed) {
           body.replaceChildren(
@@ -315,7 +322,8 @@ registerScreen('card', () => {
       body.replaceChildren(
         ...(info.image ? [el('img', { class: 'info-img', src: info.image, alt: info.title, referrerpolicy: 'no-referrer', onerror: (e) => e.target.remove() })] : []),
         el('h3', {}, info.title || word),
-        info.extract ? el('p', {}, info.extract) : el('p', { class: 'hint' }, 'No encontré una descripción en español.'),
+        ...(note ? [note] : []),
+        ...(info.extract ? [el('p', {}, info.extract)] : note ? [] : [el('p', { class: 'hint' }, 'No encontré una descripción en español.')]),
         ...(info.url ? [el('a', { class: 'info-src', href: info.url, target: '_blank', rel: 'noopener' }, 'Fuente: Wikipedia')] : []),
       );
     };
@@ -357,7 +365,7 @@ registerScreen('card', () => {
             'aria-label': 'Ver qué es esto',
             onclick: (e) => {
               e.stopPropagation();
-              openSheet(hand.word);
+              openSheet(hand.word, hand.hint ?? '');
             },
             onkeydown: (e) => e.stopPropagation(),
           }, icons.eye('ic')),
@@ -478,7 +486,7 @@ registerScreen('card', () => {
     const [{ data: hand, error }, { data: room }, { count: playerCount }] = await Promise.all([
       supabase
         .from('hands')
-        .select('word, is_impostor, room_code, companions')
+        .select('word, is_impostor, room_code, companions, hint')
         .eq('room_code', state.roomCode)
         .eq('player_id', state.playerId)
         .single(),

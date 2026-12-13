@@ -1231,3 +1231,6 @@ html, body {
   .card:hover, .card:active { transform: rotate(-2.5deg); }
   .step-btn, .btn { transition: none; }
 }
+
+/* AI comment for a character, shown first in the info sheet. */
+.info-note { font-style: italic; color: var(--text); border-left: 3px solid var(--accent); padding-left: 0.7rem; }

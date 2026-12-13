@@ -1,6 +1,6 @@
 // deno-lint-ignore-file no-explicit-any
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-import { normalizeCategory, buildPrompt, extractText, parseWord, isRepeat, rememberWord } from '../_shared/custom-word.js';
+import { normalizeCategory, buildBankPrompt, extractText, isRepeat, rememberWord, bankSize, bankKey, parseBank, takeFromBank } from '../_shared/custom-word.js';
 
 // CORS: the PWA runs on a different origin than the functions host, so every
 // response (including preflight) needs these headers or the browser blocks it.
@@ -71,19 +71,25 @@ Deno.serve(async (req) => {
     // The word comes from a pack, or from the AI for a host-written category.
     // It is resolved BEFORE any delete below, so a failure leaves the room as it was.
     let word: string;
+    let hint: string | null = null;
     if (category === 'custom') {
-      let picked = await pickWordWithAI(room.config.custom_category, room.config.custom_level, recent);
-      if (!picked.ok) return json({ ok: false, error: picked.message });
-      if (isRepeat(picked.word, recent)) {
-        // One retry with the repeated word added; fail open if it repeats again.
-        const again = await pickWordWithAI(
-          room.config.custom_category,
-          room.config.custom_level,
-          [picked.word, ...recent],
-        );
-        if (again.ok) picked = again;
+      // One AI request fills a private bank (4 per player); later rounds and
+      // word changes draw from it without calling the AI again.
+      const key = bankKey(room.config.custom_category, room.config.custom_level);
+      const { data: stored } = await admin.from('round_banks').select('bank_key, items').eq('room_code', room_code).maybeSingle();
+      let bank: any[] = stored?.bank_key === key && Array.isArray(stored.items) ? stored.items : [];
+      if (bank.length === 0) {
+        const made = await fillBank(room.config.custom_category, room.config.custom_level, bankSize(playerIds.length), recent);
+        if (!made.ok) return json({ ok: false, error: made.message });
+        bank = made.bank;
       }
-      word = picked.word;
+      const taken = takeFromBank(bank, recent);
+      word = taken.entry.personaje;
+      hint = taken.entry.frase || null;
+      const { error: bankErr } = await admin
+        .from('round_banks')
+        .upsert({ room_code, bank_key: key, items: taken.rest, updated_at: new Date().toISOString() });
+      if (bankErr) console.error('round_banks save failed', bankErr.code);
     } else {
       // Packs are mirrored server-side.
       const { CATEGORIES } = await import('./wordpacks.ts');
@@ -109,6 +115,8 @@ Deno.serve(async (req) => {
       room_code,
       player_id: id,
       word: impostorSet.has(id) ? 'IMPOSTOR' : word,
+      // The AI's comment travels only with the crew's private hand.
+      ...(hint && !impostorSet.has(id) ? { hint } : {}),
       is_impostor: impostorSet.has(id),
       companions: impostorSet.has(id)
         ? impostorIds.filter((other) => other !== id).map((other) => nameOf.get(other) ?? '')
@@ -147,12 +155,14 @@ function json(body: unknown) {
 
 const AI_MODEL = Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.5-flash-lite';
 
+const MIN_BANK = 4;
+
 /**
- * Ask Gemini for ONE word of the host's category. Expected failures return a
- * Spanish message the host can read (the client shows data.error as is); the
- * API key is never part of any message or log.
+ * Ask Gemini ONCE for a JSON bank of characters. If the answer is short, one
+ * top-up request asks only for the missing ones. Expected failures return a
+ * Spanish message the host can read; the API key is never part of any message.
  */
-async function pickWordWithAI(rawCategory: unknown, rawLevel: unknown, avoid: string[]): Promise<{ ok: true; word: string } | { ok: false; message: string }> {
+async function fillBank(rawCategory: unknown, rawLevel: unknown, count: number, recent: string[]): Promise<{ ok: true; bank: any[] } | { ok: false; message: string }> {
   const category = normalizeCategory(rawCategory);
   if (!category) return { ok: false, message: 'Escribe una categoría de al menos 2 letras.' };
 
@@ -160,29 +170,40 @@ async function pickWordWithAI(rawCategory: unknown, rawLevel: unknown, avoid: st
   if (!key) return { ok: false, message: 'La IA no está configurada en el servidor (falta GEMINI_API_KEY).' };
 
   const retry = 'Intenta de nuevo o elige una categoría de la lista.';
-  try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${AI_MODEL}:generateContent`,
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: buildPrompt({ category, level: rawLevel, avoid }) }] }],
-          generationConfig: { temperature: 1.2, maxOutputTokens: 200 },
-        }),
-        signal: AbortSignal.timeout(8000),
-      },
-    );
-    if (res.status === 429) return { ok: false, message: `La IA llegó a su límite por ahora. ${retry}` };
-    if (!res.ok) {
-      console.error(`gemini http ${res.status}`);
-      return { ok: false, message: `La IA no respondió (error ${res.status}). ${retry}` };
+  const ask = async (n: number, avoid: string[]): Promise<{ ok: true; items: any[] } | { ok: false; message: string }> => {
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${AI_MODEL}:generateContent`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: buildBankPrompt({ category, level: rawLevel, count: n, avoid }) }] }],
+            generationConfig: { temperature: 1.1, maxOutputTokens: 4000, responseMimeType: 'application/json' },
+          }),
+          signal: AbortSignal.timeout(20000),
+        },
+      );
+      if (res.status === 429) return { ok: false, message: `La IA llegó a su límite por ahora. ${retry}` };
+      if (!res.ok) {
+        console.error(`gemini http ${res.status}`);
+        return { ok: false, message: `La IA no respondió (error ${res.status}). ${retry}` };
+      }
+      return { ok: true, items: parseBank(extractText(await res.json()), { avoid }) };
+    } catch (e) {
+      console.error('gemini call failed', (e as Error).name);
+      return { ok: false, message: `No se pudo contactar a la IA. ${retry}` };
     }
-    const word = parseWord(extractText(await res.json()));
-    if (!word) return { ok: false, message: `La IA no dio una palabra válida. ${retry}` };
-    return { ok: true, word };
-  } catch (e) {
-    console.error('gemini call failed', (e as Error).name);
-    return { ok: false, message: `No se pudo contactar a la IA. ${retry}` };
+  };
+
+  const first = await ask(count, recent);
+  if (!first.ok) return first;
+  let bank = first.items;
+  if (bank.length < count) {
+    // One top-up for the missing ones; whatever it adds is kept, a failure is not fatal here.
+    const more = await ask(count - bank.length, [...recent, ...bank.map((e: any) => e.personaje)]);
+    if (more.ok) bank = [...bank, ...more.items.filter((e: any) => !isRepeat(e.personaje, bank.map((b: any) => b.personaje)))];
   }
+  if (bank.length < MIN_BANK) return { ok: false, message: `La IA no dio suficientes personajes válidos. ${retry}` };
+  return { ok: true, bank };
 }
