@@ -23,7 +23,7 @@ export function loteriaCards(teams) {
       { class: 'headline' },
       el('span', { class: 'headline-kicker kicker-accent' }, 'Fin · puro mame'),
       el('h1', { class: 'headline-title' }, 'Las cartas ganadoras'),
-      el('p', { class: 'headline-sub' }, 'Tu tabla de la lotería, armada a pujas'),
+      el('p', { class: 'headline-sub' }, 'Tu tabla de la lotería, armada a ofertas'),
     ),
     ...teams.map((t) =>
       el(

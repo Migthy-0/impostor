@@ -55,7 +55,7 @@ export function buildCatalogPrompt({ theme, size, avoid }) {
     `Generas un catálogo de ${size.items} personajes o artículos para un juego de subasta.`,
     `Tema: "${theme}".`,
     'Escribe TODO en español latino neutro: nombres de ítems y notas siempre en español (un nombre propio puede conservar su idioma original, la nota va en español).',
-    'Cada uno: un nombre corto (1-3 palabras) y una nota de una línea que invite a pujar, graciosa y específica del tema (máximo 90 caracteres).',
+    'Cada uno: un nombre corto (1-3 palabras) y una nota de una línea que invite a ofertar, graciosa y específica del tema (máximo 90 caracteres).',
     'Nada de explicaciones, listas numeradas ni separadores: una entrada por línea, formato exacto `Nombre | nota`.',
     'Todos los ítems deben sonar deseables: jamás digas que uno es malo, aburrido, trampa ni algo que nadie quiera.',
     ...(used.length ? [`No repitas ninguno de estos nombres ya usados: ${used.map((w) => `"${w}"`).join(', ')}.`] : []),

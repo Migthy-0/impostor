@@ -83,7 +83,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
       el(
         'p',
         { class: 'item-hint' },
-        'Empieza la puja: ',
+        'Empieza la oferta: ',
         el('strong', {}, starter.name),
       ),
     );

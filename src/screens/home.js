@@ -33,7 +33,7 @@ registerScreen('home', () => {
     el(
       'p',
       { class: 'tagline' },
-      isSubasta ? 'Puja verbal. El último dice el precio.' : 'Todos saben la palabra. Menos uno.',
+      isSubasta ? 'Grita tu oferta. El último pone el precio.' : 'Todos saben la palabra. Menos uno.',
     ),
     notice && el('p', { class: 'hint status-line', role: 'status' }, notice),
     el('div', { class: 'actions' }, hostBtn, joinBtn),
@@ -41,7 +41,7 @@ registerScreen('home', () => {
       'p',
       { class: 'footnote' },
       icons.users('ic-inline'),
-      isSubasta ? ' $20 y 4 espacios por jugador: puja por los mejores' : ' Juega de 3 a 10 con un celular cada uno',
+      isSubasta ? ' $20 y 4 lugares por jugador. Ofrece por los mejores' : ' Juega de 3 a 10 con un celular cada uno',
     ),
   );
 });
