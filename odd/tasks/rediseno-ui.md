@@ -9,7 +9,7 @@ Full visual redesign of the Astro game hub and both games. Ale picks a design di
 - **S3** — Ale-chosen copy stays verbatim unless Ale changes it (established in prior sessions):
   - Hub hero: "Bienvenidos a ciudad batallas" / "Castiguense solitos... pero disfruten"
   - Impostor card: "Miente bonito… o delátate solito."
-  - Subasta card: "Ofrece bonito… o quédate con lo que nadie quiso." (Ale replaced «puja» with «oferta»: his nephews laugh at «puja»)
+  - Subasta card: "Cómprate lo mejor… o quédate con lo que nadie quiso." (Ale replaced «puja bonito» and then «ofrece bonito»; his nephews laugh at «puja»)
   - Coming-soon card text: "proximamente pa los que no saben ingles..." (non-link card, exactly 3 cards on the hub)
 - **S4** — Copy style (established): Ale rejects copy that sounds nerdy or long, and rejects red error-looking text. Short copy, "retador/coqueto". His chosen wording is used verbatim.
 - **S5** — Subasta hidden tiers must never appear in the UI or in public copy (established).
