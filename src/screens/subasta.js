@@ -759,7 +759,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
           ),
           disputed
             ? el('p', { class: 'reg-alert' },
-                'Los registros no coinciden — platican y cada quien corrige el suyo.')
+                'Ni se pusieron de acuerdo...')
             : el('p', { class: 'hint' }, 'Cada quien registra lo que escuchó; la tabla se arma en vivo.'),
           body,
         ),
