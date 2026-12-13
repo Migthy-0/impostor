@@ -1235,15 +1235,80 @@ html, body {
 /* AI comment for a character, shown first in the info sheet. */
 .info-note { font-style: italic; color: var(--text); border-left: 3px solid var(--accent); padding-left: 0.7rem; }
 
-/* Entry screen (Impostor and Subasta): poster-zine tagline and footnote
-   instead of a bare red line. Same DOM, only the surfaces change. */
-.home .logo-wrap { transform: rotate(-2deg); }
-.home .tagline {
-  color: var(--text); font-weight: 800; text-align: center;
-  max-width: 20rem; padding: 0.55rem 1rem; border-radius: 6px; border: 1.5px dashed var(--accent-2);
-  background: rgb(77 201 255 / 0.08); transform: rotate(1deg);
+/* Entry screen (Impostor and Subasta): "escenario y foco" — a violet spotlight,
+   a neon title and a bottom dock for the two actions (thumb reach).
+   Colors extend the system with violet / lilac / magenta glow tokens. */
+:root {
+  --violet: #a855f7; --lilac: #d8b4fe; --magenta: #e879f9;
+  --glow-v: 0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3);
+  --glow-r: 0 0 16px rgb(255 77 109 / 0.55), 0 0 36px rgb(255 77 109 / 0.3);
 }
-.home .footnote {
-  padding: 0.35rem 0.8rem; border-radius: 4px; border: 1.5px dashed rgb(244 242 255 / 0.18);
-  max-width: 20rem; transform: rotate(-0.6deg); text-align: center;
+.screen.home {
+  justify-content: space-between; gap: 0; padding: 4.2rem 0 0; overflow: hidden;
+  background: radial-gradient(ellipse 70% 38% at 50% 58%, rgb(168 85 247 / 0.34), transparent 70%);
+}
+.home-beam {
+  position: absolute; top: 0; left: 50%; width: min(130%, 640px); height: 70%;
+  transform: translateX(-50%); pointer-events: none; z-index: 0; opacity: 0.8;
+  background: linear-gradient(180deg, rgb(216 180 254 / 0.3), rgb(168 85 247 / 0.05) 80%, transparent);
+  clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%);
+}
+.home-stage {
+  position: relative; z-index: 1; flex: 1; width: 100%; max-width: 520px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 0.9rem; padding: 0.75rem 1.5rem 1.5rem; text-align: center;
+}
+.home-art-wrap { position: relative; width: min(70%, 17rem); aspect-ratio: 1; display: grid; place-items: center; }
+.home-art { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 22px rgb(168 85 247 / 0.6)) drop-shadow(0 18px 24px rgb(0 0 0 / 0.55)); }
+.home-mask { width: 70%; height: 70%; color: var(--lilac); filter: drop-shadow(0 0 22px rgb(168 85 247 / 0.7)); }
+.home-podium {
+  position: absolute; left: 8%; right: 8%; bottom: 6%; height: 14%; z-index: -1;
+  border-radius: var(--radius-sticker); border: 1px solid var(--violet);
+  background: linear-gradient(var(--surface-3), var(--surface-2)); box-shadow: 0 0 24px rgb(168 85 247 / 0.4);
+}
+.home .logo-wrap { transform: none; }
+.home .logo {
+  font-weight: 800; letter-spacing: 0.22em; padding-left: 0.22em; text-transform: uppercase;
+  background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--text);
+  text-shadow: 0 0 12px rgb(216 180 254 / 0.7), 0 0 32px rgb(168 85 247 / 0.8), 0 0 64px rgb(232 121 249 / 0.5);
+}
+.home .tagline {
+  max-width: 30ch; margin: 0; font-size: 1.1rem; font-weight: 400; color: var(--text);
+  padding: 0; border: 0; background: none; transform: none;
+}
+.home .tagline b { font-weight: 600; color: var(--lilac); text-shadow: 0 0 14px rgb(168 85 247 / 0.6); }
+.home-dock {
+  position: relative; z-index: 2; width: 100%; max-width: 520px; display: grid; gap: 0.75rem;
+  padding: 1rem 1.25rem calc(1.1rem + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, var(--surface-2), var(--surface));
+  border-top: 1px solid var(--violet); border-radius: var(--radius) var(--radius) 0 0;
+  box-shadow: 0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35);
+}
+.home .footnote { justify-content: center; border: 0; padding: 0; background: none; transform: none; }
+.home-rules { gap: 0.75rem; }
+.rules-chip {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 3.2rem; height: 2rem;
+  border-radius: 999px; background: rgb(0 0 0 / 0.3); border: 1px solid var(--violet); color: var(--lilac); font-weight: 800;
+  box-shadow: 0 0 14px rgb(168 85 247 / 0.5), inset 0 0 8px rgb(168 85 247 / 0.25);
+}
+.rules-slots { display: inline-flex; gap: 5px; }
+.rules-slots i { width: 14px; height: 14px; border-radius: 4px; background: var(--violet); box-shadow: 0 0 8px var(--violet); }
+.home .actions { width: 100%; display: grid; grid-template-columns: 1.35fr 1fr; gap: 0.65rem; }
+.home .actions .btn { min-height: 3.25rem; border-color: var(--violet); font-weight: 700; }
+.home .actions .btn:hover { border-color: var(--lilac); box-shadow: var(--glow-v); }
+.home .actions .btn.primary { border-color: var(--accent-deep); color: var(--bg); box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2); }
+.home .actions .btn.primary > .ic:first-child { color: var(--bg); }
+.home .topbar a:focus-visible, .home .btn:focus-visible { outline-color: var(--lilac); }
+@media (prefers-reduced-motion: no-preference) {
+  .home-beam { animation: home-glow 5s ease-in-out infinite; }
+  .home .logo { animation: home-neon 3.4s ease-in-out infinite; }
+  .gavel-hammer { transform-origin: 150px 150px; animation: home-knock 2.8s ease-in-out infinite; }
+  @keyframes home-glow { 50% { opacity: 0.55; } }
+  @keyframes home-neon { 50% { text-shadow: 0 0 8px rgb(216 180 254 / 0.5), 0 0 22px rgb(168 85 247 / 0.6), 0 0 44px rgb(232 121 249 / 0.3); } }
+  @keyframes home-knock { 0%, 60%, 100% { transform: rotate(0); } 70% { transform: rotate(-14deg); } 80% { transform: rotate(6deg); } }
+}
+@media (min-width: 760px) {
+  .home-art-wrap { width: 21rem; }
+  .home .tagline { font-size: 1.25rem; }
+  .home-dock { border-radius: var(--radius); margin-bottom: 2.5rem; border: 1px solid var(--surface-3); }
 }
