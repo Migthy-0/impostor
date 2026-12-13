@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subasta — Escenario y foco</title>
+<style>
+:root{--bg:#0d0b1e;--surface:#16122e;--surface-2:#1f1a45;--surface-3:#2a2358;--accent:#ff4d6d;--accent-2:#4dc9ff;--gold:#f7c948;--text:#f4f2ff;--dim:#9b94c0;--r:16px;--r-s:12px;--r-b:10px;--violet:#a855f7;--lilac:#d8b4fe;--magenta:#e879f9;--glow-v:0 0 18px rgb(168 85 247/.55),0 0 44px rgb(168 85 247/.3);--glow-r:0 0 16px rgb(255 77 109/.55),0 0 36px rgb(255 77 109/.3)}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.4;overflow-x:hidden}
+.ic{width:1.25em;height:1.25em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.app{position:relative;min-height:100dvh;display:flex;flex-direction:column;max-width:520px;margin:0 auto;isolation:isolate}
+/* escenario: cono de luz + piso */
+.app::before{content:"";position:absolute;inset:0;z-index:-1;
+ background:
+  radial-gradient(ellipse 70% 38% at 50% 58%,rgb(168 85 247/.34),transparent 70%),
+  linear-gradient(180deg,var(--bg) 0%,var(--surface) 62%,var(--surface-2) 100%)}
+.beam{position:absolute;top:0;left:50%;width:min(130%,640px);height:70%;transform:translateX(-50%);z-index:-1;pointer-events:none;
+ background:linear-gradient(180deg,rgb(216 180 254/.3),rgb(168 85 247/.05) 80%,transparent);
+ clip-path:polygon(44% 0,56% 0,100% 100%,0 100%);opacity:.8}
+.topbar{display:flex;align-items:center;min-height:56px;padding:6px 10px;border-bottom:1px solid var(--surface-2);background:var(--bg)}
+.back{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;padding:0 14px;border-radius:var(--r-b);color:var(--dim);text-decoration:none;font-size:1rem;border:1px solid transparent}
+.back:hover{color:var(--text);border-color:var(--surface-3)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--lilac);outline-offset:2px}
+main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12px 24px 24px;gap:14px}
+h1{font-size:clamp(2.4rem,12vw,3.6rem);letter-spacing:.22em;padding-left:.22em;font-weight:800;line-height:1;color:var(--text);text-shadow:0 0 12px rgb(216 180 254/.7),0 0 32px rgb(168 85 247/.8),0 0 64px rgb(232 121 249/.5)}
+.stage{position:relative;width:min(78%,300px);aspect-ratio:1;display:grid;place-items:center}
+.stage svg.gavel{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 22px rgb(168 85 247/.6)) drop-shadow(0 18px 24px rgb(0 0 0/.55))}
+.podium{position:absolute;left:8%;right:8%;bottom:6%;height:14%;border-radius:var(--r-s);background:linear-gradient(var(--surface-3),var(--surface-2));border:1px solid var(--violet);box-shadow:0 0 24px rgb(168 85 247/.4);z-index:-1}
+.tag{max-width:30ch;font-size:1.1rem;color:var(--text)}
+.tag b{font-weight:600;color:var(--lilac);text-shadow:0 0 14px rgb(168 85 247/.6)}
+/* dock */
+.dock{position:sticky;bottom:0;padding:16px 20px calc(18px + env(safe-area-inset-bottom));background:linear-gradient(180deg,var(--surface-2),var(--surface));border-top:1px solid var(--violet);border-radius:var(--r) var(--r) 0 0;box-shadow:0 -12px 40px rgb(0 0 0/.5),0 -4px 28px rgb(168 85 247/.35);display:grid;gap:12px}
+.rules{display:flex;align-items:center;justify-content:center;gap:12px;color:var(--dim);font-size:.9rem}
+.chip{display:inline-flex;align-items:center;justify-content:center;min-width:3.2rem;height:2rem;border-radius:999px;background:rgb(0 0 0/.3);border:1px solid var(--violet);color:var(--lilac);font-weight:800;box-shadow:0 0 14px rgb(168 85 247/.5),inset 0 0 8px rgb(168 85 247/.25)}
+.slots{display:inline-flex;gap:5px}.slots i{width:14px;height:14px;border-radius:4px;background:var(--violet);box-shadow:0 0 8px var(--violet)}
+.btns{display:grid;grid-template-columns:1.35fr 1fr;gap:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.55rem;min-height:52px;padding:.8rem 1rem;border-radius:var(--r);font:inherit;font-size:1.05rem;font-weight:700;cursor:pointer;border:1px solid var(--violet);color:var(--text);background:linear-gradient(rgb(255 255 255/.05),rgb(0 0 0/.12)),var(--surface);box-shadow:0 2px 0 rgb(0 0 0/.35),inset 0 1px 0 rgb(255 255 255/.06);transition:transform .12s ease,border-color .15s ease}
+.btn:hover{border-color:var(--lilac);box-shadow:var(--glow-v)}.btn:active{transform:scale(.97)}
+.btn.primary{background:linear-gradient(rgb(255 255 255/.16),transparent),var(--accent);border-color:#c9184a;color:var(--bg);box-shadow:var(--glow-r),inset 0 1px 0 rgb(255 255 255/.2)}
+@media (prefers-reduced-motion:no-preference){
+ .beam{animation:glow 5s ease-in-out infinite}
+ h1{animation:neon 3.4s ease-in-out infinite}
+ @keyframes neon{50%{text-shadow:0 0 8px rgb(216 180 254/.5),0 0 22px rgb(168 85 247/.6),0 0 44px rgb(232 121 249/.3)}}
+ .hammer{transform-origin:150px 150px;animation:knock 2.8s ease-in-out infinite}
+ @keyframes glow{50%{opacity:.55}}
+ @keyframes knock{0%,60%,100%{transform:rotate(0)}70%{transform:rotate(-14deg)}80%{transform:rotate(6deg)}}
+}
+@media (prefers-reduced-motion:reduce){.btn{transition:none}}
+@media (min-width:760px){
+ body{background:radial-gradient(ellipse 60% 50% at 50% 40%,var(--surface-2),var(--bg))}
+ .app{max-width:640px;min-height:100dvh}
+ .dock{position:static;border-radius:var(--r);margin:0 40px 40px;border:1px solid var(--surface-3)}
+ .stage{width:340px}.tag{font-size:1.25rem}
+}
+</style>
+</head>
+<body>
+<div class="app">
+ <div class="beam" aria-hidden="true"></div>
+ <header class="topbar">
+  <a class="back" href="#"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>Volver</a>
+ </header>
+ <main>
+  <div class="stage">
+   <div class="podium" aria-hidden="true"></div>
+   <svg class="gavel" viewBox="0 0 300 300" aria-hidden="true">
+    <ellipse cx="150" cy="262" rx="104" ry="14" fill="#0d0b1e" opacity=".6"/>
+    <rect x="88" y="236" width="124" height="22" rx="10" fill="#a855f7"/>
+    <rect x="88" y="236" width="124" height="8" rx="4" fill="#d8b4fe" opacity=".55"/>
+    <g class="hammer">
+     <g transform="rotate(38 150 150)" stroke="#0d0b1e" stroke-width="3">
+      <rect x="140" y="140" width="20" height="130" rx="8" fill="#2a2358" stroke="#d8b4fe"/>
+      <rect x="82" y="62" width="136" height="64" rx="16" fill="#ff4d6d" stroke="#c9184a"/>
+      <rect x="98" y="62" width="14" height="64" fill="#e879f9" stroke="none"/>
+      <rect x="188" y="62" width="14" height="64" fill="#e879f9" stroke="none"/>
+     </g>
+    </g>
+   </svg>
+  </div>
+  <h1>SUBASTA</h1>
+  <p class="tag">Cómprate lo mejor… <b>o quédate con lo que nadie quiso.</b></p>
+ </main>
+ <section class="dock" aria-label="Acciones">
+  <div class="rules" aria-label="$20 y 4 lugares por jugador">
+   <span class="chip">$20</span><span class="slots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+   <span>$20 y 4 lugares por jugador</span>
+  </div>
+  <div class="btns">
+   <button class="btn primary" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/></svg>Crear sala</button>
+   <button class="btn" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21a8 8 0 0 1 13.292-6"/><circle cx="10" cy="8" r="5"/><path d="M19 16v6"/><path d="M22 19h-6"/></svg>Unirme</button>
+  </div>
+ </section>
+</div>
+</body>
+</html>

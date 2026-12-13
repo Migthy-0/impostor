@@ -1,0 +1,28 @@
+{
+  "title": "Subasta — pantalla de entrada",
+  "brief": "Tres direcciones desde cero para la pantalla de entrada de Subasta (Volver, SUBASTA, tagline, Crear sala, Unirme, $20 y 4 lugares por jugador), móvil primero y composición centrada en escritorio. Paleta de Ale: morados/lilas brillantes con rojo pasión de acento y efectos neón; extensión del sistema: #a855f7, #d8b4fe, #e879f9. Paleta de Ale: morados/lilas brillantes con rojo pasión de acento y efectos neón; extensión del sistema: #a855f7, #d8b4fe, #e879f9.",
+  "feature": "odd/tasks/rediseno-ui.md",
+  "artboards": [
+    {
+      "file": "01-escenario-foco.html",
+      "title": "Escenario y foco",
+      "tradeoff": "Ilustración de martillo bajo un foco violeta y acciones en un dock inferior al alcance del pulgar; muy escénico y neón, pero la regla de $20 y 4 lugares queda en segundo plano.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "02-poster-tipografico.html",
+      "title": "Póster tipográfico",
+      "tradeoff": "Título gigante con glow y un gancho de $20 lila + 4 cuadros que enseña las reglas de un vistazo; más ruidoso, sin ilustración, acciones al final.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "03-paleta-lote.html",
+      "title": "Paleta y boleto",
+      "tradeoff": "Paleta lila con $20 dentro de un boleto con borde neón y talón de acciones; metáfora clara y compacta, menos épica que las otras.",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}
