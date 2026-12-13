@@ -1,21 +1,24 @@
 /**
  * 8-bit background music, generated in code — no audio files, no network.
  *
- * The arrangement below is one original loop of 8 bars in A minor at 132 BPM.
- * The last bar is the dominant (G) and its lead note is E5, which leans into
- * the A of the first bar: the loop closes musically, not by a cut. Every note
- * is scheduled on absolute AudioContext time, so the join between the last and
- * the first bar is sample-accurate even after the phone has been asleep.
+ * The arrangement below is one original loop of 16 bars in A minor at 156 BPM:
+ * an 80s arcade-cabinet stage theme (Galaga / Pac-Man energy), not a jingle.
+ * The harmony lives in the A minor family, with the dorian 6th (F#) on the D
+ * chord and the leading tone (G#) in the turnarounds. The last bar sits on the
+ * dominant E with the lead hanging on G#, which leans into the A of the first
+ * bar: the loop closes musically, not by a cut. Every note is scheduled on
+ * absolute AudioContext time, so the join between the last and the first bar
+ * is sample-accurate even after the phone has been asleep.
  *
  * The module is deliberately "pure-ish": the arrangement, the timing math and
  * the remembered preference can be imported by node (unit tests), while the
  * audio engine only touches Web Audio when a browser is there.
  */
 
-const BPM = 132;
+const BPM = 156;
 const STEP = 60 / BPM / 4; // one sixteenth note, in seconds
 const STEPS_PER_BAR = 16;
-const BARS = 8;
+const BARS = 16;
 
 /** What tests and the offline render need to know about one loop. */
 export const LOOP = {
@@ -30,13 +33,30 @@ export const MASTER_GAIN = 0.1;
 
 export const VOICES = ['lead', 'bass', 'arp', 'kick', 'snare', 'hat'];
 
+/**
+ * The timbre of each voice. Every pitched voice is a pulse wave with a real
+ * duty cycle (the thin 12.5% and the fatter 25% pulse are what give the track
+ * its bite) — never a triangle: the triangle gave the old loop its bell, and
+ * bells are what made it sound like a Christmas series.
+ */
+export const TIMBRES = {
+  lead: { wave: 'pulse', duty: 0.25 },
+  bass: { wave: 'pulse', duty: 0.125 },
+  arp: { wave: 'pulse', duty: 0.125 },
+  kick: { wave: 'sine' },
+  snare: { wave: 'noise' },
+  hat: { wave: 'noise' },
+};
+
+// Gains are budgeted so the whole mix stays under the old peak once MASTER_GAIN
+// is applied: short envelopes, no two loud voices on the same downbeat.
 const ENVELOPES = {
-  lead: { gain: 0.34, attack: 0.006, release: 0.05 },
-  bass: { gain: 0.3, attack: 0.004, release: 0.05 },
-  arp: { gain: 0.1, attack: 0.004, release: 0.03 },
-  kick: { gain: 0.5, attack: 0.002, release: 0.06, dur: 0.16 },
-  snare: { gain: 0.22, attack: 0.002, release: 0.06, dur: 0.12 },
-  hat: { gain: 0.09, attack: 0.001, release: 0.02, dur: 0.045 },
+  lead: { gain: 0.3, attack: 0.004, release: 0.025 },
+  bass: { gain: 0.26, attack: 0.003, release: 0.03 },
+  arp: { gain: 0.09, attack: 0.003, release: 0.02 },
+  kick: { gain: 0.46, attack: 0.002, release: 0.05, dur: 0.13 },
+  snare: { gain: 0.2, attack: 0.002, release: 0.05, dur: 0.1 },
+  hat: { gain: 0.07, attack: 0.001, release: 0.012, dur: 0.03 },
 };
 
 const LETTERS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -50,70 +70,133 @@ export function noteFreq(name) {
   return 440 * 2 ** ((midi - 69) / 12);
 }
 
-// Lead: [sixteenth, note, length in sixteenths]. Am – F – C – G, twice; the
-// second pass lifts the melody an octave in places. The last note (E5) fills
-// the final two sixteenths and hands over to the A4 of bar one.
+// Lead: [sixteenth, note, length in sixteenths]. Sixteenth-note staccato riff
+// over an A minor stage progression: Am | Am | C | D | Am | Am | F | E, then
+// the same cycle with the riff lifted and the F# (dorian) colour on the D
+// chord. Bars pair up as call and response: odd bars end high and open, the
+// even bar answers back down on the tonic.
 const BARS_SPEC = [
   {
+    // 1 — call: stab up the Am triad, then the hook drops.
     root: 'A2',
-    arp: ['A4', 'C5', 'E5', 'C5'],
-    lead: [[0, 'A4', 2], [2, 'C5', 2], [4, 'E5', 2], [6, 'A5', 2], [8, 'G5', 1], [9, 'E5', 1], [10, 'C5', 2], [12, 'E5', 2], [14, 'A4', 2]],
+    duty: 0.25,
+    lead: [[0, 'A4', 1], [2, 'C5', 1], [3, 'E5', 2], [6, 'A5', 1], [7, 'G5', 1], [8, 'E5', 1], [10, 'C5', 1], [11, 'A4', 2], [14, 'C5', 1], [15, 'D5', 1]],
   },
   {
-    root: 'F2',
-    arp: ['F4', 'A4', 'C5', 'A4'],
-    lead: [[0, 'F4', 2], [2, 'A4', 2], [4, 'C5', 2], [6, 'F5', 2], [8, 'E5', 1], [9, 'C5', 1], [10, 'A4', 2], [12, 'C5', 2], [14, 'A4', 2]],
+    // 2 — response: mirrors bar 1 downward and lands on the tonic.
+    root: 'A2',
+    duty: 0.25,
+    lead: [[0, 'E5', 1], [1, 'C5', 1], [2, 'A4', 2], [5, 'C5', 1], [6, 'E5', 1], [8, 'D5', 1], [9, 'C5', 1], [10, 'B4', 1], [12, 'A4', 2], [14, 'B4', 1], [15, 'C5', 1]],
   },
   {
     root: 'C3',
-    arp: ['E4', 'G4', 'C5', 'G4'],
-    lead: [[0, 'E4', 2], [2, 'G4', 2], [4, 'C5', 2], [6, 'E5', 2], [8, 'D5', 1], [9, 'E5', 1], [10, 'G5', 2], [12, 'E5', 2], [14, 'C5', 2]],
+    duty: 0.125,
+    lead: [[0, 'C5', 1], [2, 'E5', 1], [4, 'G5', 2], [6, 'E5', 1], [7, 'C5', 1], [8, 'G4', 1], [10, 'C5', 1], [12, 'E5', 2], [14, 'G5', 1], [15, 'E5', 1]],
   },
   {
-    root: 'G2',
-    arp: ['D4', 'G4', 'B4', 'G4'],
-    lead: [[0, 'D4', 2], [2, 'G4', 2], [4, 'B4', 2], [6, 'D5', 2], [8, 'C5', 1], [9, 'B4', 1], [10, 'G4', 2], [12, 'B4', 2], [14, 'D5', 2]],
+    root: 'D3',
+    duty: 0.125,
+    lead: [[0, 'D5', 1], [2, 'F5', 1], [4, 'A5', 2], [6, 'F5', 1], [8, 'E5', 1], [9, 'D5', 1], [10, 'C5', 1], [12, 'D5', 1], [13, 'E5', 1], [14, 'F5', 2]],
+    fill: true,
   },
   {
     root: 'A2',
-    arp: ['A4', 'C5', 'E5', 'C5'],
-    lead: [[0, 'A4', 2], [2, 'C5', 2], [4, 'E5', 2], [6, 'A5', 2], [8, 'C6', 1], [9, 'A5', 1], [10, 'E5', 2], [12, 'C5', 2], [14, 'E5', 2]],
+    duty: 0.25,
+    lead: [[0, 'A5', 1], [1, 'G5', 1], [2, 'E5', 2], [4, 'A4', 1], [6, 'C5', 1], [8, 'E5', 1], [9, 'A5', 1], [10, 'C6', 2], [12, 'B5', 1], [13, 'A5', 1], [14, 'E5', 2]],
+  },
+  {
+    root: 'A2',
+    duty: 0.25,
+    lead: [[0, 'A5', 1], [2, 'E5', 1], [3, 'C5', 1], [4, 'A4', 2], [6, 'B4', 1], [8, 'C5', 1], [10, 'E5', 1], [12, 'A4', 2], [14, 'G4', 1], [15, 'A4', 1]],
   },
   {
     root: 'F2',
-    arp: ['F4', 'A4', 'C5', 'A4'],
-    lead: [[0, 'F4', 2], [2, 'A4', 2], [4, 'C5', 2], [6, 'F5', 2], [8, 'A5', 1], [9, 'F5', 1], [10, 'C5', 2], [12, 'A4', 2], [14, 'C5', 2]],
+    duty: 0.125,
+    lead: [[0, 'F5', 1], [2, 'E5', 1], [4, 'C5', 2], [6, 'A4', 1], [8, 'C5', 1], [9, 'D5', 1], [10, 'E5', 1], [12, 'F5', 2], [14, 'E5', 1], [15, 'D5', 1]],
   },
   {
-    root: 'C3',
-    arp: ['E4', 'G4', 'C5', 'G4'],
-    lead: [[0, 'E4', 2], [2, 'G4', 2], [4, 'C5', 2], [6, 'E5', 2], [8, 'G5', 1], [9, 'C6', 1], [10, 'G5', 2], [12, 'E5', 2], [14, 'G5', 2]],
+    // 8 — half-way turnaround: the snare fills and G#4 pulls the loop on.
+    root: 'E2',
+    duty: 0.125,
+    lead: [[0, 'E5', 1], [2, 'G5', 1], [4, 'B5', 2], [6, 'A5', 1], [8, 'G5', 1], [9, 'E5', 1], [10, 'B4', 1], [12, 'D5', 1], [13, 'C5', 1], [14, 'G#4', 2]],
+    fill: true,
   },
   {
-    // Bar 8: G (dominant) with a 16th-note snare fill and E5 on the last
-    // eighth, resolving into the A of the loop's downbeat.
+    // 9 — second half opens with the pulse-wave answer on the offbeats.
+    root: 'A2',
+    duty: 0.25,
+    arp: ['E5', 'A5', 'C6', 'E5'],
+    lead: [[0, 'A4', 1], [1, 'E5', 1], [2, 'A4', 1], [4, 'C5', 2], [6, 'B4', 1], [8, 'A4', 1], [10, 'C5', 1], [11, 'D5', 1], [12, 'E5', 2], [14, 'A5', 1], [15, 'G5', 1]],
+  },
+  {
+    root: 'A2',
+    duty: 0.25,
+    arp: ['C6', 'E5', 'A5', 'C6'],
+    lead: [[0, 'C6', 1], [2, 'A5', 1], [3, 'E5', 1], [4, 'C5', 2], [6, 'A4', 1], [8, 'E5', 1], [9, 'C5', 1], [10, 'A4', 1], [12, 'C5', 2], [14, 'D5', 1], [15, 'E5', 1]],
+  },
+  {
     root: 'G2',
-    arp: ['D4', 'G4', 'B4', 'G4'],
-    lead: [[0, 'D4', 2], [2, 'G4', 2], [4, 'B4', 2], [6, 'D5', 2], [8, 'F5', 1], [9, 'E5', 1], [10, 'D5', 2], [12, 'B4', 2], [14, 'E5', 2]],
+    duty: 0.125,
+    arp: ['D5', 'G5', 'B5', 'D6'],
+    lead: [[0, 'G5', 1], [2, 'D5', 1], [4, 'B4', 2], [6, 'G4', 1], [8, 'B4', 1], [10, 'D5', 1], [12, 'G5', 2], [14, 'F5', 1], [15, 'D5', 1]],
+  },
+  {
+    // 12 — D major: the dorian 6th (F#) brightens the middle of the loop.
+    root: 'D3',
+    duty: 0.125,
+    arp: ['A5', 'D6', 'F#5', 'A5'],
+    lead: [[0, 'F#5', 1], [2, 'A5', 1], [4, 'D6', 2], [6, 'A5', 1], [8, 'F#5', 1], [9, 'E5', 1], [10, 'D5', 1], [12, 'F#5', 2], [14, 'A5', 1], [15, 'C6', 1]],
+    fill: true,
+  },
+  {
+    root: 'A2',
+    duty: 0.25,
+    arp: ['C6', 'E5', 'A5', 'C6'],
+    lead: [[0, 'E6', 1], [1, 'C6', 1], [2, 'A5', 2], [4, 'E5', 1], [6, 'A5', 1], [8, 'C6', 1], [10, 'E6', 2], [12, 'D6', 1], [13, 'C6', 1], [14, 'A5', 2]],
+  },
+  {
+    root: 'A2',
+    duty: 0.25,
+    arp: ['A5', 'C6', 'E5', 'A5'],
+    lead: [[0, 'A5', 1], [2, 'C6', 1], [4, 'B5', 1], [5, 'A5', 1], [6, 'E5', 1], [8, 'A5', 1], [10, 'C6', 1], [12, 'B5', 1], [13, 'A5', 1], [14, 'G5', 1], [15, 'A5', 1]],
+  },
+  {
+    root: 'F2',
+    duty: 0.125,
+    arp: ['C6', 'F5', 'A5', 'C6'],
+    lead: [[0, 'F5', 1], [2, 'A5', 1], [4, 'C6', 2], [6, 'A5', 1], [8, 'G5', 1], [9, 'F5', 1], [10, 'E5', 1], [12, 'D5', 1], [14, 'C5', 1], [15, 'B4', 1]],
+  },
+  {
+    // 16 — dominant E with a climb up to G#, so the wrap lands on the A of
+    // bar 1 instead of cutting. The last note ends exactly at the loop end.
+    root: 'E2',
+    duty: 0.125,
+    arp: ['B5', 'E5', 'G#5', 'B5'],
+    lead: [[0, 'E5', 1], [1, 'B4', 1], [2, 'G#4', 1], [4, 'B4', 1], [6, 'E5', 1], [8, 'G#5', 1], [10, 'F5', 1], [12, 'E5', 1], [13, 'D5', 1], [14, 'B4', 1], [15, 'G#4', 1]],
+    bass: [0, 12, 0, 12, 0, 12, 0, 0],
     fill: true,
   },
 ];
 
-// Bass bounce: root, root, octave, root, fifth, root, octave, root.
-const BASS_BOUNCE = [0, 0, 12, 0, 7, 0, 12, 0];
+// Bass drive: an eighth note on every half-beat, jumping the octave on the
+// offbeats (that pulse bass is the arcade cabinet sound), with the fifth on the
+// last eighth of the bar to push into the next downbeat.
+const BASS_DRIVE = [0, 12, 0, 12, 0, 12, 0, 7];
+const BASS_STACCATO = 1.9; // in sixteenths: staccato, but never a hole between eighths
 
 /**
  * The whole loop as flat note events: { t, dur, voice, freq, gain, attack,
- * release } with times in seconds from the loop start. Noise voices carry
- * freq 0. No note ever ends after the loop end.
+ * release } with times in seconds from the loop start, plus `duty` (the pulse
+ * width) on the pitched voices. Noise voices carry freq 0. No note ever ends
+ * after the loop end.
  */
 export function buildLoopEvents() {
   const events = [];
-  const add = (t, dur, voice, freq) => {
+  const add = (t, dur, voice, freq, duty) => {
     const env = ENVELOPES[voice];
     const length = Math.min(dur, LOOP.seconds - t);
     if (length <= 0) return;
-    events.push({
+    const event = {
       t,
       dur: length,
       voice,
@@ -121,35 +204,36 @@ export function buildLoopEvents() {
       gain: env.gain,
       attack: env.attack,
       release: env.release,
-    });
+    };
+    const pulse = duty ?? TIMBRES[voice]?.duty;
+    if (pulse) event.duty = pulse;
+    events.push(event);
   };
 
   BARS_SPEC.forEach((bar, index) => {
     const barStart = index * STEPS_PER_BAR * STEP;
 
     for (const [step, name, steps] of bar.lead) {
-      add(barStart + step * STEP, steps * STEP, 'lead', noteFreq(name));
+      add(barStart + step * STEP, steps * STEP, 'lead', noteFreq(name), bar.duty);
     }
 
     const rootFreq = noteFreq(bar.root);
-    BASS_BOUNCE.forEach((semitones, i) => {
+    (bar.bass ?? BASS_DRIVE).forEach((semitones, i) => {
       const freq = rootFreq * 2 ** (semitones / 12);
-      add(barStart + i * 2 * STEP, 2 * STEP, 'bass', freq);
+      add(barStart + i * 2 * STEP, BASS_STACCATO * STEP, 'bass', freq);
     });
 
-    // Off-beat 16th arpeggio: it fills the gaps the lead leaves, so the loop
-    // never opens a quiet hole that would read as a cut.
-    for (let step = 1; step < STEPS_PER_BAR; step += 2) {
-      const name = bar.arp[((step - 1) / 2) % bar.arp.length];
-      add(barStart + step * STEP, STEP, 'arp', noteFreq(name));
-    }
+    // Off-beat 16th pulse blips on the chord tones: a percussive sparkle, not a
+    // bell arpeggio — it rides in the second half only, so it stays a contrast.
+    bar.arp?.forEach((name, i) => {
+      add(barStart + (3 + i * 4) * STEP, STEP, 'arp', noteFreq(name));
+    });
 
     for (const step of [0, 8]) add(barStart + step * STEP, ENVELOPES.kick.dur, 'kick', 0);
-    for (const step of [6, 14]) add(barStart + step * STEP, ENVELOPES.hat.dur, 'hat', 0);
-    for (const step of [0, 2, 4, 6, 8, 10, 12, 14]) add(barStart + step * STEP, ENVELOPES.hat.dur, 'hat', 0);
-    for (const step of bar.fill ? [4, 12, 13, 14, 15] : [4, 12]) {
+    for (const step of bar.fill ? [4, 12, 14, 15] : [4, 12]) {
       add(barStart + step * STEP, ENVELOPES.snare.dur, 'snare', 0);
     }
+    for (const step of [0, 2, 4, 6, 8, 10, 12, 14]) add(barStart + step * STEP, ENVELOPES.hat.dur, 'hat', 0);
     if (bar.fill) {
       for (const step of [13, 15]) add(barStart + step * STEP, ENVELOPES.kick.dur, 'kick', 0);
     }
@@ -202,6 +286,42 @@ function envelope(ctx, at, dur, gain, attack, release) {
   return node;
 }
 
+const PULSE_HARMONICS = 24;
+const pulseCache = new WeakMap();
+
+/**
+ * A pulse wave as a PeriodicWave: duty 0.5 is a plain square, and the thin
+ * 0.125 / 0.25 pulses are the nasal arcade lead. Cached per context so a loop
+ * of a thousand notes builds the wave twice.
+ */
+function pulseWave(ctx, duty) {
+  let byDuty = pulseCache.get(ctx);
+  if (!byDuty) {
+    byDuty = new Map();
+    pulseCache.set(ctx, byDuty);
+  }
+  const key = Number(duty.toFixed(3));
+  const cached = byDuty.get(key);
+  if (cached) return cached;
+  const real = new Float32Array(PULSE_HARMONICS + 1);
+  const imag = new Float32Array(PULSE_HARMONICS + 1);
+  for (let n = 1; n <= PULSE_HARMONICS; n += 1) {
+    imag[n] = (2 / (n * Math.PI)) * Math.sin(n * Math.PI * key);
+  }
+  const wave = ctx.createPeriodicWave(real, imag, { disableNormalization: true });
+  byDuty.set(key, wave);
+  return wave;
+}
+
+/** Give an oscillator its typed pulse; a plain square is the safe fallback. */
+function applyPulse(ctx, source, duty) {
+  if (typeof ctx.createPeriodicWave === 'function' && typeof source.setPeriodicWave === 'function') {
+    source.setPeriodicWave(pulseWave(ctx, duty));
+    return;
+  }
+  source.type = 'square'; // never a triangle: this is the voice that "sang"
+}
+
 function playNote(ctx, destination, at, note) {
   const gain = envelope(ctx, at, note.dur, note.gain, note.attack, note.release);
   gain.connect(destination);
@@ -209,10 +329,10 @@ function playNote(ctx, destination, at, note) {
 
   if (note.voice === 'snare' || note.voice === 'hat') {
     const source = ctx.createBufferSource();
-    source.buffer = noiseBuffer(ctx, 0.25);
+    source.buffer = noiseBuffer(ctx, 0.1);
     const filter = ctx.createBiquadFilter();
     filter.type = 'highpass';
-    filter.frequency.setValueAtTime(note.voice === 'snare' ? 1600 : 7000, at);
+    filter.frequency.setValueAtTime(note.voice === 'snare' ? 1800 : 8500, at);
     source.connect(filter);
     filter.connect(gain);
     source.start(at);
@@ -226,7 +346,7 @@ function playNote(ctx, destination, at, note) {
     source.frequency.setValueAtTime(150, at);
     source.frequency.exponentialRampToValueAtTime(48, end);
   } else {
-    source.type = note.voice === 'bass' ? 'triangle' : 'square';
+    applyPulse(ctx, source, note.duty ?? TIMBRES[note.voice]?.duty ?? 0.5);
     source.frequency.setValueAtTime(note.freq, at);
   }
   source.connect(gain);
