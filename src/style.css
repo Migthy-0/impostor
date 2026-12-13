@@ -1156,3 +1156,78 @@ html, body {
   color: var(--gold);
   font-variant-numeric: tabular-nums;
 }
+
+/* ==========================================================================
+   Poster zine layer (rediseno-mesa/03-poster-zine). Same tokens, same markup:
+   tilted sticker surfaces, heavy uppercase titles, tighter radii, dashed
+   accents. Rotations live on surfaces only, never on buttons, so touch
+   targets and hit boxes stay where they were.
+   ========================================================================== */
+:root { --radius-sticker: 12px; --radius-btn: 10px; }
+
+/* Buttons: squarer, heavier, 1.5px borders. */
+.btn { border-radius: var(--radius-btn); border-width: 1.5px; font-weight: 800; }
+.btn.ghost { border-width: 1.5px; }
+.btn.ghost.back {
+  border-radius: 0; border-bottom: 2px solid var(--surface-3); font-weight: 800;
+  text-transform: none;
+}
+.btn.ghost.back:hover { border-bottom-color: var(--accent-2); }
+.field { border-radius: var(--radius-btn); border-width: 1.5px; }
+.step-btn { border-radius: 8px; border-width: 1.5px; font-weight: 800; }
+
+/* Top bar: editorial, uppercase title. */
+.topbar-title { font-weight: 900; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.1em; }
+.topbar-code { color: var(--accent-2); letter-spacing: 0.2em; }
+
+/* Home logo: heavy, tight. */
+.logo { font-weight: 900; letter-spacing: 0.02em; text-transform: uppercase; }
+
+/* Lobby: code as a poster sticker, players as tilted tags. */
+.code-chip {
+  border-radius: var(--radius-sticker); border-width: 1.5px;
+  background: linear-gradient(160deg, var(--surface-2), var(--surface));
+  box-shadow: 0 12px 28px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.players li { border-radius: var(--radius-btn); }
+.players:not(.compact) li:nth-child(2n) { transform: rotate(0.5deg); }
+.players:not(.compact) li:nth-child(2n + 3) { transform: rotate(-0.5deg); }
+.player-count-badge, .waiting-chip { border-radius: 999px; }
+
+/* Impostor card: tilted poster card. The frame is identical for every
+   player, impostor included (see the note on .revealed above). */
+.card { border-radius: 16px; border-width: 2px; transform: rotate(-2.5deg); }
+.card:hover { transform: rotate(-2.5deg) translateY(-6px) scale(1.03); }
+.card:active { transform: rotate(-2.5deg) scale(0.98); }
+.card .word { font-size: 1.9rem; font-weight: 900; }
+.cat-chip, .player-chip { border-radius: 4px; border-width: 1.5px; font-weight: 700; }
+.cat-chip[aria-pressed="true"] { transform: rotate(-1deg); }
+.tally-row, .stats { border-radius: var(--radius-btn); }
+
+/* Subasta: sticker item card, flat chips, tilted table, dashed register area. */
+.order-chip { border-radius: 4px; }
+.order-chip:nth-child(2) { transform: rotate(0.6deg); }
+.order-chip:nth-child(3) { transform: rotate(-0.6deg); }
+.item-card {
+  border-radius: var(--radius-sticker); border: 1.5px solid var(--surface-3);
+  box-shadow: 0 12px 28px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.item-name { font-weight: 900; text-transform: uppercase; letter-spacing: -0.01em; }
+.table-card { border-radius: var(--radius-btn); transform: rotate(-0.6deg); }
+.mini { border-radius: 4px; }
+.register-sheet {
+  border-radius: var(--radius-sticker) var(--radius-sticker) 0 0;
+  border-top: 2px dashed var(--gold);
+}
+.register-title { font-weight: 800; }
+.consensus-card, .reg-alert { border-radius: var(--radius-sticker); }
+
+/* Sheets and end cards follow the same radii. */
+.info-sheet { border-radius: var(--radius-sticker) var(--radius-sticker) 0 0; }
+.lcard { border-radius: 16px; }
+.cell { border-radius: 8px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .card:hover, .card:active { transform: rotate(-2.5deg); }
+  .step-btn, .btn { transition: none; }
+}
