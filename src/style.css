@@ -22,6 +22,18 @@
   --radius: 16px;
   --radius-sticker: 12px;
   --radius-btn: 10px;
+  /* Installed PWA: the manifest is display:standalone and the pages ask for
+     viewport-fit=cover, so Android draws the app edge to edge — under the
+     status bar at the top and the gesture pill at the bottom. These two hold
+     the real insets (0 in a normal browser tab, where the browser chrome
+     already keeps clear); they are vars so a test can pin a value, since
+     Playwright cannot emulate safe-area insets. */
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  /* Height of the fixed topbar (button + its padding + the status bar), so
+     every screen reserves it instead of guessing 4.2rem. Grows with the text
+     size because it is in rem. */
+  --topbar-h: calc(4.25rem + 1px + var(--sat));
   --shadow: 0 10px 34px rgb(0 0 0 / 0.5);
   --halo: 0 0 26px rgb(168 85 247 / 0.2), 0 12px 30px rgb(0 0 0 / 0.45);
   --glow-v: 0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3);
@@ -58,7 +70,7 @@ html, body {
   align-items: center;
   justify-content: center;
   gap: 1rem;
-  padding: 4.2rem 1.5rem 2rem;
+  padding: var(--topbar-h) 1.5rem 2rem;
   animation: screen-in 0.25s ease;
 }
 .screen:not(.home) {
@@ -96,7 +108,7 @@ html, body {
 .topbar {
   position: fixed; top: 0; left: 0; right: 0;
   display: flex; align-items: center; gap: 0.5rem;
-  padding: 0.7rem max(1rem, env(safe-area-inset-left));
+  padding: calc(0.7rem + var(--sat)) max(1rem, env(safe-area-inset-left));
   background: rgb(13 11 30 / 0.88);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--line-soft);
@@ -251,15 +263,38 @@ html, body {
 .actions, .vote-list { display: flex; flex-direction: column; gap: 0.8rem; width: min(100%, 20rem); }
 .actions .btn { justify-content: center; }
 
-/* Bottom dock: the one main action of a screen, within thumb reach. */
-.screen.has-dock { justify-content: flex-start; gap: 0; padding: 4.2rem 0 0; }
-.has-dock > .stage {
-  flex: 1; width: 100%; max-width: 520px; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; gap: 1rem; padding: 0.75rem 1.5rem 1.5rem;
+/* Bottom dock: the screen's main action(s), always on screen and within thumb
+   reach. The screen owns exactly the viewport height, the dock sits at its
+   bottom edge and the stage scrolls in the space left over — so no wording,
+   system font size or long list can push the actions under the fold (Ale's
+   Pixel 9 report: «se pierden un poco los botones»). */
+.screen.has-dock {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  justify-content: flex-start;
+  gap: 0;
+  padding: var(--topbar-h) 0 0;
+  overflow: hidden;
 }
+.has-dock > .stage {
+  flex: 1 1 auto; min-height: 0;
+  width: 100%; max-width: 520px; display: flex; flex-direction: column;
+  align-items: center; justify-content: flex-start; gap: 1rem;
+  padding: 0.75rem 1.5rem 1rem;
+  overflow-y: auto; overscroll-behavior: contain;
+}
+/* Children keep their height (nothing squashes to make room for the dock). */
+.has-dock > .stage > * { flex: none; }
+/* Centered while it fits; the auto margins collapse when the stage holds more
+   than its height (lobby with 10 players, config), so it starts at the top and
+   scrolls instead of pushing the dock out of the screen. */
+.has-dock > .stage > :first-child { margin-top: auto; }
+.has-dock > .stage > :last-child { margin-bottom: auto; }
 .dock {
-  position: sticky; bottom: 0; z-index: 2; width: 100%; max-width: 520px; display: grid; gap: 0.75rem;
-  justify-items: center; padding: 1rem 1.25rem calc(1.1rem + env(safe-area-inset-bottom));
+  position: relative; z-index: 2; flex: none;
+  width: 100%; max-width: 520px; display: grid; gap: 0.75rem;
+  justify-items: center; padding: 1rem 1.25rem calc(0.6rem + max(1rem, var(--sab)));
   background: var(--panel); border-top: 1px solid var(--violet); border-radius: var(--radius) var(--radius) 0 0;
   box-shadow: 0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35);
 }
@@ -299,14 +334,16 @@ html, body {
 
 /* Room code */
 .room-code {
-  font-size: 3rem; letter-spacing: 0.3em; margin: 0; font-family: ui-monospace, monospace; font-weight: 700;
-  color: var(--lilac); text-shadow: var(--neon-soft);
+  font-size: clamp(1.8rem, 12vw, 3rem); letter-spacing: 0.3em; margin: 0; font-family: ui-monospace, monospace; font-weight: 700;
+  color: var(--lilac); text-shadow: var(--neon-soft); white-space: nowrap;
 }
 .code-chip {
   background: var(--panel); border: 1px solid var(--violet); border-radius: var(--radius-sticker);
   padding: 0.8rem 1.6rem; box-shadow: var(--halo);
 }
-.code-chip .room-code { font-size: 2.2rem; }
+/* The four letters are one unbreakable word: on a large system font the old
+   2.2rem wrapped them into two lines inside the chip. */
+.code-chip .room-code { font-size: clamp(1.5rem, 9vw, 2.2rem); }
 .code-chip:hover { border-color: var(--lilac); }
 .copied-flag { color: var(--win); font-size: 0.9rem; display: inline-flex; align-items: center; gap: 0.3rem; }
 .plain { color: var(--lilac); }
@@ -478,7 +515,7 @@ html, body {
 }
 .info-sheet {
   position: relative; width: 100%; max-width: 480px; max-height: 70vh; overflow-y: auto;
-  padding: 1.2rem 1.1rem calc(1.2rem + env(safe-area-inset-bottom));
+  padding: 1.2rem 1.1rem calc(0.9rem + max(0.9rem, var(--sab)));
   border-radius: var(--radius) var(--radius) 0 0; background: var(--panel); color: var(--text);
   border: 1px solid var(--violet); border-bottom: 0;
   box-shadow: 0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35); animation: info-slide-up 0.25s ease-out;
@@ -532,7 +569,7 @@ html, body {
 @keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
 .register-sheet {
   width: 100%; max-width: 480px; background: var(--panel); border: 1px solid var(--violet); border-bottom: 0;
-  border-radius: var(--radius) var(--radius) 0 0; padding: 1.5rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
+  border-radius: var(--radius) var(--radius) 0 0; padding: 1.5rem 1.25rem calc(1.1rem + max(1rem, var(--sab)));
   box-shadow: 0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35);
   animation: sheet-up 0.25s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
@@ -562,7 +599,7 @@ html, body {
 }
 
 /* ---- Subasta screen ---- */
-.subasta-screen { padding-top: calc(5rem + env(safe-area-inset-top)); }
+.subasta-screen { padding-top: calc(4.8rem + var(--sat)); }
 .subasta-main {
   flex: 1; display: flex; flex-direction: column; gap: 1rem; padding: 1rem 1.25rem 2rem;
   max-width: 640px; margin: 0 auto; width: 100%;
@@ -718,7 +755,11 @@ html, body {
   --glow-r: 0 0 16px rgb(255 77 109 / 0.55), 0 0 36px rgb(255 77 109 / 0.3);
 }
 .screen.home {
-  justify-content: space-between; gap: 0; padding: 4.2rem 0 0; overflow: hidden;
+  --home-art: clamp(4rem, 30dvh, 17rem);
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  justify-content: space-between; gap: 0; padding: var(--topbar-h) 0 0; overflow: hidden;
   background: radial-gradient(ellipse 70% 38% at 50% 58%, rgb(168 85 247 / 0.34), transparent 70%);
 }
 .home-beam {
@@ -728,11 +769,22 @@ html, body {
   clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%);
 }
 .home-stage {
-  position: relative; z-index: 1; flex: 1; width: 100%; max-width: 520px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 0.9rem; padding: 0.75rem 1.5rem 1.5rem; text-align: center;
+  position: relative; z-index: 1; flex: 1 1 auto; min-height: 0; width: 100%; max-width: 520px;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  gap: clamp(0.4rem, 1.5dvh, 0.9rem);
+  padding: clamp(0.5rem, 1.5dvh, 0.75rem) 1.5rem clamp(0.5rem, 2dvh, 1.5rem);
+  text-align: center;
+  overflow-y: auto; overscroll-behavior: contain;
 }
-.home-art-wrap { position: relative; width: min(70%, 17rem); aspect-ratio: 1; display: grid; place-items: center; }
+/* Keeps every piece at its own height, and centers the group while it fits;
+   when the art and the title need more than the screen, the auto margins
+   collapse and only the stage scrolls — the dock never moves. */
+.home-stage > * { flex: none; }
+.home-stage > :first-child { margin-top: auto; }
+.home-stage > :last-child { margin-bottom: auto; }
+/* The art scales with the height left over, not with the text size: on short
+   screens it shrinks instead of eating the dock. */
+.home-art-wrap { position: relative; width: min(76%, var(--home-art)); aspect-ratio: 1; display: grid; place-items: center; }
 .home-art { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 22px rgb(168 85 247 / 0.6)) drop-shadow(0 18px 24px rgb(0 0 0 / 0.55)); }
 .home-mask { width: 70%; height: 70%; color: var(--lilac); filter: drop-shadow(0 0 22px rgb(168 85 247 / 0.7)); }
 .home-podium {
@@ -752,8 +804,8 @@ html, body {
 }
 .home .tagline b { font-weight: 600; color: var(--lilac); text-shadow: 0 0 14px rgb(168 85 247 / 0.6); }
 .home-dock {
-  position: relative; z-index: 2; width: 100%; max-width: 520px; display: grid; gap: 0.75rem;
-  padding: 1rem 1.25rem calc(1.1rem + env(safe-area-inset-bottom));
+  position: relative; z-index: 2; flex: none; width: 100%; max-width: 520px; display: grid; gap: 0.75rem;
+  padding: 1rem 1.25rem calc(0.6rem + max(1rem, var(--sab)));
   background: linear-gradient(180deg, var(--surface-2), var(--surface));
   border-top: 1px solid var(--violet); border-radius: var(--radius) var(--radius) 0 0;
   box-shadow: 0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35);
@@ -767,8 +819,13 @@ html, body {
 }
 .rules-slots { display: inline-flex; gap: 5px; }
 .rules-slots i { width: 14px; height: 14px; border-radius: 4px; background: var(--violet); box-shadow: 0 0 8px var(--violet); }
-.home .actions { width: 100%; display: grid; grid-template-columns: 1.35fr 1fr; gap: 0.65rem; }
-.home .actions .btn { min-height: 3.25rem; border-color: var(--violet); font-weight: 700; }
+/* Side by side while both labels fit; when the system font is large enough
+   that they cannot, they stack full width — a broken label ("Unirm/e") is
+   worse than a taller dock. */
+.home .actions { width: 100%; display: flex; flex-direction: row; flex-wrap: wrap; gap: 0.65rem; }
+.home .actions .btn { flex: 1 1 auto; min-height: 3.25rem; padding-inline: clamp(0.55rem, 3vw, 1.25rem); border-color: var(--violet); font-weight: 700; }
+.home .actions .btn.primary { flex-grow: 1.35; }
+.home .actions .btn > span { white-space: nowrap; }
 .home .actions .btn:hover { border-color: var(--lilac); box-shadow: var(--glow-v); }
 .home .actions .btn.primary { border-color: var(--accent-deep); color: var(--bg); box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2); }
 .home .actions .btn.primary > .ic:first-child { color: var(--bg); }
@@ -811,7 +868,45 @@ html, body {
   }
 }
 @media (min-width: 760px) {
-  .home-art-wrap { width: 21rem; }
+  .home-art-wrap { width: min(21rem, var(--home-art)); }
   .home .tagline { font-size: 1.25rem; }
   .home-dock { border-radius: var(--radius); margin-bottom: 2.5rem; border: 1px solid var(--surface-3); }
+}
+
+/* Short viewports (small Androids, iPhone SE, landscape phones): the dock keeps
+   its height, everything decorative gives room instead. */
+@media (max-height: 700px) {
+  .home .logo { font-size: clamp(2rem, 8dvh, 3rem); }
+  .home .tagline { font-size: 1rem; }
+  .home .home-art-wrap { width: min(56%, var(--home-art)); }
+  .home-dock { gap: 0.55rem; padding: 0.7rem 1.1rem calc(0.4rem + max(1rem, var(--sab))); }
+  .home .actions .btn { min-height: 3rem; }
+  .dock { gap: 0.55rem; padding: 0.7rem 1.1rem calc(0.4rem + max(1rem, var(--sab))); }
+  .dock > .btn { min-height: 3rem; }
+}
+
+/* Landscape and very short screens: the art steps aside so the title, the
+   tagline and both actions fit without scrolling. */
+@media (max-height: 560px) {
+  .home .home-art-wrap { display: none; }
+  .home .logo { font-size: clamp(1.7rem, 9dvh, 2.4rem); }
+  .home .tagline { font-size: 0.95rem; }
+  .home .home-rules { font-size: 0.8rem; }
+  .home-dock { gap: 0.45rem; }
+  .home .actions .btn { min-height: 2.9rem; font-size: 1rem; }
+  .dock > .btn { min-height: 2.9rem; }
+}
+
+/* Installed app (the manifest asks for display:standalone and the pages for
+   viewport-fit=cover): Android 15 draws it edge to edge, so the status bar and
+   the gesture pill lie ON the page instead of above it — the dock's buttons
+   ended up under the pill (Ale's Pixel 9 report) and the topbar under the
+   clock. env() already carries the real insets and the rules above use them;
+   the minimums here keep both clear on builds that report 0. Both are vars so
+   a test can pin a value: Playwright cannot emulate safe-area insets. */
+@media (display-mode: standalone) {
+  :root {
+    --sat: max(0.9rem, env(safe-area-inset-top, 0px));
+    --sab: max(1.25rem, env(safe-area-inset-bottom, 0px));
+  }
 }
