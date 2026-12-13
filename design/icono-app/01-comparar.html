@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ícono de la app — 4 ideas</title>
+<style>
+:root{
+  --bg:#0d0b1e;--surface:#16122e;--surface-2:#1f1a45;--surface-3:#2a2358;
+  --violet:#a855f7;--lilac:#d8b4fe;--magenta:#e879f9;--red:#ff4d6d;--red-2:#c9184a;--gold:#f7c948;
+  --text:#f4f2ff;--dim:#9b94c0;--r:18px;
+}
+*{box-sizing:border-box;margin:0}
+body{
+  background:
+    radial-gradient(ellipse 70% 50% at 50% -10%,rgb(168 85 247/.22),transparent 70%),
+    var(--bg);
+  color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.35;
+  padding:16px 24px 14px;max-width:1200px;margin:0 auto;
+}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-bottom:10px}
+h1{font-size:1.58rem;letter-spacing:.02em}
+h1 b{color:var(--lilac);text-shadow:0 0 18px rgb(168 85 247/.7)}
+.sub{color:var(--dim);font-size:.83rem;max-width:78ch;margin-top:3px}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--lilac);border:1px solid var(--surface-3);border-radius:999px;padding:6px 12px;background:var(--surface)}
+h2{font-size:.78rem;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin:12px 0 7px;
+  display:flex;align-items:center;gap:10px}
+h2::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--surface-3),transparent)}
+h2 em{font-style:normal;text-transform:none;letter-spacing:.02em;color:#6f6795;font-size:.72rem}
+
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.card{background:var(--surface);border:1px solid var(--surface-3);border-radius:var(--r);padding:10px;display:flex;flex-direction:column;gap:8px}
+.big{width:256px;height:256px;border-radius:20px;overflow:hidden;box-shadow:0 10px 30px rgb(0 0 0/.45),0 0 0 1px rgb(216 180 254/.14);line-height:0;margin:0 auto}
+.big svg{width:100%;height:100%;display:block}
+.name{font-size:.95rem;font-weight:700}
+.name span{color:var(--dim);font-weight:500;margin-right:7px;font-variant-numeric:tabular-nums}
+.desc{font-size:.77rem;color:var(--dim);line-height:1.3}
+.canvas{font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:#6f6795;text-align:center}
+
+.wallgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.col{background:var(--surface);border:1px solid var(--surface-3);border-radius:var(--r);padding:9px;display:flex;flex-direction:column;gap:7px}
+.col h3{font-size:.8rem;font-weight:600;color:var(--lilac);margin-bottom:2px}
+.wall{border-radius:12px;padding:7px 7px 5px;border:1px solid transparent}
+.wall.dark{background:linear-gradient(160deg,#1b1435,#120f28);border-color:#2b2358}
+.wall.light{background:linear-gradient(160deg,#f6f4ff,#e9e5f6);border-color:#cec6e6}
+.wall .lab{font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;margin-bottom:5px}
+.wall.dark .lab{color:#8f86b8}
+.wall.light .lab{color:#6b6486}
+.sizes{display:flex;align-items:flex-end;gap:6px}
+figure{display:flex;flex-direction:column;align-items:center;gap:4px;line-height:0}
+figcaption{font-size:.6rem;line-height:1;font-variant-numeric:tabular-nums}
+.wall.dark figcaption{color:#8f86b8}
+.wall.light figcaption{color:#6b6486}
+.mask{overflow:hidden;display:block;line-height:0;background:#0000}
+.mask.circle{border-radius:50%}
+.mask.rounded{border-radius:22%}
+.s64{width:64px;height:64px}
+.s48{width:48px;height:48px}
+.mask svg{width:100%;height:100%;display:block}
+footer{margin-top:12px;font-size:.72rem;color:var(--dim);border-top:1px solid var(--surface-3);padding-top:10px;display:flex;gap:18px;flex-wrap:wrap}
+footer b{color:var(--lilac);font-weight:600}
+.sprite{position:absolute;width:0;height:0;overflow:hidden}
+@media (max-width:980px){
+  .grid,.wallgrid{grid-template-columns:repeat(2,1fr)}
+  .big{width:min(256px,100%);height:auto;aspect-ratio:1}
+}
+@media (max-width:620px){
+  body{padding:14px}
+  .grid,.wallgrid{grid-template-columns:1fr}
+  h1{font-size:1.32rem}
+  .sizes{flex-wrap:wrap}
+}
+</style>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" focusable="false">
+<symbol id="ico1" viewBox="0 0 512 512">
+<title>El Anillo de código</title>
+  <defs>
+    <radialGradient id="a1bg" cx="50%" cy="40%" r="76%">
+      <stop offset="0" stop-color="#3a2f6b"/>
+      <stop offset="45%" stop-color="#1f1a45"/>
+      <stop offset="100%" stop-color="#0d0b1e"/>
+    </radialGradient>
+    <linearGradient id="a1gold" x1="0.1" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#fff0b8"/>
+      <stop offset="0.22" stop-color="#f7c948"/>
+      <stop offset="0.55" stop-color="#dcab26"/>
+      <stop offset="0.82" stop-color="#b98511"/>
+      <stop offset="1" stop-color="#8a5f08"/>
+    </linearGradient>
+    <linearGradient id="a1neon" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d8b4fe"/>
+      <stop offset="0.45" stop-color="#a855f7"/>
+      <stop offset="1" stop-color="#e879f9"/>
+    </linearGradient>
+    <filter id="a1glow" x="-45%" y="-45%" width="190%" height="190%">
+      <feGaussianBlur stdDeviation="22"/>
+    </filter>
+    <filter id="a1glowSoft" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+
+    <!-- glifos inventados, sin tipografía: caja local 24x32 centrada en 0,0 -->
+    <path id="a1-brO" d="M4-15C-2-15-2-9-2-5-2-1-8 0-10 0-8 0-2 1-2 5-2 9-2 15 4 15"/>
+    <path id="a1-brC" d="M-4-15C2-15 2-9 2-5 2-1 8 0 10 0 8 0 2 1 2 5 2 9 2 15-4 15"/>
+    <path id="a1-lt" d="M7-12L-7 0 7 12"/>
+    <path id="a1-gt" d="M-7-12L7 0-7 12"/>
+    <path id="a1-sl" d="M7-14L-7 14"/>
+    <path id="a1-sc" d="M1-13L1-6M1 4L1 11"/>
+    <path id="a1-eq" d="M-8-5L8-5M-8 5L8 5"/>
+  </defs>
+
+  <!-- fondo a sangre, seguro para máscaras de Android -->
+  <rect width="512" height="512" fill="url(#a1bg)"/>
+
+  <!-- neón violeta: bloom exterior + filos encendidos -->
+  <circle cx="256" cy="256" r="212" fill="none" stroke="#a855f7" stroke-width="88" opacity="0.5" filter="url(#a1glow)"/>
+  <circle cx="256" cy="256" r="206" fill="none" stroke="#e879f9" stroke-width="26" opacity="0.6" filter="url(#a1glow)"/>
+  <circle cx="256" cy="256" r="198" fill="none" stroke="url(#a1neon)" stroke-width="32" opacity="0.85" filter="url(#a1glow)"/>
+  <circle cx="256" cy="256" r="139" fill="none" stroke="#e879f9" stroke-width="30" opacity="0.5" filter="url(#a1glow)"/>
+
+  <!-- banda dorada -->
+  <circle cx="256" cy="256" r="172" fill="none" stroke="url(#a1gold)" stroke-width="62"/>
+  <circle cx="256" cy="256" r="204" fill="none" stroke="#5e3f04" stroke-width="5" opacity="0.8"/>
+  <circle cx="256" cy="256" r="141" fill="none" stroke="#5e3f04" stroke-width="5" opacity="0.65"/>
+  <!-- filos neón sobre los cantos de la banda -->
+  <circle cx="256" cy="256" r="203" fill="none" stroke="#e9d5ff" stroke-width="7" opacity="0.95" filter="url(#a1glowSoft)"/>
+  <circle cx="256" cy="256" r="142" fill="none" stroke="#c084fc" stroke-width="8" opacity="0.95" filter="url(#a1glowSoft)"/>
+  <!-- brillo metálico arriba a la izquierda -->
+  <path d="M194 80A196 196 0 0 0 63 224" fill="none" stroke="#fff6cf" stroke-width="12" stroke-linecap="round" opacity="0.6"/>
+
+  <!-- inscripción inventada de glifos de código sobre la banda -->
+  <g fill="none" stroke="#241b4d" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <use href="#a1-brO" transform="translate(256 256) rotate(-90) translate(0 -172) scale(1.26)"/>
+    <use href="#a1-brC" transform="translate(256 256) rotate(-54) translate(0 -172) scale(1.26)"/>
+    <use href="#a1-lt" transform="translate(256 256) rotate(-18) translate(0 -172) scale(1.26)"/>
+    <use href="#a1-sl" transform="translate(256 256) rotate(18) translate(0 -172) scale(1.26)"/>
+    <use href="#a1-gt" transform="translate(256 256) rotate(54) translate(0 -172) scale(1.26)"/>
+    <use href="#a1-sc" transform="translate(256 256) rotate(90) translate(0 -172) scale(1.26)"/>
+    <use href="#a1-eq" transform="translate(256 256) rotate(126) translate(0 -172) scale(1.26)"/>
+    <use href="#a1-brO" transform="translate(256 256) rotate(162) translate(0 -172) scale(1.26)"/>
+    <use href="#a1-brC" transform="translate(256 256) rotate(198) translate(0 -172) scale(1.26)"/>
+    <use href="#a1-sc" transform="translate(256 256) rotate(234) translate(0 -172) scale(1.26)"/>
+  </g>
+</symbol>
+<symbol id="ico2" viewBox="0 0 512 512">
+<title>Taza-batería</title>
+  <defs>
+    <linearGradient id="a2bg" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#2a2358"/>
+      <stop offset="0.55" stop-color="#16122e"/>
+      <stop offset="1" stop-color="#0d0b1e"/>
+    </linearGradient>
+    <radialGradient id="a2bloom" cx="50%" cy="58%" r="52%">
+      <stop offset="0" stop-color="#a855f7" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#a855f7" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="a2lip" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f3e2ff"/>
+      <stop offset="0.45" stop-color="#d8b4fe"/>
+      <stop offset="1" stop-color="#a855f7"/>
+    </linearGradient>
+    <linearGradient id="a2body" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2a2358"/>
+      <stop offset="0.5" stop-color="#1f1a45"/>
+      <stop offset="1" stop-color="#16122e"/>
+    </linearGradient>
+    <linearGradient id="a2edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d8b4fe"/>
+      <stop offset="0.6" stop-color="#a855f7"/>
+      <stop offset="1" stop-color="#e879f9"/>
+    </linearGradient>
+    <linearGradient id="a2bar1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f0defe"/><stop offset="1" stop-color="#d8b4fe"/>
+    </linearGradient>
+    <linearGradient id="a2bar2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f8b6fe"/><stop offset="1" stop-color="#e879f9"/>
+    </linearGradient>
+    <linearGradient id="a2bar3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff8095"/><stop offset="1" stop-color="#ff4d6d"/>
+    </linearGradient>
+    <filter id="a2glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="16"/>
+    </filter>
+    <filter id="a2glowBig" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="26"/>
+    </filter>
+    <path id="a2-brO" d="M4-15C-2-15-2-9-2-5-2-1-8 0-10 0-8 0-2 1-2 5-2 9-2 15 4 15"/>
+    <path id="a2-brC" d="M-4-15C2-15 2-9 2-5 2-1 8 0 10 0 8 0 2 1 2 5 2 9 2 15-4 15"/>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#a2bg)"/>
+  <rect width="512" height="512" fill="url(#a2bloom)"/>
+
+  <!-- halo neón detrás de la taza -->
+  <path d="M138 192H362L338 400Q334 432 300 432H200Q166 432 162 400Z" fill="none" stroke="#a855f7" stroke-width="34" opacity="0.55" filter="url(#a2glowBig)"/>
+
+  <!-- vapor: llaves de código inventadas -->
+  <g fill="none" stroke="#d8b4fe" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <use href="#a2-brO" transform="translate(186 114) scale(1.62)" opacity="0.75" filter="url(#a2glow)"/>
+    <use href="#a2-brO" transform="translate(186 114) scale(1.62)" opacity="0.95"/>
+    <use href="#a2-brC" transform="translate(326 102) scale(1.62)" opacity="0.95"/>
+    <use href="#a2-brC" transform="translate(326 102) scale(1.62)" opacity="0.7" filter="url(#a2glow)"/>
+  </g>
+
+  <!-- cuerpo de la taza: silueta trapezoidal propia -->
+  <path d="M138 192H362L338 400Q334 432 300 432H200Q166 432 162 400Z" fill="url(#a2body)" stroke="url(#a2edge)" stroke-width="18" stroke-linejoin="round"/>
+
+  <!-- asa en corchete (no es la oreja redonda de un clip-art) -->
+  <path d="M356 240H438Q450 240 450 252V348Q450 360 438 360H343" fill="none" stroke="url(#a2edge)" stroke-width="27" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- barras de energía dentro: lila, magenta, rojo -->
+  <g>
+    <rect x="170" y="326" width="44" height="78" rx="16" fill="url(#a2bar1)"/>
+    <rect x="228" y="282" width="44" height="122" rx="16" fill="url(#a2bar2)"/>
+    <rect x="286" y="236" width="44" height="168" rx="16" fill="url(#a2bar3)"/>
+    <g fill="#d8b4fe" opacity="0.85" filter="url(#a2glow)">
+      <rect x="170" y="326" width="44" height="78" rx="16"/>
+      <rect x="228" y="282" width="44" height="122" rx="16"/>
+      <rect x="286" y="236" width="44" height="168" rx="16"/>
+    </g>
+  </g>
+
+  <!-- borde del labio -->
+  <rect x="104" y="150" width="292" height="42" rx="21" fill="url(#a2lip)"/>
+  <rect x="104" y="150" width="292" height="42" rx="21" fill="none" stroke="#0d0b1e" stroke-width="4" opacity="0.35"/>
+  <rect x="126" y="160" width="70" height="10" rx="5" fill="#fff" opacity="0.55"/>
+</symbol>
+<symbol id="ico3" viewBox="0 0 512 512">
+<title>Anillo + taza</title>
+  <defs>
+    <linearGradient id="a3bg" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0" stop-color="#2a2358"/>
+      <stop offset="0.5" stop-color="#1a1536"/>
+      <stop offset="1" stop-color="#0d0b1e"/>
+    </linearGradient>
+    <radialGradient id="a3bloom" cx="46%" cy="60%" r="54%">
+      <stop offset="0" stop-color="#a855f7" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#a855f7" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="a3goldBloom" cx="72%" cy="58%" r="34%">
+      <stop offset="0" stop-color="#f7c948" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#f7c948" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="a3lip" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f3e2ff"/>
+      <stop offset="0.45" stop-color="#d8b4fe"/>
+      <stop offset="1" stop-color="#a855f7"/>
+    </linearGradient>
+    <linearGradient id="a3body" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2a2358"/>
+      <stop offset="0.5" stop-color="#1f1a45"/>
+      <stop offset="1" stop-color="#16122e"/>
+    </linearGradient>
+    <linearGradient id="a3edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d8b4fe"/>
+      <stop offset="0.6" stop-color="#a855f7"/>
+      <stop offset="1" stop-color="#e879f9"/>
+    </linearGradient>
+    <linearGradient id="a3gold" x1="0.1" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#fff0b8"/>
+      <stop offset="0.25" stop-color="#f7c948"/>
+      <stop offset="0.6" stop-color="#dcab26"/>
+      <stop offset="1" stop-color="#a97c12"/>
+    </linearGradient>
+    <linearGradient id="a3bar1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f0defe"/><stop offset="1" stop-color="#d8b4fe"/>
+    </linearGradient>
+    <linearGradient id="a3bar2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f8b6fe"/><stop offset="1" stop-color="#e879f9"/>
+    </linearGradient>
+    <linearGradient id="a3bar3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff8095"/><stop offset="1" stop-color="#ff4d6d"/>
+    </linearGradient>
+    <filter id="a3glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+    <filter id="a3glowBig" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="26"/>
+    </filter>
+    <path id="a3-brO" d="M4-15C-2-15-2-9-2-5-2-1-8 0-10 0-8 0-2 1-2 5-2 9-2 15 4 15"/>
+    <path id="a3-brC" d="M-4-15C2-15 2-9 2-5 2-1 8 0 10 0 8 0 2 1 2 5 2 9 2 15-4 15"/>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#a3bg)"/>
+  <rect width="512" height="512" fill="url(#a3bloom)"/>
+  <rect width="512" height="512" fill="url(#a3goldBloom)"/>
+
+  <!-- anillo dorado con neón violeta (asa) -->
+  <circle cx="352" cy="306" r="76" fill="none" stroke="#f7c948" stroke-width="30" opacity="0.45" filter="url(#a3glowBig)"/>
+  <circle cx="352" cy="306" r="76" fill="none" stroke="#a855f7" stroke-width="18" opacity="0.55" filter="url(#a3glow)"/>
+  <circle cx="352" cy="306" r="76" fill="none" stroke="url(#a3gold)" stroke-width="24"/>
+  <circle cx="352" cy="306" r="90" fill="none" stroke="#d8b4fe" stroke-width="4" opacity="0.8" filter="url(#a3glow)"/>
+  <circle cx="352" cy="306" r="64" fill="none" stroke="#ffe9a3" stroke-width="3.5" opacity="0.65"/>
+
+  <!-- halo violeta de la taza -->
+  <path d="M96 196H320L284 400Q280 432 248 432H168Q136 432 132 400Z" fill="none" stroke="#a855f7" stroke-width="30" opacity="0.5" filter="url(#a3glowBig)"/>
+
+  <g transform="translate(200 310) scale(0.9) translate(-200 -310)">
+    <!-- vapor: llaves de código -->
+    <g fill="none" stroke="#d8b4fe" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+      <use href="#a3-brO" transform="translate(146 104) scale(1.44)" opacity="0.75" filter="url(#a3glow)"/>
+      <use href="#a3-brO" transform="translate(146 104) scale(1.44)" opacity="0.95"/>
+      <use href="#a3-brC" transform="translate(262 94) scale(1.44)" opacity="0.95"/>
+      <use href="#a3-brC" transform="translate(262 94) scale(1.44)" opacity="0.7" filter="url(#a3glow)"/>
+    </g>
+
+    <!-- cuerpo de la taza -->
+    <path d="M96 196H320L284 400Q280 432 248 432H168Q136 432 132 400Z" fill="url(#a3body)" stroke="url(#a3edge)" stroke-width="17" stroke-linejoin="round"/>
+
+    <!-- barras de energía -->
+    <g>
+      <rect x="139" y="336" width="38" height="72" rx="14" fill="url(#a3bar1)"/>
+      <rect x="189" y="296" width="38" height="112" rx="14" fill="url(#a3bar2)"/>
+      <rect x="239" y="256" width="38" height="152" rx="14" fill="url(#a3bar3)"/>
+      <g fill="#d8b4fe" opacity="0.8" filter="url(#a3glow)">
+        <rect x="139" y="336" width="38" height="72" rx="14"/>
+        <rect x="189" y="296" width="38" height="112" rx="14"/>
+        <rect x="239" y="256" width="38" height="152" rx="14"/>
+      </g>
+    </g>
+  </g>
+
+  <g transform="translate(200 310) scale(0.9) translate(-200 -310)">
+    <!-- labio -->
+    <rect x="72" y="152" width="272" height="42" rx="21" fill="url(#a3lip)"/>
+    <rect x="72" y="152" width="272" height="42" rx="21" fill="none" stroke="#0d0b1e" stroke-width="4" opacity="0.35"/>
+    <rect x="94" y="162" width="64" height="10" rx="5" fill="#fff" opacity="0.5"/>
+  </g>
+</symbol>
+<symbol id="ico4" viewBox="0 0 512 512">
+<title>Puerta élfica de juegos</title>
+  <defs>
+    <linearGradient id="a4bg" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0" stop-color="#241d4e"/>
+      <stop offset="0.55" stop-color="#16122e"/>
+      <stop offset="1" stop-color="#0d0b1e"/>
+    </linearGradient>
+    <radialGradient id="a4inside" cx="50%" cy="62%" r="58%">
+      <stop offset="0" stop-color="#a855f7" stop-opacity="0.62"/>
+      <stop offset="0.6" stop-color="#6d3bb0" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#16122e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="a4arch" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e879f9"/>
+      <stop offset="0.4" stop-color="#a855f7"/>
+      <stop offset="1" stop-color="#d8b4fe"/>
+    </linearGradient>
+    <linearGradient id="a4pad" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0" stop-color="#f2e5ff"/>
+      <stop offset="0.45" stop-color="#d8b4fe"/>
+      <stop offset="1" stop-color="#a855f7"/>
+    </linearGradient>
+    <linearGradient id="a4gold" x1="0" y1="0" x2="0.6" y2="1">
+      <stop offset="0" stop-color="#fff0b8"/>
+      <stop offset="0.45" stop-color="#f7c948"/>
+      <stop offset="1" stop-color="#c9971a"/>
+    </linearGradient>
+    <filter id="a4glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="15"/>
+    </filter>
+    <filter id="a4glowBig" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="26"/>
+    </filter>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#a4bg)"/>
+
+  <!-- puerta: arco ojival inventado -->
+  <path d="M108 440V268C108 196 168 150 256 100 344 150 404 196 404 268V440Z" fill="#120f28" opacity="0.92" stroke="#a855f7" stroke-width="26" stroke-linejoin="round" filter="url(#a4glowBig)"/>
+  <path d="M108 440V268C108 196 168 150 256 100 344 150 404 196 404 268V440Z" fill="#120f28"/>
+  <path d="M108 440V268C108 196 168 150 256 100 344 150 404 196 404 268V440" fill="none" stroke="url(#a4arch)" stroke-width="20" stroke-linejoin="round"/>
+  <path d="M108 440V268C108 196 168 150 256 100 344 150 404 196 404 268V440" fill="none" stroke="#f3e2ff" stroke-width="5" opacity="0.75" stroke-linejoin="round"/>
+
+  <!-- filo interior y adornos inventados del arco -->
+  <path d="M132 440V272C132 208 186 164 256 122 326 164 380 208 380 272V440" fill="none" stroke="#d8b4fe" stroke-width="4" opacity="0.45" stroke-linejoin="round"/>
+  <g fill="#d8b4fe" opacity="0.9">
+    <path d="M168 190l9 14-9 14-9-14z"/>
+    <path d="M168 226l7 11-7 11-7-11z"/>
+    <path d="M344 190l9 14-9 14-9-14z"/>
+    <path d="M344 226l7 11-7 11-7-11z"/>
+  </g>
+  <g fill="#e879f9" opacity="0.55" filter="url(#a4glow)">
+    <path d="M168 190l9 14-9 14-9-14z"/>
+    <path d="M168 226l7 11-7 11-7-11z"/>
+    <path d="M344 190l9 14-9 14-9-14z"/>
+    <path d="M344 226l7 11-7 11-7-11z"/>
+  </g>
+
+  <!-- luz violeta dentro de la puerta -->
+  <path d="M108 440V268C108 196 168 150 256 100 344 150 404 196 404 268V440Z" fill="url(#a4inside)"/>
+
+  <!-- gemas de adorno en los hombros del arco (inventadas) -->
+  <g fill="#f0abff">
+    <path d="M108 240l13 18-13 18-13-18z"/>
+    <path d="M404 240l13 18-13 18-13-18z"/>
+  </g>
+  <g fill="none" stroke="#e879f9" stroke-width="6" opacity="0.8" filter="url(#a4glow)">
+    <path d="M108 240l13 18-13 18-13-18z"/>
+    <path d="M404 240l13 18-13 18-13-18z"/>
+  </g>
+
+  <!-- estrella inventada de cuatro puntas -->
+  <path d="M256 150L272 190 312 206 272 222 256 262 240 222 200 206 240 190Z" fill="url(#a4gold)"/>
+  <path d="M256 150L272 190 312 206 272 222 256 262 240 222 200 206 240 190Z" fill="none" stroke="#f7c948" stroke-width="12" opacity="0.55" filter="url(#a4glow)"/>
+
+  <g transform="translate(256 344) scale(0.86) translate(-256 -344)">
+    <!-- control de juegos encendido en lila -->
+    <g filter="url(#a4glow)">
+      <ellipse cx="172" cy="348" rx="60" ry="54" transform="rotate(-14 172 348)" fill="#d8b4fe"/>
+      <ellipse cx="340" cy="348" rx="60" ry="54" transform="rotate(14 340 348)" fill="#d8b4fe"/>
+      <rect x="150" y="286" width="212" height="104" rx="46" fill="#d8b4fe"/>
+    </g>
+    <g fill="url(#a4pad)">
+      <ellipse cx="172" cy="348" rx="60" ry="54" transform="rotate(-14 172 348)"/>
+      <ellipse cx="340" cy="348" rx="60" ry="54" transform="rotate(14 340 348)"/>
+      <rect x="150" y="286" width="212" height="104" rx="46"/>
+    </g>
+    <!-- detalles oscuros del control -->
+    <g fill="#1a1536">
+      <rect x="192" y="312" width="17" height="54" rx="8"/>
+      <rect x="173" y="331" width="55" height="17" rx="8"/>
+      <circle cx="313" cy="320" r="11"/>
+      <circle cx="340" cy="340" r="11"/>
+      <circle cx="313" cy="360" r="11"/>
+      <circle cx="286" cy="340" r="11"/>
+    </g>
+  </g>
+
+  <!-- umbral -->
+  <rect x="84" y="426" width="344" height="30" rx="15" fill="url(#a4arch)"/>
+  <rect x="108" y="432" width="296" height="7" rx="3.5" fill="#f3e2ff" opacity="0.7"/>
+</symbol>
+</svg>
+
+<header>
+  <div>
+    <h1>Ícono de la app <b>· cuatro ideas originales</b></h1>
+    <p class="sub">Cuatro dibujos hechos a mano en SVG con la paleta de Ale (violeta, lila, magenta, rojo pasión, oro, negro profundo).
+    Nada copiado de internet: los glifos, las llaves del vapor y los adornos de la puerta están inventados.</p>
+  </div>
+  <span class="tag">512 × 512</span>
+</header>
+
+<h2>A tamaño grande <em>lienzo completo 512 × 512 · arte dentro del 80% central</em></h2>
+<div class="grid">
+    <article class="card">
+      <div class="big"><svg class="" aria-hidden="true" focusable="false"><use href="#ico1"/></svg></div>
+      <p class="name"><span>1</span>El Anillo de código</p>
+      <p class="desc">Anillo dorado con inscripción inventada de llaves, corchetes y signos de código; neón violeta alrededor.</p>
+    </article>
+    <article class="card">
+      <div class="big"><svg class="" aria-hidden="true" focusable="false"><use href="#ico2"/></svg></div>
+      <p class="name"><span>2</span>Taza-batería</p>
+      <p class="desc">Taza propia: labio ancho, asa en corchete, batería lila→magenta→rojo y vapor con forma de { }.</p>
+    </article>
+    <article class="card">
+      <div class="big"><svg class="" aria-hidden="true" focusable="false"><use href="#ico3"/></svg></div>
+      <p class="name"><span>3</span>Anillo + taza</p>
+      <p class="desc">La misma taza con un anillo de oro encendido como asa: fantasía y código en un solo ícono.</p>
+    </article>
+    <article class="card">
+      <div class="big"><svg class="" aria-hidden="true" focusable="false"><use href="#ico4"/></svg></div>
+      <p class="name"><span>4</span>Puerta élfica de juegos</p>
+      <p class="desc">Arco ojival neón con ornamento inventado, estrella dorada arriba y control de juegos encendido.</p>
+    </article>
+</div>
+
+<h2>En el lanzador del teléfono</h2>
+<div class="wallgrid">
+    <div class="col">
+      <h3>1 · El Anillo de código</h3>
+      <div class="wall dark">
+        <p class="lab">fondo oscuro</p>
+        <div class="sizes">
+          <figure><span class="mask circle s64"><svg class="" aria-hidden="true" focusable="false"><use href="#ico1"/></svg></span><figcaption>64</figcaption></figure>
+          <figure><span class="mask circle s48"><svg class="" aria-hidden="true" focusable="false"><use href="#ico1"/></svg></span><figcaption>48</figcaption></figure>
+          <figure><span class="mask rounded s64"><svg class="" aria-hidden="true" focusable="false"><use href="#ico1"/></svg></span><figcaption>64</figcaption></figure>
+          <figure><span class="mask rounded s48"><svg class="" aria-hidden="true" focusable="false"><use href="#ico1"/></svg></span><figcaption>48</figcaption></figure>
+        </div>
+      </div>
+      <div class="wall light">
+        <p class="lab">fondo claro</p>
+        <div class="sizes">
+          <figure><span class="mask circle s64"><svg class="" aria-hidden="true" focusable="false"><use href="#ico1"/></svg></span><figcaption>64</figcaption></figure>
+          <figure><span class="mask circle s48"><svg class="" aria-hidden="true" focusable="false"><use href="#ico1"/></svg></span><figcaption>48</figcaption></figure>
+          <figure><span class="mask rounded s64"><svg class="" aria-hidden="true" focusable="false"><use href="#ico1"/></svg></span><figcaption>64</figcaption></figure>
+          <figure><span class="mask rounded s48"><svg class="" aria-hidden="true" focusable="false"><use href="#ico1"/></svg></span><figcaption>48</figcaption></figure>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <h3>2 · Taza-batería</h3>
+      <div class="wall dark">
+        <p class="lab">fondo oscuro</p>
+        <div class="sizes">
+          <figure><span class="mask circle s64"><svg class="" aria-hidden="true" focusable="false"><use href="#ico2"/></svg></span><figcaption>64</figcaption></figure>
+          <figure><span class="mask circle s48"><svg class="" aria-hidden="true" focusable="false"><use href="#ico2"/></svg></span><figcaption>48</figcaption></figure>
+          <figure><span class="mask rounded s64"><svg class="" aria-hidden="true" focusable="false"><use href="#ico2"/></svg></span><figcaption>64</figcaption></figure>
+          <figure><span class="mask rounded s48"><svg class="" aria-hidden="true" focusable="false"><use href="#ico2"/></svg></span><figcaption>48</figcaption></figure>
+        </div>
+      </div>
+      <div class="wall light">
+        <p class="lab">fondo claro</p>
+        <div class="sizes">
+          <figure><span class="mask circle s64"><svg class="" aria-hidden="true" focusable="false"><use href="#ico2"/></svg></span><figcaption>64</figcaption></figure>
+          <figure><span class="mask circle s48"><svg class="" aria-hidden="true" focusable="false"><use href="#ico2"/></svg></span><figcaption>48</figcaption></figure>
+          <figure><span class="mask rounded s64"><svg class="" aria-hidden="true" focusable="false"><use href="#ico2"/></svg></span><figcaption>64</figcaption></figure>
+          <figure><span class="mask rounded s48"><svg class="" aria-hidden="true" focusable="false"><use href="#ico2"/></svg></span><figcaption>48</figcaption></figure>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <h3>3 · Anillo + taza</h3>
+      <div class="wall dark">
+        <p class="lab">fondo oscuro</p>
+        <div class="sizes">
+          <figure><span class="mask circle s64"><svg class="" aria-hidden="true" focusable="false"><use href="#ico3"/></svg></span><figcaption>64</figcaption></figure>
+          <figure><span class="mask circle s48"><svg class="" aria-hidden="true" focusable="false"><use href="#ico3"/></svg></span><figcaption>48</figcaption></figure>
+          <figure><span class="mask rounded s64"><svg class="" aria-hidden="true" focusable="false"><use href="#ico3"/></svg></span><figcaption>64</figcaption></figure>
+          <figure><span class="mask rounded s48"><svg class="" aria-hidden="true" focusable="false"><use href="#ico3"/></svg></span><figcaption>48</figcaption></figure>
+        </div>
+      </div>
+      <div class="wall light">
+        <p class="lab">fondo claro</p>
+        <div class="sizes">
+          <figure><span class="mask circle s64"><svg class="" aria-hidden="true" focusable="false"><use href="#ico3"/></svg></span><figcaption>64</figcaption></figure>
+          <figure><span class="mask circle s48"><svg class="" aria-hidden="true" focusable="false"><use href="#ico3"/></svg></span><figcaption>48</figcaption></figure>
+          <figure><span class="mask rounded s64"><svg class="" aria-hidden="true" focusable="false"><use href="#ico3"/></svg></span><figcaption>64</figcaption></figure>
+          <figure><span class="mask rounded s48"><svg class="" aria-hidden="true" focusable="false"><use href="#ico3"/></svg></span><figcaption>48</figcaption></figure>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <h3>4 · Puerta élfica de juegos</h3>
+      <div class="wall dark">
+        <p class="lab">fondo oscuro</p>
+        <div class="sizes">
+          <figure><span class="mask circle s64"><svg class="" aria-hidden="true" focusable="false"><use href="#ico4"/></svg></span><figcaption>64</figcaption></figure>
+          <figure><span class="mask circle s48"><svg class="" aria-hidden="true" focusable="false"><use href="#ico4"/></svg></span><figcaption>48</figcaption></figure>
+          <figure><span class="mask rounded s64"><svg class="" aria-hidden="true" focusable="false"><use href="#ico4"/></svg></span><figcaption>64</figcaption></figure>
+          <figure><span class="mask rounded s48"><svg class="" aria-hidden="true" focusable="false"><use href="#ico4"/></svg></span><figcaption>48</figcaption></figure>
+        </div>
+      </div>
+      <div class="wall light">
+        <p class="lab">fondo claro</p>
+        <div class="sizes">
+          <figure><span class="mask circle s64"><svg class="" aria-hidden="true" focusable="false"><use href="#ico4"/></svg></span><figcaption>64</figcaption></figure>
+          <figure><span class="mask circle s48"><svg class="" aria-hidden="true" focusable="false"><use href="#ico4"/></svg></span><figcaption>48</figcaption></figure>
+          <figure><span class="mask rounded s64"><svg class="" aria-hidden="true" focusable="false"><use href="#ico4"/></svg></span><figcaption>64</figcaption></figure>
+          <figure><span class="mask rounded s48"><svg class="" aria-hidden="true" focusable="false"><use href="#ico4"/></svg></span><figcaption>48</figcaption></figure>
+        </div>
+      </div>
+    </div>
+</div>
+
+<footer>
+  <span><b>Máscaras:</b> círculo y cuadrado redondeado, sobre fondo oscuro y fondo claro.</span>
+  <span><b>Original:</b> sin fuentes de Tolkien, sin la inscripción del Anillo Único, sin logos oficiales.</span>
+</footer>
+</body>
+</html>

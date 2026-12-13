@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Puerta élfica de juegos: arco neón con una estrella y un control de juegos encendidos">
+  <title>Puerta élfica de juegos</title>
+  <defs>
+    <linearGradient id="a4bg" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0" stop-color="#241d4e"/>
+      <stop offset="0.55" stop-color="#16122e"/>
+      <stop offset="1" stop-color="#0d0b1e"/>
+    </linearGradient>
+    <radialGradient id="a4inside" cx="50%" cy="62%" r="58%">
+      <stop offset="0" stop-color="#a855f7" stop-opacity="0.62"/>
+      <stop offset="0.6" stop-color="#6d3bb0" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#16122e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="a4arch" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e879f9"/>
+      <stop offset="0.4" stop-color="#a855f7"/>
+      <stop offset="1" stop-color="#d8b4fe"/>
+    </linearGradient>
+    <linearGradient id="a4pad" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0" stop-color="#f2e5ff"/>
+      <stop offset="0.45" stop-color="#d8b4fe"/>
+      <stop offset="1" stop-color="#a855f7"/>
+    </linearGradient>
+    <linearGradient id="a4gold" x1="0" y1="0" x2="0.6" y2="1">
+      <stop offset="0" stop-color="#fff0b8"/>
+      <stop offset="0.45" stop-color="#f7c948"/>
+      <stop offset="1" stop-color="#c9971a"/>
+    </linearGradient>
+    <filter id="a4glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="15"/>
+    </filter>
+    <filter id="a4glowBig" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="26"/>
+    </filter>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#a4bg)"/>
+
+  <!-- puerta: arco ojival inventado -->
+  <path d="M108 440V268C108 196 168 150 256 100 344 150 404 196 404 268V440Z" fill="#120f28" opacity="0.92" stroke="#a855f7" stroke-width="26" stroke-linejoin="round" filter="url(#a4glowBig)"/>
+  <path d="M108 440V268C108 196 168 150 256 100 344 150 404 196 404 268V440Z" fill="#120f28"/>
+  <path d="M108 440V268C108 196 168 150 256 100 344 150 404 196 404 268V440" fill="none" stroke="url(#a4arch)" stroke-width="20" stroke-linejoin="round"/>
+  <path d="M108 440V268C108 196 168 150 256 100 344 150 404 196 404 268V440" fill="none" stroke="#f3e2ff" stroke-width="5" opacity="0.75" stroke-linejoin="round"/>
+
+  <!-- filo interior y adornos inventados del arco -->
+  <path d="M132 440V272C132 208 186 164 256 122 326 164 380 208 380 272V440" fill="none" stroke="#d8b4fe" stroke-width="4" opacity="0.45" stroke-linejoin="round"/>
+  <g fill="#d8b4fe" opacity="0.9">
+    <path d="M168 190l9 14-9 14-9-14z"/>
+    <path d="M168 226l7 11-7 11-7-11z"/>
+    <path d="M344 190l9 14-9 14-9-14z"/>
+    <path d="M344 226l7 11-7 11-7-11z"/>
+  </g>
+  <g fill="#e879f9" opacity="0.55" filter="url(#a4glow)">
+    <path d="M168 190l9 14-9 14-9-14z"/>
+    <path d="M168 226l7 11-7 11-7-11z"/>
+    <path d="M344 190l9 14-9 14-9-14z"/>
+    <path d="M344 226l7 11-7 11-7-11z"/>
+  </g>
+
+  <!-- luz violeta dentro de la puerta -->
+  <path d="M108 440V268C108 196 168 150 256 100 344 150 404 196 404 268V440Z" fill="url(#a4inside)"/>
+
+  <!-- gemas de adorno en los hombros del arco (inventadas) -->
+  <g fill="#f0abff">
+    <path d="M108 240l13 18-13 18-13-18z"/>
+    <path d="M404 240l13 18-13 18-13-18z"/>
+  </g>
+  <g fill="none" stroke="#e879f9" stroke-width="6" opacity="0.8" filter="url(#a4glow)">
+    <path d="M108 240l13 18-13 18-13-18z"/>
+    <path d="M404 240l13 18-13 18-13-18z"/>
+  </g>
+
+  <!-- estrella inventada de cuatro puntas -->
+  <path d="M256 150L272 190 312 206 272 222 256 262 240 222 200 206 240 190Z" fill="url(#a4gold)"/>
+  <path d="M256 150L272 190 312 206 272 222 256 262 240 222 200 206 240 190Z" fill="none" stroke="#f7c948" stroke-width="12" opacity="0.55" filter="url(#a4glow)"/>
+
+  <g transform="translate(256 344) scale(0.86) translate(-256 -344)">
+    <!-- control de juegos encendido en lila -->
+    <g filter="url(#a4glow)">
+      <ellipse cx="172" cy="348" rx="60" ry="54" transform="rotate(-14 172 348)" fill="#d8b4fe"/>
+      <ellipse cx="340" cy="348" rx="60" ry="54" transform="rotate(14 340 348)" fill="#d8b4fe"/>
+      <rect x="150" y="286" width="212" height="104" rx="46" fill="#d8b4fe"/>
+    </g>
+    <g fill="url(#a4pad)">
+      <ellipse cx="172" cy="348" rx="60" ry="54" transform="rotate(-14 172 348)"/>
+      <ellipse cx="340" cy="348" rx="60" ry="54" transform="rotate(14 340 348)"/>
+      <rect x="150" y="286" width="212" height="104" rx="46"/>
+    </g>
+    <!-- detalles oscuros del control -->
+    <g fill="#1a1536">
+      <rect x="192" y="312" width="17" height="54" rx="8"/>
+      <rect x="173" y="331" width="55" height="17" rx="8"/>
+      <circle cx="313" cy="320" r="11"/>
+      <circle cx="340" cy="340" r="11"/>
+      <circle cx="313" cy="360" r="11"/>
+      <circle cx="286" cy="340" r="11"/>
+    </g>
+  </g>
+
+  <!-- umbral -->
+  <rect x="84" y="426" width="344" height="30" rx="15" fill="url(#a4arch)"/>
+  <rect x="108" y="432" width="296" height="7" rx="3.5" fill="#f3e2ff" opacity="0.7"/>
+</svg>

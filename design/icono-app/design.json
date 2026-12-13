@@ -1,0 +1,14 @@
+{
+  "title": "Ícono de la app",
+  "brief": "Cuatro íconos originales para la PWA instalada (hoy es una «I» plana). Hechos a mano en SVG, 512 × 512, fondo oscuro a sangre para que funcionen las máscaras de Android y el arte dentro del 80% central. Paleta de Ale: violeta #a855f7, lila #d8b4fe, magenta #e879f9, rojo pasión #ff4d6d / #c9184a, oro #f7c948, superficies #0d0b1e / #16122e / #1f1a45 / #2a2358. Sus gustos: desarrollo y El Señor de los Anillos. Nada copiado de internet: sin fuentes de Tolkien, sin la inscripción real del Anillo Único, sin logos ni arte oficial; los glifos, las llaves del vapor y los adornos de la puerta están inventados.",
+  "feature": "odd/tasks/rediseno-ui.md",
+  "artboards": [
+    {
+      "file": "01-comparar.html",
+      "title": "Los cuatro íconos, comparados",
+      "tradeoff": "Un solo tablero con las cuatro ideas a 256 px y sus pruebas de lanzador a 64 y 48 px en máscara circular y cuadrada, sobre fondo oscuro y claro; deja elegir viendo el tamaño real, pero no enseña el ícono ya aplicado en la pantalla de inicio del teléfono.",
+      "width": 1200,
+      "height": 900
+    }
+  ]
+}

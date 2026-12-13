@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="El Anillo de código: anillo dorado con inscripción de signos de código y neón violeta">
+  <title>El Anillo de código</title>
+  <defs>
+    <radialGradient id="a1bg" cx="50%" cy="40%" r="76%">
+      <stop offset="0" stop-color="#3a2f6b"/>
+      <stop offset="45%" stop-color="#1f1a45"/>
+      <stop offset="100%" stop-color="#0d0b1e"/>
+    </radialGradient>
+    <linearGradient id="a1gold" x1="0.1" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#fff0b8"/>
+      <stop offset="0.22" stop-color="#f7c948"/>
+      <stop offset="0.55" stop-color="#dcab26"/>
+      <stop offset="0.82" stop-color="#b98511"/>
+      <stop offset="1" stop-color="#8a5f08"/>
+    </linearGradient>
+    <linearGradient id="a1neon" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d8b4fe"/>
+      <stop offset="0.45" stop-color="#a855f7"/>
+      <stop offset="1" stop-color="#e879f9"/>
+    </linearGradient>
+    <filter id="a1glow" x="-45%" y="-45%" width="190%" height="190%">
+      <feGaussianBlur stdDeviation="22"/>
+    </filter>
+    <filter id="a1glowSoft" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+
+    <!-- glifos inventados, sin tipografía: caja local 24x32 centrada en 0,0 -->
+    <path id="a1-brO" d="M4-15C-2-15-2-9-2-5-2-1-8 0-10 0-8 0-2 1-2 5-2 9-2 15 4 15"/>
+    <path id="a1-brC" d="M-4-15C2-15 2-9 2-5 2-1 8 0 10 0 8 0 2 1 2 5 2 9 2 15-4 15"/>
+    <path id="a1-lt" d="M7-12L-7 0 7 12"/>
+    <path id="a1-gt" d="M-7-12L7 0-7 12"/>
+    <path id="a1-sl" d="M7-14L-7 14"/>
+    <path id="a1-sc" d="M1-13L1-6M1 4L1 11"/>
+    <path id="a1-eq" d="M-8-5L8-5M-8 5L8 5"/>
+  </defs>
+
+  <!-- fondo a sangre, seguro para máscaras de Android -->
+  <rect width="512" height="512" fill="url(#a1bg)"/>
+
+  <!-- neón violeta: bloom exterior + filos encendidos -->
+  <circle cx="256" cy="256" r="212" fill="none" stroke="#a855f7" stroke-width="88" opacity="0.5" filter="url(#a1glow)"/>
+  <circle cx="256" cy="256" r="206" fill="none" stroke="#e879f9" stroke-width="26" opacity="0.6" filter="url(#a1glow)"/>
+  <circle cx="256" cy="256" r="198" fill="none" stroke="url(#a1neon)" stroke-width="32" opacity="0.85" filter="url(#a1glow)"/>
+  <circle cx="256" cy="256" r="139" fill="none" stroke="#e879f9" stroke-width="30" opacity="0.5" filter="url(#a1glow)"/>
+
+  <!-- banda dorada -->
+  <circle cx="256" cy="256" r="172" fill="none" stroke="url(#a1gold)" stroke-width="62"/>
+  <circle cx="256" cy="256" r="204" fill="none" stroke="#5e3f04" stroke-width="5" opacity="0.8"/>
+  <circle cx="256" cy="256" r="141" fill="none" stroke="#5e3f04" stroke-width="5" opacity="0.65"/>
+  <!-- filos neón sobre los cantos de la banda -->
+  <circle cx="256" cy="256" r="203" fill="none" stroke="#e9d5ff" stroke-width="7" opacity="0.95" filter="url(#a1glowSoft)"/>
+  <circle cx="256" cy="256" r="142" fill="none" stroke="#c084fc" stroke-width="8" opacity="0.95" filter="url(#a1glowSoft)"/>
+  <!-- brillo metálico arriba a la izquierda -->
+  <path d="M194 80A196 196 0 0 0 63 224" fill="none" stroke="#fff6cf" stroke-width="12" stroke-linecap="round" opacity="0.6"/>
+
+  <!-- inscripción inventada de glifos de código sobre la banda -->
+  <g fill="none" stroke="#241b4d" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <use href="#a1-brO" transform="translate(256 256) rotate(-90) translate(0 -172) scale(1.26)"/>
+    <use href="#a1-brC" transform="translate(256 256) rotate(-54) translate(0 -172) scale(1.26)"/>
+    <use href="#a1-lt" transform="translate(256 256) rotate(-18) translate(0 -172) scale(1.26)"/>
+    <use href="#a1-sl" transform="translate(256 256) rotate(18) translate(0 -172) scale(1.26)"/>
+    <use href="#a1-gt" transform="translate(256 256) rotate(54) translate(0 -172) scale(1.26)"/>
+    <use href="#a1-sc" transform="translate(256 256) rotate(90) translate(0 -172) scale(1.26)"/>
+    <use href="#a1-eq" transform="translate(256 256) rotate(126) translate(0 -172) scale(1.26)"/>
+    <use href="#a1-brO" transform="translate(256 256) rotate(162) translate(0 -172) scale(1.26)"/>
+    <use href="#a1-brC" transform="translate(256 256) rotate(198) translate(0 -172) scale(1.26)"/>
+    <use href="#a1-sc" transform="translate(256 256) rotate(234) translate(0 -172) scale(1.26)"/>
+  </g>
+</svg>

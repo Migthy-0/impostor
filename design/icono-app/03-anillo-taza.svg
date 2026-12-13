@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Anillo y taza: taza neón violeta con barras de energía y un anillo dorado como asa">
+  <title>Anillo + taza</title>
+  <defs>
+    <linearGradient id="a3bg" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0" stop-color="#2a2358"/>
+      <stop offset="0.5" stop-color="#1a1536"/>
+      <stop offset="1" stop-color="#0d0b1e"/>
+    </linearGradient>
+    <radialGradient id="a3bloom" cx="46%" cy="60%" r="54%">
+      <stop offset="0" stop-color="#a855f7" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#a855f7" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="a3goldBloom" cx="72%" cy="58%" r="34%">
+      <stop offset="0" stop-color="#f7c948" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#f7c948" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="a3lip" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f3e2ff"/>
+      <stop offset="0.45" stop-color="#d8b4fe"/>
+      <stop offset="1" stop-color="#a855f7"/>
+    </linearGradient>
+    <linearGradient id="a3body" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2a2358"/>
+      <stop offset="0.5" stop-color="#1f1a45"/>
+      <stop offset="1" stop-color="#16122e"/>
+    </linearGradient>
+    <linearGradient id="a3edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d8b4fe"/>
+      <stop offset="0.6" stop-color="#a855f7"/>
+      <stop offset="1" stop-color="#e879f9"/>
+    </linearGradient>
+    <linearGradient id="a3gold" x1="0.1" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#fff0b8"/>
+      <stop offset="0.25" stop-color="#f7c948"/>
+      <stop offset="0.6" stop-color="#dcab26"/>
+      <stop offset="1" stop-color="#a97c12"/>
+    </linearGradient>
+    <linearGradient id="a3bar1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f0defe"/><stop offset="1" stop-color="#d8b4fe"/>
+    </linearGradient>
+    <linearGradient id="a3bar2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f8b6fe"/><stop offset="1" stop-color="#e879f9"/>
+    </linearGradient>
+    <linearGradient id="a3bar3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff8095"/><stop offset="1" stop-color="#ff4d6d"/>
+    </linearGradient>
+    <filter id="a3glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+    <filter id="a3glowBig" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="26"/>
+    </filter>
+    <path id="a3-brO" d="M4-15C-2-15-2-9-2-5-2-1-8 0-10 0-8 0-2 1-2 5-2 9-2 15 4 15"/>
+    <path id="a3-brC" d="M-4-15C2-15 2-9 2-5 2-1 8 0 10 0 8 0 2 1 2 5 2 9 2 15-4 15"/>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#a3bg)"/>
+  <rect width="512" height="512" fill="url(#a3bloom)"/>
+  <rect width="512" height="512" fill="url(#a3goldBloom)"/>
+
+  <!-- anillo dorado con neón violeta (asa) -->
+  <circle cx="352" cy="306" r="76" fill="none" stroke="#f7c948" stroke-width="30" opacity="0.45" filter="url(#a3glowBig)"/>
+  <circle cx="352" cy="306" r="76" fill="none" stroke="#a855f7" stroke-width="18" opacity="0.55" filter="url(#a3glow)"/>
+  <circle cx="352" cy="306" r="76" fill="none" stroke="url(#a3gold)" stroke-width="24"/>
+  <circle cx="352" cy="306" r="90" fill="none" stroke="#d8b4fe" stroke-width="4" opacity="0.8" filter="url(#a3glow)"/>
+  <circle cx="352" cy="306" r="64" fill="none" stroke="#ffe9a3" stroke-width="3.5" opacity="0.65"/>
+
+  <!-- halo violeta de la taza -->
+  <path d="M96 196H320L284 400Q280 432 248 432H168Q136 432 132 400Z" fill="none" stroke="#a855f7" stroke-width="30" opacity="0.5" filter="url(#a3glowBig)"/>
+
+  <g transform="translate(200 310) scale(0.9) translate(-200 -310)">
+    <!-- vapor: llaves de código -->
+    <g fill="none" stroke="#d8b4fe" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+      <use href="#a3-brO" transform="translate(146 104) scale(1.44)" opacity="0.75" filter="url(#a3glow)"/>
+      <use href="#a3-brO" transform="translate(146 104) scale(1.44)" opacity="0.95"/>
+      <use href="#a3-brC" transform="translate(262 94) scale(1.44)" opacity="0.95"/>
+      <use href="#a3-brC" transform="translate(262 94) scale(1.44)" opacity="0.7" filter="url(#a3glow)"/>
+    </g>
+
+    <!-- cuerpo de la taza -->
+    <path d="M96 196H320L284 400Q280 432 248 432H168Q136 432 132 400Z" fill="url(#a3body)" stroke="url(#a3edge)" stroke-width="17" stroke-linejoin="round"/>
+
+    <!-- barras de energía -->
+    <g>
+      <rect x="139" y="336" width="38" height="72" rx="14" fill="url(#a3bar1)"/>
+      <rect x="189" y="296" width="38" height="112" rx="14" fill="url(#a3bar2)"/>
+      <rect x="239" y="256" width="38" height="152" rx="14" fill="url(#a3bar3)"/>
+      <g fill="#d8b4fe" opacity="0.8" filter="url(#a3glow)">
+        <rect x="139" y="336" width="38" height="72" rx="14"/>
+        <rect x="189" y="296" width="38" height="112" rx="14"/>
+        <rect x="239" y="256" width="38" height="152" rx="14"/>
+      </g>
+    </g>
+  </g>
+
+  <g transform="translate(200 310) scale(0.9) translate(-200 -310)">
+    <!-- labio -->
+    <rect x="72" y="152" width="272" height="42" rx="21" fill="url(#a3lip)"/>
+    <rect x="72" y="152" width="272" height="42" rx="21" fill="none" stroke="#0d0b1e" stroke-width="4" opacity="0.35"/>
+    <rect x="94" y="162" width="64" height="10" rx="5" fill="#fff" opacity="0.5"/>
+  </g>
+</svg>
