@@ -721,23 +721,23 @@ html, body {
 @keyframes soft { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
 @media (prefers-reduced-motion: no-preference) {
   .card:hover { transform: translateY(-6px) scale(1.03); box-shadow: var(--glow-v), inset 0 1px 0 rgb(255 255 255 / 0.08); }
-  /* The cone breathes and, every ~13s, dies like a failing neon tube: a few fast
+  /* The cone breathes and, every ~6.7s, dies like a failing neon tube: a few fast
      uneven blinks, then it snaps back on with a bright surge that settles. Only
      the light (the pseudo element behind the content) dims — never the text. */
   .screen:not(.home)::before {
-    animation: stage-glow 5s ease-in-out infinite, stage-fail 13.1s linear infinite;
+    animation: stage-glow 5s ease-in-out infinite, stage-fail 6.7s linear infinite;
   }
   @keyframes stage-glow { 50% { opacity: 0.6; } }
   @keyframes stage-fail {
-    0%, 27% { filter: none; }
-    27.9% { filter: brightness(0.1); }
-    28.6% { filter: none; }
-    30.1% { filter: brightness(0.5); }
-    30.7% { filter: brightness(0.08); }
-    31.4% { filter: brightness(1.45); }
-    32.2% { filter: brightness(0.85); }
-    33.1% { filter: brightness(1.25); }
-    34%, 100% { filter: none; }
+    0%, 40% { filter: none; }
+    41.2% { filter: brightness(0.1); }
+    42.1% { filter: none; }
+    43.8% { filter: brightness(0.5); }
+    44.8% { filter: brightness(0.08); }
+    45.6% { filter: brightness(1.45); }
+    46.6% { filter: brightness(0.85); }
+    47.7% { filter: brightness(1.25); }
+    48.9%, 100% { filter: none; }
   }
 }
 @media (max-width: 360px) {
@@ -838,40 +838,40 @@ html, body {
 .home .actions .btn.primary > .ic:first-child { color: var(--bg); }
 .home .topbar a:focus-visible, .home .btn:focus-visible { outline-color: var(--lilac); }
 @media (prefers-reduced-motion: no-preference) {
-  /* Foco que se funde y prende: every ~11s the violet cone fails like a neon tube
+  /* Foco que se funde y prende: every ~5.6s the violet cone fails like a neon tube
      (2-4 fast uneven blinks) and comes back with a bright surge; the neon title
-     dips with it, but stays legible and its dips never last more than ~100ms. */
-  .home-beam { animation: home-glow 5s ease-in-out infinite, home-beam-fail 11.3s linear infinite; }
-  .home .logo { animation: home-neon 3.4s ease-in-out infinite, home-title-fail 11.3s linear infinite; }
+     dips with it, but stays legible (>=0.38) and its dips never last 150ms. */
+  .home-beam { animation: home-glow 5s ease-in-out infinite, home-beam-fail 5.6s linear infinite; }
+  .home .logo { animation: home-neon 3.4s ease-in-out infinite, home-title-fail 5.6s linear infinite; }
   .gavel-hammer { transform-origin: 150px 150px; animation: home-knock 2.8s ease-in-out infinite; }
   @keyframes home-glow { 50% { opacity: 0.55; } }
   @keyframes home-neon { 50% { text-shadow: 0 0 8px rgb(216 180 254 / 0.5), 0 0 22px rgb(168 85 247 / 0.6), 0 0 44px rgb(232 121 249 / 0.3); } }
   @keyframes home-knock { 0%, 60%, 100% { transform: rotate(0); } 70% { transform: rotate(-14deg); } 80% { transform: rotate(6deg); } }
   @keyframes home-beam-fail {
-    0%, 62% { filter: none; }
-    62.7% { filter: brightness(0.12); }
-    63.2% { filter: none; }
-    64.2% { filter: brightness(0.06); }
-    64.8% { filter: brightness(0.42); }
-    65.3% { filter: brightness(0.05); }
-    66% { filter: brightness(1.5); }
-    66.8% { filter: brightness(1.15); }
-    67.5% { filter: brightness(0.75); }
-    68.4% { filter: brightness(1.3); }
-    69.3%, 100% { filter: none; }
+    0%, 56% { filter: none; }
+    57% { filter: brightness(0.12); }
+    57.8% { filter: none; }
+    59.2% { filter: brightness(0.06); }
+    60.1% { filter: brightness(0.42); }
+    60.8% { filter: brightness(0.05); }
+    61.8% { filter: brightness(1.5); }
+    62.9% { filter: brightness(1.15); }
+    63.9% { filter: brightness(0.75); }
+    65.2% { filter: brightness(1.3); }
+    66.5%, 100% { filter: none; }
   }
   @keyframes home-title-fail {
-    0%, 62% { filter: none; }
-    62.7% { filter: brightness(0.5); }
-    63.2% { filter: none; }
-    64.2% { filter: brightness(0.42); }
-    64.8% { filter: brightness(0.72); }
-    65.3% { filter: brightness(0.38); }
-    66% { filter: brightness(1.35); }
-    66.8% { filter: brightness(1.12); }
-    67.5% { filter: brightness(0.85); }
-    68.4% { filter: brightness(1.2); }
-    69.3%, 100% { filter: none; }
+    0%, 56% { filter: none; }
+    57% { filter: brightness(0.5); }
+    57.8% { filter: none; }
+    59.2% { filter: brightness(0.42); }
+    60.1% { filter: brightness(0.72); }
+    60.8% { filter: brightness(0.38); }
+    61.8% { filter: brightness(1.35); }
+    62.9% { filter: brightness(1.12); }
+    63.9% { filter: brightness(0.85); }
+    65.2% { filter: brightness(1.2); }
+    66.5%, 100% { filter: none; }
   }
 }
 @media (min-width: 760px) {
