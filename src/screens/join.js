@@ -2,6 +2,8 @@ import { registerScreen, go, el } from '../ui.js';
 import { supabase, ensurePlayerIdentity } from '../supabase.js';
 import { state, saveSession } from '../state.js';
 import { icons } from '../icons.js';
+import { loadAvatar } from '../saved-name.js';
+import { avatarBadge, normalizeAvatar } from '../avatars.js';
 import { isOutdated, OUTDATED_MSG } from '../version.js';
 
 registerScreen('join', () => {
@@ -74,9 +76,11 @@ registerScreen('join', () => {
     }
 
     lastCode = code;
+    // The icon is optional; the server refuses anything outside the gallery.
     const { error: joinErr } = await supabase.rpc('join_room', {
       p_code: code,
       p_name: state.playerName,
+      p_avatar: normalizeAvatar(state.playerAvatar ?? loadAvatar()),
     });
     if (joinErr) {
       hint.replaceChildren(icons.alert('ic-inline'), ` ${joinErr.message}`);
@@ -123,12 +127,12 @@ registerScreen('join', () => {
     const codes = rooms.map((r) => r.id);
     const { data: everyone } = await supabase
       .from('players')
-      .select('room_code, name')
+      .select('room_code, id, name, avatar')
       .in('room_code', codes);
     const byRoom = new Map();
     for (const p of everyone ?? []) {
       if (!byRoom.has(p.room_code)) byRoom.set(p.room_code, []);
-      byRoom.get(p.room_code).push(p.name);
+      byRoom.get(p.room_code).push(p);
     }
 
     // The list refreshes every 5 s; rebuilding identical rows made them blink.
@@ -138,16 +142,20 @@ registerScreen('join', () => {
 
     list.replaceChildren(
       ...rooms.map((r) => {
-        const names = byRoom.get(r.id) ?? [];
+        const people = byRoom.get(r.id) ?? [];
+        const host = people[0];
         return el(
           'button',
           { class: 'btn public-room', onclick: () => join(r.id) },
           icons.globe('ic-inline'),
           el('span', { class: 'public-room-main' },
             el('span', { class: 'mono' }, r.id),
-            el('span', { class: 'public-room-host' }, names[0] ?? 'sin jugadores'),
+            el('span', { class: 'public-room-host' },
+              host ? avatarBadge(host, { el, icons }) : null,
+              host?.name ?? 'sin jugadores',
+            ),
           ),
-          el('span', { class: 'public-room-count' }, `${names.length}`),
+          el('span', { class: 'public-room-count' }, `${people.length}`),
         );
       }),
     );

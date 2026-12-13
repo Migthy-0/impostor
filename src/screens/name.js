@@ -2,7 +2,9 @@ import { registerScreen, go, el, topbar } from '../ui.js';
 import { supabase, ensurePlayerIdentity } from '../supabase.js';
 import { state, saveSession } from '../state.js';
 import { icons } from '../icons.js';
-import { loadName, saveName } from '../saved-name.js';
+import { loadName, saveName, loadAvatar, saveAvatar } from '../saved-name.js';
+import { normalizeAvatar } from '../avatars.js';
+import { avatarPicker } from '../components/avatar-picker.js';
 import { isOutdated, OUTDATED_MSG } from '../version.js';
 
 registerScreen('name', ({ mode }) => {
@@ -15,6 +17,18 @@ registerScreen('name', ({ mode }) => {
     enterkeyhint: 'go',
     value: state.playerName || loadName(),
   });
+
+  // The icon is optional: picking none keeps the classic colored dot in the
+  // rooms. The choice is remembered on this phone, like the name.
+  const remembered = normalizeAvatar(state.playerAvatar ?? loadAvatar());
+  const gallery = avatarPicker({
+    value: remembered,
+    onChange: (id) => {
+      state.playerAvatar = id;
+      saveAvatar(id);
+    },
+  });
+  state.playerAvatar = remembered;
 
   // Errors used to be written into the input's placeholder, which is invisible
   // once the field has text — so a failure looked like the button doing nothing.
@@ -82,7 +96,12 @@ registerScreen('name', ({ mode }) => {
 
         const { error: playerErr } = await supabase
           .from('players')
-          .insert({ room_code: code, id: state.playerId, name });
+          .insert({
+            room_code: code,
+            id: state.playerId,
+            name,
+            avatar: normalizeAvatar(state.playerAvatar),
+          });
         if (playerErr) throw playerErr;
 
         state.roomCode = code;
@@ -120,6 +139,8 @@ registerScreen('name', ({ mode }) => {
       el('h2', {}, mode === 'host' ? 'Crear sala' : 'Unirme'),
       el('p', { class: 'hint' }, '¿Cómo te llamamos?'),
       input,
+      el('p', { class: 'hint avatar-hint' }, 'Elige tu ícono'),
+      gallery,
     ),
     el('div', { class: 'dock' }, submit, status),
   );

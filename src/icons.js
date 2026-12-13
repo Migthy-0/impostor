@@ -34,6 +34,19 @@ import logOut from 'lucide-static/icons/log-out.svg?raw';
 import alertTriangle from 'lucide-static/icons/triangle-alert.svg?raw';
 import pencil from 'lucide-static/icons/pencil.svg?raw';
 import gavel from 'lucide-static/icons/gavel.svg?raw';
+// Player avatar gallery (src/avatars.js names them): playful, neon-friendly.
+import cat from 'lucide-static/icons/cat.svg?raw';
+import dog from 'lucide-static/icons/dog.svg?raw';
+import rabbit from 'lucide-static/icons/rabbit.svg?raw';
+import skull from 'lucide-static/icons/skull.svg?raw';
+import star from 'lucide-static/icons/star.svg?raw';
+import heart from 'lucide-static/icons/heart.svg?raw';
+import rocket from 'lucide-static/icons/rocket.svg?raw';
+import gamepad2 from 'lucide-static/icons/gamepad-2.svg?raw';
+import music from 'lucide-static/icons/music.svg?raw';
+import pizza from 'lucide-static/icons/pizza.svg?raw';
+import cherry from 'lucide-static/icons/cherry.svg?raw';
+import moon from 'lucide-static/icons/moon.svg?raw';
 
 const icon = (svg, cls = 'ic') => {
   if (!cls) return null;
@@ -47,6 +60,28 @@ const icon = (svg, cls = 'ic') => {
     node.setAttribute('aria-hidden', 'true');
   }
   return node;
+};
+
+// Gallery id → raw SVG. The ids are the lucide file names on purpose: the
+// gallery in src/avatars.js, this map and the SQL check constraint on
+// players.avatar must name the same icons.
+export const AVATAR_SVGS = {
+  cat,
+  dog,
+  rabbit,
+  ghost,
+  skull,
+  crown,
+  flame,
+  star,
+  heart,
+  rocket,
+  'gamepad-2': gamepad2,
+  music,
+  pizza,
+  cherry,
+  zap,
+  moon,
 };
 
 export const icons = {
@@ -85,6 +120,9 @@ export const icons = {
   alert: (c) => icon(alertTriangle, c),
   edit: (c) => icon(pencil, c),
   gavel: (c) => icon(gavel, c),
+  /** One gallery avatar by id; unknown ids render nothing (the caller falls back). */
+  avatar: (id, c = 'avatar-ic') =>
+    Object.hasOwn(AVATAR_SVGS, id) ? icon(AVATAR_SVGS[id], c) : null,
 };
 
 export const CATEGORY_ICONS = {

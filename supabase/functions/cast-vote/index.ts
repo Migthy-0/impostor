@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
 
     const { data: players, error: playersErr } = await admin
       .from('players')
-      .select('id, name')
+      .select('id, name, avatar')
       .eq('room_code', room_code)
       .order('joined_at');
     if (playersErr || !players) throw new Error('players query failed');
@@ -121,7 +121,12 @@ Deno.serve(async (req) => {
     }
 
     const nameOf = (id: string) => players.find((p: any) => p.id === id)?.name ?? id;
-    const tally = players.map((p: any) => ({ id: p.id, name: p.name, votes: r.counts[p.id] ?? 0 }));
+    const tally = players.map((p: any) => ({
+      id: p.id,
+      name: p.name,
+      avatar: p.avatar ?? null,
+      votes: r.counts[p.id] ?? 0,
+    }));
 
     if (r.kind === 'tie') {
       // Nobody is eliminated and the round goes on: clear this vote and send everyone back to the cards.

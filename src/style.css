@@ -165,6 +165,41 @@ html, body {
 .card-rules { display: grid; gap: 0.2rem; text-align: center; max-width: 22rem; }
 .card-rules .hint { margin: 0; font-size: 0.85rem; }
 .player-dot { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; margin-right: 0.4rem; vertical-align: middle; box-shadow: 0 0 0 2px rgb(255 255 255 / 0.08); }
+/* The icon a player picked on the name screen. Players without one (rooms
+   from before the gallery) keep the colored dot above. */
+.player-avatar {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 1.5rem; height: 1.5rem; border-radius: 50%; vertical-align: middle;
+  background: radial-gradient(circle at 50% 30%, rgb(232 121 249 / 0.32), rgb(168 85 247 / 0.14));
+  border: 1px solid var(--line-soft); box-shadow: 0 0 10px rgb(168 85 247 / 0.4);
+}
+.player-avatar .avatar-ic { width: 1rem; height: 1rem; color: var(--lilac); }
+
+/* Icon gallery on the name screen: compact grid, one tap each, violet ring on
+   the chosen one (same focus language as the rest of the stage). */
+.avatar-hint { font-size: 0.78rem; letter-spacing: 0.1em; text-transform: uppercase; }
+.avatar-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem;
+  width: min(100%, 18rem);
+}
+.avatar-opt {
+  display: flex; align-items: center; justify-content: center;
+  min-width: 2.75rem; min-height: 2.75rem; padding: 0.4rem;
+  border-radius: var(--radius-sticker); border: 1.5px solid var(--line-soft);
+  background: rgb(0 0 0 / 0.35); color: var(--lilac); cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+.avatar-opt .avatar-ic { width: 1.4rem; height: 1.4rem; }
+.avatar-opt:hover { border-color: var(--line); box-shadow: 0 0 12px rgb(168 85 247 / 0.35); }
+.avatar-opt[aria-checked="true"] {
+  border-color: var(--lilac); color: var(--text);
+  background: linear-gradient(rgb(168 85 247 / 0.28), transparent), var(--surface-2);
+  box-shadow: var(--glow-v);
+}
+.avatar-opt:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+@media (min-width: 520px) {
+  .avatar-grid { grid-template-columns: repeat(8, 1fr); width: min(100%, 22rem); }
+}
 
 /* Logo (entry screen overrides colors) */
 .logo { font-size: clamp(2.5rem, 12vw, 4rem); margin: 0; font-weight: 900; text-transform: uppercase; }

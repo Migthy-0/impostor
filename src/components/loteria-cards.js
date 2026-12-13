@@ -5,10 +5,11 @@
  */
 
 import { el } from '../ui.js';
-import { colorFor } from '../avatar.js';
+import { icons } from '../icons.js';
+import { avatarBadge } from '../avatars.js';
 
 /**
- * @param {Array<{id?: string, name: string, money: number, items: Array<{name: string, cost: number}>}>} teams
+ * @param {Array<{id?: string, name: string, avatar?: string|null, money: number, items: Array<{name: string, cost: number}>}>} teams
  * @returns {HTMLElement}
  */
 export function loteriaCards(teams) {
@@ -32,11 +33,7 @@ export function loteriaCards(teams) {
         el(
           'div',
           { class: 'lcard-head' },
-          el('span', {
-            class: 'player-dot',
-            'aria-hidden': 'true',
-            style: `background:${colorFor(t.id ?? t.name)}`,
-          }),
+          avatarBadge({ id: t.id ?? t.name, avatar: t.avatar }, { el, icons }),
           el('span', { class: 'lcard-name' }, t.name),
           el('span', { class: 'lcard-money' }, `$${spent(t)} gastados`),
         ),

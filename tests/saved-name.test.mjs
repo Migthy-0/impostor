@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadName, saveName } from '../src/saved-name.js';
+import { loadName, saveName, loadAvatar, saveAvatar } from '../src/saved-name.js';
 
 const memory = () => {
   const data = new Map();
@@ -41,4 +41,54 @@ test('a broken or unavailable storage never throws', () => {
   assert.equal(loadName(broken), '');
   assert.doesNotThrow(() => saveName('Ale', broken));
   assert.equal(loadName(undefined), '');
+});
+
+// The icon picked on the name screen is remembered on the same phone, next to
+// the name (its own key): it survives a new room, never leaves the device.
+
+test('a saved avatar is returned on the next load', () => {
+  const s = memory();
+  saveAvatar('cat', s);
+  assert.equal(loadAvatar(s), 'cat');
+});
+
+test('nothing saved gives null', () => {
+  assert.equal(loadAvatar(memory()), null);
+});
+
+test('a value outside the gallery is never stored nor returned', () => {
+  const s = memory();
+  saveAvatar('unicornio', s);
+  assert.equal(loadAvatar(s), null);
+  s.setItem('impostor:avatar', 'unicornio');
+  assert.equal(loadAvatar(s), null);
+});
+
+test('an invalid avatar does not overwrite the saved one', () => {
+  const s = memory();
+  saveAvatar('cat', s);
+  saveAvatar('', s);
+  saveAvatar(null, s);
+  saveAvatar('CAT', s);
+  assert.equal(loadAvatar(s), 'cat');
+});
+
+test('the name and the avatar are remembered separately', () => {
+  const s = memory();
+  saveName('Ale', s);
+  saveAvatar('skull', s);
+  assert.equal(loadName(s), 'Ale');
+  assert.equal(loadAvatar(s), 'skull');
+  saveName('Mamá', s);
+  assert.equal(loadAvatar(s), 'skull');
+});
+
+test('a broken or unavailable storage never throws for the avatar', () => {
+  const broken = {
+    getItem: () => { throw new Error('blocked'); },
+    setItem: () => { throw new Error('quota'); },
+  };
+  assert.equal(loadAvatar(broken), null);
+  assert.doesNotThrow(() => saveAvatar('cat', broken));
+  assert.equal(loadAvatar(undefined), null);
 });

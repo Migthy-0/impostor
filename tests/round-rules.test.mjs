@@ -129,8 +129,25 @@ test('finalResult lists every player with their votes and reveals impostors and 
   assert.equal(res.word, 'Tacos');
   assert.equal(res.caught, true);
   assert.equal(res.votes.length, 5);
-  assert.deepEqual(res.votes.find((v) => v.id === 'a'), { id: 'a', name: 'Ana', votes: 3 });
+  assert.deepEqual(res.votes.find((v) => v.id === 'a'), { id: 'a', name: 'Ana', avatar: null, votes: 3 });
   assert.deepEqual(res.winners, ['Ana']);
+});
+
+test('finalResult carries the picked avatar into the tally', () => {
+  const res = finalResult({
+    players: [
+      { id: 'a', name: 'Ana', avatar: 'cat' },
+      { id: 'b', name: 'Bea', avatar: null },
+    ],
+    impostorIds: ['a'],
+    word: 'Tacos',
+    counts: { a: 2 },
+    winners: ['a'],
+    tie: false,
+    caught: true,
+  });
+  assert.deepEqual(res.votes.find((v) => v.id === 'a'), { id: 'a', name: 'Ana', avatar: 'cat', votes: 2 });
+  assert.deepEqual(res.votes.find((v) => v.id === 'b'), { id: 'b', name: 'Bea', avatar: null, votes: 0 });
 });
 
 test('endRoundCaught is true only when every impostor was eliminated', () => {

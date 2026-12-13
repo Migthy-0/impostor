@@ -2,7 +2,7 @@ import { registerScreen, go, el, topbar } from '../ui.js';
 import { icons } from '../icons.js';
 import { supabase, freshChannel } from '../supabase.js';
 import { state, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch } from '../state.js';
-import { colorFor } from '../avatar.js';
+import { avatarBadge } from '../avatars.js';
 import { showRegisterSheet } from '../components/register-sheet.js';
 import { loteriaCards } from '../components/loteria-cards.js';
 
@@ -100,6 +100,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
           'span',
           { class: `order-chip${isStarter ? ' starter' : ''}` },
           isStarter ? '▶ ' : '',
+          avatarBadge(p, { el, icons }),
           p.name,
         );
       }),
@@ -134,7 +135,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
             return el(
               'tr',
               {},
-              el('td', {}, p.name),
+              el('td', {}, avatarBadge(p, { el, icons }), p.name),
               el(
                 'td',
                 {},
@@ -266,6 +267,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
     players: gameState.players.map((p) => ({
       id: p.id,
       name: p.name,
+      avatar: p.avatar ?? null,
       money: p.money,
       items: p.items,
       slots: p.slots,
@@ -465,7 +467,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
       // First entry into the game: seed players from the real room roster.
       const { data: roster } = await supabase
         .from('players')
-        .select('id, name')
+        .select('id, name, avatar')
         .eq('room_code', code)
         .order('joined_at');
       gameState.players = (roster ?? []).map((p) => ({ ...p, money: 20, items: [], slots: 4 }));
@@ -584,6 +586,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
       const candidates = gameState.players.map((p) => ({
         id: p.id,
         name: p.name,
+        avatar: p.avatar ?? null,
         money: p.money,
         full: isFull(p),
       }));
@@ -688,7 +691,9 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
     if (key === lastPanelKey) return;
     lastPanelKey = key;
     const item = getCurrentItem();
-    const nameOf = (id) => gameState.players.find((p) => p.id === id)?.name ?? '¿?';
+    const partner = (id) => gameState.players.find((p) => p.id === id);
+    const nameOf = (id) => partner(id)?.name ?? '¿?';
+    const byId = (id) => avatarBadge(partner(id) ?? { id }, { el, icons });
 
     // Mark the minority rows when the records disagree.
     const counts = new Map();
@@ -727,7 +732,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
                 el(
                   'tr',
                   { class: offRow(r) ? 'reg-off' : '' },
-                  el('td', {}, nameOf(r.player_id)),
+                  el('td', {}, byId(r.player_id), nameOf(r.player_id)),
                   el('td', {}, nameOf(r.winner_id)),
                   el('td', { class: 'reg-price' }, `$${r.price}`),
                 ),
@@ -736,7 +741,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
                 el(
                   'tr',
                   { class: 'reg-pending' },
-                  el('td', {}, p.name),
+                  el('td', {}, avatarBadge(p, { el, icons }), p.name),
                   el('td', {}, 'registrando…'),
                   el('td', {}, '—'),
                 ),
@@ -847,7 +852,9 @@ registerScreen('subasta-end', ({ fromRoom }) => {
       const snap = room?.config?.game_state;
       if (snap?.players) {
         teams = snap.players.map((p) => ({
+          id: p.id,
           name: p.name ?? p.id,
+          avatar: p.avatar ?? null,
           money: p.money ?? 0,
           items: p.items ?? [],
         }));

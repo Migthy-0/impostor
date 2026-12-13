@@ -251,7 +251,15 @@ function resetState() {
 function mountLobby(code = 'CODE') {
   state.roomCode = code;
   state.isHost = false;
-  m.screens['lobby']();
+  return m.screens['lobby']();
+}
+
+/** Every node of the mounted tree that matches (the fake DOM has no querySelector). */
+function findAll(node, match, out = []) {
+  if (!node || typeof node !== 'object') return out;
+  if (match(node)) out.push(node);
+  for (const child of node.children ?? []) findAll(child, match, out);
+  return out;
 }
 
 function roomsHandler() {
@@ -440,4 +448,26 @@ test('countdown renders 3 (never 4) for a fresh server round, and still fires ca
   mock.timers.tick(350); // the 350ms transition timeout
   await flush();
   assert.equal(m.goCalls.filter((c) => c.name === 'card').length, 1, 'card did not fire after the 4s window');
+});
+
+// ---- player avatars in the lobby list ---------------------------------------
+
+test('the lobby row shows the picked icon, and the classic dot when none was picked', async () => {
+  m.supabase.initialRoom = ROOM({ state: 'lobby' });
+  m.supabase.initialPlayers = [
+    { id: 'p1', name: 'Ana', avatar: 'cat' },
+    { id: 'p2', name: 'Beto' }, // joined before the gallery existed
+  ];
+  const tree = mountLobby();
+  await flush();
+
+  const rows = findAll(tree, (n) => n.tag === 'li');
+  assert.equal(rows.length, 2, 'expected one row per player');
+
+  const icon = rows[0].children.find((c) => c.className === 'player-avatar');
+  assert.ok(icon, 'Ana row lost her picked icon');
+  assert.equal(icon.children[0]?.tag, 'svg', 'the icon row has no svg');
+
+  const dot = rows[1].children.find((c) => c.className === 'player-dot');
+  assert.ok(dot, 'Beto row lost the colored dot fallback');
 });

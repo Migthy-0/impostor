@@ -2,7 +2,7 @@ import { registerScreen, go, el, topbar } from '../ui.js';
 import { supabase, freshChannel } from '../supabase.js';
 import { state, saveSession, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch } from '../state.js';
 import { icons } from '../icons.js';
-import { colorFor } from '../avatar.js';
+import { avatarBadge } from '../avatars.js';
 import { generatingOverlay } from '../components/generating-overlay.js';
 
 /** Live lobby: realtime subscriptions on the room row and the players table. */
@@ -44,7 +44,7 @@ registerScreen('lobby', () => {
           'li',
           {},
           p.id === roomRow?.host_id ? icons.crown('ic-inline crown-gold') : icons.users('ic-inline dim'),
-          el('span', { class: 'player-dot', 'aria-hidden': 'true', style: `background:${colorFor(p.id)}` }),
+          avatarBadge(p, { el, icons }),
           p.name,
         ),
       ),
@@ -108,7 +108,7 @@ registerScreen('lobby', () => {
       async () => {
         ({ data: playerRows } = await supabase
           .from('players')
-          .select('id, name')
+          .select('id, name, avatar')
           .eq('room_code', code)
           .order('joined_at'));
         render();
@@ -216,7 +216,7 @@ registerScreen('lobby', () => {
   (async () => {
     const [{ data: room }, { data: players }] = await Promise.all([
       supabase.from('rooms').select('*').eq('id', code).single(),
-      supabase.from('players').select('id, name').eq('room_code', code).order('joined_at'),
+      supabase.from('players').select('id, name, avatar').eq('room_code', code).order('joined_at'),
     ]);
     // The realtime channel may have already routed us away while this fetch was
     // in flight: only the first route wins.

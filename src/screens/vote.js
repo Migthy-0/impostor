@@ -2,7 +2,7 @@ import { registerScreen, go, el, topbar } from '../ui.js';
 import { supabase, freshChannel } from '../supabase.js';
 import { state, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch, ensureRoundStartedAt } from '../state.js';
 import { icons } from '../icons.js';
-import { colorFor } from '../avatar.js';
+import { avatarBadge } from '../avatars.js';
 import { isNewRound } from '../redeal.js';
 import { isOutdated, OUTDATED_MSG } from '../version.js';
 
@@ -54,7 +54,7 @@ registerScreen('vote', () => {
     const [{ data: players, error }, { data: room }] = await Promise.all([
       supabase
         .from('players')
-        .select('id, name')
+        .select('id, name, avatar')
         .eq('room_code', state.roomCode)
         .order('joined_at'),
       supabase.from('rooms').select('config').eq('id', state.roomCode).maybeSingle(),
@@ -127,7 +127,7 @@ registerScreen('vote', () => {
           'button',
           { class: 'btn vote-btn', onclick: () => castVote(b, p.id) },
           icons.users('ic-inline'),
-          el('span', { class: 'player-dot', 'aria-hidden': 'true', style: `background:${colorFor(p.id)}` }),
+          avatarBadge(p, { el, icons }),
           el('span', {}, p.name),
         );
         list.append(b);
@@ -173,7 +173,7 @@ registerScreen('vote', () => {
       container.replaceChildren(el('h2', {}, '¿Quién es el impostor?'), waitMsg, missing);
       const refreshMissing = async () => {
         if (!container.isConnected) return clearInterval(waitTimer);
-        const { data } = await supabase.from('players').select('id, name, ready_at').eq('room_code', state.roomCode);
+        const { data } = await supabase.from('players').select('id, name, avatar, ready_at').eq('room_code', state.roomCode);
         if (!data) return;
         const pending = data
           .filter((p) => !eliminated.includes(p.id) && !p.ready_at)
@@ -336,7 +336,7 @@ registerScreen('result', () => {
         .sort((a, b) => b.votes - a.votes)
         .map((v) =>
           el('p', { class: `tally-row${v.id === state.playerId ? ' me' : ''}` },
-            el('span', { class: 'player-dot', 'aria-hidden': 'true', style: `background:${colorFor(v.id)}` }),
+            avatarBadge(v, { el, icons }),
             el('span', { class: 'tally-name' }, v.name),
             el('span', { class: 'tally-count' }, `${v.votes} ${v.votes === 1 ? 'voto' : 'votos'}`),
           ),

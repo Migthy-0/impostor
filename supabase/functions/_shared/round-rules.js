@@ -64,7 +64,12 @@ export function endRoundCaught(impostorIds, eliminated) {
 export function finalResult({ players, impostorIds, word, counts, winners, tie, caught }) {
   const nameOf = (id) => players.find((p) => p.id === id)?.name ?? id;
   return {
-    votes: players.map((p) => ({ id: p.id, name: p.name, votes: counts[p.id] ?? 0 })),
+    votes: players.map((p) => ({
+      id: p.id,
+      name: p.name,
+      avatar: p.avatar ?? null,
+      votes: counts[p.id] ?? 0,
+    })),
     winners: winners.map(nameOf),
     impostors: impostorIds.map(nameOf),
     word,

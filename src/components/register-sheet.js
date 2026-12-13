@@ -4,11 +4,13 @@
  */
 
 import { el } from '../ui.js';
+import { icons } from '../icons.js';
+import { avatarBadge } from '../avatars.js';
 import { PriceStepper } from './price-stepper.js';
 
 /**
  * @param {object} opts
- * @param {Array<{id: string, name: string, money: number, full: boolean}>} opts.players
+ * @param {Array<{id: string, name: string, avatar?: string|null, money: number, full: boolean}>} opts.players
  * @param {(playerId: string, price: number) => void} opts.onConfirm
  * @param {() => void} opts.onCancel
  * @returns {HTMLElement}
@@ -39,6 +41,7 @@ export function RegisterSheet({ players, onConfirm, onCancel }) {
             render();
           },
         },
+        avatarBadge(p, { el, icons }),
         p.name,
         p.full ? el('span', { class: 'player-chip-full' }, '(lleno)') : null,
       )

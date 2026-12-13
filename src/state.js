@@ -5,6 +5,7 @@ import { createPresenceTracker } from './presence.js';
 export const state = {
   playerId: null,
   playerName: null,
+  playerAvatar: null, // gallery id picked on the name screen (null = colored dot)
   roomCode: null,
   isHost: false,
   game: null, // 'impostor' | 'subasta' — set from the entry page / room config
@@ -18,6 +19,7 @@ export const state = {
 export function resetSession() {
   state.playerId = null;
   state.playerName = null;
+  state.playerAvatar = null;
   state.roomCode = null;
   state.isHost = false;
   state.game = null;

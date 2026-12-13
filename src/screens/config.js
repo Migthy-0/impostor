@@ -3,6 +3,7 @@ import { supabase, freshChannel } from '../supabase.js';
 import { state, leaveRoom, startRoomHeartbeat } from '../state.js';
 import { icons, CATEGORY_ICONS } from '../icons.js';
 import { CATEGORIES } from '../wordpacks.js';
+import { avatarBadge } from '../avatars.js';
 
 registerScreen('config', () => {
   let category = CATEGORIES[0].id;
@@ -316,7 +317,13 @@ registerScreen('config', () => {
     playerCountEl.textContent = String(state.roomPlayers?.length ?? 0);
     playerList.replaceChildren(
       ...(state.roomPlayers ?? []).map((p) => {
-        const li = el('li', {}, p.id === state.room?.host_id ? icons.crown('ic-inline crown-gold') : icons.users('ic-inline dim'), p.name);
+        const li = el(
+          'li',
+          {},
+          p.id === state.room?.host_id ? icons.crown('ic-inline crown-gold') : icons.users('ic-inline dim'),
+          avatarBadge(p, { el, icons }),
+          p.name,
+        );
         if (p.id === state.playerId) li.append(el('span', { class: 'you' }, 'tú'));
         return li;
       }),
@@ -395,7 +402,7 @@ registerScreen('config', () => {
       async () => {
         const { data } = await supabase
           .from('players')
-          .select('id, name')
+          .select('id, name, avatar')
           .eq('room_code', state.roomCode)
           .order('joined_at');
         state.roomPlayers = data ?? [];
@@ -408,7 +415,7 @@ registerScreen('config', () => {
 
   (async () => {
     const [{ data: players }, { data: room }] = await Promise.all([
-      supabase.from('players').select('id, name').eq('room_code', state.roomCode).order('joined_at'),
+      supabase.from('players').select('id, name, avatar').eq('room_code', state.roomCode).order('joined_at'),
       supabase.from('rooms').select('host_id, is_public, config').eq('id', state.roomCode).single(),
     ]);
     state.room = room ? { ...state.room, ...room } : state.room;
