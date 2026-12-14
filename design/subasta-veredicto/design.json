@@ -1,0 +1,28 @@
+{
+  "title": "Subasta — fin de partida, el índice del debate",
+  "brief": "Pantalla final de Subasta rediseñada según Ale: el kicker «Y el ganador es…» queda como teaser y el título invita al debate; debajo, por cada jugador, su mesa/tarjeta con los 4 personajes y la nota secreta que la IA les puso en los 5 criterios (Aura, Trayectoria e Historia, Utilidad Real / Práctica, Química / Escenas y Comedia, Legado / Impacto), de 0.0 a 10.0. Sin dinero, sin sumas, sin ganador calculado, sin ranking: la partida es subjetiva y el veredicto se discute fuera de la app. Datos de muestra: tema Dragon Ball, jugadores main / Ale / 1, 4 personajes cada uno. Acción principal «Volver a la sala», «Salir» discreto. 390×844 móvil, self-contained, scroll permitido.",
+  "feature": "odd/tasks/rediseno-ui.md",
+  "artboards": [
+    {
+      "file": "01-mesas.html",
+      "title": "Las mesas",
+      "tradeoff": "Una tabla por jugador con los 5 criterios como columnas alineadas: comparar dentro de cada mesa es inmediato y muy legible; seco y poco festivo, no invita a pasear la vista por las cartas.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "02-perfiles.html",
+      "title": "Perfiles",
+      "tradeoff": "Barras por criterio bajo cada valor: el perfil de un personaje se entiende de un vistazo y el color ubica cada criterio; los números pesan menos y comparar entre jugadores es más lento.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "03-cartas-reveladas.html",
+      "title": "Cartas reveladas",
+      "tradeoff": "Cartas de lotería boca arriba, 4 por jugador: es la más festiva y coleccionable, la que más se parece a lo que se jugó; ocupa mucho alto (scroll largo) y encontrar un criterio entre 12 cartas cuesta más.",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

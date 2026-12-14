@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Subasta · Y el ganador es… (las mesas)</title>
+<style>
+  :root{
+    --bg:#0d0b1e; --surface:#16122e; --surface-2:#1f1a45; --surface-3:#2a2358;
+    --violet:#a855f7; --lilac:#d8b4fe; --magenta:#e879f9; --gold:#f7c948;
+    --accent:#ff4d6d; --accent-deep:#c9184a; --cyan:#4dc9ff;
+    --text:#f4f2ff; --text-dim:#9b94c0;
+    --line:rgb(216 180 254 / .24); --line-soft:rgb(244 242 255 / .08);
+    --radius:16px; --radius-sm:12px;
+    --shadow:0 10px 34px rgb(0 0 0 / .5);
+  }
+  *,*::before,*::after{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;min-height:100vh;color:var(--text);
+    font:400 16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;
+    background:
+      radial-gradient(1100px 460px at 50% -10%, rgb(168 85 247 / .26), transparent 62%),
+      radial-gradient(620px 340px at 90% 106%, rgb(232 121 249 / .10), transparent 60%),
+      linear-gradient(180deg, transparent, rgb(0 0 0 / .35)),
+      var(--bg);
+    background-attachment:fixed;
+  }
+  .app{
+    max-width:560px;margin:0 auto;display:grid;gap:1rem;
+    padding:1.15rem 1.15rem calc(1.5rem + env(safe-area-inset-bottom,0px));
+  }
+  .sr-only{
+    position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;
+    clip:rect(0 0 0 0);white-space:nowrap;border:0;
+  }
+  .ic{width:1.1em;height:1.1em;flex:none;fill:none;stroke:currentColor;stroke-width:2;
+      stroke-linecap:round;stroke-linejoin:round;vertical-align:-0.16em}
+
+  /* ---------- hero: the teaser, then the invitation ---------- */
+  .hero{display:grid;gap:.45rem;text-align:center;justify-items:center;padding-top:.4rem}
+  .kicker{
+    margin:0;display:inline-block;padding:.3rem .85rem;border-radius:999px;
+    font-size:.82rem;font-weight:700;color:var(--lilac);
+    background:rgb(168 85 247 / .16);border:1px solid var(--line);
+  }
+  .hero h1{
+    margin:.15rem 0 0;font-size:1.65rem;line-height:1.1;font-weight:800;letter-spacing:.01em;
+    text-wrap:balance;
+  }
+
+  /* ---------- criteria key ---------- */
+  .key-card{
+    border-radius:var(--radius);border:1px solid var(--line-soft);padding:.75rem .8rem;
+    background:linear-gradient(180deg, var(--surface-2), var(--surface));box-shadow:var(--shadow);
+  }
+  .key-card h2{
+    margin:0 0 .5rem;font-size:.7rem;font-weight:700;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--text-dim);
+  }
+  .legend{display:grid;grid-template-columns:1fr 1fr;gap:.32rem .55rem;margin:0;padding:0;
+          list-style:none}
+  .legend li{display:flex;align-items:center;gap:.42rem;font-size:.75rem;line-height:1.2}
+  .legend li:last-child{grid-column:1 / -1}
+  .letter{
+    flex:none;display:grid;place-items:center;width:1.2rem;height:1.2rem;border-radius:6px;
+    font-size:.68rem;font-weight:800;background:rgb(255 255 255 / .06);
+    border:1px solid var(--line-soft);
+  }
+  .c-a{color:var(--lilac)} .c-t{color:var(--violet)} .c-u{color:var(--cyan)}
+  .c-q{color:var(--magenta)} .c-l{color:var(--gold)}
+
+  /* ---------- one "mesa" (table) per player ---------- */
+  .mesas{display:grid;gap:.85rem}
+  .mesa{
+    border-radius:var(--radius);overflow:hidden;
+    border:1px solid rgb(216 180 254 / .22);
+    background:linear-gradient(180deg, var(--surface-2), var(--surface));box-shadow:var(--shadow);
+  }
+  .mesa::before{
+    content:"";display:block;height:2px;
+    background:linear-gradient(90deg, var(--lilac), var(--violet) 55%, var(--magenta));
+    opacity:.85;
+  }
+  .mesa-head{
+    display:flex;align-items:center;gap:.6rem;padding:.7rem .8rem .55rem;
+    border-bottom:1px solid var(--line-soft);
+  }
+  .avatar{
+    flex:none;display:grid;place-items:center;width:2.4rem;height:2.4rem;border-radius:999px;
+    background:radial-gradient(circle at 35% 28%, var(--surface-3), var(--surface));
+    border:1.5px solid var(--line);color:var(--lilac);
+  }
+  .avatar svg{width:1.3rem;height:1.3rem;fill:none;stroke:currentColor;stroke-width:1.8;
+              stroke-linecap:round;stroke-linejoin:round}
+  .mesa-head h2{
+    margin:0;font-size:1.1rem;font-weight:800;line-height:1.2;overflow-wrap:anywhere;
+  }
+  .mesa-count{margin-left:auto;font-size:.72rem;color:var(--text-dim);flex:none}
+
+  table.chars{width:100%;border-collapse:collapse;table-layout:fixed}
+  table.chars thead th{
+    padding:.45rem .3rem .3rem;font-size:.66rem;font-weight:800;letter-spacing:.04em;
+    border-bottom:1px solid var(--line-soft);background:rgb(0 0 0 / .18);
+  }
+  table.chars abbr{text-decoration:none;cursor:help}
+  table.chars thead th:first-child{
+    width:auto;text-align:left;padding-left:.8rem;font-size:.6rem;letter-spacing:.12em;
+    text-transform:uppercase;color:var(--text-dim);
+  }
+  table.chars thead th:not(:first-child){width:2.4rem;text-align:center}
+  table.chars td{
+    padding:.45rem .3rem;font-size:.8rem;font-variant-numeric:tabular-nums;text-align:center;
+    border-bottom:1px solid rgb(244 242 255 / .05);color:var(--text);
+  }
+  table.chars tr:last-child td{border-bottom:0}
+  table.chars td.cname{
+    text-align:left;padding-left:.8rem;font-weight:700;font-size:.84rem;color:var(--text);
+    line-height:1.2;overflow-wrap:anywhere;
+  }
+
+  /* ---------- actions ---------- */
+  .actions{display:grid;gap:.55rem}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:.5rem;
+    min-height:3.15rem;padding:.85rem 1.25rem;border-radius:var(--radius);cursor:pointer;
+    font:inherit;font-size:1.02rem;font-weight:700;color:var(--text);
+    background:linear-gradient(rgb(255 255 255 / .05), rgb(0 0 0 / .12)), var(--surface);
+    border:1px solid var(--surface-3);box-shadow:0 2px 0 rgb(0 0 0 / .35);
+    transition:transform .12s ease, box-shadow .15s ease, border-color .15s ease;
+  }
+  .btn--primary{
+    color:var(--bg);border-color:var(--accent-deep);
+    background:linear-gradient(rgb(255 255 255 / .16), transparent), var(--accent);
+    box-shadow:0 4px 16px rgb(255 77 109 / .32), inset 0 1px 0 rgb(255 255 255 / .2);
+  }
+  .btn--ghost{
+    min-height:2.75rem;padding:.5rem;background:none;border:0;box-shadow:none;
+    color:var(--text-dim);font-weight:600;font-size:.92rem;
+  }
+  .btn:hover{border-color:var(--lilac)}
+  .btn--primary:hover{border-color:var(--accent-deep);box-shadow:0 4px 22px rgb(255 77 109 / .45)}
+  .btn--ghost:hover{color:var(--text);border:0}
+  .btn:active{transform:scale(.98)}
+  .btn:focus-visible{outline:2px solid var(--lilac);outline-offset:2px}
+
+  @media (prefers-reduced-motion: no-preference){
+    .rise{animation:rise .38s ease both}
+    .rise:nth-child(2){animation-delay:.06s}
+    .rise:nth-child(3){animation-delay:.12s}
+    .rise:nth-child(4){animation-delay:.18s}
+    @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .btn{transition:none}
+  }
+</style>
+</head>
+<body>
+<main class="app">
+
+  <header class="hero rise">
+    <p class="kicker">Y el ganador es…</p>
+    <h1>¡Que empiece el debate!</h1>
+  </header>
+
+  <section class="key-card rise" aria-labelledby="key-title">
+    <h2 id="key-title">Los 5 criterios</h2>
+    <ul class="legend">
+      <li><span class="letter c-a" aria-hidden="true">A</span>Aura</li>
+      <li><span class="letter c-t" aria-hidden="true">T</span>Trayectoria e Historia</li>
+      <li><span class="letter c-u" aria-hidden="true">U</span>Utilidad Real / Práctica</li>
+      <li><span class="letter c-q" aria-hidden="true">Q</span>Química / Escenas y Comedia</li>
+      <li><span class="letter c-l" aria-hidden="true">L</span>Legado / Impacto</li>
+    </ul>
+  </section>
+
+  <section class="mesas" aria-label="Personajes y criterios de cada jugador">
+
+    <article class="mesa rise">
+      <div class="mesa-head">
+        <span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l2.2 5.1 5.5.5-4.2 3.6 1.3 5.4L12 14.9 7.2 17.6l1.3-5.4L4.3 8.6l5.5-.5L12 3z"/></svg></span>
+        <h2>main</h2>
+        <span class="mesa-count">4 personajes</span>
+      </div>
+      <table class="chars">
+        <caption class="sr-only">Personajes de main y su nota en los 5 criterios</caption>
+        <thead>
+          <tr>
+            <th scope="col">Personaje</th>
+            <th scope="col"><abbr class="c-a" title="Aura">A</abbr></th>
+            <th scope="col"><abbr class="c-t" title="Trayectoria e Historia">T</abbr></th>
+            <th scope="col"><abbr class="c-u" title="Utilidad Real / Práctica">U</abbr></th>
+            <th scope="col"><abbr class="c-q" title="Química / Escenas y Comedia">Q</abbr></th>
+            <th scope="col"><abbr class="c-l" title="Legado / Impacto">L</abbr></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td class="cname">Vegeta</td><td>9.1</td><td>9.4</td><td>8.6</td><td>7.9</td><td>9.5</td></tr>
+          <tr><td class="cname">Armadura de batalla</td><td>8.4</td><td>8.8</td><td>7.6</td><td>7.2</td><td>8.9</td></tr>
+          <tr>
+            <td class="cname">Radar del dragón
+            </td>
+            <td>7.8</td><td>8.2</td><td>8.9</td><td>6.0</td><td>8.4</td>
+          </tr>
+          <tr><td class="cname">Semilla del ermitaño</td><td>6.2</td><td>7.1</td><td>9.0</td><td>6.4</td><td>5.8</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="mesa rise">
+      <div class="mesa-head">
+        <span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 9l3-4 5 3 5-3 3 4-3 3v7H7v-7L4 9z"/></svg></span>
+        <h2>Ale</h2>
+        <span class="mesa-count">4 personajes</span>
+      </div>
+      <table class="chars">
+        <caption class="sr-only">Personajes de Ale y su nota en los 5 criterios</caption>
+        <thead>
+          <tr>
+            <th scope="col">Personaje</th>
+            <th scope="col"><abbr class="c-a" title="Aura">A</abbr></th>
+            <th scope="col"><abbr class="c-t" title="Trayectoria e Historia">T</abbr></th>
+            <th scope="col"><abbr class="c-u" title="Utilidad Real / Práctica">U</abbr></th>
+            <th scope="col"><abbr class="c-q" title="Química / Escenas y Comedia">Q</abbr></th>
+            <th scope="col"><abbr class="c-l" title="Legado / Impacto">L</abbr></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td class="cname">Cápsula Hoi-Poi</td><td>8.2</td><td>8.6</td><td>8.4</td><td>7.0</td><td>8.8</td></tr>
+          <tr><td class="cname">Nube voladora</td><td>8.9</td><td>7.4</td><td>6.8</td><td>8.6</td><td>8.2</td></tr>
+          <tr>
+            <td class="cname">Traje de Goku niño
+            </td>
+            <td>6.6</td><td>7.0</td><td>5.8</td><td>7.4</td><td>7.2</td>
+          </tr>
+          <tr><td class="cname">Bastón de Yajirobe</td><td>5.9</td><td>6.4</td><td>7.8</td><td>6.2</td><td>5.5</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="mesa rise">
+      <div class="mesa-head">
+        <span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 15L9 5l5 6 3-3 1 7H6z"/><path d="M6 18h12"/></svg></span>
+        <h2>1</h2>
+        <span class="mesa-count">4 personajes</span>
+      </div>
+      <table class="chars">
+        <caption class="sr-only">Personajes de 1 y su nota en los 5 criterios</caption>
+        <thead>
+          <tr>
+            <th scope="col">Personaje</th>
+            <th scope="col"><abbr class="c-a" title="Aura">A</abbr></th>
+            <th scope="col"><abbr class="c-t" title="Trayectoria e Historia">T</abbr></th>
+            <th scope="col"><abbr class="c-u" title="Utilidad Real / Práctica">U</abbr></th>
+            <th scope="col"><abbr class="c-q" title="Química / Escenas y Comedia">Q</abbr></th>
+            <th scope="col"><abbr class="c-l" title="Legado / Impacto">L</abbr></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="cname">Póster del torneo
+            </td>
+            <td>6.0</td><td>6.8</td><td>4.2</td><td>6.5</td><td>6.2</td>
+          </tr>
+          <tr><td class="cname">Gorra de la escuela tortuga</td><td>5.4</td><td>5.9</td><td>6.1</td><td>5.6</td><td>5.2</td></tr>
+          <tr><td class="cname">Cápsula rota</td><td>4.2</td><td>4.8</td><td>6.5</td><td>5.1</td><td>3.9</td></tr>
+          <tr>
+            <td class="cname">Bola de cristal falsa
+            </td>
+            <td>3.1</td><td>2.4</td><td>2.2</td><td>4.0</td><td>2.8</td>
+          </tr>
+        </tbody>
+      </table>
+    </article>
+
+  </section>
+
+  <div class="actions rise">
+    <button class="btn btn--primary" type="button">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>
+      Volver a la sala
+    </button>
+    <button class="btn btn--ghost" type="button">Salir</button>
+  </div>
+
+</main>
+</body>
+</html>

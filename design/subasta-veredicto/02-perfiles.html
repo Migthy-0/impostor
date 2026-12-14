@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Subasta · Y el ganador es… (perfiles)</title>
+<style>
+  :root{
+    --bg:#0d0b1e; --surface:#16122e; --surface-2:#1f1a45; --surface-3:#2a2358;
+    --violet:#a855f7; --lilac:#d8b4fe; --magenta:#e879f9; --gold:#f7c948;
+    --accent:#ff4d6d; --accent-deep:#c9184a; --cyan:#4dc9ff;
+    --text:#f4f2ff; --text-dim:#9b94c0;
+    --line:rgb(216 180 254 / .24); --line-soft:rgb(244 242 255 / .08);
+    --radius:16px; --radius-sm:12px;
+    --shadow:0 10px 34px rgb(0 0 0 / .5);
+  }
+  *,*::before,*::after{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;min-height:100vh;color:var(--text);
+    font:400 16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;
+    background:
+      radial-gradient(1100px 460px at 50% -10%, rgb(168 85 247 / .24), transparent 62%),
+      radial-gradient(620px 340px at 88% 106%, rgb(77 201 255 / .08), transparent 60%),
+      linear-gradient(180deg, transparent, rgb(0 0 0 / .35)),
+      var(--bg);
+    background-attachment:fixed;
+  }
+  .app{
+    max-width:560px;margin:0 auto;display:grid;gap:1rem;
+    padding:1.15rem 1.15rem calc(1.5rem + env(safe-area-inset-bottom,0px));
+  }
+  .sr-only{
+    position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;
+    clip:rect(0 0 0 0);white-space:nowrap;border:0;
+  }
+  .ic{width:1.1em;height:1.1em;flex:none;fill:none;stroke:currentColor;stroke-width:2;
+      stroke-linecap:round;stroke-linejoin:round;vertical-align:-0.16em}
+
+  /* ---------- hero ---------- */
+  .hero{display:grid;gap:.45rem;text-align:center;justify-items:center;padding-top:.4rem}
+  .kicker{
+    margin:0;display:inline-block;padding:.3rem .85rem;border-radius:999px;
+    font-size:.82rem;font-weight:700;color:var(--lilac);
+    background:rgb(168 85 247 / .16);border:1px solid var(--line);
+  }
+  .hero h1{margin:.15rem 0 0;font-size:1.65rem;line-height:1.1;font-weight:800;text-wrap:balance}
+  .hero-sub{margin:0;font-size:.88rem;color:var(--text-dim);max-width:26ch}
+
+  /* ---------- criteria key ---------- */
+  .key-card{
+    border-radius:var(--radius);border:1px solid var(--line-soft);padding:.75rem .8rem;
+    background:linear-gradient(180deg, var(--surface-2), var(--surface));box-shadow:var(--shadow);
+  }
+  .key-card h2{
+    margin:0 0 .5rem;font-size:.7rem;font-weight:700;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--text-dim);
+  }
+  .legend{display:grid;grid-template-columns:1fr 1fr;gap:.32rem .55rem;margin:0;padding:0;
+          list-style:none}
+  .legend li{display:flex;align-items:center;gap:.42rem;font-size:.75rem;line-height:1.2}
+  .legend li:last-child{grid-column:1 / -1}
+  .dot{width:.5rem;height:.5rem;border-radius:2px;flex:none}
+  .d-a{background:var(--lilac)} .d-t{background:var(--violet)} .d-u{background:var(--cyan)}
+  .d-q{background:var(--magenta)} .d-l{background:var(--gold)}
+  .c-a{color:var(--lilac)} .c-t{color:var(--violet)} .c-u{color:var(--cyan)}
+  .c-q{color:var(--magenta)} .c-l{color:var(--gold)}
+
+  /* ---------- one card per player ---------- */
+  .fichas{display:grid;gap:.85rem}
+  .ficha{
+    border-radius:var(--radius);overflow:hidden;
+    border:1px solid rgb(216 180 254 / .22);
+    background:linear-gradient(180deg, var(--surface-2), var(--surface));box-shadow:var(--shadow);
+  }
+  .ficha::before{
+    content:"";display:block;height:2px;
+    background:linear-gradient(90deg, var(--lilac), var(--violet) 55%, var(--magenta));
+    opacity:.85;
+  }
+  .ficha-head{
+    display:flex;align-items:center;gap:.6rem;padding:.7rem .85rem .55rem;
+    border-bottom:1px solid var(--line-soft);
+  }
+  .avatar{
+    flex:none;display:grid;place-items:center;width:2.4rem;height:2.4rem;border-radius:999px;
+    background:radial-gradient(circle at 35% 28%, var(--surface-3), var(--surface));
+    border:1.5px solid var(--line);color:var(--lilac);
+  }
+  .avatar svg{width:1.3rem;height:1.3rem;fill:none;stroke:currentColor;stroke-width:1.8;
+              stroke-linecap:round;stroke-linejoin:round}
+  .ficha-head h2{margin:0;font-size:1.1rem;font-weight:800;line-height:1.2;overflow-wrap:anywhere}
+  .ficha-count{margin-left:auto;font-size:.72rem;color:var(--text-dim);flex:none}
+
+  .chars{list-style:none;margin:0;padding:.2rem .55rem .5rem}
+  .chars > li{padding:.55rem .3rem;border-bottom:1px solid rgb(244 242 255 / .05)}
+  .chars > li:last-child{border-bottom:0}
+  .char-name{margin:0 0 .35rem;font-size:.9rem;font-weight:700;line-height:1.25;
+             overflow-wrap:anywhere}
+  .bars{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);
+        gap:.25rem .35rem}
+  .bars li{display:grid;gap:.14rem;min-width:0}
+  .bars .row{display:flex;align-items:baseline;gap:.18rem;font-variant-numeric:tabular-nums}
+  .bars b{font-size:.64rem;font-weight:800;flex:none}
+  .bars .val{font-size:.76rem;color:var(--text);font-weight:600}
+  .track{display:block;height:.3rem;border-radius:999px;background:rgb(0 0 0 / .5);overflow:hidden}
+  .track > span{display:block;height:100%;border-radius:999px}
+  .f-a .track > span{background:var(--lilac)} .f-t .track > span{background:var(--violet)}
+  .f-u .track > span{background:var(--cyan)} .f-q .track > span{background:var(--magenta)}
+  .f-l .track > span{background:var(--gold)}
+
+  /* ---------- notes + actions ---------- */
+  .note{margin:0;font-size:.73rem;color:var(--text-dim);text-align:center;line-height:1.5}
+  .actions{display:grid;gap:.55rem}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:.5rem;
+    min-height:3.15rem;padding:.85rem 1.25rem;border-radius:var(--radius);cursor:pointer;
+    font:inherit;font-size:1.02rem;font-weight:700;color:var(--text);
+    background:linear-gradient(rgb(255 255 255 / .05), rgb(0 0 0 / .12)), var(--surface);
+    border:1px solid var(--surface-3);box-shadow:0 2px 0 rgb(0 0 0 / .35);
+    transition:transform .12s ease, box-shadow .15s ease, border-color .15s ease;
+  }
+  .btn--primary{
+    color:var(--bg);border-color:var(--accent-deep);
+    background:linear-gradient(rgb(255 255 255 / .16), transparent), var(--accent);
+    box-shadow:0 4px 16px rgb(255 77 109 / .32), inset 0 1px 0 rgb(255 255 255 / .2);
+  }
+  .btn--ghost{
+    min-height:2.75rem;padding:.5rem;background:none;border:0;box-shadow:none;
+    color:var(--text-dim);font-weight:600;font-size:.92rem;
+  }
+  .btn:hover{border-color:var(--lilac)}
+  .btn--primary:hover{border-color:var(--accent-deep);box-shadow:0 4px 22px rgb(255 77 109 / .45)}
+  .btn--ghost:hover{color:var(--text);border:0}
+  .btn:active{transform:scale(.98)}
+  .btn:focus-visible{outline:2px solid var(--lilac);outline-offset:2px}
+
+  @media (prefers-reduced-motion: no-preference){
+    .rise{animation:rise .38s ease both}
+    .rise:nth-child(2){animation-delay:.05s}
+    .rise:nth-child(3){animation-delay:.1s}
+    .rise:nth-child(4){animation-delay:.15s}
+    @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+    .track > span{transition:width .5s ease}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .btn{transition:none}
+  }
+</style>
+</head>
+<body>
+<main class="app">
+
+  <header class="hero rise">
+    <p class="kicker">Y el ganador es…</p>
+    <h1>Decidan ustedes</h1>
+    <p class="hero-sub">Cada personaje trae su perfil de la IA. El resto es discusión.</p>
+  </header>
+
+  <section class="key-card rise" aria-labelledby="key-title">
+    <h2 id="key-title">Los 5 criterios</h2>
+    <ul class="legend">
+      <li><span class="dot d-a" aria-hidden="true"></span>Aura</li>
+      <li><span class="dot d-t" aria-hidden="true"></span>Trayectoria e Historia</li>
+      <li><span class="dot d-u" aria-hidden="true"></span>Utilidad Real / Práctica</li>
+      <li><span class="dot d-q" aria-hidden="true"></span>Química / Escenas y Comedia</li>
+      <li><span class="dot d-l" aria-hidden="true"></span>Legado / Impacto</li>
+    </ul>
+  </section>
+
+  <section class="fichas" aria-label="Perfiles de los personajes">
+
+    <article class="ficha rise">
+      <div class="ficha-head">
+        <span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l2.2 5.1 5.5.5-4.2 3.6 1.3 5.4L12 14.9 7.2 17.6l1.3-5.4L4.3 8.6l5.5-.5L12 3z"/></svg></span>
+        <h2>main</h2>
+        <span class="ficha-count">4 personajes</span>
+      </div>
+      <ul class="chars">
+        <li>
+          <p class="char-name">Vegeta</p>
+          <ul class="bars">
+            <li class="f-a"><span class="row"><b class="c-a">A</b><span class="val">9.1</span></span><span class="track" aria-hidden="true"><span style="width:91%"></span></span></li>
+            <li class="f-t"><span class="row"><b class="c-t">T</b><span class="val">9.4</span></span><span class="track" aria-hidden="true"><span style="width:94%"></span></span></li>
+            <li class="f-u"><span class="row"><b class="c-u">U</b><span class="val">8.6</span></span><span class="track" aria-hidden="true"><span style="width:86%"></span></span></li>
+            <li class="f-q"><span class="row"><b class="c-q">Q</b><span class="val">7.9</span></span><span class="track" aria-hidden="true"><span style="width:79%"></span></span></li>
+            <li class="f-l"><span class="row"><b class="c-l">L</b><span class="val">9.5</span></span><span class="track" aria-hidden="true"><span style="width:95%"></span></span></li>
+          </ul>
+        </li>
+        <li>
+          <p class="char-name">Armadura de batalla</p>
+          <ul class="bars">
+            <li class="f-a"><span class="row"><b class="c-a">A</b><span class="val">8.4</span></span><span class="track" aria-hidden="true"><span style="width:84%"></span></span></li>
+            <li class="f-t"><span class="row"><b class="c-t">T</b><span class="val">8.8</span></span><span class="track" aria-hidden="true"><span style="width:88%"></span></span></li>
+            <li class="f-u"><span class="row"><b class="c-u">U</b><span class="val">7.6</span></span><span class="track" aria-hidden="true"><span style="width:76%"></span></span></li>
+            <li class="f-q"><span class="row"><b class="c-q">Q</b><span class="val">7.2</span></span><span class="track" aria-hidden="true"><span style="width:72%"></span></span></li>
+            <li class="f-l"><span class="row"><b class="c-l">L</b><span class="val">8.9</span></span><span class="track" aria-hidden="true"><span style="width:89%"></span></span></li>
+          </ul>
+        </li>
+        <li>
+          <p class="char-name">Radar del dragón</p>
+          <ul class="bars">
+            <li class="f-a"><span class="row"><b class="c-a">A</b><span class="val">7.8</span></span><span class="track" aria-hidden="true"><span style="width:78%"></span></span></li>
+            <li class="f-t"><span class="row"><b class="c-t">T</b><span class="val">8.2</span></span><span class="track" aria-hidden="true"><span style="width:82%"></span></span></li>
+            <li class="f-u"><span class="row"><b class="c-u">U</b><span class="val">8.9</span></span><span class="track" aria-hidden="true"><span style="width:89%"></span></span></li>
+            <li class="f-q"><span class="row"><b class="c-q">Q</b><span class="val">6.0</span></span><span class="track" aria-hidden="true"><span style="width:60%"></span></span></li>
+            <li class="f-l"><span class="row"><b class="c-l">L</b><span class="val">8.4</span></span><span class="track" aria-hidden="true"><span style="width:84%"></span></span></li>
+          </ul>
+        </li>
+        <li>
+          <p class="char-name">Semilla del ermitaño</p>
+          <ul class="bars">
+            <li class="f-a"><span class="row"><b class="c-a">A</b><span class="val">6.2</span></span><span class="track" aria-hidden="true"><span style="width:62%"></span></span></li>
+            <li class="f-t"><span class="row"><b class="c-t">T</b><span class="val">7.1</span></span><span class="track" aria-hidden="true"><span style="width:71%"></span></span></li>
+            <li class="f-u"><span class="row"><b class="c-u">U</b><span class="val">9.0</span></span><span class="track" aria-hidden="true"><span style="width:90%"></span></span></li>
+            <li class="f-q"><span class="row"><b class="c-q">Q</b><span class="val">6.4</span></span><span class="track" aria-hidden="true"><span style="width:64%"></span></span></li>
+            <li class="f-l"><span class="row"><b class="c-l">L</b><span class="val">5.8</span></span><span class="track" aria-hidden="true"><span style="width:58%"></span></span></li>
+          </ul>
+        </li>
+      </ul>
+    </article>
+
+    <article class="ficha rise">
+      <div class="ficha-head">
+        <span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 9l3-4 5 3 5-3 3 4-3 3v7H7v-7L4 9z"/></svg></span>
+        <h2>Ale</h2>
+        <span class="ficha-count">4 personajes</span>
+      </div>
+      <ul class="chars">
+        <li>
+          <p class="char-name">Cápsula Hoi-Poi</p>
+          <ul class="bars">
+            <li class="f-a"><span class="row"><b class="c-a">A</b><span class="val">8.2</span></span><span class="track" aria-hidden="true"><span style="width:82%"></span></span></li>
+            <li class="f-t"><span class="row"><b class="c-t">T</b><span class="val">8.6</span></span><span class="track" aria-hidden="true"><span style="width:86%"></span></span></li>
+            <li class="f-u"><span class="row"><b class="c-u">U</b><span class="val">8.4</span></span><span class="track" aria-hidden="true"><span style="width:84%"></span></span></li>
+            <li class="f-q"><span class="row"><b class="c-q">Q</b><span class="val">7.0</span></span><span class="track" aria-hidden="true"><span style="width:70%"></span></span></li>
+            <li class="f-l"><span class="row"><b class="c-l">L</b><span class="val">8.8</span></span><span class="track" aria-hidden="true"><span style="width:88%"></span></span></li>
+          </ul>
+        </li>
+        <li>
+          <p class="char-name">Nube voladora</p>
+          <ul class="bars">
+            <li class="f-a"><span class="row"><b class="c-a">A</b><span class="val">8.9</span></span><span class="track" aria-hidden="true"><span style="width:89%"></span></span></li>
+            <li class="f-t"><span class="row"><b class="c-t">T</b><span class="val">7.4</span></span><span class="track" aria-hidden="true"><span style="width:74%"></span></span></li>
+            <li class="f-u"><span class="row"><b class="c-u">U</b><span class="val">6.8</span></span><span class="track" aria-hidden="true"><span style="width:68%"></span></span></li>
+            <li class="f-q"><span class="row"><b class="c-q">Q</b><span class="val">8.6</span></span><span class="track" aria-hidden="true"><span style="width:86%"></span></span></li>
+            <li class="f-l"><span class="row"><b class="c-l">L</b><span class="val">8.2</span></span><span class="track" aria-hidden="true"><span style="width:82%"></span></span></li>
+          </ul>
+        </li>
+        <li>
+          <p class="char-name">Traje de Goku niño</p>
+          <ul class="bars">
+            <li class="f-a"><span class="row"><b class="c-a">A</b><span class="val">6.6</span></span><span class="track" aria-hidden="true"><span style="width:66%"></span></span></li>
+            <li class="f-t"><span class="row"><b class="c-t">T</b><span class="val">7.0</span></span><span class="track" aria-hidden="true"><span style="width:70%"></span></span></li>
+            <li class="f-u"><span class="row"><b class="c-u">U</b><span class="val">5.8</span></span><span class="track" aria-hidden="true"><span style="width:58%"></span></span></li>
+            <li class="f-q"><span class="row"><b class="c-q">Q</b><span class="val">7.4</span></span><span class="track" aria-hidden="true"><span style="width:74%"></span></span></li>
+            <li class="f-l"><span class="row"><b class="c-l">L</b><span class="val">7.2</span></span><span class="track" aria-hidden="true"><span style="width:72%"></span></span></li>
+          </ul>
+        </li>
+        <li>
+          <p class="char-name">Bastón de Yajirobe</p>
+          <ul class="bars">
+            <li class="f-a"><span class="row"><b class="c-a">A</b><span class="val">5.9</span></span><span class="track" aria-hidden="true"><span style="width:59%"></span></span></li>
+            <li class="f-t"><span class="row"><b class="c-t">T</b><span class="val">6.4</span></span><span class="track" aria-hidden="true"><span style="width:64%"></span></span></li>
+            <li class="f-u"><span class="row"><b class="c-u">U</b><span class="val">7.8</span></span><span class="track" aria-hidden="true"><span style="width:78%"></span></span></li>
+            <li class="f-q"><span class="row"><b class="c-q">Q</b><span class="val">6.2</span></span><span class="track" aria-hidden="true"><span style="width:62%"></span></span></li>
+            <li class="f-l"><span class="row"><b class="c-l">L</b><span class="val">5.5</span></span><span class="track" aria-hidden="true"><span style="width:55%"></span></span></li>
+          </ul>
+        </li>
+      </ul>
+    </article>
+
+    <article class="ficha rise">
+      <div class="ficha-head">
+        <span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 15L9 5l5 6 3-3 1 7H6z"/><path d="M6 18h12"/></svg></span>
+        <h2>1</h2>
+        <span class="ficha-count">4 personajes</span>
+      </div>
+      <ul class="chars">
+        <li>
+          <p class="char-name">Póster del torneo</p>
+          <ul class="bars">
+            <li class="f-a"><span class="row"><b class="c-a">A</b><span class="val">6.0</span></span><span class="track" aria-hidden="true"><span style="width:60%"></span></span></li>
+            <li class="f-t"><span class="row"><b class="c-t">T</b><span class="val">6.8</span></span><span class="track" aria-hidden="true"><span style="width:68%"></span></span></li>
+            <li class="f-u"><span class="row"><b class="c-u">U</b><span class="val">4.2</span></span><span class="track" aria-hidden="true"><span style="width:42%"></span></span></li>
+            <li class="f-q"><span class="row"><b class="c-q">Q</b><span class="val">6.5</span></span><span class="track" aria-hidden="true"><span style="width:65%"></span></span></li>
+            <li class="f-l"><span class="row"><b class="c-l">L</b><span class="val">6.2</span></span><span class="track" aria-hidden="true"><span style="width:62%"></span></span></li>
+          </ul>
+        </li>
+        <li>
+          <p class="char-name">Gorra de la escuela tortuga</p>
+          <ul class="bars">
+            <li class="f-a"><span class="row"><b class="c-a">A</b><span class="val">5.4</span></span><span class="track" aria-hidden="true"><span style="width:54%"></span></span></li>
+            <li class="f-t"><span class="row"><b class="c-t">T</b><span class="val">5.9</span></span><span class="track" aria-hidden="true"><span style="width:59%"></span></span></li>
+            <li class="f-u"><span class="row"><b class="c-u">U</b><span class="val">6.1</span></span><span class="track" aria-hidden="true"><span style="width:61%"></span></span></li>
+            <li class="f-q"><span class="row"><b class="c-q">Q</b><span class="val">5.6</span></span><span class="track" aria-hidden="true"><span style="width:56%"></span></span></li>
+            <li class="f-l"><span class="row"><b class="c-l">L</b><span class="val">5.2</span></span><span class="track" aria-hidden="true"><span style="width:52%"></span></span></li>
+          </ul>
+        </li>
+        <li>
+          <p class="char-name">Cápsula rota</p>
+          <ul class="bars">
+            <li class="f-a"><span class="row"><b class="c-a">A</b><span class="val">4.2</span></span><span class="track" aria-hidden="true"><span style="width:42%"></span></span></li>
+            <li class="f-t"><span class="row"><b class="c-t">T</b><span class="val">4.8</span></span><span class="track" aria-hidden="true"><span style="width:48%"></span></span></li>
+            <li class="f-u"><span class="row"><b class="c-u">U</b><span class="val">6.5</span></span><span class="track" aria-hidden="true"><span style="width:65%"></span></span></li>
+            <li class="f-q"><span class="row"><b class="c-q">Q</b><span class="val">5.1</span></span><span class="track" aria-hidden="true"><span style="width:51%"></span></span></li>
+            <li class="f-l"><span class="row"><b class="c-l">L</b><span class="val">3.9</span></span><span class="track" aria-hidden="true"><span style="width:39%"></span></span></li>
+          </ul>
+        </li>
+        <li>
+          <p class="char-name">Bola de cristal falsa</p>
+          <ul class="bars">
+            <li class="f-a"><span class="row"><b class="c-a">A</b><span class="val">3.1</span></span><span class="track" aria-hidden="true"><span style="width:31%"></span></span></li>
+            <li class="f-t"><span class="row"><b class="c-t">T</b><span class="val">2.4</span></span><span class="track" aria-hidden="true"><span style="width:24%"></span></span></li>
+            <li class="f-u"><span class="row"><b class="c-u">U</b><span class="val">2.2</span></span><span class="track" aria-hidden="true"><span style="width:22%"></span></span></li>
+            <li class="f-q"><span class="row"><b class="c-q">Q</b><span class="val">4.0</span></span><span class="track" aria-hidden="true"><span style="width:40%"></span></span></li>
+            <li class="f-l"><span class="row"><b class="c-l">L</b><span class="val">2.8</span></span><span class="track" aria-hidden="true"><span style="width:28%"></span></span></li>
+          </ul>
+        </li>
+      </ul>
+    </article>
+
+  </section>
+
+  <p class="note rise">
+    Barra = nota de la IA en ese criterio (0.0 a 10.0). Acá nadie suma: se discute.
+  </p>
+
+  <div class="actions rise">
+    <button class="btn btn--primary" type="button">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>
+      Volver a la sala
+    </button>
+    <button class="btn btn--ghost" type="button">Salir</button>
+  </div>
+
+</main>
+</body>
+</html>

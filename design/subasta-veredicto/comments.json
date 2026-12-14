@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "comments": [
+    {
+      "id": "yov2ujs9",
+      "file": "01-mesas.html",
+      "selector": "body > main > header > p:nth-of-type(2)",
+      "excerpt": "Los puntos son de la IA. El veredicto es suyo.",
+      "comment": "esto no va, sacalo",
+      "createdAt": "2026-12-14T01:02:56.863Z",
+      "status": "resolved",
+      "sentAt": "2026-12-14T01:04:34.837Z",
+      "resolvedAt": "2026-12-14T01:06:37.412Z",
+      "resolution": "Quité el subtítulo «Los puntos son de la IA…» y la nota final «La IA puntuó…», con su CSS; el encabezado queda kicker + título."
+    },
+    {
+      "id": "0bqgb64i",
+      "file": "01-mesas.html",
+      "selector": "body > main > p",
+      "excerpt": "La IA puntuó cada personaje de 0.0 a 10.0. Sin sumas: la charla decide.",
+      "comment": "igual baby, saca esto",
+      "createdAt": "2026-12-14T01:04:20.200Z",
+      "status": "resolved",
+      "sentAt": "2026-12-14T01:04:34.837Z",
+      "resolvedAt": "2026-12-14T01:06:37.412Z",
+      "resolution": "Quité el subtítulo «Los puntos son de la IA…» y la nota final «La IA puntuó…», con su CSS; el encabezado queda kicker + título."
+    }
+  ]
+}

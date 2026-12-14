@@ -125,10 +125,23 @@ test('host "Volver a la sala" brings both players back to the room lobby', async
     await register(host, GUEST);
     await register(guest, GUEST);
 
-    // ---- the shared end screen ------------------------------------------
+    // ---- the shared end screen («Las mesas») -----------------------------
     for (const p of players) {
       await expect(p.page.getByRole('button', { name: 'Volver a la sala' })).toBeVisible({ timeout: 60_000 });
-      await expect(p.page.locator('.lcard-name')).toHaveText([HOST, GUEST]);
+      await expect(p.page.getByText('Y el ganador es…')).toBeVisible();
+      await expect(p.page.getByRole('heading', { name: '¡Que empiece el debate!' })).toBeVisible();
+      // One table per player with the characters they won.
+      await expect(p.page.locator('.mesa-name')).toHaveText([HOST, GUEST]);
+      await expect(p.page.locator('.mesa-count')).toHaveText(['1 personaje', '1 personaje']);
+      // The private scores come from the T11 RPC, which is not deployed yet:
+      // every note is a «—» until it is. Both shapes are accepted here; a
+      // money amount or a total is not (the debate decides, not the sum).
+      const notes = p.page.locator('.mesa td.note');
+      await expect(notes).toHaveCount(10, { timeout: 20_000 });
+      for (const value of await notes.allTextContents()) {
+        expect(value, `end-screen note «${value}»`).toMatch(/^(\d+\.\d|—)$/);
+      }
+      await expect(p.page.locator('.subasta-end-main')).not.toContainText('$');
       // «Salir» stays as the less prominent way to leave for good.
       await expect(p.page.getByRole('button', { name: 'Salir' })).toBeVisible();
     }

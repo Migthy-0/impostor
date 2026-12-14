@@ -1,0 +1,21 @@
+{
+  "arrangement": "free",
+  "positions": {
+    "system": {
+      "x": 0,
+      "y": 0
+    },
+    "01-mesas.html": {
+      "x": 1510,
+      "y": 2
+    },
+    "02-perfiles.html": {
+      "x": 1990,
+      "y": 0
+    },
+    "03-cartas-reveladas.html": {
+      "x": 2460,
+      "y": 0
+    }
+  }
+}

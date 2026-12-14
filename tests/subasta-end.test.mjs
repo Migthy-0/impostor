@@ -72,6 +72,9 @@ function makeNode(tag, attrs = {}) {
 function el(tag, attrs = {}, ...children) {
   const node = makeNode(tag, attrs);
   node.children = flatten(children);
+  // Real DOM nodes know their parent: remove() must be able to detach a child
+  // built inline (the guest's end screen swaps its button for a waiting note).
+  for (const kid of node.children) if (kid && typeof kid === 'object') kid.parent = node;
   return node;
 }
 
@@ -108,6 +111,17 @@ function makeSupabase() {
     roomDeletes: 0,
     playerDeletes: 0,
     channels: [],
+    // Private AI scores (T11 contract): `subasta_scores(p_code)` returns the
+    // rows, errors out, or does not exist yet (the normal case until it ships).
+    rpcCalls: [],
+    rpcRows: [],
+    rpcError: null,
+    rpc(name, args) {
+      client.rpcCalls.push({ name, args });
+      if (client.rpcError) return Promise.resolve({ data: null, error: client.rpcError });
+      if (client.rpcReject) return Promise.reject(client.rpcReject);
+      return Promise.resolve({ data: client.rpcRows, error: null });
+    },
     from(table) {
       const builder = {
         select() { return builder; },
@@ -189,7 +203,7 @@ export const showRegisterSheet = (players) => g().showRegisterSheet(players);
 
 const LOTERIA_SRC = `
 const g = () => globalThis.__endMocks;
-export const loteriaCards = (teams) => g().loteriaCards(teams);
+export const loteriaCards = (teams, scores) => g().loteriaCards(teams, scores);
 `;
 
 function pickMock(url) {
@@ -216,7 +230,12 @@ m.topbar = topbar;
 m.icons = icons;
 m.colorFor = () => '#ff5f7e';
 m.loteriaTeams = null;
-m.loteriaCards = (teams) => { m.loteriaTeams = teams; return makeNode('div', { class: 'loteria' }); };
+m.loteriaScores = null;
+m.loteriaCards = (teams, scores) => {
+  m.loteriaTeams = teams;
+  m.loteriaScores = scores;
+  return makeNode('div', { class: 'loteria' });
+};
 m.showRegisterSheet = async () => null;
 m.supabase = makeSupabase();
 globalThis.__endMocks = m;
@@ -328,6 +347,8 @@ const statusLine = (screen) => findByClass(screen, 'status-line');
 beforeEach(() => {
   m.goCalls.length = 0;
   m.loteriaTeams = null;
+  m.loteriaScores = null;
+  m.showRegisterSheet = async () => null;
   m.supabase = makeSupabase();
   resetState();
   mock.timers.reset();
@@ -485,4 +506,90 @@ test('local game over keeps "Volver al inicio" and goes home without touching th
   assert.equal(m.supabase.roomUpdates.length, 0);
   assert.equal(m.supabase.roomDeletes, 0);
   assert.deepEqual(m.goCalls, []);
+});
+
+// ---- private AI scores: the T11 contract ----------------------------------
+// `subasta_scores(p_code)` returns one row per character ({name, aura,
+// trayectoria, utilidad, quimica, legado}). The scores stay private during the
+// game and only the end screen asks for them, once, when it mounts. Everything
+// that can go wrong (demo game, RPC not deployed yet, no row for a character)
+// is a «—», never an error.
+
+const SCORE_ROWS = [
+  { name: 'QaUno', aura: 9.1, trayectoria: 9.4, utilidad: 8.6, quimica: 7.9, legado: 9.5 },
+  { name: 'QaDos', aura: 8.2, trayectoria: 8.6, utilidad: 8.4, quimica: 7.0, legado: 8.8 },
+];
+
+test('the end screen asks for the private scores once and hands the rows to the mesas', async () => {
+  m.supabase.rpcRows = SCORE_ROWS;
+  await mountEnd({ host: true });
+
+  assert.deepEqual(
+    m.supabase.rpcCalls,
+    [{ name: 'subasta_scores', args: { p_code: 'CODE' } }],
+    'the room code travels as p_code',
+  );
+  assert.deepEqual(m.loteriaScores, SCORE_ROWS, 'the fetched rows never reach the tables');
+
+  // Fetched once at mount: the 6 s poll only follows the room state.
+  mock.timers.tick(6000);
+  await flushAll(6);
+  mock.timers.tick(6000);
+  await flushAll(6);
+  assert.equal(m.supabase.rpcCalls.length, 1, 'the scores are fetched exactly once');
+});
+
+test('an RPC error shows dashes, never an error asserting on screen', async () => {
+  m.supabase.rpcError = { message: 'function public.subasta_scores does not exist' };
+  const screen = await mountEnd({ host: true });
+
+  assert.deepEqual(m.loteriaScores, [], 'a missing score is simply absent');
+  assert.ok(primaryButton(screen), 'the end screen still works');
+  assert.equal(statusLine(screen), undefined, 'no notice, no error look');
+  assert.doesNotMatch(screen.textContent, /error|no se pudo|falló|sin datos/i);
+  assert.deepEqual(m.goCalls, [], 'a failed fetch never navigates');
+});
+
+test('a rejected RPC request cannot take the end screen down', async () => {
+  m.supabase.rpcReject = new TypeError('Failed to fetch');
+  const screen = await mountEnd({ host: false });
+
+  assert.ok(primaryButton(screen), 'the end screen still mounts');
+  assert.equal(statusLine(screen), undefined);
+  assert.deepEqual(m.goCalls, []);
+});
+
+test('a local game never asks for scores: its mesas are all dashes', async () => {
+  await mountEnd({ host: true, room: null, params: { fromRoom: false } });
+
+  assert.deepEqual(m.supabase.rpcCalls, [], 'a local game has no room to score');
+  assert.deepEqual(m.loteriaScores, [], 'no score rows reach the tables');
+});
+
+test('demo game over paints the same mesas and goes home without the RPC', async () => {
+  // The offline game has one player and no room; bidding all four items fills
+  // every slot, which is how that game finishes.
+  m.showRegisterSheet = async () => ({ playerId: 'me', price: 1 });
+  const screen = m.screens['subasta-game']({
+    players: [{ id: 'me', name: 'Yo', avatar: 'cat' }],
+    items: [{ name: 'QaUno' }, { name: 'QaDos' }, { name: 'QaTres' }, { name: 'QaCuatro' }],
+  });
+  await flushAll();
+  // One bid is the whole offline game: with a single player there is nobody to
+  // bid against, so the remaining items are handed over and it ends.
+  const register = findByClass(screen, 'register-btn');
+  assert.ok(register, 'the register button is missing');
+  register.onclick();
+  await flushAll(6);
+
+  assert.deepEqual(m.supabase.rpcCalls, [], 'the demo game asks nobody for scores');
+  assert.equal(m.loteriaScores, undefined);
+  assert.deepEqual(m.loteriaTeams.map((t) => t.name), ['Yo'], 'the same mesas component');
+  assert.equal(m.loteriaTeams[0].items.length, 4);
+
+  const home = primaryButton(screen);
+  assert.equal(label(home), 'Volver al inicio');
+  home.onclick();
+  await flushAll();
+  assert.equal(window.location.href, '/');
 });

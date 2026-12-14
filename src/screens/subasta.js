@@ -566,10 +566,11 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
   const showLocalGameOver = () => {
     screen.replaceChildren(
       topbar(() => { window.location.href = '/'; }, 'Salir'),
+      // No room means no private scores: every note is a «—» until the debate.
+      loteriaCards(gameState.players),
       el(
-        'main',
-        { class: 'subasta-main' },
-        loteriaCards(gameState.players),
+        'div',
+        { class: 'end-actions' },
         el(
           'button',
           { class: 'btn primary', onclick: async () => {
@@ -925,12 +926,12 @@ registerScreen('subasta-end', ({ fromRoom } = {}) => {
     ch?.unsubscribe();
   };
 
-  /** Gold note under the cards (never red: no error look on a waiting screen).
-   *  Mounted only when there is something to say, so the end screen keeps its
-   *  tight layout until then. */
+  /** Gold note under the actions (never red: no error look on a waiting
+   *  screen). Mounted only when there is something to say, so the end screen
+   *  keeps its tight layout until then. */
   const showNote = (icon, message) => {
     note.replaceChildren(icon, ` ${message}`);
-    screen.append(note);
+    if (note.parent !== actions) actions.append(note);
   };
 
   /** Follow the room: back to the lobby, or home if it is gone. */
@@ -946,6 +947,26 @@ registerScreen('subasta-end', ({ fromRoom } = {}) => {
     document.querySelector('.gen-overlay')?.remove();
     state.notice = 'El host salió de la sala.';
     leaveRoom().finally(() => go('home'));
+  };
+
+  /** The AI's private notes for this room: one fetch when the screen mounts.
+   *  Every way it can go wrong (an RPC not deployed yet, a room played before
+   *  the scores existed, a dropped request) is an empty list, which the mesas
+   *  paint as «—»: a missing note never turns into an error on screen. */
+  const loadScores = async () => {
+    if (!roomMode) return [];
+    try {
+      const { data, error } = await supabase.rpc('subasta_scores', { p_code: code });
+      if (error) {
+        console.error('subasta scores', error.message);
+        return [];
+      }
+      if (Array.isArray(data)) return data;
+      return data ? [data] : [];
+    } catch (err) {
+      console.error('subasta scores', err?.message ?? err);
+      return [];
+    }
   };
 
   /** HOST: rewind the room so the same players set up a new game in it. */
@@ -997,6 +1018,9 @@ registerScreen('subasta-end', ({ fromRoom } = {}) => {
   );
 
   const note = el('p', { class: 'status-line', role: 'status' });
+  // The evidence opens the debate; the way out lives in the screen's own dock:
+  // «Volver a la sala» (primary) and, in the topbar, the discreet «Salir».
+  const actions = el('div', { class: 'end-actions' }, button);
 
   (async () => {
     let teams = [];
@@ -1020,6 +1044,9 @@ registerScreen('subasta-end', ({ fromRoom } = {}) => {
       }
     }
     if (gone) return;
+    // The private scores, once: they are what this screen is about.
+    const scores = await loadScores();
+    if (gone) return;
     screen.replaceChildren(
       ...(roomMode ? [topbar(() => {
         gone = true;
@@ -1027,8 +1054,8 @@ registerScreen('subasta-end', ({ fromRoom } = {}) => {
         document.querySelector('.gen-overlay')?.remove();
         leaveRoom().finally(() => go('home'));
       }, 'Salir')] : []),
-      loteriaCards(teams),
-      button,
+      loteriaCards(teams, scores),
+      actions,
     );
     if (!roomMode) return;
 
