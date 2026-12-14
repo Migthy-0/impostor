@@ -497,6 +497,7 @@ export function isMusicOn() {
 
 const START_DELAY = 0.12; // seconds between the gesture and the first note
 const FADE_IN = 0.8;
+const RESUME_FADE = 0.4;
 const FADE_OUT = 0.35;
 const TICK_MS = 100;
 const LOOKAHEAD_PAD = 0.15;
@@ -508,16 +509,39 @@ function AudioCtor() {
   return window.AudioContext ?? window.webkitAudioContext ?? null;
 }
 
+/** The gain the engine's own ramp holds at `now` (never the AudioParam's static value). */
+function gainAt(fade, now) {
+  if (!fade) return 0;
+  if (now >= fade.end) return fade.to;
+  if (now <= fade.start) return fade.from;
+  return fade.from + ((fade.to - fade.from) * (now - fade.start)) / (fade.end - fade.start);
+}
+
+/**
+ * Ramp the master gain to `value` over `seconds`, starting from the gain the
+ * engine's last ramp actually holds.
+ *
+ * Where the ramp starts is computed from that ramp (`gainAt`), never read back
+ * from `master.gain.value`: an AudioParam's `value` is the node's static value —
+ * 1.0 on a fresh GainNode — not its scheduled automation, so seeding from it set
+ * the master to 1.0 and made the first 0.8 s play ten times too loud before the
+ * ramp reached MASTER_GAIN («inicia con un alto volumen y baja drasticamente»,
+ * Ale on the Pixel 9). `cancelScheduledValues` first, then an explicit
+ * `setValueAtTime` at that known value, then the ramp: the node never sits at its
+ * default 1.0, not even for one render quantum.
+ */
 function fadeTo(e, value, seconds) {
   const { ctx, master } = e;
   const now = ctx.currentTime;
+  const from = gainAt(e.fade, now);
   try {
     master.gain.cancelScheduledValues(now);
-    master.gain.setValueAtTime(master.gain.value ?? 0, now);
+    master.gain.setValueAtTime(from, now);
     master.gain.linearRampToValueAtTime(value, now + seconds);
   } catch {
     // A suspended context with a dead audio device: nothing to do.
   }
+  e.fade = { from, to: value, start: now, end: now + seconds };
 }
 
 /**
@@ -527,9 +551,22 @@ function fadeTo(e, value, seconds) {
  */
 export function createEngine(ctx) {
   const master = ctx.createGain();
-  master.gain.setValueAtTime(0, ctx.currentTime);
+  const now = ctx.currentTime ?? 0;
+  // The one node between the music and the speakers: pinned at 0 from the build,
+  // so nothing can be heard before the first explicit ramp.
+  master.gain.setValueAtTime(0, now);
   master.connect(ctx.destination);
-  return { ctx, master, buffer: null, source: null, load: 'idle', timer: null, nextLoopAt: 0, stopped: false };
+  return {
+    ctx,
+    master,
+    fade: { from: 0, to: 0, start: now, end: now },
+    buffer: null,
+    source: null,
+    load: 'idle',
+    timer: null,
+    nextLoopAt: 0,
+    stopped: false,
+  };
 }
 
 function ensureEngine() {
@@ -618,11 +655,17 @@ export async function startEngine(e, load = loadRenderedTrack) {
   }
 }
 
-export function startMusic() {
-  if (!isMusicOn()) return;
-  const e = ensureEngine();
-  if (!e) return;
+/**
+ * Start (or resume) playback on one engine: wake the device, put the right loop
+ * on it (the file when it decoded, the synthesized fallback when it did not, the
+ * load when it is still in flight), then fade the master gain up. Exported so
+ * the tests can drive the fade with a stub context instead of a speaker.
+ */
+export function startPlayback(e, options = {}) {
+  if (!e || e.stopped) return;
   const { ctx } = e;
+  const load = options.load ?? loadRenderedTrack;
+  const fade = options.fade ?? FADE_IN;
   try {
     if (ctx.state !== 'running') ctx.resume().catch(() => {});
   } catch {
@@ -632,9 +675,16 @@ export function startMusic() {
   else if (e.load === 'failed') playSynth(e);
   else if (e.load === 'idle') {
     e.load = 'loading';
-    startEngine(e).catch(() => {});
+    startEngine(e, load).catch(() => {});
   }
-  fadeTo(e, MASTER_GAIN, FADE_IN);
+  fadeTo(e, MASTER_GAIN, fade);
+}
+
+export function startMusic() {
+  if (!isMusicOn()) return;
+  const e = ensureEngine();
+  if (!e) return;
+  startPlayback(e);
 }
 
 export function stopEngine(e) {
@@ -708,19 +758,7 @@ function resumeFromHidden() {
     return;
   }
   if (!isMusicOn()) return;
-  const { ctx } = e;
-  try {
-    if (ctx.state !== 'running') ctx.resume().catch(() => {});
-  } catch {
-    // ignored: the next gesture retries
-  }
-  if (e.buffer) playRendered(e, e.buffer);
-  else if (e.load === 'failed') playSynth(e);
-  else if (e.load === 'idle') {
-    e.load = 'loading';
-    startEngine(e).catch(() => {});
-  }
-  fadeTo(e, MASTER_GAIN, 0.4);
+  startPlayback(e, { fade: RESUME_FADE });
 }
 
 // ---- First gesture ------------------------------------------------------------

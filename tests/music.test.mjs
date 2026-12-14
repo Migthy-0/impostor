@@ -9,6 +9,7 @@ import {
   loadRenderedTrack,
   createEngine,
   startEngine,
+  startPlayback,
   stopEngine,
   VOICES,
   MASTER_GAIN,
@@ -469,5 +470,141 @@ test('a decoder that pads the end still loops on the last bar', async () => {
   await startEngine(e, async () => short);
 
   assert.equal(e.source.loopEnd, short.duration);
+  stopEngine(e);
+});
+
+// ---- The fade-up starts at silence, never at the GainNode default -----------
+
+/**
+ * A context whose gain params behave like a browser's: `value` reports the
+ * node's static value — 1 on a fresh GainNode — and never the scheduled
+ * automation, which is what a fade must not read back. Every automation call is
+ * recorded on the param so the test can replay the gain timeline.
+ */
+const automationCtx = () => {
+  const started = [];
+  const param = () => {
+    const calls = [];
+    return {
+      value: 1,
+      calls,
+      setValueAtTime(v, t) { calls.push({ m: 'set', v, t }); },
+      linearRampToValueAtTime(v, t) { calls.push({ m: 'linear', v, t }); },
+      exponentialRampToValueAtTime(v, t) { calls.push({ m: 'exponential', v, t }); },
+      setTargetAtTime(v, t, c) { calls.push({ m: 'target', v, t, c }); },
+      cancelScheduledValues(t) { calls.push({ m: 'cancel', t }); },
+    };
+  };
+  const ctx = {
+    state: 'running',
+    sampleRate: 44100,
+    currentTime: 0,
+    destination: {},
+    resume: async () => {},
+    createGain: () => ({ gain: param(), connect: (n) => n }),
+    createBufferSource: () => ({
+      buffer: null,
+      loop: false,
+      connect: (n) => n,
+      start: (t, offset) => started.push({ t, offset }),
+      stop: () => {},
+    }),
+  };
+  return { ctx, started };
+};
+
+/**
+ * The gain these recorded automation calls produce at `t`. It starts at the
+ * GainNode default of 1, so a fade that leaves the node there shows up.
+ * `cancel` only drops future events, so it changes nothing in a replay.
+ */
+const gainAtTime = (calls, t) => {
+  let value = 1;
+  let since = 0;
+  for (const c of calls) {
+    if (c.m !== 'set' && c.m !== 'linear') continue;
+    if (c.m === 'set') {
+      if (c.t > t) return value;
+      value = c.v;
+      since = c.t;
+      continue;
+    }
+    // A linear ramp runs from the value at the previous event to `v` at `t`.
+    if (t <= c.t) {
+      if (c.t <= since) return c.v;
+      return value + ((c.v - value) * (t - since)) / (c.t - since);
+    }
+    value = c.v;
+    since = c.t;
+  }
+  return value;
+};
+
+/** The hottest the master gain gets across the whole fade: never above target. */
+const loudestGain = (calls, seconds = 6) => {
+  let loudest = 0;
+  for (let t = 0; t <= seconds; t += 0.005) loudest = Math.max(loudest, gainAtTime(calls, t));
+  return loudest;
+};
+
+test('the music fades up from silence, never from the GainNode default of 1', async () => {
+  const { ctx } = automationCtx();
+  const e = createEngine(ctx);
+  const calls = e.master.gain.calls;
+
+  // The node is pinned at 0 the moment it exists: it is never at its default 1.
+  assert.deepEqual(calls, [{ m: 'set', v: 0, t: 0 }], 'the master gain does not start at silence');
+
+  await startEngine(e, async () => ({ duration: TRACK_LOOP.loopEnd }));
+  startPlayback(e);
+
+  const sets = calls.filter((c) => c.m === 'set');
+  assert.equal(sets.at(-1).v, 0, 'the fade-up starts from the node default, not from silence');
+  assert.ok(
+    sets.every((c) => c.v <= MASTER_GAIN),
+    `the master gain was set above ${MASTER_GAIN}: ${JSON.stringify(sets)}`,
+  );
+
+  // The fade is a linear ramp from that explicit 0 up to MASTER_GAIN.
+  const ramp = calls.at(-1);
+  assert.equal(ramp.m, 'linear', `the fade ends with a ${ramp.m}, not a ramp`);
+  assert.equal(ramp.v, MASTER_GAIN);
+  assert.ok(ramp.t > 0 && ramp.t <= 2, `the fade takes ${ramp.t}s`);
+
+  // Nothing in the timeline ever plays louder than the target volume.
+  assert.ok(
+    loudestGain(calls) <= MASTER_GAIN + 1e-9,
+    `the master gain reaches ${loudestGain(calls).toFixed(3)}, above ${MASTER_GAIN}`,
+  );
+
+  stopEngine(e);
+});
+
+test('a fade that starts mid-ramp continues from where the music already is', async () => {
+  const { ctx } = automationCtx();
+  const e = createEngine(ctx);
+
+  await startEngine(e, async () => ({ duration: TRACK_LOOP.loopEnd }));
+  startPlayback(e);
+  const halfway = e.master.gain.calls.at(-1).t / 2; // half-way up the fade-in
+  ctx.currentTime = halfway;
+
+  // Resuming (the tab came back) must not jump: it picks up the gain it is at.
+  startPlayback(e, { fade: 0.4 });
+
+  const seeded = e.master.gain.calls.filter((c) => c.m === 'set').at(-1);
+  assert.equal(seeded.t, halfway);
+  assert.ok(
+    Math.abs(seeded.v - MASTER_GAIN / 2) < 1e-9,
+    `the resume jumped to ${seeded.v} instead of continuing at ${MASTER_GAIN / 2}`,
+  );
+  const ramp = e.master.gain.calls.at(-1);
+  assert.equal(ramp.v, MASTER_GAIN);
+  assert.ok(Math.abs(ramp.t - (halfway + 0.4)) < 1e-9);
+  assert.ok(
+    loudestGain(e.master.gain.calls) <= MASTER_GAIN + 1e-9,
+    `the resumed fade reaches ${loudestGain(e.master.gain.calls).toFixed(3)}`,
+  );
+
   stopEngine(e);
 });
