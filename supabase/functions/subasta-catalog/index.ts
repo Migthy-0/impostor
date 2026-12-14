@@ -7,6 +7,8 @@ import {
   parseCatalog,
   assignTiers,
   isRepeatName,
+  publicCatalog,
+  auctionScoreRows,
 } from '../_shared/auction-catalog.js';
 
 // CORS: the PWA runs on a different origin than the functions host, so every
@@ -21,6 +23,9 @@ const corsHeaders = {
  * subasta-catalog: server-side AI catalog for the auction game. Reads the
  * room's theme, asks NaN (OpenAI-compatible) for items, hides 3 tiers in the
  * data (the UI never renders them) and saves the catalog into room config.
+ * The AI also scores every item on the five criteria; those scores go to the
+ * private auction_scores table (never to the readable rooms.config) and are
+ * revealed only on the end screen through the subasta_scores RPC.
  * The NaN API key lives only here, never in the browser.
  */
 Deno.serve(async (req) => {
@@ -58,11 +63,11 @@ Deno.serve(async (req) => {
     let picked = await generateCatalog(theme, size.items, avoid);
     if (!picked.ok) return json({ ok: false, error: picked.message });
 
-    // Top-up loop: the model sometimes returns fewer valid lines than asked
-    // (or an empty answer). Up to 2 calls, merging fresh names into the set.
+    // Top-up loop: the model sometimes returns fewer valid entries than asked
+    // (a truncated JSON array included). Up to 2 calls, fresh names only.
     const seen = new Set(picked.items.map((i) => i.name.toLowerCase()));
     for (let round = 0; picked.items.length < size.items && round < 2; round++) {
-      const again = await generateCatalog(theme, size.items - picked.items + 2, [
+      const again = await generateCatalog(theme, size.items - picked.items.length + 2, [
         ...seen,
         ...avoid,
       ]);
@@ -84,12 +89,28 @@ Deno.serve(async (req) => {
       });
     }
 
-    const catalog = assignTiers({
+    const stored = assignTiers({
       items: picked.items,
       popular: size.popular,
       medio: size.medio,
       sabotaje: size.sabotaje,
     });
+    // rooms.config keeps today's shape (name, note, tier): every player can
+    // read it, so the AI scores travel in their own private table.
+    const catalog = publicCatalog(stored);
+
+    // Replace this room's private rows with the ones of the catalog that is
+    // about to go live: a rewind + new theme must never leave stale scores.
+    const { error: clearScoresErr } = await admin
+      .from('auction_scores')
+      .delete()
+      .eq('room_code', room_code);
+    if (clearScoresErr) throw clearScoresErr;
+    const { error: scoresErr } = await admin
+      .from('auction_scores')
+      .insert(auctionScoreRows(room_code, stored));
+    if (scoresErr) throw scoresErr;
+
     const { error: updateErr } = await admin
       .from('rooms')
       .update({
@@ -130,7 +151,7 @@ async function generateCatalog(
   theme: string,
   items: number,
   avoid: string[],
-): Promise<{ ok: true; items: { name: string; note: string }[] } | { ok: false; message: string }> {
+): Promise<{ ok: true; items: { name: string; note: string; puntos: unknown }[] } | { ok: false; message: string }> {
   const key = Deno.env.get('NAN_API_KEY');
   if (!key) return { ok: false, message: 'La IA no está configurada en el servidor (falta NAN_API_KEY).' };
 
@@ -142,13 +163,13 @@ async function generateCatalog(
       body: JSON.stringify({
         model: NAN_MODEL,
         messages: [
-          { role: 'system', content: 'Responde SIEMPRE en español latino neutro (nombres propios pueden conservar su idioma original). Solo con las líneas pedidas, sin introducción ni cierre.' },
+          { role: 'system', content: 'Responde SIEMPRE en español latino neutro (nombres propios pueden conservar su idioma original). Solo con el JSON pedido, sin introducción ni cierre.' },
           { role: 'user', content: buildCatalogPrompt({ theme, size: { items }, avoid }) },
         ],
         temperature: 1.1,
-        max_tokens: 2000,
+        max_tokens: 8000,
       }),
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(25000),
     });
     if (res.status === 429) return { ok: false, message: `La IA llegó a su límite por ahora. ${retry}` };
     if (!res.ok) {
@@ -173,13 +194,13 @@ async function generateCatalog(
         body: JSON.stringify({
           model: NAN_MODEL,
           messages: [
-            { role: 'system', content: 'Responde SIEMPRE en español latino neutro (nombres propios pueden conservar su idioma original). Solo con las líneas pedidas, sin introducción ni cierre.' },
+            { role: 'system', content: 'Responde SIEMPRE en español latino neutro (nombres propios pueden conservar su idioma original). Solo con el JSON pedido, sin introducción ni cierre.' },
             { role: 'user', content: buildCatalogPrompt({ theme, size: { items }, avoid }) },
           ],
           temperature: 1.1,
-          max_tokens: 2000,
+          max_tokens: 8000,
         }),
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.timeout(25000),
       });
       if (retryRes.ok) {
         const retryData = await retryRes.json();
