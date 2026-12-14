@@ -7,6 +7,43 @@ import { showRegisterSheet } from '../components/register-sheet.js';
 import { loteriaCards } from '../components/loteria-cards.js';
 
 /**
+ * Main action of the shared end screen.
+ * A local/offline game has nowhere to go but home; in a room the HOST brings
+ * everyone back to the lobby (same players, new game) and a guest only shows
+ * the waiting state — never leaves the room, never deletes anything.
+ * @returns {'home'|'reopen-lobby'|'wait'}
+ */
+export function endAction({ roomMode, isHost }) {
+  if (!roomMode) return 'home';
+  return isHost ? 'reopen-lobby' : 'wait';
+}
+
+/**
+ * What a rooms row (or realtime payload) means while sitting on the end
+ * screen: the room returned to the lobby, it vanished, or nothing yet.
+ * @returns {'lobby'|'gone'|'stay'}
+ */
+export function endRoute({ deleted = false, state: roomState } = {}) {
+  if (deleted) return 'gone';
+  return roomState === 'lobby' ? 'lobby' : 'stay';
+}
+
+/**
+ * Config after a finished Subasta goes back to the lobby: the finished game's
+ * data (snapshot, catalog, item count, theme) belongs to ONE game and must not
+ * leak into the next one, while the room stays a Subasta room so the lobby
+ * offers its setup screen again. Everything else is kept — the players live in
+ * their own table, not here, and `recent_catalog` is the repeat-guard list the
+ * next catalog is generated against.
+ */
+export function resetRoomConfig(config) {
+  const next = { ...(config ?? {}) };
+  for (const key of ['game_state', 'catalog', 'auction_items', 'auction_theme']) delete next[key];
+  next.game = 'subasta';
+  return next;
+}
+
+/**
  * Subasta game screen.
  * Two modes:
  * - Demo: players + items arrive via params, all state is local.
@@ -351,6 +388,16 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
       go('subasta-end', { fromRoom: true });
       return;
     }
+    if (row.state === 'lobby') {
+      // The host brought the room back to the lobby from the end screen: a
+      // player still parked on the game screen follows it inside.
+      gone = true;
+      stopPolls();
+      state.channel?.unsubscribe();
+      state.channel = null;
+      go('lobby');
+      return;
+    }
     const snap = row.config?.game_state;
     if (!snap || row.state !== 'playing') return;
     if (JSON.stringify(snap) === lastSnapJson) return;
@@ -395,6 +442,15 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
               channel.unsubscribe();
               state.channel = null;
               go('subasta-end', { fromRoom: true });
+              return;
+            }
+            if (row.state === 'lobby') {
+              // Back to the room after the end screen (see the joiner poll).
+              gone = true;
+              stopPolls();
+              channel.unsubscribe();
+              state.channel = null;
+              go('lobby');
               return;
             }
             if (row.state === 'playing') {
@@ -838,18 +894,120 @@ registerScreen('subasta-config', () => {
   );
 });
 
-/** Shared end-of-game screen: local teams summary, or realtime room result. */
-registerScreen('subasta-end', ({ fromRoom }) => {
+/** Shared end-of-game screen: local teams summary, or the realtime room end.
+ *
+ * Room mode: the main button is «Volver a la sala». The HOST rewinds the room
+ * back to the lobby (state 'lobby', the finished game's data gone, the players
+ * and their names/avatars untouched) and everyone else's end screen follows
+ * the room in on its own — realtime, with the same read-only poll the Subasta
+ * screens keep under the channel. A guest that taps first is never sent home
+ * and never deletes anything: it waits here until the host reopens the room.
+ * «Salir» in the topbar stays the way to leave for good (leaveRoom: the host
+ * deletes the room, a joiner only removes its own row). */
+registerScreen('subasta-end', ({ fromRoom } = {}) => {
+  const roomMode = !!(fromRoom && state.roomCode);
+  const code = state.roomCode;
+  const action = endAction({ roomMode, isHost: state.isHost });
   const screen = el('main', { class: 'screen subasta-end' });
+  let gone = false;
+  let busy = false;
+  let pollTimer = null;
+  let channel = null;
+
+  const stopWatch = () => {
+    if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+    const ch = channel;
+    channel = null;
+    if (ch && state.channel === ch) state.channel = null;
+    ch?.unsubscribe();
+  };
+
+  /** Gold note under the cards (never red: no error look on a waiting screen).
+   *  Mounted only when there is something to say, so the end screen keeps its
+   *  tight layout until then. */
+  const showNote = (icon, message) => {
+    note.replaceChildren(icon, ` ${message}`);
+    screen.append(note);
+  };
+
+  /** Follow the room: back to the lobby, or home if it is gone. */
+  const follow = (next) => {
+    if (gone || next === 'stay') return;
+    gone = true;
+    stopWatch();
+    if (next === 'lobby') {
+      go('lobby');
+      return;
+    }
+    // Room destroyed (or vanished): same message and exit as the game screens.
+    document.querySelector('.gen-overlay')?.remove();
+    state.notice = 'El host salió de la sala.';
+    leaveRoom().finally(() => go('home'));
+  };
+
+  /** HOST: rewind the room so the same players set up a new game in it. */
+  const reopenRoom = async () => {
+    if (busy || gone) return;
+    busy = true;
+    button.disabled = true;
+    try {
+      // Merge into the row's freshest config, never into the lobby-time
+      // snapshot in memory: a stale base would wipe what others wrote.
+      const { data: room, error: readErr } = await supabase
+        .from('rooms')
+        .select('config')
+        .eq('id', code)
+        .maybeSingle();
+      if (readErr) throw readErr;
+      if (!room) throw new Error('La sala ya no existe');
+      const { error: updateErr } = await supabase
+        .from('rooms')
+        .update({ state: 'lobby', config: resetRoomConfig(room.config) })
+        .eq('id', code);
+      if (updateErr) throw updateErr;
+      follow('lobby');
+    } catch (err) {
+      console.error('subasta end reopen', err?.message ?? err);
+      showNote(icons.alert('ic-inline'), 'No se pudo volver a la sala. Intenta de nuevo.');
+      button.disabled = false;
+    } finally {
+      busy = false;
+    }
+  };
+
+  const button = el(
+    'button',
+    { class: 'btn primary', onclick: () => {
+      if (action === 'home') {
+        window.location.href = '/';
+        return;
+      }
+      if (action === 'reopen-lobby') {
+        reopenRoom();
+        return;
+      }
+      // Guest: show the waiting state and keep following the room.
+      showNote(icons.timer('ic-inline'), 'Esperando a que el anfitrión regrese a la sala…');
+      button.remove();
+    } },
+    action === 'home' ? 'Volver al inicio' : 'Volver a la sala',
+  );
+
+  const note = el('p', { class: 'status-line', role: 'status' });
 
   (async () => {
     let teams = [];
-    if (fromRoom && state.roomCode) {
+    let roomState = null;
+    if (roomMode) {
       const { data: room } = await supabase
         .from('rooms')
-        .select('config')
-        .eq('id', state.roomCode)
+        .select('config, state')
+        .eq('id', code)
         .single();
+      roomState = room?.state ?? null;
       const snap = room?.config?.game_state;
       if (snap?.players) {
         teams = snap.players.map((p) => ({
@@ -861,20 +1019,65 @@ registerScreen('subasta-end', ({ fromRoom }) => {
         }));
       }
     }
-
+    if (gone) return;
     screen.replaceChildren(
+      ...(roomMode ? [topbar(() => {
+        gone = true;
+        stopWatch();
+        document.querySelector('.gen-overlay')?.remove();
+        leaveRoom().finally(() => go('home'));
+      }, 'Salir')] : []),
       loteriaCards(teams),
-      el(
-        'button',
-        { class: 'btn primary', onclick: async () => {
-          // End of game: leaving clears the session AND, as host, deletes the
-          // room — no more ghost rooms surviving their own end screen.
-          await leaveRoom().catch(() => {});
-          window.location.href = '/';
-        } },
-        'Volver al inicio',
-      ),
+      button,
     );
+    if (!roomMode) return;
+
+    // The host got here first: follow the room right away.
+    follow(endRoute({ state: roomState }));
+    if (gone) return;
+
+    try {
+      channel = freshChannel(`subasta-end:${code}`)
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${code}` },
+          (payload) => {
+            follow(endRoute({ deleted: isRoomDeleted(payload), state: payload?.new?.state }));
+          },
+        )
+        .subscribe();
+      state.channel = channel;
+    } catch (err) {
+      // A websocket that cannot even be created must not take the screen down:
+      // the poll below keeps following the room.
+      console.error('subasta end realtime subscribe:', err?.message ?? err);
+    }
+    if (state.isHost) {
+      startRoomHeartbeat(code);
+    } else {
+      startHostWatch(code, () => {
+        if (gone) return;
+        gone = true;
+        stopWatch();
+        state.notice = 'El host salió de la sala.';
+        document.querySelector('.gen-overlay')?.remove();
+        leaveRoom().finally(() => go('home'));
+      });
+    }
+    // Poll net under the realtime channel: a frozen websocket (backgrounded
+    // phone) must not leave the players stuck on the end screen.
+    pollTimer = setInterval(async () => {
+      if (gone) {
+        stopWatch();
+        return;
+      }
+      const { data: row } = await supabase
+        .from('rooms')
+        .select('state')
+        .eq('id', code)
+        .maybeSingle();
+      follow(endRoute({ deleted: !row, state: row?.state }));
+    }, 6000);
   })();
 
   return screen;

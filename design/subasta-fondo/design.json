@@ -1,0 +1,28 @@
+{
+  "title": "Subasta en juego — fuera el foco neón",
+  "brief": "Pantalla de juego de Subasta (topbar, turnos, tarjeta del ítem KRILLÍN, botón Registrar quién se lo quedó, tabla de jugadores) sin el cono de luz neón que Ale rechazó («de esta foto no me agrada ya que sea el foco neon mi amor, quiero otro diseño»). Tres reemplazos distintos para el fondo, 390×844 móvil, misma paleta y mismos componentes; solo cambia el ambiente.",
+  "feature": "odd/tasks/rediseno-ui.md",
+  "artboards": [
+    {
+      "file": "01-subastador.html",
+      "title": "Casa de subastas",
+      "tradeoff": "Cortina con pliegues, columnas del escenario y pedestal bajo el lote: atmósfera elegante y muy estática, pero el fondo es tan sobrio que casi no se nota con el brillo del teléfono bajo.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "02-reflector-lote.html",
+      "title": "El lote iluminado",
+      "tradeoff": "Sin haz: la tarjeta del ítem es el lote, con halo que respira y reflejo en el piso. Foco absoluto en el ítem, pero el resto de la pantalla queda casi a oscuras.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "03-rejilla-neon.html",
+      "title": "Rejilla neón",
+      "tradeoff": "Horizonte retro con rejilla en perspectiva al pie, quieto y de bajo contraste. Da profundidad y habla el idioma de la música 8-bit, pero mete un tono arcade en una pantalla de subasta.",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

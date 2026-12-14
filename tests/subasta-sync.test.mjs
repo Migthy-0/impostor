@@ -472,3 +472,47 @@ test('finished saveRemote sets rooms.state=result with the current snapshot', as
   assert.deepEqual(save.config.catalog, CATALOG, 'finished save must keep the catalog too');
   assert.ok(m.goCalls.some((c) => c.name === 'subasta-end'), 'host must route to the shared end screen');
 });
+
+// ---- the room coming back to the lobby brings a parked player inside ------
+
+test('joiner still on the game screen follows the room back to the lobby', async () => {
+  const screen = mountSubasta({
+    host: false,
+    stateRoom: { config: { game: 'subasta' } },
+    room: { id: 'CODE', state: 'playing', config: { game: 'subasta', catalog: CATALOG, game_state: snap() } },
+  });
+  await flush();
+  await flush();
+  assert.equal(itemName(screen), 'Goku', 'joiner did not render the first catalog item');
+  m.goCalls.length = 0;
+
+  // The host pressed "Volver a la sala" on the end screen: a player whose game
+  // screen missed the 'result' update must not stay parked in the finished game.
+  roomsHandler()({
+    eventType: 'UPDATE',
+    new: { id: 'CODE', state: 'lobby', config: { game: 'subasta' } },
+  });
+  await flush();
+
+  assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }]);
+});
+
+test('joiner poll also follows a room that is already back in the lobby', async () => {
+  mountSubasta({
+    host: false,
+    stateRoom: { config: { game: 'subasta' } },
+    room: { id: 'CODE', state: 'playing', config: { game: 'subasta', catalog: CATALOG, game_state: snap() } },
+  });
+  await flush();
+  await flush();
+  m.goCalls.length = 0;
+
+  // Frozen websocket (backgrounded phone): only the 6 s read sees the reopen.
+  m.supabase.pollRoom = { state: 'lobby', config: { game: 'subasta' } };
+  mock.timers.tick(6000);
+  await flush();
+  await flush();
+  await flush();
+
+  assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }]);
+});
