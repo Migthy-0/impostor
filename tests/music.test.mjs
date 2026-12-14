@@ -24,7 +24,12 @@ import {
   saveMusicOn,
   isMusicOn,
   toggleMusic,
+  stopMusic,
   mountMusicButton,
+  initMusic,
+  attemptAutoplay,
+  startMusic,
+  AUTOPLAY_WAIT_MS,
 } from '../src/music.js';
 
 const memory = () => {
@@ -728,4 +733,270 @@ test('turning the speaker off still fades the music out gently', async () => {
   const seconds = ramp.t - 2;
   assert.ok(seconds >= 0.2 && seconds <= 1, `the off fade takes ${seconds}s`);
   assert.equal(e.stopped, true);
+});
+
+// ---- Starting at load when the browser allows it, first tap as the fallback --
+// Browsers keep sound behind a gesture unless the site earned autoplay (the
+// installed PWA on Android, a high Media Engagement Index on desktop). Ale had
+// to tap the screen before the music began («tengo que dar clic en cualquier
+// lado para que comience a sonar»): the page must now try on its own, and stay
+// silent — never an error, never a prompt — when the browser says no.
+
+const tick = (ms = 20) => new Promise((done) => setTimeout(done, ms));
+
+/** A window stand-in that records its listeners and can dispatch a gesture. */
+const fakeWindow = () => {
+  const listeners = new Map();
+  return {
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type).add(fn);
+    },
+    removeEventListener(type, fn) {
+      listeners.get(type)?.delete(fn);
+    },
+    dispatch(type, event = {}) {
+      for (const fn of [...(listeners.get(type) ?? [])]) fn({ type, target: null, ...event });
+    },
+    listenerCount: () => [...listeners.values()].reduce((sum, set) => sum + set.size, 0),
+  };
+};
+
+/**
+ * A context stand-in with the one behaviour that matters here: `resume()` brings
+ * it up running only when the browser lets it (`gate.open`), and every state
+ * change fires 'statechange' like a real AudioContext.
+ */
+const autoplayRig = ({ openAtLoad = false } = {}) => {
+  const gate = { open: openAtLoad };
+  const started = [];
+  const stateListeners = new Set();
+  let state = 'suspended';
+  let creations = 0;
+  let resumeCalls = 0;
+
+  const setState = (next) => {
+    if (state === next) return;
+    state = next;
+    for (const fn of [...stateListeners]) fn({ type: 'statechange' });
+  };
+  const param = () => ({
+    value: 1,
+    setValueAtTime() {},
+    linearRampToValueAtTime() {},
+    exponentialRampToValueAtTime() {},
+    setTargetAtTime() {},
+    cancelScheduledValues() {},
+  });
+  const ctx = {
+    get state() {
+      return state;
+    },
+    sampleRate: 44100,
+    currentTime: 0,
+    destination: {},
+    addEventListener(type, fn) {
+      if (type === 'statechange') stateListeners.add(fn);
+    },
+    removeEventListener(type, fn) {
+      if (type === 'statechange') stateListeners.delete(fn);
+    },
+    resume() {
+      resumeCalls += 1;
+      if (gate.open) setState('running');
+      return Promise.resolve();
+    },
+    suspend() {
+      setState('suspended');
+      return Promise.resolve();
+    },
+    createGain: () => ({ gain: param(), connect: (n) => n }),
+    createBufferSource: () => ({
+      buffer: null,
+      loop: false,
+      loopStart: 0,
+      loopEnd: 0,
+      connect: (n) => n,
+      start: (t, offset) => started.push({ t, offset }),
+      stop: () => {},
+    }),
+  };
+  // The browser's AudioContext is a constructor: the page must call `new` once.
+  function Ctor() {
+    creations += 1;
+    return ctx;
+  }
+
+  return {
+    ctx,
+    gate,
+    started,
+    Ctor,
+    setState,
+    load: async () => ({ duration: TRACK_LOOP.loopEnd }),
+    get creations() {
+      return creations;
+    },
+    get resumeCalls() {
+      return resumeCalls;
+    },
+  };
+};
+
+test('the attempt at load gives up inside the 300 ms bound', () => {
+  assert.ok(AUTOPLAY_WAIT_MS > 0 && AUTOPLAY_WAIT_MS <= 300, `the load-time wait is ${AUTOPLAY_WAIT_MS}ms`);
+});
+
+test('with autoplay allowed the music starts with the page, no tap needed', async () => {
+  const rig = autoplayRig({ openAtLoad: true });
+  const win = fakeWindow();
+
+  const e = await initMusic({ window: win, createContext: rig.Ctor, load: rig.load, waitMs: 20 });
+  await tick();
+
+  assert.equal(rig.creations, 1, 'the page never asked the browser for sound');
+  assert.equal(rig.resumeCalls >= 1, true, 'a suspended context was never woken');
+  assert.equal(rig.ctx.state, 'running');
+  assert.equal(rig.started.length, 1, 'the music did not start at load');
+  assert.equal(e.source?.loop, true, 'the rendered loop is not what plays at load');
+  assert.equal(win.listenerCount(), 0, 'the first-gesture fallback stayed armed after the music started');
+
+  stopMusic();
+});
+
+test('when autoplay is blocked nothing plays until a tap, and then exactly one source', async () => {
+  const rig = autoplayRig({ openAtLoad: false });
+  const win = fakeWindow();
+
+  const e = await initMusic({ window: win, createContext: rig.Ctor, load: rig.load, waitMs: 10 });
+  await tick();
+
+  assert.equal(rig.ctx.state, 'suspended', 'the context came up running with no gesture');
+  assert.equal(rig.started.length, 0, 'the music played before any gesture');
+  assert.equal(e.source, null, 'a source was created on a blocked context');
+  assert.equal(e.timer, null, 'the synth fallback ran on a blocked context');
+  assert.ok(win.listenerCount() > 0, 'the first-gesture fallback was not armed');
+
+  rig.gate.open = true; // the tap is what the browser was waiting for
+  win.dispatch('pointerdown');
+  await tick();
+
+  assert.equal(rig.started.length, 1, 'the first tap did not start exactly one source');
+  assert.equal(win.listenerCount(), 0, 'the gesture listeners stayed armed after the music started');
+
+  win.dispatch('pointerdown');
+  win.dispatch('touchstart');
+  win.dispatch('keydown');
+  await tick();
+  assert.equal(rig.started.length, 1, 'a later tap started a second source');
+
+  stopMusic();
+});
+
+test('a gesture after the autoplay start does not start a second source', async () => {
+  const rig = autoplayRig({ openAtLoad: true });
+  const win = fakeWindow();
+
+  await initMusic({ window: win, createContext: rig.Ctor, load: rig.load, waitMs: 20 });
+  await tick();
+  assert.equal(rig.started.length, 1);
+
+  for (const type of ['pointerdown', 'keydown', 'touchstart']) win.dispatch(type);
+  startMusic(); // the speaker button's own start path, for good measure
+  await tick();
+
+  assert.equal(rig.started.length, 1, 'a gesture after the autoplay start started a second source');
+
+  stopMusic();
+});
+
+test('a context the browser unblocks later starts the music exactly once', async () => {
+  const rig = autoplayRig({ openAtLoad: false });
+  const win = fakeWindow();
+
+  await initMusic({ window: win, createContext: rig.Ctor, load: rig.load, waitMs: 10 });
+  await tick();
+  assert.equal(rig.started.length, 0, 'the music started while the context was blocked');
+
+  rig.setState('running'); // no gesture from us: the browser made the call
+  await tick();
+  assert.equal(rig.started.length, 1, 'the unblocked context did not start the music');
+
+  rig.setState('suspended');
+  rig.setState('running');
+  await tick();
+  assert.equal(rig.started.length, 1, 'the context coming back started a second source');
+
+  stopMusic();
+});
+
+test('music OFF creates no audio context and starts nothing', async () => {
+  assert.equal(isMusicOn(), true, 'this test needs the default ON preference');
+  toggleMusic(); // OFF, as the phone remembered it
+  try {
+    const rig = autoplayRig({ openAtLoad: true });
+    const win = fakeWindow();
+
+    const e = await initMusic({ window: win, createContext: rig.Ctor, load: rig.load, waitMs: 10 });
+    win.dispatch('pointerdown');
+    await tick();
+
+    assert.equal(e, null, 'the page started the music for a phone that turned it off');
+    assert.equal(rig.creations, 0, 'a context was created for a phone that turned the music off');
+    assert.equal(rig.started.length, 0, 'the music played with the preference off');
+  } finally {
+    if (!isMusicOn()) toggleMusic();
+    stopMusic();
+  }
+});
+
+test('a browser that says audiocontext is disallowed is not woken up', async () => {
+  const rig = autoplayRig({ openAtLoad: false });
+  const win = fakeWindow();
+
+  const e = await initMusic({
+    window: win,
+    createContext: rig.Ctor,
+    load: rig.load,
+    waitMs: 10,
+    policy: 'disallowed',
+  });
+  await tick();
+
+  assert.equal(rig.resumeCalls, 0, 'the context the browser forbade was resumed anyway');
+  assert.equal(rig.started.length, 0);
+  assert.ok(win.listenerCount() > 0, 'the first-gesture fallback is not armed');
+
+  // And a later attempt without the hint answers honestly for a context that
+  // stays blocked: it asks once, gets nothing, and stays silent.
+  assert.equal(await attemptAutoplay(e, { waitMs: 10 }), false);
+  assert.equal(rig.resumeCalls, 1, 'the blocked context was resumed once, never in a loop');
+  assert.equal(rig.started.length, 0);
+
+  stopMusic();
+});
+
+// PRESERVE: the speaker button's own tap never starts the music through the
+// first-gesture path (that would make "turn it off" play a blip).
+test('a tap on the speaker button does not start the music through the fallback', async () => {
+  const rig = autoplayRig({ openAtLoad: false });
+  const win = fakeWindow();
+
+  await initMusic({ window: win, createContext: rig.Ctor, load: rig.load, waitMs: 10 });
+  await tick();
+  const button = { closest: (selector) => (selector === '[data-music]' ? {} : null) };
+
+  win.dispatch('pointerdown', { target: button });
+  await tick();
+
+  assert.equal(rig.started.length, 0, 'the speaker button started the music through the first-gesture path');
+  assert.ok(win.listenerCount() > 0, 'the speaker tap disarmed the gesture fallback');
+
+  // A real tap on the page still does it.
+  rig.gate.open = true;
+  win.dispatch('pointerdown');
+  await tick();
+  assert.equal(rig.started.length, 1);
+
+  stopMusic();
 });

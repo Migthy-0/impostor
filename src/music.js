@@ -23,6 +23,13 @@
  * The module is deliberately "pure-ish": the arrangement, the timing math and
  * the remembered preference can be imported by node (unit tests), while the
  * audio engine only touches Web Audio when a browser is there.
+ *
+ * Starting: browsers only allow sound after a gesture unless the site has
+ * earned it (an installed PWA on Android, a high Media Engagement Index on
+ * desktop). So the page asks: it creates the context right away, wakes it and
+ * watches it for a short moment — if it comes up running the music starts with
+ * the page, and the first gesture stays armed as the fallback for everyone
+ * else. Never a prompt, never an error: silence until the browser relents.
  */
 
 // The long press opens the diagnostics panel; the constant lives with the
@@ -509,6 +516,13 @@ const FADE_OUT = 0.35; // the speaker button keeps its own gentle fade-out
 const TICK_MS = 100;
 const LOOKAHEAD_PAD = 0.15;
 
+/**
+ * How long a load-time start waits for the context to come up running before it
+ * gives the job back to the first gesture. Long enough for a real resume, short
+ * enough that a blocked context costs nothing.
+ */
+export const AUTOPLAY_WAIT_MS = 300;
+
 let engine = null;
 
 function AudioCtor() {
@@ -573,12 +587,21 @@ export function createEngine(ctx) {
     timer: null,
     nextLoopAt: 0,
     stopped: false,
+    // The track loader the page was built with (tests inject one); null means
+    // the real rendered file.
+    loader: null,
+    // Set while startPlayback runs, so a synchronous 'statechange' fired by
+    // resume() cannot start a second load of the same engine.
+    starting: false,
+    // The persistent listener that catches Chrome unblocking this context
+    // after the load-time start gave up.
+    runningWatch: null,
   };
 }
 
-function ensureEngine() {
+function ensureEngine(createContext) {
   if (engine) return engine;
-  const Ctor = AudioCtor();
+  const Ctor = createContext ?? AudioCtor();
   if (!Ctor) return null;
   let ctx;
   try {
@@ -641,7 +664,7 @@ function playSynth(e) {
  * loop when this browser cannot play any of the files or the file fails. `load`
  * is the track loader (the tests pass a stub).
  */
-export async function startEngine(e, load = loadRenderedTrack) {
+export async function startEngine(e, load = e?.loader ?? loadRenderedTrack) {
   if (!e) return;
   let buffer = null;
   try {
@@ -672,32 +695,39 @@ export async function startEngine(e, load = loadRenderedTrack) {
  */
 export function startPlayback(e, options = {}) {
   if (!e || e.stopped) return;
-  const { ctx } = e;
-  const load = options.load ?? loadRenderedTrack;
+  e.starting = true;
   try {
-    if (ctx.state !== 'running') ctx.resume().catch(() => {});
-  } catch {
-    // Older iOS without resume(): the notes simply stay silent.
+    const { ctx } = e;
+    const load = options.load ?? e.loader ?? loadRenderedTrack;
+    try {
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    } catch {
+      // Older iOS without resume(): the notes simply stay silent.
+    }
+    if (e.buffer) playRendered(e, e.buffer);
+    else if (e.load === 'failed') playSynth(e);
+    else if (e.load === 'idle') {
+      e.load = 'loading';
+      startEngine(e, load).catch(() => {});
+    }
+    fadeTo(e, MASTER_GAIN, DECLICK);
+  } finally {
+    e.starting = false;
   }
-  if (e.buffer) playRendered(e, e.buffer);
-  else if (e.load === 'failed') playSynth(e);
-  else if (e.load === 'idle') {
-    e.load = 'loading';
-    startEngine(e, load).catch(() => {});
-  }
-  fadeTo(e, MASTER_GAIN, DECLICK);
 }
 
-export function startMusic() {
+export function startMusic(options = {}) {
   if (!isMusicOn()) return;
-  const e = ensureEngine();
+  const e = ensureEngine(options.createContext);
   if (!e) return;
-  startPlayback(e);
+  if (options.load) e.loader = options.load;
+  startPlayback(e, options);
 }
 
 export function stopEngine(e) {
   if (!e || e.stopped) return;
   e.stopped = true;
+  detachRunningWatch(e);
   if (e.timer) clearInterval(e.timer);
   e.timer = null;
   const { ctx } = e;
@@ -722,6 +752,8 @@ export function stopEngine(e) {
 }
 
 export function stopMusic() {
+  // Nothing is playing, so nothing is waiting for a gesture either.
+  disarmFirstGesture();
   const e = engine;
   if (!e) return;
   engine = null;
@@ -793,12 +825,143 @@ export function resumeEngine(e) {
   startPlayback(e);
 }
 
+// ---- Starting at load, with the first gesture as the fallback -----------------
+
+/**
+ * What this browser says about autoplay, when it answers at all: 'allowed',
+ * 'disallowed', or null on the browsers that never implemented the method.
+ */
+function autoplayPolicy() {
+  try {
+    return globalThis.navigator?.getAutoplayPolicy?.('audiocontext') ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolve once the context is running, or `false` when the bounded wait is up
+ * and it is still blocked. Never polls: it waits on the 'statechange' event
+ * (every AudioContext fires it when its state changes) and on one timer.
+ */
+function waitForRunning(ctx, waitMs) {
+  if (ctx?.state === 'running') return Promise.resolve(true);
+  if (typeof ctx?.addEventListener !== 'function') return Promise.resolve(false);
+  return new Promise((resolve) => {
+    let settled = false;
+    let timer = null;
+    const finish = (running) => {
+      if (settled) return;
+      settled = true;
+      if (timer !== null) clearTimeout(timer);
+      try {
+        ctx.removeEventListener?.('statechange', onChange);
+      } catch {
+        // a closed context: nothing left to listen to
+      }
+      resolve(running);
+    };
+    const onChange = () => {
+      if (ctx.state === 'running') finish(true);
+    };
+    try {
+      ctx.addEventListener('statechange', onChange);
+    } catch {
+      finish(false);
+      return;
+    }
+    timer = setTimeout(() => finish(ctx.state === 'running'), Math.max(0, waitMs));
+    timer?.unref?.();
+  });
+}
+
+/**
+ * Keep listening after the load-time start gave up: if Chrome flips this
+ * context to running on its own (a gesture it handled itself, a policy that
+ * changed), the music starts then — exactly once, because the engine's own
+ * guards (`source`, `timer`, `load`) refuse a second copy and the listener
+ * detaches as soon as it has decided.
+ */
+function watchForRunning(e) {
+  if (!e || e.runningWatch) return;
+  const { ctx } = e;
+  if (typeof ctx?.addEventListener !== 'function') return;
+  const onChange = () => {
+    if (e.stopped) {
+      detachRunningWatch(e);
+      return;
+    }
+    if (ctx.state !== 'running') return;
+    // Already playing (or a start is in flight): nothing left to decide.
+    if (e.starting || e.source || e.timer || e.load === 'loading' || e.load === 'ready') {
+      detachRunningWatch(e);
+      return;
+    }
+    detachRunningWatch(e);
+    if (!isMusicOn()) return;
+    startPlayback(e);
+  };
+  try {
+    ctx.addEventListener('statechange', onChange);
+    e.runningWatch = onChange;
+  } catch {
+    e.runningWatch = null;
+  }
+}
+
+function detachRunningWatch(e) {
+  if (!e?.runningWatch) return;
+  const watcher = e.runningWatch;
+  e.runningWatch = null;
+  try {
+    e.ctx?.removeEventListener?.('statechange', watcher);
+  } catch {
+    // already closed
+  }
+}
+
+/**
+ * Try to start the music with no gesture, the way Chrome/Android lets an
+ * installed PWA (and a high-engagement site on desktop) do. Returns whether it
+ * actually got sound out; false leaves the engine untouched and the first
+ * gesture armed. Exported so the tests can drive it with a stub context.
+ */
+export async function attemptAutoplay(e, options = {}) {
+  if (!e || e.stopped) return false;
+  if (!isMusicOn()) return false;
+  const waitMs = options.waitMs ?? AUTOPLAY_WAIT_MS;
+  const policy = options.policy === undefined ? autoplayPolicy() : options.policy;
+  const { ctx } = e;
+  if (policy !== 'disallowed' && ctx.state !== 'running') {
+    try {
+      ctx.resume?.()?.catch?.(() => {});
+    } catch {
+      // an engine without resume(): the wait below decides
+    }
+    await waitForRunning(ctx, waitMs);
+  }
+  if (e.stopped || !isMusicOn()) return false;
+  if (ctx.state !== 'running') {
+    // Blocked: stay silent, keep the gesture fallback, and catch the context if
+    // the browser unblocks it later.
+    watchForRunning(e);
+    return false;
+  }
+  detachRunningWatch(e);
+  startPlayback(e, options);
+  return true;
+}
+
 // ---- First gesture ------------------------------------------------------------
 
 // Browsers refuse to make a sound before the user touches the page. One
 // listener, removed as soon as it fires, is all the autoplay policy needs.
 const GESTURES = ['pointerdown', 'keydown', 'touchstart'];
-let armed = false;
+let armed = null; // the window the listeners sit on, or null when disarmed
+
+function defaultWindow() {
+  return typeof window === 'undefined' ? null : window;
+}
 
 function onFirstGesture(event) {
   // The speaker button toggles itself: letting the gesture start the music
@@ -808,20 +971,50 @@ function onFirstGesture(event) {
   if (isMusicOn()) startMusic();
 }
 
-function armFirstGesture() {
-  if (armed || typeof window === 'undefined') return;
-  armed = true;
+function armFirstGesture(target = defaultWindow()) {
+  if (armed || !target) return;
+  armed = target;
   for (const type of GESTURES) {
-    window.addEventListener(type, onFirstGesture, { capture: true, passive: true });
+    target.addEventListener(type, onFirstGesture, { capture: true, passive: true });
   }
 }
 
 function disarmFirstGesture() {
-  if (!armed || typeof window === 'undefined') return;
-  armed = false;
+  const target = armed;
+  if (!target) return;
+  armed = null;
   for (const type of GESTURES) {
-    window.removeEventListener(type, onFirstGesture, { capture: true });
+    target.removeEventListener(type, onFirstGesture, { capture: true });
   }
+}
+
+/**
+ * Wire the page's music: ON starts it right away when the browser allows it,
+ * with the first gesture kept as the fallback; OFF creates nothing at all, so a
+ * phone that turned the music off never pays for an audio context. Exported so
+ * the tests can hand it a stub window and context.
+ */
+export async function initMusic(options = {}) {
+  const target = options.window ?? defaultWindow();
+  if (!target) return null;
+  if (!isMusicOn()) return null;
+  const e = ensureEngine(options.createContext);
+  if (!e) return null;
+  if (options.load) e.loader = options.load;
+  // Armed before the wait: a tap that lands while the context is still coming
+  // up must not be lost.
+  armFirstGesture(target);
+  const doc = options.document ?? (typeof document === 'undefined' ? null : document);
+  const hidden = doc?.hidden === true || doc?.visibilityState === 'hidden';
+  let started = false;
+  if (hidden) {
+    // Nothing to hear yet; the context may still come up running on its own.
+    watchForRunning(e);
+  } else {
+    started = await attemptAutoplay(e, options);
+  }
+  if (started) disarmFirstGesture();
+  return e;
 }
 
 if (typeof window !== 'undefined') {
@@ -832,17 +1025,9 @@ if (typeof window !== 'undefined') {
     });
   }
   if (isMusicOn()) {
-    // Chrome/Android answer this honestly: when the site has already earned
-    // autoplay the music starts with the page; everywhere else the first tap
-    // does it (and that first tap stays harmless when it already plays).
-    let allowed = false;
-    try {
-      allowed = navigator.getAutoplayPolicy?.('audiocontext') === 'allowed';
-    } catch {
-      allowed = false;
-    }
-    if (allowed) startMusic();
-    armFirstGesture();
+    initMusic().catch(() => {
+      // A page that cannot start the music still plays the game.
+    });
   }
 }
 
