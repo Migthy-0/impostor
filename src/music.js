@@ -496,9 +496,16 @@ export function isMusicOn() {
 // ---- The engine ----------------------------------------------------------------
 
 const START_DELAY = 0.12; // seconds between the gesture and the first note
-const FADE_IN = 0.8;
-const RESUME_FADE = 0.4;
-const FADE_OUT = 0.35;
+// Starting and resuming both come in straight at the standard volume: the only
+// ramp they get is this de-click, short enough to be inaudible but long enough
+// that the first sample is not a step from 0. Ale asked for it: «la musica inicie
+// ya con un volumen estandar siempre».
+const DECLICK = 0.02;
+// Leaving the page is the opposite: the music fades out gradually while the tab
+// goes away, and only then does the device get released.
+const HIDDEN_FADE = 0.7;
+const HIDDEN_TAIL_MS = 120; // the faded tail rings out, then the device sleeps
+const FADE_OUT = 0.35; // the speaker button keeps its own gentle fade-out
 const TICK_MS = 100;
 const LOOKAHEAD_PAD = 0.15;
 
@@ -658,14 +665,15 @@ export async function startEngine(e, load = loadRenderedTrack) {
 /**
  * Start (or resume) playback on one engine: wake the device, put the right loop
  * on it (the file when it decoded, the synthesized fallback when it did not, the
- * load when it is still in flight), then fade the master gain up. Exported so
- * the tests can drive the fade with a stub context instead of a speaker.
+ * load when it is still in flight), then bring the master gain straight up to
+ * MASTER_GAIN over the de-click ramp. No audible fade-in: the music is at its
+ * standard volume by the time the first note sounds. Exported so the tests can
+ * drive the ramp with a stub context instead of a speaker.
  */
 export function startPlayback(e, options = {}) {
   if (!e || e.stopped) return;
   const { ctx } = e;
   const load = options.load ?? loadRenderedTrack;
-  const fade = options.fade ?? FADE_IN;
   try {
     if (ctx.state !== 'running') ctx.resume().catch(() => {});
   } catch {
@@ -677,7 +685,7 @@ export function startPlayback(e, options = {}) {
     e.load = 'loading';
     startEngine(e, load).catch(() => {});
   }
-  fadeTo(e, MASTER_GAIN, fade);
+  fadeTo(e, MASTER_GAIN, DECLICK);
 }
 
 export function startMusic() {
@@ -736,29 +744,53 @@ export function toggleMusic() {
 // ---- Hidden tab: no audio, no timer -------------------------------------------
 
 function suspendForHidden() {
-  const e = engine;
-  if (!e) return;
+  suspendEngine(engine);
+}
+
+function resumeFromHidden() {
+  if (!engine) {
+    armFirstGesture();
+    return;
+  }
+  resumeEngine(engine);
+}
+
+/**
+ * Leaving the page (another app, another tab, the screen off): ramp the music
+ * down over HIDDEN_FADE so it goes away gradually instead of cutting, and only
+ * release the audio device once the ramp is through. Returns how long the
+ * suspend waits, in ms. Exported so the tests can drive a hide with no browser.
+ */
+export function suspendEngine(e, options = {}) {
+  if (!e) return 0;
   if (e.timer) clearInterval(e.timer);
   e.timer = null;
   const { ctx } = e;
-  fadeTo(e, 0, 0.12);
-  setTimeout(() => {
+  const fade = options.fade ?? HIDDEN_FADE;
+  fadeTo(e, 0, fade);
+  const waitMs = fade * 1000 + HIDDEN_TAIL_MS;
+  const timer = setTimeout(() => {
     try {
       ctx.suspend?.();
     } catch {
       // already suspended
     }
-  }, 160);
+  }, waitMs);
+  timer?.unref?.();
+  return waitMs;
 }
 
-function resumeFromHidden() {
-  const e = engine;
+/**
+ * The page is visible again: wake the device and come straight back in at the
+ * standard volume (the same de-click ramp a start gets). Exported for the tests.
+ */
+export function resumeEngine(e) {
   if (!e) {
     armFirstGesture();
     return;
   }
   if (!isMusicOn()) return;
-  startPlayback(e, { fade: RESUME_FADE });
+  startPlayback(e);
 }
 
 // ---- First gesture ------------------------------------------------------------

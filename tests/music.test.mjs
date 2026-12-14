@@ -10,6 +10,8 @@ import {
   createEngine,
   startEngine,
   startPlayback,
+  suspendEngine,
+  resumeEngine,
   stopEngine,
   VOICES,
   MASTER_GAIN,
@@ -473,7 +475,10 @@ test('a decoder that pads the end still loops on the last bar', async () => {
   stopEngine(e);
 });
 
-// ---- The fade-up starts at silence, never at the GainNode default -----------
+// ---- The standard volume comes in at once, never from the GainNode default ---
+// Starting, resuming and hiding are all ramps off the engine's own known gain:
+// start/resume are a 20 ms de-click straight to MASTER_GAIN (no fade-in, Ale),
+// hiding is a gradual fade to silence before the device is released.
 
 /**
  * A context whose gain params behave like a browser's: `value` reports the
@@ -483,6 +488,8 @@ test('a decoder that pads the end still loops on the last bar', async () => {
  */
 const automationCtx = () => {
   const started = [];
+  const suspended = [];
+  const resumed = [];
   const param = () => {
     const calls = [];
     return {
@@ -500,7 +507,8 @@ const automationCtx = () => {
     sampleRate: 44100,
     currentTime: 0,
     destination: {},
-    resume: async () => {},
+    resume: async () => { resumed.push(ctx.currentTime); },
+    suspend: async () => { suspended.push(ctx.currentTime); },
     createGain: () => ({ gain: param(), connect: (n) => n }),
     createBufferSource: () => ({
       buffer: null,
@@ -510,7 +518,7 @@ const automationCtx = () => {
       stop: () => {},
     }),
   };
-  return { ctx, started };
+  return { ctx, started, suspended, resumed };
 };
 
 /**
@@ -547,7 +555,7 @@ const loudestGain = (calls, seconds = 6) => {
   return loudest;
 };
 
-test('the music fades up from silence, never from the GainNode default of 1', async () => {
+test('the music starts at the standard volume within 20 ms, never from the GainNode default of 1', async () => {
   const { ctx } = automationCtx();
   const e = createEngine(ctx);
   const calls = e.master.gain.calls;
@@ -565,11 +573,22 @@ test('the music fades up from silence, never from the GainNode default of 1', as
     `the master gain was set above ${MASTER_GAIN}: ${JSON.stringify(sets)}`,
   );
 
-  // The fade is a linear ramp from that explicit 0 up to MASTER_GAIN.
+  // One short de-click ramp from that explicit 0 straight up to MASTER_GAIN:
+  // no audible fade-in, and no click either.
   const ramp = calls.at(-1);
-  assert.equal(ramp.m, 'linear', `the fade ends with a ${ramp.m}, not a ramp`);
+  assert.equal(ramp.m, 'linear', `the start ends with a ${ramp.m}, not a ramp`);
   assert.equal(ramp.v, MASTER_GAIN);
-  assert.ok(ramp.t > 0 && ramp.t <= 2, `the fade takes ${ramp.t}s`);
+  assert.ok(ramp.t > 0 && ramp.t <= 0.02, `the start reaches the standard volume in ${ramp.t}s`);
+  assert.ok(
+    Math.abs(gainAtTime(calls, ramp.t) - MASTER_GAIN) < EPS,
+    `at ${ramp.t}s the music is at ${gainAtTime(calls, ramp.t)}, not at ${MASTER_GAIN}`,
+  );
+
+  // By the time the first notes are audible it is already at steady state.
+  assert.ok(
+    Math.abs(gainAtTime(calls, 0.05) - MASTER_GAIN) < EPS,
+    `0.05s after the tap the level is ${gainAtTime(calls, 0.05)}, not ${MASTER_GAIN}`,
+  );
 
   // Nothing in the timeline ever plays louder than the target volume.
   assert.ok(
@@ -580,31 +599,133 @@ test('the music fades up from silence, never from the GainNode default of 1', as
   stopEngine(e);
 });
 
-test('a fade that starts mid-ramp continues from where the music already is', async () => {
+test('a ramp that starts mid-way continues from where the music already is', async () => {
   const { ctx } = automationCtx();
   const e = createEngine(ctx);
 
   await startEngine(e, async () => ({ duration: TRACK_LOOP.loopEnd }));
   startPlayback(e);
-  const halfway = e.master.gain.calls.at(-1).t / 2; // half-way up the fade-in
+  const halfway = e.master.gain.calls.at(-1).t / 2; // half-way up the de-click ramp
   ctx.currentTime = halfway;
 
-  // Resuming (the tab came back) must not jump: it picks up the gain it is at.
-  startPlayback(e, { fade: 0.4 });
+  // Starting again must not jump: it picks up the gain the music is at.
+  startPlayback(e);
 
   const seeded = e.master.gain.calls.filter((c) => c.m === 'set').at(-1);
   assert.equal(seeded.t, halfway);
   assert.ok(
     Math.abs(seeded.v - MASTER_GAIN / 2) < 1e-9,
-    `the resume jumped to ${seeded.v} instead of continuing at ${MASTER_GAIN / 2}`,
+    `the second start jumped to ${seeded.v} instead of continuing at ${MASTER_GAIN / 2}`,
   );
   const ramp = e.master.gain.calls.at(-1);
   assert.equal(ramp.v, MASTER_GAIN);
-  assert.ok(Math.abs(ramp.t - (halfway + 0.4)) < 1e-9);
+  assert.ok(ramp.t - halfway <= 0.02, `the second ramp takes ${ramp.t - halfway}s`);
   assert.ok(
     loudestGain(e.master.gain.calls) <= MASTER_GAIN + 1e-9,
-    `the resumed fade reaches ${loudestGain(e.master.gain.calls).toFixed(3)}`,
+    `the second start reaches ${loudestGain(e.master.gain.calls).toFixed(3)}`,
   );
 
   stopEngine(e);
+});
+
+test('leaving the page ramps the music down over half a second, then suspends', async () => {
+  const { ctx, suspended } = automationCtx();
+  const e = createEngine(ctx);
+
+  await startEngine(e, async () => ({ duration: TRACK_LOOP.loopEnd }));
+  startPlayback(e);
+  ctx.currentTime = 3; // the music is already playing at the standard volume
+  assert.ok(Math.abs(gainAtTime(e.master.gain.calls, 3) - MASTER_GAIN) < EPS, 'not at steady state yet');
+
+  const suspendAfterMs = suspendEngine(e);
+  const calls = e.master.gain.calls;
+
+  // The hide is a real fade to silence, not a cut.
+  const ramp = calls.at(-1);
+  assert.equal(ramp.m, 'linear', `the hide ends with a ${ramp.m}, not a ramp`);
+  assert.equal(ramp.v, 0, 'hiding the page does not fade the music to silence');
+  const seconds = ramp.t - 3;
+  assert.ok(seconds >= 0.5, `hiding the page fades out in ${seconds}s: that is a cut`);
+  const half = gainAtTime(calls, 3 + seconds / 2);
+  assert.ok(
+    half < MASTER_GAIN * 0.75 && half > 0,
+    `half-way through the hide the level is ${half.toFixed(4)}, not decaying gradually`,
+  );
+
+  // It starts from the volume the music holds now, never from gain.value (1).
+  const seeded = calls.filter((c) => c.m === 'set').at(-1);
+  assert.equal(seeded.v, MASTER_GAIN, 'the hide started from the node default or from 0');
+
+  // The device is released after the fade, never before it ends.
+  assert.ok(
+    suspendAfterMs >= seconds * 1000,
+    `the engine suspends after ${suspendAfterMs}ms, before the ${seconds}s fade is through`,
+  );
+  assert.equal(suspended.length, 0, 'the context was suspended in the middle of the fade');
+
+  // …and it does suspend, once the ramp is through (short fade, same code path).
+  const fast = automationCtx();
+  const quick = createEngine(fast.ctx);
+  await startEngine(quick, async () => ({ duration: TRACK_LOOP.loopEnd }));
+  startPlayback(quick);
+  const quickMs = suspendEngine(quick, { fade: 0.05 });
+  assert.ok(quickMs >= 50, `the suspend waits only ${quickMs}ms`);
+  await new Promise((done) => setTimeout(done, quickMs + 80));
+  assert.equal(fast.suspended.length, 1, 'the audio device stayed awake after hiding the page');
+});
+
+test('coming back brings the music in at the standard volume within 20 ms', async () => {
+  const { ctx } = automationCtx();
+  const e = createEngine(ctx);
+
+  await startEngine(e, async () => ({ duration: TRACK_LOOP.loopEnd }));
+  startPlayback(e);
+  ctx.currentTime = 1;
+  suspendEngine(e);
+
+  ctx.currentTime = 5; // the hide faded to silence while the tab was away
+  assert.ok(Math.abs(gainAtTime(e.master.gain.calls, 5)) < EPS, 'the hidden fade left sound on');
+
+  resumeEngine(e);
+
+  const calls = e.master.gain.calls;
+  const seeded = calls.filter((c) => c.m === 'set').at(-1);
+  assert.equal(seeded.t, 5);
+  assert.equal(seeded.v, 0, 'the resume starts from gain.value, not from the real gain');
+  const ramp = calls.at(-1);
+  assert.equal(ramp.m, 'linear');
+  assert.equal(ramp.v, MASTER_GAIN);
+  assert.ok(ramp.t - 5 <= 0.02, `the resume takes ${ramp.t - 5}s to reach the standard volume`);
+  assert.ok(
+    Math.abs(gainAtTime(calls, 5.02) - MASTER_GAIN) < EPS,
+    `0.02s after coming back the level is ${gainAtTime(calls, 5.02)}, not ${MASTER_GAIN}`,
+  );
+  assert.ok(
+    Math.abs(gainAtTime(calls, 5.05) - MASTER_GAIN) < EPS,
+    `the resumed music is not at steady state at 0.05s: ${gainAtTime(calls, 5.05)}`,
+  );
+  assert.ok(
+    loudestGain(calls, 8) <= MASTER_GAIN + 1e-9,
+    `the resume reaches ${loudestGain(calls, 8).toFixed(3)}, above ${MASTER_GAIN}`,
+  );
+
+  stopEngine(e);
+});
+
+// PRESERVE: the speaker button's own fade-out is unchanged (gentle, not a cut).
+test('turning the speaker off still fades the music out gently', async () => {
+  const { ctx } = automationCtx();
+  const e = createEngine(ctx);
+
+  await startEngine(e, async () => ({ duration: TRACK_LOOP.loopEnd }));
+  startPlayback(e);
+  ctx.currentTime = 2; // playing at the standard volume
+  stopEngine(e);
+
+  const ramp = e.master.gain.calls.at(-1);
+  assert.equal(ramp.m, 'linear', `the off fades with a ${ramp.m}, not a ramp`);
+  assert.equal(ramp.v, 0);
+  const seconds = ramp.t - 2;
+  assert.ok(seconds >= 0.2 && seconds <= 1, `the off fade takes ${seconds}s`);
+  assert.equal(e.stopped, true);
 });
