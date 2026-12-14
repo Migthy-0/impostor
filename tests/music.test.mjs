@@ -1,7 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   LOOP,
+  TRACK_LOOP,
+  TRACK_SOURCES,
+  pickTrackSource,
+  loadRenderedTrack,
+  createEngine,
+  startEngine,
+  stopEngine,
   VOICES,
   MASTER_GAIN,
   TIMBRES,
@@ -237,7 +245,9 @@ const stubCtx = () => {
   const ctx = {
     sampleRate: 44100,
     currentTime: 0,
+    destination: {},
     started,
+    offsets: [],
     stopped,
     createGain: () => ({ gain: param(), connect: (n) => n, disconnect() {} }),
     createOscillator: () => ({
@@ -257,7 +267,10 @@ const stubCtx = () => {
       buffer: null,
       loop: false,
       connect: (n) => n,
-      start: (t) => started.push(t),
+      start: (t, offset) => {
+        started.push(t);
+        ctx.offsets.push(offset);
+      },
       stop: (t) => stopped.push(t),
     }),
   };
@@ -345,4 +358,116 @@ test('the master volume is quiet enough to sit under a conversation', () => {
 test('mounting without a button (hub markup missing) is harmless', () => {
   assert.equal(mountMusicButton(null), null);
   assert.equal(mountMusicButton(undefined), undefined);
+});
+
+// ---- The rendered track: Ale's saved gentle-stream prompt, as a file ---------
+
+test('the rendered loop is a whole number of bars of samples', () => {
+  assert.equal(TRACK_LOOP.bars, 16);
+  assert.equal(TRACK_LOOP.beatsPerBar, 4);
+  assert.equal(TRACK_LOOP.bpm, 110);
+  // Whole bars: the bar length is the engine's own (rounded) bar, so loopEnd is
+  // exactly `bars` bars of samples at the file's rate, never a fractional bar.
+  const barSeconds = (60 / TRACK_LOOP.bpm) * TRACK_LOOP.beatsPerBar;
+  assert.equal(TRACK_LOOP.barSamples, Math.round(barSeconds * TRACK_LOOP.sampleRate));
+  assert.equal(TRACK_LOOP.loopStart, 0);
+  const samples = TRACK_LOOP.loopEnd * TRACK_LOOP.sampleRate;
+  assert.ok(
+    Math.abs(samples - TRACK_LOOP.bars * TRACK_LOOP.barSamples) < 1e-6,
+    `loopEnd is ${samples} samples, not ${TRACK_LOOP.bars} bars`,
+  );
+  assert.ok(TRACK_LOOP.loopEnd > 30 && TRACK_LOOP.loopEnd < 90, `loop is ${TRACK_LOOP.loopEnd}s`);
+});
+
+test('the rendered track is picked by what this browser can play', () => {
+  const webm = pickTrackSource((type) => (type.startsWith('audio/webm') ? 'probably' : ''));
+  assert.equal(webm?.url, '/music/deep-code-circuit.webm');
+  const m4a = pickTrackSource((type) => (type.startsWith('audio/mp4') ? 'maybe' : ''));
+  assert.equal(m4a?.url, '/music/deep-code-circuit.m4a', 'Safari without WebM must get the AAC file');
+  assert.equal(pickTrackSource(() => ''), null, 'a browser with none of them falls back to the chip loop');
+  assert.equal(pickTrackSource(() => { throw new Error('no'); }), null);
+  assert.equal(pickTrackSource(undefined), null);
+  assert.deepEqual(
+    TRACK_SOURCES.map((s) => s.type),
+    ['audio/webm; codecs=opus', 'audio/mp4; codecs=mp4a.40.2'],
+    'Opus first, AAC as the fallback the browser has already answered for',
+  );
+});
+
+test('the encoded loop ships small and in the container it claims', () => {
+  for (const source of TRACK_SOURCES) {
+    const bytes = readFileSync(new URL(`../public${source.url}`, import.meta.url));
+    assert.ok(bytes.length > 1000, `${source.url} is empty`);
+    assert.ok(bytes.length < 700 * 1024, `${source.url} is ${Math.round(bytes.length / 1024)} KB`);
+    if (source.url.endsWith('.webm')) {
+      assert.deepEqual([...bytes.subarray(0, 4)], [0x1a, 0x45, 0xdf, 0xa3], 'not an EBML/WebM file');
+    } else {
+      assert.equal(bytes.subarray(4, 8).toString('latin1'), 'ftyp', 'not an MP4/M4A file');
+    }
+  }
+});
+
+test('a file that cannot be fetched or decoded resolves to nothing', async () => {
+  const source = TRACK_SOURCES[0];
+  const bytes = new ArrayBuffer(8);
+  const okFetch = async () => ({ ok: true, arrayBuffer: async () => bytes });
+  const ctx = { decodeAudioData: async () => ({ duration: TRACK_LOOP.loopEnd }) };
+
+  assert.equal(await loadRenderedTrack(ctx, { source, fetch: async () => ({ ok: false }) }), null);
+  assert.equal(await loadRenderedTrack(ctx, { source, fetch: async () => { throw new Error('offline'); } }), null);
+  assert.equal(await loadRenderedTrack(ctx, { source: null }), null);
+  assert.equal(await loadRenderedTrack(null, { source }), null);
+
+  const badDecoder = { decodeAudioData: async () => { throw new Error('unsupported'); } };
+  assert.equal(await loadRenderedTrack(badDecoder, { source, fetch: okFetch }), null);
+
+  const buffer = { duration: TRACK_LOOP.loopEnd };
+  assert.deepEqual(
+    await loadRenderedTrack({ decodeAudioData: async () => buffer }, { source, fetch: okFetch }),
+    buffer,
+  );
+});
+
+test('the rendered loop starts on its first sample and loops on the last bar', async () => {
+  const ctx = stubCtx();
+  const e = createEngine(ctx);
+  const buffer = { duration: TRACK_LOOP.loopEnd + 0.01 };
+
+  await startEngine(e, async () => buffer);
+
+  assert.equal(e.source?.buffer, buffer);
+  assert.equal(e.source.loop, true);
+  assert.equal(e.source.loopStart, 0);
+  assert.equal(e.source.loopEnd, TRACK_LOOP.loopEnd, 'the loop does not end on the last bar');
+  assert.equal(ctx.started.length, 1, 'the file plays, no synthesized notes');
+  assert.equal(ctx.offsets[0], 0, 'playback does not start on the first sample');
+  assert.equal(e.timer, null, 'the synth scheduler is still running under the file');
+
+  stopEngine(e);
+});
+
+test('without the rendered file the synthesized arcade loop still plays', async () => {
+  const ctx = stubCtx();
+  const e = createEngine(ctx);
+
+  await startEngine(e, async () => null);
+
+  assert.equal(e.source, null, 'a decoded file played even though loading failed');
+  assert.notEqual(e.timer, null, 'the fallback loop never started');
+  assert.ok(ctx.started.length > 0, 'the fallback scheduled no notes');
+
+  stopEngine(e);
+  assert.equal(e.timer, null);
+});
+
+test('a decoder that pads the end still loops on the last bar', async () => {
+  const ctx = stubCtx();
+  const e = createEngine(ctx);
+  // AAC in MP4 can hand back a few extra samples: the loop must not run past the bar.
+  const short = { duration: TRACK_LOOP.loopEnd - 0.0001 };
+
+  await startEngine(e, async () => short);
+
+  assert.equal(e.source.loopEnd, short.duration);
+  stopEngine(e);
 });

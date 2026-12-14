@@ -1,5 +1,15 @@
 /**
- * 8-bit background music, generated in code — no audio files, no network.
+ * The games' background music: Ale's gentle-stream track, looped from a file.
+ *
+ * The track is «Deep Code Circuit» — the prompt he saved in gentle-stream: chiptune
+ * in D minor at 110 BPM, pad chords, piano lead, lo-fi drums — rendered offline from
+ * that preset by scripts/render-music.py with gentle-stream's own engine. Sixteen
+ * bars of it are trimmed to a whole number of samples and looped with Web Audio at
+ * exact loop points, so the last bar joins the first one with no gap and no cut.
+ *
+ * The synthesized 80s arcade loop below is the fallback: it plays when this browser
+ * knows none of the rendered containers, or when the file cannot be fetched or
+ * decoded.
  *
  * The arrangement below is one original loop of 16 bars in A minor at 156 BPM:
  * an 80s arcade-cabinet stage theme (Galaga / Pac-Man energy), not a jingle.
@@ -34,6 +44,85 @@ export const LOOP = {
 
 /** Low enough to sit under a conversation without fighting the game sounds. */
 export const MASTER_GAIN = 0.1;
+
+// ---- The rendered track --------------------------------------------------------
+
+const TRACK_BPM = 110;
+const TRACK_BARS = 16;
+const TRACK_RATE = 44100; // the render's sample rate
+// gentle-stream rounds every bar to whole samples, so "whole bars" means these.
+const TRACK_BAR_SAMPLES = Math.round((60 / TRACK_BPM) * 4 * TRACK_RATE); // 96218
+
+/**
+ * One loop of the rendered file: sixteen bars of the A and B sections of the
+ * piece, at 110 BPM in D minor. `loopEnd` is exactly `bars` bars of samples, so
+ * the loop never ends a fraction of a bar early or late — the reason the seam is
+ * sample-clean instead of depending on the container's length.
+ */
+export const TRACK_LOOP = Object.freeze({
+  bpm: TRACK_BPM,
+  bars: TRACK_BARS,
+  beatsPerBar: 4,
+  sampleRate: TRACK_RATE,
+  barSamples: TRACK_BAR_SAMPLES,
+  loopStart: 0,
+  loopEnd: (TRACK_BARS * TRACK_BAR_SAMPLES) / TRACK_RATE,
+});
+
+/**
+ * What scripts/render-music.py writes into public/music: Opus first (the smaller
+ * file, and the one Chrome/Firefox/Edge play), AAC second because every Safari
+ * decodes it.
+ */
+export const TRACK_SOURCES = Object.freeze([
+  { type: 'audio/webm; codecs=opus', url: '/music/deep-code-circuit.webm' },
+  { type: 'audio/mp4; codecs=mp4a.40.2', url: '/music/deep-code-circuit.m4a' },
+]);
+
+/** The first container this browser answers for, or null when it knows none of them. */
+export function pickTrackSource(canPlayType) {
+  if (typeof canPlayType !== 'function') return null;
+  for (const source of TRACK_SOURCES) {
+    let answer = '';
+    try {
+      answer = canPlayType(source.type);
+    } catch {
+      answer = '';
+    }
+    if (answer) return source;
+  }
+  return null;
+}
+
+function browserCanPlayType() {
+  if (typeof document === 'undefined') return null;
+  try {
+    const probe = document.createElement('audio');
+    return probe.canPlayType.bind(probe);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fetch and decode the rendered loop. Resolves null when this browser cannot play
+ * any of the containers, or when the file cannot be fetched or decoded: the
+ * synthesized loop then plays instead.
+ */
+export async function loadRenderedTrack(ctx, options = {}) {
+  if (!ctx || typeof ctx.decodeAudioData !== 'function') return null;
+  const source = options.source === undefined ? pickTrackSource(browserCanPlayType()) : options.source;
+  const fetchImpl = options.fetch ?? globalThis.fetch;
+  if (!source || typeof fetchImpl !== 'function') return null;
+  try {
+    const response = await fetchImpl(source.url);
+    if (!response?.ok) return null;
+    const bytes = await response.arrayBuffer();
+    return (await ctx.decodeAudioData(bytes)) ?? null;
+  } catch {
+    return null;
+  }
+}
 
 export const VOICES = ['lead', 'bass', 'arp', 'kick', 'snare', 'hat'];
 
@@ -431,6 +520,18 @@ function fadeTo(e, value, seconds) {
   }
 }
 
+/**
+ * The playback engine around one Web Audio context: the master gain, the looping
+ * file once it is decoded, and the synth scheduler while it is not. Exported so
+ * the tests can drive it with a stub context instead of a real audio device.
+ */
+export function createEngine(ctx) {
+  const master = ctx.createGain();
+  master.gain.setValueAtTime(0, ctx.currentTime);
+  master.connect(ctx.destination);
+  return { ctx, master, buffer: null, source: null, load: 'idle', timer: null, nextLoopAt: 0, stopped: false };
+}
+
 function ensureEngine() {
   if (engine) return engine;
   const Ctor = AudioCtor();
@@ -441,10 +542,7 @@ function ensureEngine() {
   } catch {
     return null;
   }
-  const master = ctx.createGain();
-  master.gain.setValueAtTime(0, ctx.currentTime);
-  master.connect(ctx.destination);
-  engine = { ctx, master, timer: null, nextLoopAt: 0 };
+  engine = createEngine(ctx);
   return engine;
 }
 
@@ -464,6 +562,62 @@ function pump(e) {
   }
 }
 
+/** The rendered file, looping on whole bars from its first sample. */
+function playRendered(e, buffer) {
+  if (!e || e.stopped || !buffer || e.source) return;
+  const { ctx, master } = e;
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.loop = true;
+  source.loopStart = TRACK_LOOP.loopStart;
+  // A decoder may hand back a hair more than the file (codec padding): the loop
+  // still ends on the last bar, never past the buffer.
+  source.loopEnd = Math.min(TRACK_LOOP.loopEnd, buffer.duration || TRACK_LOOP.loopEnd);
+  source.connect(master);
+  try {
+    source.start(ctx.currentTime + START_DELAY, TRACK_LOOP.loopStart);
+  } catch {
+    return; // unusable device: the next gesture retries
+  }
+  e.source = source;
+}
+
+/** The synthesized arcade loop (the fallback): keep one loop scheduled ahead. */
+function playSynth(e) {
+  if (!e || e.stopped) return;
+  if (!e.timer) {
+    e.nextLoopAt = e.ctx.currentTime + START_DELAY;
+    pump(e);
+    e.timer = setInterval(() => pump(e), TICK_MS);
+  }
+}
+
+/**
+ * Start one engine: the rendered loop when it decodes, the synthesized arcade
+ * loop when this browser cannot play any of the files or the file fails. `load`
+ * is the track loader (the tests pass a stub).
+ */
+export async function startEngine(e, load = loadRenderedTrack) {
+  if (!e) return;
+  let buffer = null;
+  try {
+    buffer = await load(e.ctx);
+  } catch {
+    buffer = null;
+  }
+  if (e.stopped) return;
+  e.load = buffer ? 'ready' : 'failed';
+  e.buffer = buffer;
+  if (!isMusicOn()) return;
+  if (buffer) {
+    if (e.timer) clearInterval(e.timer);
+    e.timer = null;
+    playRendered(e, buffer);
+  } else {
+    playSynth(e);
+  }
+}
+
 export function startMusic() {
   if (!isMusicOn()) return;
   const e = ensureEngine();
@@ -474,30 +628,46 @@ export function startMusic() {
   } catch {
     // Older iOS without resume(): the notes simply stay silent.
   }
-  if (!e.timer) {
-    e.nextLoopAt = ctx.currentTime + START_DELAY;
-    pump(e);
-    e.timer = setInterval(() => pump(e), TICK_MS);
+  if (e.buffer) playRendered(e, e.buffer);
+  else if (e.load === 'failed') playSynth(e);
+  else if (e.load === 'idle') {
+    e.load = 'loading';
+    startEngine(e).catch(() => {});
   }
   fadeTo(e, MASTER_GAIN, FADE_IN);
 }
 
-export function stopMusic() {
-  const e = engine;
-  if (!e) return;
-  engine = null;
+export function stopEngine(e) {
+  if (!e || e.stopped) return;
+  e.stopped = true;
   if (e.timer) clearInterval(e.timer);
   e.timer = null;
   const { ctx } = e;
+  if (e.source) {
+    try {
+      e.source.stop(ctx.currentTime + FADE_OUT);
+    } catch {
+      // already stopped
+    }
+    e.source = null;
+  }
   fadeTo(e, 0, FADE_OUT);
   // Let the tail ring out, then release the audio device.
-  setTimeout(() => {
+  const timer = setTimeout(() => {
     try {
       ctx.close?.();
     } catch {
       // already closed
     }
   }, FADE_OUT * 1000 + 120);
+  timer?.unref?.();
+}
+
+export function stopMusic() {
+  const e = engine;
+  if (!e) return;
+  engine = null;
+  stopEngine(e);
 }
 
 export function toggleMusic() {
@@ -544,9 +714,11 @@ function resumeFromHidden() {
   } catch {
     // ignored: the next gesture retries
   }
-  if (!e.timer) {
-    pump(e);
-    e.timer = setInterval(() => pump(e), TICK_MS);
+  if (e.buffer) playRendered(e, e.buffer);
+  else if (e.load === 'failed') playSynth(e);
+  else if (e.load === 'idle') {
+    e.load = 'loading';
+    startEngine(e).catch(() => {});
   }
   fadeTo(e, MASTER_GAIN, 0.4);
 }
