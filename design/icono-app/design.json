@@ -9,6 +9,13 @@
       "tradeoff": "Un solo tablero con las cuatro ideas a 256 px y sus pruebas de lanzador a 64 y 48 px en máscara circular y cuadrada, sobre fondo oscuro y claro; deja elegir viendo el tamaño real, pero no enseña el ícono ya aplicado en la pantalla de inicio del teléfono.",
       "width": 1200,
       "height": 900
+    },
+    {
+      "file": "02-ronda-2.html",
+      "title": "Ronda 2 — cuatro ideas nuevas, uno por estilo",
+      "tradeoff": "Rechazada la ronda 1 («demasiado brillo / recargados», «las ideas no eran yo», «se ven infantiles»): aquí hay un concepto por estilo pedido —pixel art 8 bits, monograma neón, mascota y plano minimalista— con mucho menos neón, un solo acento de oro y la marca (la M de migthy) siempre delante. Mismo tablero que 01-comparar.html para poder comparar de igual a igual; el riesgo es que el mago depende de la silueta y el pixel art del tamaño (a 48 px el anillo se vuelve un punto).",
+      "width": 1200,
+      "height": 900
     }
   ]
 }

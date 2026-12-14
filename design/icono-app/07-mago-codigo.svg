@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="w-title">
+  <title id="w-title">migthy — mago encapuchado con báculo de código</title>
+  <defs>
+    <radialGradient id="w-bg" cx="50%" cy="42%" r="76%">
+      <stop offset="0" stop-color="#1d1740"/>
+      <stop offset="0.62" stop-color="#13102a"/>
+      <stop offset="1" stop-color="#0d0b1e"/>
+    </radialGradient>
+    <linearGradient id="w-hood" x1="0.25" y1="0" x2="0.75" y2="1">
+      <stop offset="0" stop-color="#7566dd"/>
+      <stop offset="0.55" stop-color="#4c3ea8"/>
+      <stop offset="1" stop-color="#352b80"/>
+    </linearGradient>
+    <linearGradient id="w-robe" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#372c84"/>
+      <stop offset="0.55" stop-color="#241d58"/>
+      <stop offset="1" stop-color="#141030"/>
+    </linearGradient>
+    <linearGradient id="w-mantle" x1="0.3" y1="0" x2="0.7" y2="1">
+      <stop offset="0" stop-color="#5a4cbc"/>
+      <stop offset="0.6" stop-color="#3b3190"/>
+      <stop offset="1" stop-color="#2a226b"/>
+    </linearGradient>
+    <linearGradient id="w-gold" x1="0" y1="0" x2="0.6" y2="1">
+      <stop offset="0" stop-color="#ffefae"/>
+      <stop offset="0.45" stop-color="#f7c948"/>
+      <stop offset="1" stop-color="#c9971a"/>
+    </linearGradient>
+    <filter id="w-glow" x="-70%" y="-70%" width="240%" height="240%">
+      <feGaussianBlur stdDeviation="11"/>
+    </filter>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#w-bg)"/>
+
+  <!-- manto: trapecio, casi vertical, apenas abierto -->
+  <path d="M 150 296 L 334 296 L 358 452 L 126 452 Z" fill="url(#w-robe)"/>
+  <g fill="none" stroke="#d8b4fe" stroke-opacity="0.13" stroke-width="3">
+    <path d="M 206 310 C 198 356 196 408 195 450"/>
+    <path d="M 290 310 C 298 356 300 408 301 450"/>
+  </g>
+
+  <!-- esclavina: hombros en pendiente, un escalón de luz sobre el manto -->
+  <path d="M 156 280 L 198 268 L 286 268 L 328 280 L 342 350 L 142 350 Z"
+        fill="url(#w-mantle)"/>
+  <path d="M 156 280 L 198 268 L 286 268 L 328 280" fill="none" stroke="#d8b4fe"
+        stroke-opacity="0.45" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- capucha: arco ojival; dentro, el hueco oscuro, sin cara -->
+  <path d="M 180 278 C 172 196 196 130 242 118 C 288 130 312 196 304 278 Z"
+        fill="url(#w-hood)" stroke="#d8b4fe" stroke-opacity="0.28" stroke-width="3"/>
+  <path d="M 214 272 L 214 236 C 214 208 226 192 242 186 C 258 192 270 208 270 236 L 270 272 Z"
+        fill="#06040d"/>
+  <path d="M 214 272 L 214 236 C 214 208 226 192 242 186 C 258 192 270 208 270 236 L 270 272"
+        fill="none" stroke="#a855f7" stroke-opacity="0.5" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- filo de luz por la izquierda -->
+  <path d="M 242 118 C 196 130 172 196 180 278" fill="none" stroke="#d8b4fe" stroke-opacity="0.45"
+        stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M 150 298 L 126 452" fill="none" stroke="#d8b4fe" stroke-opacity="0.26"
+        stroke-width="3.5" stroke-linecap="round"/>
+
+  <!-- báculo, por delante del manto -->
+  <path d="M 340 452 L 340 212" fill="none" stroke="url(#w-gold)" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- punta: </> con el único brillo -->
+  <g fill="none" stroke="#f7c948" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"
+     opacity="0.7" filter="url(#w-glow)">
+    <path d="M 326 140 L 304 172 L 326 204"/>
+    <path d="M 345 136 L 334 208"/>
+    <path d="M 354 140 L 376 172 L 354 204"/>
+  </g>
+  <g fill="none" stroke="#f7c948" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 326 140 L 304 172 L 326 204"/>
+    <path d="M 345 136 L 334 208"/>
+    <path d="M 354 140 L 376 172 L 354 204"/>
+  </g>
+</svg>

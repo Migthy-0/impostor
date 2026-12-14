@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="t-title">
+  <title id="t-title">migthy — etiqueta &lt;M/&gt; con la M en dos trazos rúnicos</title>
+
+  <!-- losa plana -->
+  <rect width="512" height="512" fill="#1f1a45"/>
+
+  <!-- forma 1: corchetes y barra, un solo trazo lila -->
+  <g fill="none" stroke="#d8b4fe" stroke-width="15" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 118 196 L 84 256 L 118 316"/>
+    <path d="M 369 196 L 335 316"/>
+    <path d="M 400 196 L 434 256 L 400 316"/>
+  </g>
+
+  <!-- forma 2: la M, dos trazos rúnicos espejados que se juntan abajo, en oro -->
+  <g fill="none" stroke="#f7c948" stroke-width="26" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 158 316 L 158 196 L 225 314"/>
+    <path d="M 292 316 L 292 196 L 225 314"/>
+  </g>
+</svg>

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="n-title">
+  <title id="n-title">migthy — monograma M en línea fina dentro de un anillo con runas de código</title>
+  <defs>
+    <radialGradient id="n-bg" cx="50%" cy="44%" r="72%">
+      <stop offset="0" stop-color="#1c1640"/>
+      <stop offset="0.6" stop-color="#13102a"/>
+      <stop offset="1" stop-color="#0d0b1e"/>
+    </radialGradient>
+    <linearGradient id="n-gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f0cd68"/>
+      <stop offset="0.5" stop-color="#e0b140"/>
+      <stop offset="1" stop-color="#bd8f18"/>
+    </linearGradient>
+    <filter id="n-glow" x="-35%" y="-35%" width="170%" height="170%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+
+    <!-- runas inventadas, caja local 10 × 22 centrada en 0,0 -->
+    <path id="n-r1" d="M 4.5 -11 L -4.5 0 L 4.5 11"/>
+    <path id="n-r2" d="M 4 -11 L -2 -11 L -2 -1.5 L -5 0 L -2 1.5 L -2 11 L 4 11"/>
+    <path id="n-r3" d="M -4.5 -11 L 4.5 -11 M 0 -11 L 0 11 M -4.5 11 L 4.5 11"/>
+    <path id="n-r4" d="M -4 -11 L 2 -11 L 2 -1.5 L 5 0 L 2 1.5 L 2 11 L -4 11"/>
+    <path id="n-r5" d="M -4.5 -11 L 4.5 0 L -4.5 11"/>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#n-bg)"/>
+
+  <!-- anillo fino -->
+  <circle cx="256" cy="256" r="176" fill="none" stroke="#a855f7" stroke-width="14" opacity="0.75"/>
+
+  <!-- placa corta de runas, incrustada en el arco inferior -->
+  <path d="M 373.6 406.5 A 191 191 0 0 1 138.4 406.5 L 156.9 382.9 A 161 161 0 0 0 355.1 382.9 Z"
+        fill="url(#n-gold)"/>
+  <g fill="none" stroke="#1a1440" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"
+     opacity="0.85">
+    <use href="#n-r1" transform="translate(356.9 400.2) rotate(-26)"/>
+    <use href="#n-r2" transform="translate(308.9 423.9) rotate(-13)"/>
+    <use href="#n-r3" transform="translate(256 432)"/>
+    <use href="#n-r4" transform="translate(203.1 423.9) rotate(13)"/>
+    <use href="#n-r5" transform="translate(155.1 400.2) rotate(26)"/>
+  </g>
+
+  <!-- M geométrica en una sola línea -->
+  <path d="M 180 340 L 180 176 L 256 276 L 332 176 L 332 340" fill="none" stroke="#a855f7" stroke-width="26"
+        stroke-linejoin="round" stroke-linecap="round" opacity="0.5" filter="url(#n-glow)"/>
+  <path d="M 180 340 L 180 176 L 256 276 L 332 176 L 332 340" fill="none" stroke="#d8b4fe" stroke-width="20"
+        stroke-linejoin="miter" stroke-miterlimit="6" stroke-linecap="butt"/>
+</svg>
