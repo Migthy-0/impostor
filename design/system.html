@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mesa de Juegos — Design System</title>
 <style>
+  /* ---------- Game scope tokens (src/style.css :root) ---------- */
   :root {
     --bg: #0d0b1e;
     --surface: #16122e;
@@ -17,449 +18,1738 @@
     --win: #4ade80;
     --text: #f4f2ff;
     --text-dim: #9b94c0;
+    --violet: #a855f7;
+    --lilac: #d8b4fe;
+    --magenta: #e879f9;
+    --violet-lit: #c084fc;
+    --line: rgb(168 85 247 / 0.5);
+    --line-soft: rgb(168 85 247 / 0.28);
     --radius: 16px;
-    --radius-hub: 18px;
-    --shadow-game: 0 10px 34px rgb(0 0 0 / 0.5);
-    --shadow-hub: 0 18px 40px rgb(0 0 0 / 0.45);
+    --radius-sticker: 12px;
+    --radius-btn: 10px;
+    --sat: env(safe-area-inset-top, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
+    --edge-nav: 0px;
+    --topbar-h: calc(3.3rem + var(--sat));
+    --shadow: 0 10px 34px rgb(0 0 0 / 0.5);
+    --halo: 0 0 26px rgb(168 85 247 / 0.2), 0 12px 30px rgb(0 0 0 / 0.45);
+    --glow-v: 0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3);
+    --glow-r: 0 0 16px rgb(255 77 109 / 0.55), 0 0 36px rgb(255 77 109 / 0.3);
+    --neon: 0 0 12px rgb(216 180 254 / 0.7), 0 0 32px rgb(168 85 247 / 0.8), 0 0 64px rgb(232 121 249 / 0.5);
+    --neon-soft: 0 0 10px rgb(216 180 254 / 0.55), 0 0 26px rgb(168 85 247 / 0.55);
+    --panel: linear-gradient(180deg, var(--surface-2), var(--surface));
   }
   * { box-sizing: border-box; }
 
-  html, body { margin: 0; }
-
-  body {
+  html, body {
+    margin: 0;
+    overflow-x: clip;
     color: var(--text);
     font-family: system-ui, -apple-system, sans-serif;
-    min-height: 100dvh;
+    min-height: var(--app-h, 100dvh);
     background-color: var(--bg);
     background-image:
-      radial-gradient(1200px 500px at 50% -10%, rgb(255 77 109 / 0.13), transparent 60%),
-      radial-gradient(900px 400px at 85% 110%, rgb(77 201 255 / 0.07), transparent 55%),
-      linear-gradient(transparent, rgb(0 0 0 / 0.35));
+      radial-gradient(1000px 520px at 50% -12%, rgb(168 85 247 / 0.2), transparent 62%),
+      radial-gradient(800px 400px at 85% 112%, rgb(232 121 249 / 0.08), transparent 55%),
+      linear-gradient(transparent, rgb(0 0 0 / 0.4));
     background-attachment: fixed;
   }
 
-  :focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
-
-  .board {
-    width: 100%;
-    max-width: 1440px;
-    margin: 0 auto;
-    padding: 3rem 2.5rem 6rem;
+  /* ---------- Actual app rules (src/style.css + src/styles/global.css) ---------- */
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap; border: 0;
   }
 
-  /* Header */
-  .ds-header { margin-bottom: 2.5rem; }
-  .ds-header h1 {
-    margin: 0 0 0.5rem;
-    font-size: 2.4rem;
-    font-weight: 900;
-    letter-spacing: 0.08em;
-    background: linear-gradient(180deg, var(--text) 20%, var(--accent) 95%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+  .screen {
+    position: relative; isolation: isolate;
+    min-height: var(--app-h, 100dvh);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 1rem; padding: var(--topbar-h) 1.5rem calc(2rem + var(--sab));
+    animation: screen-in 0.25s ease;
   }
-  .ds-header p { margin: 0; color: var(--text-dim); font-size: 1rem; line-height: 1.5; max-width: 60ch; }
-  .ds-header code { color: var(--accent-2); font-family: ui-monospace, monospace; font-size: 0.9em; }
-
-  section { margin-bottom: 3rem; }
-  h2 {
-    margin: 0 0 1rem;
-    font-size: 1rem;
-    font-weight: 700;
-    color: var(--text-dim);
-    text-transform: uppercase;
-    letter-spacing: 0.14em;
+  .screen:not(.home) {
+    background: radial-gradient(ellipse 70% 38% at 50% 55%, rgb(168 85 247 / 0.2), transparent 70%);
   }
-  .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 1.5rem; align-items: start; }
-  .col-6 { grid-column: span 6; }
-  .col-12 { grid-column: span 12; }
-  @media (max-width: 960px) { .col-6 { grid-column: span 12; } }
-
-  /* Swatches */
-  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.75rem; }
-  .sw {
-    border-radius: var(--radius);
-    border: 1px solid var(--surface-2);
-    background: var(--surface);
-    box-shadow: var(--shadow-game);
-    overflow: hidden;
+  .screen:not(.home)::before {
+    content: '';
+    position: absolute; top: 0; left: 50%; width: min(100%, 560px); height: 55%;
+    transform: translateX(-50%); pointer-events: none; z-index: -1;
+    background: linear-gradient(180deg, rgb(216 180 254 / 0.16), rgb(168 85 247 / 0.03) 80%, transparent);
+    clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%);
   }
-  .sw .chip-color { height: 3.25rem; border-bottom: 1px solid rgb(244 242 255 / 0.08); }
-  .sw .meta { padding: 0.55rem 0.7rem; }
-  .sw .token { font-family: ui-monospace, monospace; font-size: 0.75rem; color: var(--text); display: block; }
-  .sw .hex { font-family: ui-monospace, monospace; font-size: 0.7rem; color: var(--text-dim); display: block; margin-top: 0.15rem; }
+  .screen h2, .register-title {
+    margin: 0; text-align: center; text-transform: uppercase; font-weight: 800;
+    font-size: 1.5rem; letter-spacing: 0.12em; color: var(--text); text-shadow: var(--neon-soft);
+  }
+  .screen h1.plain, .headline-title, .item-name { text-shadow: var(--neon-soft); }
 
-  /* Type scale */
-  .type { display: grid; gap: 0.8rem; }
-  .type .row-item { border-bottom: 1px solid rgb(244 242 255 / 0.08); padding-bottom: 0.8rem; }
-  .type .row-item:last-child { border-bottom: 0; }
-  .type .spec { display: block; font-family: ui-monospace, monospace; font-size: 0.7rem; color: var(--text-dim); margin-top: 0.3rem; }
-  .t-logo { font-size: clamp(2.5rem, 6vw, 4rem); font-weight: 900; letter-spacing: 0.08em; line-height: 1.1;
-    background: linear-gradient(180deg, var(--text) 20%, var(--accent) 95%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .t-hero { font-size: clamp(1.9rem, 4vw, 2.8rem); line-height: 1.05;
-    background: linear-gradient(90deg, var(--text), var(--accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .t-item { font-size: 2.2rem; font-weight: 800; }
-  .t-section { font-size: 1rem; text-transform: uppercase; letter-spacing: 0.14em; color: var(--text-dim); }
-  .t-body { font-size: 1rem; }
-  .t-btn { font-size: 1.05rem; }
-  .t-hint { font-size: 0.85rem; color: var(--text-dim); }
-  .t-chip { font-size: 0.94rem; }
-  .t-code { font-family: ui-monospace, monospace; font-size: 3rem; font-weight: 700; letter-spacing: 0.3em; color: var(--accent-2); text-shadow: 0 0 24px rgb(77 201 255 / 0.35); }
+  .ic { width: 1.25em; height: 1.25em; flex: none; }
+  .ic-inline { width: 1.1em; height: 1.1em; vertical-align: -0.18em; flex: none; }
+  .crown-gold { color: var(--gold); }
+  .check-green { color: var(--win); }
+  .dim { opacity: 0.35; }
+  .card-eye, .card-glyph { width: 2.5em; height: 2.5em; }
+  .verdict-glyph { width: 2.2em !important; height: 2.2em !important; }
 
-  /* Spacing */
-  .spacing { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-end; }
-  .sp { display: grid; justify-items: center; }
-  .sp .bar { background: var(--accent-2); border-radius: 4px; opacity: 0.65; }
-  .sp .label { font-size: 0.7rem; color: var(--text-dim); margin-top: 0.3rem; font-family: ui-monospace, monospace; }
+  .topbar {
+    position: fixed; top: 0; left: 0; right: 0;
+    display: flex; align-items: center; gap: 0.5rem;
+    padding: var(--sat) max(1rem, env(safe-area-inset-left)) 0.5rem;
+    background: rgb(13 11 30 / 0.88);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line-soft);
+    box-shadow: 0 4px 24px rgb(168 85 247 / 0.14);
+    z-index: 10;
+    pointer-events: none;
+  }
+  .topbar > * { pointer-events: auto; }
+  .topbar .topbar-title {
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font-weight: 800; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.12em;
+  }
+  .topbar .topbar-code {
+    flex: none; margin-left: auto; font-family: ui-monospace, monospace; letter-spacing: 0.2em;
+    color: var(--lilac); font-size: 0.85rem; text-shadow: 0 0 12px rgb(168 85 247 / 0.7);
+  }
+  .topbar .btn.back { flex: none; }
 
-  /* Radius */
-  .radii { display: flex; flex-wrap: wrap; gap: 1.5rem; }
-  .rad { display: grid; justify-items: center; }
-  .rad .shape { width: 4.5rem; height: 4.5rem; background: var(--surface-2); border: 1px solid var(--surface-3); display: grid; place-items: center; }
-  .rad .shape span { font-size: 0.72rem; color: var(--text); font-family: ui-monospace, monospace; }
-  .rad .label { font-size: 0.7rem; color: var(--text-dim); margin-top: 0.3rem; }
-
-  /* Shadows */
-  .shadows { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 1.25rem; }
-  .shd { display: grid; justify-items: center; gap: 0.6rem; }
-  .shd .box { width: 100%; height: 5rem; border-radius: var(--radius); background: var(--surface); display: grid; place-items: center; }
-  .shd .box span { font-size: 0.72rem; color: var(--text); font-family: ui-monospace, monospace; }
-  .shd .label { font-size: 0.7rem; color: var(--text-dim); }
-  .shd-game { box-shadow: var(--shadow-game); }
-  .shd-hub { box-shadow: var(--shadow-hub); }
-  .shd-btn { box-shadow: 0 2px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06); }
-  .shd-primary { background: var(--accent) !important; box-shadow: 0 4px 16px rgb(255 77 109 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.2); }
-  .shd-card { box-shadow: 0 16px 40px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.08); }
-  .shd-inset { box-shadow: inset 0 2px 8px rgb(0 0 0 / 0.35); }
-
-  /* Motion */
-  .motion { display: grid; gap: 1rem; }
-  .motion .controls { display: flex; gap: 0.75rem; align-items: center; }
-  .demo-stage { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; }
-  .demo { border: 1px solid var(--surface-2); border-radius: var(--radius); background: var(--surface); padding: 1rem; display: grid; gap: 0.5rem; justify-items: center; min-width: 130px; }
-  .demo .tag { font-family: ui-monospace, monospace; font-size: 0.7rem; color: var(--text-dim); }
-  .demo-screen { width: 100%; height: 3.5rem; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; color: var(--text); font-size: 0.8rem; }
-  .demo-row { width: 100%; padding: 0.5rem 0.7rem; border-radius: 12px; background: var(--surface-2); font-size: 0.8rem; }
-  .demo-pop { font-size: 3rem; font-weight: 900; color: var(--accent); text-shadow: 0 6px 40px rgb(255 77 109 / 0.4); line-height: 1; }
-  .demo-pulse { width: 0.8rem; height: 0.8rem; border-radius: 50%; background: var(--accent-2); }
-
-  .demo[data-replay] { animation-play-state: running; }
-  .demo-screen[data-replay] { animation: screen-in 0.25s ease; }
-  .demo-row[data-replay] { animation: row-in 0.22s ease; }
-  .demo-pop[data-replay] { animation: pop 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
-  .demo-pulse { animation: soft 1.6s ease-in-out infinite; }
-
-  @keyframes screen-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-  @keyframes row-in { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
-  @keyframes pop { 0% { transform: scale(2.2); opacity: 0; } 60% { transform: scale(0.95); opacity: 1; } 100% { transform: scale(1); } }
-  @keyframes soft { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
-
-  /* Components */
-  .comp-row { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
-  .comp-col { display: flex; flex-direction: column; gap: 1rem; }
+  .music-btn {
+    display: grid; place-items: center; flex: none;
+    width: 2.75rem; height: 2.75rem; padding: 0;
+    border-radius: 50%; border: 1.5px solid var(--line-soft);
+    background: rgb(0 0 0 / 0.35); color: var(--text-dim); cursor: pointer;
+    transition: color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .music-btn .music-btn__ic { display: grid; place-items: center; }
+  .music-btn .ic { width: 1.25rem; height: 1.25rem; }
+  .music-btn .music-btn__ic svg { width: 1.25rem; height: 1.25rem; }
+  .music-btn .music-btn__on { display: none; }
+  .music-btn .music-btn__off { display: grid; }
+  .music-btn:hover { color: var(--text); border-color: var(--lilac); }
+  .music-btn[aria-pressed="true"] {
+    color: var(--lilac); border-color: var(--violet);
+    background: rgb(168 85 247 / 0.18); box-shadow: var(--glow-v);
+  }
+  .music-btn[aria-pressed="true"] .music-btn__on { display: grid; }
+  .music-btn[aria-pressed="true"] .music-btn__off { display: none; }
+  .music-btn:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+  .topbar > .music-btn { margin-left: auto; }
+  .topbar > .topbar-code + .music-btn { margin-left: 0.4rem; }
 
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 0.55rem;
-    padding: 0.9rem 1.25rem; border-radius: var(--radius); border: 1px solid var(--surface-3);
+    min-height: 3.1rem; padding: 0.8rem 1.25rem;
+    border-radius: var(--radius-btn); border: 1.5px solid var(--line);
     background: linear-gradient(rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.12)), var(--surface);
     box-shadow: 0 2px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
-    color: var(--text); font-size: 1.05rem; cursor: pointer; font-family: inherit;
+    color: var(--text); font-size: 1.05rem; font-weight: 700; font-family: inherit; cursor: pointer;
     transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
   }
-  .btn:hover { border-color: var(--accent-2); }
-  .btn:active { transform: scale(0.97); box-shadow: 0 1px 0 rgb(0 0 0 / 0.35), inset 0 2px 6px rgb(0 0 0 / 0.3); }
+  .btn:hover { border-color: var(--lilac); box-shadow: var(--glow-v); }
+  .btn:active { transform: scale(0.97); }
+  .btn:focus-visible, .step-btn:focus-visible, .cat-chip:focus-visible, .player-chip:focus-visible,
+  .cat-select:focus-visible, .lever-btn:focus-visible, .eye-btn:focus-visible, .info-close:focus-visible,
+  .card:focus-visible, .cat-option:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
   .btn.primary {
     background: linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--accent);
-    border-color: var(--accent-deep);
-    box-shadow: 0 4px 16px rgb(255 77 109 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.2);
+    border-color: var(--accent-deep); color: var(--bg);
+    box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2);
   }
-  .btn.ghost { background: transparent; border-color: transparent; box-shadow: none; color: var(--text-dim); }
-  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn.primary:hover { border-color: var(--accent); box-shadow: 0 0 22px rgb(255 77 109 / 0.75), 0 0 48px rgb(255 77 109 / 0.35); }
+  .btn.ghost { background: transparent; border-color: transparent; box-shadow: none; }
+  .btn.ghost:hover { border-color: var(--line); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+  .btn.ghost.back { color: var(--lilac); padding: 0.55rem 0.85rem; font-size: 0.95rem; min-height: 2.8rem; }
+  .btn.ghost.back:hover { color: var(--text); text-shadow: 0 0 12px rgb(168 85 247 / 0.8); }
+  .btn > .ic:first-child { width: 1.3em; height: 1.3em; }
 
-  .field {
-    width: min(100%, 20rem); padding: 0.95rem 1rem; border-radius: var(--radius);
-    border: 1px solid var(--surface-2); background: rgb(0 0 0 / 0.28); color: var(--text);
-    font-size: 1.1rem; text-align: center; font-family: inherit;
-    box-shadow: inset 0 2px 8px rgb(0 0 0 / 0.35);
-    transition: border-color 0.15s ease;
+  .field, .redeal-input {
+    width: min(100%, 20rem); padding: 0.95rem 1rem; min-height: 3.1rem;
+    border-radius: var(--radius-btn); border: 1.5px solid var(--line-soft);
+    background: rgb(0 0 0 / 0.4); color: var(--text); font: inherit; font-size: 1.1rem; text-align: center;
+    box-shadow: inset 0 2px 8px rgb(0 0 0 / 0.45);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
-  .field:focus-visible { outline: none; border-color: var(--accent-2); }
-
-  /* Checkbox */
-  .check { display: inline-flex; align-items: center; gap: 0.55rem; cursor: pointer; color: var(--text-dim); position: relative; }
-  .check input { position: absolute; opacity: 0; }
-  .check-box {
-    width: 1.3rem; height: 1.3rem; border-radius: 6px; border: 1.5px solid var(--surface-3);
-    background: rgb(0 0 0 / 0.3); display: grid; place-items: center;
-    transition: background 0.15s ease, border-color 0.15s ease;
+  .field::placeholder, .redeal-input::placeholder { color: var(--text-dim); }
+  .field:focus-visible, .redeal-input:focus-visible {
+    outline: 2px solid var(--lilac); outline-offset: 2px; border-color: var(--lilac);
+    box-shadow: inset 0 2px 8px rgb(0 0 0 / 0.45), var(--glow-v);
   }
-  .check-box svg { width: 0.9rem; height: 0.9rem; opacity: 0; color: var(--bg); }
-  .check input:checked + .check-box { background: var(--accent); border-color: var(--accent-deep); }
-  .check input:checked + .check-box svg { opacity: 1; }
-  .check input:focus-visible + .check-box { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+  .redeal-input { width: 100%; font-size: 1rem; text-align: left; }
+  .field.code { font-size: 2rem; letter-spacing: 0.3em; }
 
-  /* Switch */
-  .switch { display: inline-flex; align-items: center; gap: 0.7rem; color: var(--text-dim); cursor: pointer; position: relative; }
-  .switch input { position: absolute; opacity: 0; }
-  .swx { width: 3rem; height: 1.7rem; border-radius: 999px; background: rgb(0 0 0 / 0.4); border: 1px solid var(--surface-3); position: relative; flex: none; transition: background 0.2s, border-color 0.2s; }
-  .swx::after { content: ""; position: absolute; top: 2px; left: 2px; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--text-dim); transition: transform 0.2s, background 0.2s; }
-  .switch input:checked + .swx { background: rgb(77 201 255 / 0.25); border-color: var(--accent-2); }
-  .switch input:checked + .swx::after { transform: translateX(1.25rem); background: var(--accent-2); }
-  .switch input:focus-visible + .swx { outline: 2px solid var(--accent-2); outline-offset: 2px; }
-
-  /* Chips */
-  .chip {
-    display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.55rem 0.85rem;
-    border-radius: 999px; border: 1px solid var(--surface-3); background: rgb(0 0 0 / 0.3);
-    color: var(--text-dim); font-size: 0.94rem; font-family: inherit; min-height: 2.8rem;
+  .card-companions { font-size: 0.8rem; color: var(--lilac); margin-top: 0.3rem; }
+  .player-dot { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; margin-right: 0.4rem; vertical-align: middle; box-shadow: 0 0 0 2px rgb(255 255 255 / 0.08); }
+  .player-avatar {
+    display: inline-flex; align-items: center; justify-content: center; flex: none;
+    width: 1.5rem; height: 1.5rem; border-radius: 50%; vertical-align: middle;
+    background: radial-gradient(circle at 50% 30%, rgb(232 121 249 / 0.32), rgb(168 85 247 / 0.14));
+    border: 1px solid var(--line-soft); box-shadow: 0 0 10px rgb(168 85 247 / 0.4);
   }
-  .chip[aria-pressed="true"] { color: var(--text); border-color: var(--accent-2); background: rgb(77 201 255 / 0.12); box-shadow: inset 0 0 0 1px rgb(77 201 255 / 0.3); }
-  .chip:hover { color: var(--text); }
+  .player-avatar .avatar-ic { width: 1rem; height: 1rem; color: var(--lilac); }
 
-  .tier { display: inline-block; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 4px 12px; border-radius: 999px; }
-  .tier.popular { background: rgba(74,222,128,.15); color: var(--win); }
-  .tier.medio { background: rgba(77,201,255,.15); color: var(--accent-2); }
-  .tier.sabotaje { background: rgba(255,77,109,.15); color: var(--accent); }
+  .avatar-hint { font-size: 0.78rem; letter-spacing: 0.1em; text-transform: uppercase; }
+  .avatar-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem;
+    width: min(100%, 18rem);
+  }
+  .avatar-opt {
+    display: flex; align-items: center; justify-content: center;
+    min-width: 2.75rem; min-height: 2.75rem; padding: 0.4rem;
+    border-radius: var(--radius-sticker); border: 1.5px solid var(--line-soft);
+    background: rgb(0 0 0 / 0.35); color: var(--lilac); cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  }
+  .avatar-opt .avatar-ic { width: 1.4rem; height: 1.4rem; }
+  .avatar-opt:hover { border-color: var(--line); box-shadow: 0 0 12px rgb(168 85 247 / 0.35); }
+  .avatar-opt[aria-checked="true"] {
+    border-color: var(--lilac); color: var(--text);
+    background: linear-gradient(rgb(168 85 247 / 0.28), transparent), var(--surface-2);
+    box-shadow: var(--glow-v);
+  }
+  .avatar-opt:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+  @media (min-width: 520px) {
+    .avatar-grid { grid-template-columns: repeat(8, 1fr); width: min(100%, 22rem); }
+  }
 
-  /* Player row */
-  .players { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; width: min(100%, 20rem); }
+  .logo { font-size: clamp(2.5rem, 12vw, 4rem); margin: 0; font-weight: 900; text-transform: uppercase; }
+  .home .logo {
+    font-weight: 800; letter-spacing: 0.22em; padding-left: 0.22em; text-transform: uppercase;
+    background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--text);
+    text-shadow: 0 0 12px rgb(216 180 254 / 0.7), 0 0 32px rgb(168 85 247 / 0.8), 0 0 64px rgb(232 121 249 / 0.5);
+  }
+
+  .public-room-main { display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; flex: 1; min-width: 0; }
+  .public-room-host { font-size: 0.78rem; color: var(--text-dim); }
+  .public-room-count { font-size: 0.8rem; color: var(--lilac); font-variant-numeric: tabular-nums; min-width: 1.5ch; text-align: right; }
+  .start-hint {
+    margin: 0; min-height: 1.2em; display: flex; align-items: center; gap: 0.35rem;
+    justify-content: center; font-size: 0.85rem; color: var(--text-dim); text-align: center;
+  }
+  .status-line, .redeal-error {
+    margin: 0; min-height: 1.2em; font-size: 0.88rem; color: var(--gold);
+    display: flex; align-items: center; justify-content: center; gap: 0.35rem; text-align: center;
+  }
+  .redeal-error[hidden] { display: none; }
+  .vote-error { color: var(--gold); border-color: rgb(247 201 72 / 0.5); }
+  .hint { color: var(--text-dim); margin: 0; }
+  .hint.warn { color: var(--gold); }
+  .footnote { color: var(--text-dim); font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.4rem; margin: 0; }
+
+  .actions, .vote-list { display: flex; flex-direction: column; gap: 0.8rem; width: min(100%, 20rem); }
+  .actions .btn { justify-content: center; }
+
+  .screen.has-dock {
+    height: var(--app-h, 100dvh);
+    min-height: 0;
+    justify-content: flex-start;
+    gap: 0;
+    padding: var(--topbar-h) 0 0;
+    overflow: hidden;
+  }
+  .has-dock > .stage {
+    flex: 1 1 auto; min-height: 0;
+    width: 100%; max-width: 520px; display: flex; flex-direction: column;
+    align-items: center; justify-content: flex-start; gap: 1rem;
+    padding: 0.75rem 1.5rem 1rem;
+    overflow-y: auto; overscroll-behavior: contain;
+  }
+  .has-dock > .stage > * { flex: none; }
+  .has-dock > .stage > :first-child { margin-top: auto; }
+  .has-dock > .stage > :last-child { margin-bottom: auto; }
+  .dock {
+    position: relative; z-index: 2; flex: none;
+    width: 100%; max-width: 520px; display: grid; gap: 0.75rem;
+    justify-items: center; padding: 1rem 1.25rem calc(0.75rem + max(0.75rem, var(--sab)));
+    background: var(--panel); border-top: 1px solid var(--violet); border-radius: var(--radius) var(--radius) 0 0;
+    box-shadow: 0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35);
+  }
+  .dock > .btn { width: 100%; min-height: 3.25rem; }
+  .dock .start-hint:empty { display: none; }
+  .card-loading { margin: auto; }
+  @media (min-width: 760px) {
+    .dock { border-radius: var(--radius); margin-bottom: 2.5rem; border: 1px solid var(--line); }
+  }
+  @media (max-height: 700px) {
+    .dock { gap: 0.55rem; padding: 0.7rem 1.1rem calc(0.4rem + max(0.75rem, var(--sab))); }
+    .dock > .btn { min-height: 3rem; }
+  }
+  @media (max-height: 560px) {
+    .dock > .btn { min-height: 2.9rem; }
+  }
+  @media (max-width: 360px) {
+    .screen { padding-inline: 1rem; }
+    .screen.has-dock { padding-inline: 0; }
+    .has-dock > .stage { padding-inline: 1rem; }
+  }
+
+  .public {
+    display: flex; align-items: center; gap: 0.7rem; width: min(100%, 22rem); min-height: 2.75rem;
+    font-size: 0.95rem; color: var(--text-dim); cursor: pointer; position: relative;
+  }
+  .public input { position: absolute; opacity: 0; }
+  .swx {
+    width: 3rem; height: 1.7rem; border-radius: 999px; background: rgb(0 0 0 / 0.4);
+    border: 1px solid var(--line); position: relative; flex: none; transition: background 0.2s, border-color 0.2s;
+  }
+  .swx::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 1.25rem; height: 1.25rem;
+    border-radius: 50%; background: var(--text-dim); transition: transform 0.2s, background 0.2s;
+  }
+  .public input:checked + .swx { background: rgb(168 85 247 / 0.35); border-color: var(--lilac); box-shadow: 0 0 14px rgb(168 85 247 / 0.5); }
+  .public input:checked + .swx::after { transform: translateX(1.25rem); background: var(--lilac); }
+  .public input:focus-visible + .swx { outline: 2px solid var(--lilac); outline-offset: 2px; }
+  .public .ic { color: var(--lilac); }
+
+  .divider { display: flex; align-items: center; gap: 0.75rem; width: min(100%, 20rem); color: var(--text-dim); }
+  .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--line), transparent); }
+  .divider-text { font-size: 0.85rem; }
+  .public-list { display: flex; flex-direction: column; gap: 0.6rem; width: min(100%, 20rem); min-height: 2.5rem; }
+  .public-room { justify-content: flex-start; padding-inline: 1.2rem; }
+  .mono { font-family: ui-monospace, monospace; letter-spacing: 0.25em; }
+
+  .room-code {
+    font-size: clamp(1.8rem, 12vw, 3rem); letter-spacing: 0.3em; margin: 0; font-family: ui-monospace, monospace; font-weight: 700;
+    color: var(--lilac); text-shadow: var(--neon-soft); white-space: nowrap;
+  }
+  .code-chip {
+    background: var(--panel); border: 1px solid var(--violet); border-radius: var(--radius-sticker);
+    padding: 0.8rem 1.6rem; box-shadow: var(--halo);
+  }
+  .code-chip .room-code { font-size: clamp(1.5rem, 9vw, 2.2rem); }
+  .code-chip:hover { border-color: var(--lilac); }
+  .copied-flag { color: var(--win); font-size: 0.9rem; display: inline-flex; align-items: center; gap: 0.3rem; }
+  .plain { color: var(--lilac); }
+
+  .players { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.5rem; width: min(100%, 20rem); }
   .players li {
-    display: flex; align-items: center; gap: 0.6rem;
-    background: linear-gradient(rgb(255 255 255 / 0.04), transparent), var(--surface);
-    border: 1px solid var(--surface-2); border-radius: var(--radius); padding: 0.65rem 1rem;
+    display: flex; align-items: center; gap: 0.6rem; background: var(--panel);
+    border: 1px solid var(--line-soft); border-radius: var(--radius-btn); padding: 0.65rem 1rem; animation: row-in 0.22s ease;
   }
-  .player-dot { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; margin-right: 0.4rem; vertical-align: middle; box-shadow: 0 0 0 2px rgba(255,255,255,0.08); }
-  .dot-accent { background: var(--accent-2); }
-  .dot-gold { background: var(--gold); }
+  .players.compact { width: 100%; }
+  .players.compact li { padding: 0.45rem 0.8rem; font-size: 0.95rem; }
+  .player-count-badge, .waiting-chip {
+    display: inline-flex; align-items: center; gap: 0.5rem; color: var(--lilac);
+    background: rgb(0 0 0 / 0.35); border: 1px solid var(--line-soft); border-radius: 999px;
+    padding: 0.45rem 1rem; margin: 0; font-size: 0.95rem;
+  }
 
-  /* Word card */
+  .config .stage { gap: 1.4rem; }
+  .fld { width: min(100%, 22rem); display: grid; gap: 0.5rem; }
+  .rlabel { display: flex; align-items: center; gap: 0.5rem; font-size: 0.95rem; font-weight: 700; color: var(--text); }
+  .rlabel .ic { color: var(--lilac); }
+  .rlabel .count-num { margin-left: auto; }
+  .count-num { font-size: 1.4rem; font-weight: 800; color: var(--lilac); font-variant-numeric: tabular-nums; text-shadow: 0 0 12px rgb(168 85 247 / 0.6); }
+  .cat-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .cat-chip, .player-chip {
+    display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.55rem 0.9rem; min-height: 2.8rem;
+    border-radius: 999px; border: 1.5px solid var(--line-soft); background: rgb(0 0 0 / 0.35);
+    color: var(--text-dim); font-size: 0.94rem; font-weight: 600; cursor: pointer; font-family: inherit;
+    transition: border-color 0.15s, color 0.15s, background 0.15s, box-shadow 0.15s;
+  }
+  .cat-chip .ic-inline { width: 1em; height: 1em; }
+  .cat-chip:hover, .player-chip:hover:not(:disabled) { color: var(--text); border-color: var(--lilac); }
+  .cat-chip[aria-pressed="true"], .player-chip.selected {
+    color: var(--text); border-color: var(--lilac); background: rgb(168 85 247 / 0.22);
+    box-shadow: 0 0 14px rgb(168 85 247 / 0.45), inset 0 0 0 1px rgb(216 180 254 / 0.25);
+  }
+  .custom-cat { display: grid; gap: 0.6rem; margin-top: 0.6rem; }
+  .level-dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--dot, #888); }
+  .level-easy { --dot: #4ade80; }
+  .level-medium { --dot: #facc15; }
+  .level-hard { --dot: #f87171; }
+  .level-hint { margin: 0; }
+  .lever { display: flex; align-items: stretch; gap: 0.55rem; }
+  .lever .lever-btn {
+    flex: 1; height: 3.4rem; border-radius: var(--radius-btn); display: grid; place-items: center;
+    color: var(--lilac); cursor: pointer; border: 1.5px solid var(--line-soft); background: rgb(0 0 0 / 0.35);
+  }
+  .lever .lever-btn:hover { color: var(--text); border-color: var(--lilac); box-shadow: var(--glow-v); }
+  .lever .lever-gauge {
+    flex: 2.2; display: grid; place-items: center; border-radius: var(--radius-btn);
+    border: 1px solid var(--violet); background: rgb(0 0 0 / 0.4); box-shadow: inset 0 0 14px rgb(168 85 247 / 0.25);
+    font-size: 1.6rem; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 0.08em; text-shadow: var(--neon-soft);
+  }
+  .lever .lever-gauge.danger { color: var(--magenta); border-color: var(--magenta); }
+  .fld .hint.warn { margin: 0; font-size: 0.85rem; padding-left: 0.3rem; }
+
+  .cat-list { position: relative; margin-top: 0.6rem; }
+  .cat-select {
+    width: 100%; display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 0.9rem; min-height: 2.9rem;
+    border-radius: var(--radius-btn); border: 1.5px solid var(--line-soft); background: rgb(0 0 0 / 0.4);
+    color: var(--text); font-size: 1rem; font-family: inherit; cursor: pointer; text-align: left;
+  }
+  .cat-select:hover { border-color: var(--lilac); }
+  .cat-select-label { flex: 1; }
+  .cat-select .ic-inline { width: 1.1em; height: 1.1em; }
+  .caret { width: 0.5rem; height: 0.5rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); margin-top: -0.25rem; opacity: 0.7; }
+  .cat-select[aria-expanded="true"] .caret { transform: rotate(-135deg); margin-top: 0.15rem; }
+  .cat-menu {
+    position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 0.35rem);
+    display: grid; max-height: 16rem; overflow-y: auto; padding: 0.3rem;
+    border-radius: var(--radius-btn); border: 1px solid var(--violet); background: var(--surface-2);
+    box-shadow: var(--halo);
+  }
+  .cat-option {
+    display: flex; align-items: center; gap: 0.55rem; padding: 0.6rem 0.7rem; min-height: 2.75rem; border: 0; border-radius: 8px;
+    background: transparent; color: var(--text-dim); font-size: 0.97rem; font-family: inherit; cursor: pointer; text-align: left;
+  }
+  .cat-option .ic-inline { width: 1em; height: 1em; }
+  .cat-option:hover, .cat-option:focus-visible { color: var(--text); background: rgb(168 85 247 / 0.16); }
+  .cat-option[aria-selected="true"] { color: var(--text); background: rgb(168 85 247 / 0.28); }
+
+  .count-stack { display: grid; place-items: center; gap: 1rem; }
+  .countdown-label { letter-spacing: 0.14em; text-transform: uppercase; font-size: 0.9rem; color: var(--lilac); }
+  .countdown {
+    font-size: clamp(7rem, 42vw, 13rem); font-weight: 900; color: var(--text);
+    font-variant-numeric: tabular-nums; line-height: 1; text-shadow: var(--neon);
+  }
+  .countdown.pulse { animation: pop 0.45s cubic-bezier(0.2, 1.4, 0.4, 1); }
+  .count-stack.tick { animation: quiver 0.3s ease; }
+  .explode { animation: blast 0.35s ease forwards; }
+
   .card {
     width: min(72vw, 16rem); aspect-ratio: 2.5 / 3.5; border-radius: 20px;
-    background: linear-gradient(160deg, var(--surface-2), var(--surface));
-    border: 1.5px solid var(--surface-3);
-    box-shadow: 0 16px 40px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.08);
-    display: grid; place-items: center; gap: 0.4rem; padding: 1rem; text-align: center;
-    transition: transform 0.25s cubic-bezier(0.2, 1.2, 0.4, 1), background 0.3s ease;
+    background: var(--panel); border: 1.5px solid var(--violet);
+    box-shadow: var(--halo), inset 0 1px 0 rgb(255 255 255 / 0.08);
+    display: grid; place-items: center; gap: 0.4rem; cursor: pointer;
+    transition: transform 0.25s cubic-bezier(0.2, 1.2, 0.4, 1), box-shadow 0.25s ease;
   }
-  .card:hover { transform: translateY(-6px) scale(1.03); }
-  .card .word { font-size: 1.7rem; font-weight: 800; }
-  .card .card-sub { font-size: 0.8rem; color: rgb(255 255 255 / 0.7); }
+  .card:active { transform: scale(0.98); }
+  .card.face-down {
+    background: repeating-linear-gradient(45deg, rgb(168 85 247 / 0.06) 0 10px, transparent 10px 20px), var(--panel);
+  }
+  .revealed, .card.card-revealed {
+    background: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.03) 0 12px, transparent 12px 24px), var(--panel);
+  }
+  .card.card-revealed { cursor: zoom-out; }
+  .card .word { font-size: 1.9rem; font-weight: 900; padding: 1rem; text-align: center; text-shadow: var(--neon-soft); }
+  .card .impostor-label { font-size: 1.7rem; font-weight: 900; letter-spacing: 0.12em; color: var(--text); text-shadow: var(--neon-soft); }
+  .card .card-sub { font-size: 0.8rem; color: rgb(255 255 255 / 0.75); padding: 0 1.2rem; text-align: center; }
+  .card .tap-hint { color: var(--lilac); font-size: 0.9rem; display: grid; place-items: center; gap: 0.6rem; }
+  .card-eye { color: var(--lilac); }
 
-  /* Countdown */
-  .countdown { font-size: clamp(4rem, 10vw, 7rem); font-weight: 900; color: var(--accent); line-height: 1; text-shadow: 0 6px 40px rgb(255 77 109 / 0.4); font-variant-numeric: tabular-nums; }
+  .vote-btn { justify-content: flex-start; padding-inline: 1.2rem; }
+  .vote-btn.chosen { border-color: var(--lilac); background: linear-gradient(rgb(168 85 247 / 0.2), transparent), var(--surface); box-shadow: var(--glow-v); }
+  .vote-timer { font-variant-numeric: tabular-nums; font-weight: 600; transition: color 0.2s; }
+  .vote-timer.urgent { color: var(--gold); text-shadow: 0 0 12px rgb(247 201 72 / 0.5); }
+  .wait-missing { font-size: 0.95rem; }
 
-  /* Hub game card */
+  .result { display: flex; flex-direction: column; gap: 1rem; align-items: center; width: min(100%, 22rem); }
+  .verdict { display: flex; align-items: center; gap: 0.8rem; color: var(--lilac); }
+  .verdict h3 { margin: 0; font-size: 1.5rem; text-transform: uppercase; letter-spacing: 0.08em; text-shadow: var(--neon-soft); }
+  .verdict.win { color: var(--win); }
+  .verdict.win h3 { text-shadow: 0 0 14px rgb(74 222 128 / 0.55); }
+  .verdict.lose { color: var(--magenta); }
+  .verdict-detail { color: var(--text); text-align: center; margin: 0; }
+  .verdict-kicker { color: var(--text-dim); text-align: center; margin: 0; }
+  .tally { display: flex; flex-direction: column; gap: 0.4rem; width: 100%; margin-top: 0.5rem; }
+  .tally-row {
+    display: flex; justify-content: space-between; align-items: center; background: var(--panel);
+    border: 1px solid var(--line-soft); border-radius: var(--radius-btn); padding: 0.55rem 1rem; margin: 0;
+    animation: row-in 0.25s ease both;
+  }
+  .tally-count { color: var(--lilac); font-variant-numeric: tabular-nums; }
+  .tally-title { margin: 0 0 0.2rem; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-dim); }
+  .tally-name { display: inline-flex; align-items: center; gap: 0.45rem; min-width: 0; }
+  .tally-row.me { border-color: var(--lilac); box-shadow: 0 0 14px rgb(168 85 247 / 0.35); }
+  .stats {
+    width: 100%; display: grid; gap: 0.4rem; margin-top: 0.4rem; background: rgb(0 0 0 / 0.3);
+    border: 1px solid var(--line-soft); border-radius: var(--radius-btn); padding: 0.7rem 0.9rem;
+  }
+  .stat-line { display: flex; justify-content: space-between; gap: 0.8rem; margin: 0; }
+  .stat-label { color: var(--text-dim); font-size: 0.85rem; }
+  .stat-value { color: var(--text); font-weight: 700; }
+  .result-actions { display: flex; flex-direction: column; gap: 0.6rem; align-items: stretch; width: 100%; }
+  .result-actions .btn { width: 100%; }
+  .result-actions .waiting-chip { justify-content: center; }
+
+  .info-overlay {
+    position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center;
+    background: rgb(6 4 16 / 0.62);
+  }
+  .info-sheet {
+    position: relative; width: 100%; max-width: 480px; max-height: 70vh; overflow-y: auto;
+    padding: 1.2rem 1.1rem calc(0.9rem + max(0.9rem, var(--sab)));
+    border-radius: var(--radius) var(--radius) 0 0; background: var(--panel); color: var(--text);
+    border: 1px solid var(--violet); border-bottom: 0;
+    box-shadow: 0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35); animation: info-slide-up 0.25s ease-out;
+  }
+  .info-sheet h3 { margin: 0.6rem 0 0.4rem; text-shadow: var(--neon-soft); }
+  .info-sheet p { margin: 0 0 0.6rem; line-height: 1.45; }
+  .info-close {
+    position: absolute; top: 0.4rem; right: 0.4rem; width: 2.75rem; height: 2.75rem; border: 1px solid var(--line-soft); border-radius: 50%;
+    background: rgb(0 0 0 / 0.35); color: var(--text); cursor: pointer;
+  }
+  .info-close:hover { border-color: var(--lilac); }
+  .info-img { display: block; width: 100%; height: 11rem; object-fit: contain; object-position: center; border-radius: var(--radius-btn); background: rgb(0 0 0 / 0.3); }
+  .info-src { font-size: 0.8rem; color: var(--lilac); }
+  .info-note { font-style: italic; color: var(--text); border-left: 3px solid var(--violet); padding-left: 0.7rem; }
+  .eye-btn {
+    display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-top: 0.8rem; padding: 0;
+    border-radius: 50%; border: 1.5px solid var(--line); background: rgb(0 0 0 / 0.35); color: var(--lilac); cursor: pointer;
+  }
+  .eye-btn .ic { width: 1.3rem; height: 1.3rem; }
+  .eye-btn:hover { border-color: var(--lilac); box-shadow: var(--glow-v); }
+  .redeal-open { align-self: center; }
+  .redeal-sheet { display: flex; flex-direction: column; gap: 0.4rem; }
+  .redeal-btn { width: 100%; justify-content: center; }
+  .redeal-help { margin: 0 0 0.6rem; font-size: 0.85rem; text-align: center; }
+  .redeal-sub { margin: 0.8rem 0 0.3rem; font-size: 0.9rem; text-align: center; color: var(--lilac); font-weight: 600; }
+  .redeal-chips { justify-content: center; }
+  .redeal-ai { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.4rem; }
+  .redeal-ai[hidden] { display: none; }
+
+  .price-stepper { display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
+  .step-btn {
+    min-width: 3rem; height: 3rem; padding: 0 0.8rem; border-radius: var(--radius-btn); border: 1.5px solid var(--line);
+    background: linear-gradient(rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.12)), var(--surface);
+    box-shadow: 0 2px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+    color: var(--text); font-size: 1rem; font-weight: 800; font-family: inherit; cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .step-btn:hover:not(:disabled) { border-color: var(--lilac); box-shadow: var(--glow-v); }
+  .step-btn:active:not(:disabled) { transform: scale(0.95); }
+  .step-btn.minus { color: var(--magenta); }
+  .step-btn:disabled, .step-btn.disabled { opacity: 0.35; cursor: not-allowed; }
+  .step-value { min-width: 4rem; font-size: 2rem; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--gold); text-align: center; text-shadow: 0 0 14px rgb(247 201 72 / 0.4); }
+
+  .register-overlay {
+    position: fixed; inset: 0; z-index: 100; display: flex; align-items: flex-end; justify-content: center;
+    background: rgb(6 4 16 / 0.65); animation: overlay-in 0.2s ease;
+  }
+  .register-sheet {
+    width: 100%; max-width: 480px; background: var(--panel); border: 1px solid var(--violet); border-bottom: 0;
+    border-radius: var(--radius) var(--radius) 0 0; padding: 1.5rem 1.25rem calc(1.1rem + max(1rem, var(--sab)));
+    box-shadow: 0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35);
+    animation: sheet-up 0.25s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  .register-title { margin: 0 0 1rem; font-size: 1.15rem; }
+  .player-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; margin-bottom: 1.5rem; }
+  .player-chip:disabled, .player-chip.disabled { opacity: 0.4; cursor: not-allowed; }
+  .player-chip-full { font-size: 0.75rem; margin-left: 0.3rem; opacity: 0.7; }
+  .register-section { margin-bottom: 1.5rem; }
+  .register-label { margin: 0 0 0.75rem; font-size: 0.95rem; font-weight: 600; text-align: center; color: var(--text); }
+  .register-actions { display: flex; gap: 0.75rem; }
+  .register-cancel { flex: 1; }
+  .register-confirm { flex: 2; }
+  @media (min-width: 640px) {
+    .register-overlay { align-items: center; }
+    .register-sheet { max-width: 540px; border-radius: var(--radius); border-bottom: 1px solid var(--violet); padding: 2rem 2.5rem; animation-name: sheet-scale; }
+    .register-title { font-size: 1.3rem; margin-bottom: 1.25rem; }
+    .player-chips { gap: 0.75rem; margin-bottom: 2rem; }
+    .player-chip { padding: 0.8rem 1.4rem; font-size: 1.05rem; }
+    .register-section { margin-bottom: 2rem; }
+    .register-label { font-size: 1rem; margin-bottom: 1rem; }
+    .price-stepper { gap: 0.75rem; }
+    .step-btn { min-width: 3.5rem; height: 3.5rem; font-size: 1.1rem; }
+    .step-value { min-width: 5rem; font-size: 2.4rem; }
+    .register-actions { gap: 1rem; }
+  }
+
+  .subasta-screen { padding-top: calc(4.8rem + var(--sat)); }
+  .subasta-main {
+    flex: 1; display: flex; flex-direction: column; gap: 1rem; padding: 1rem 1.25rem 2rem;
+    max-width: 640px; margin: 0 auto; width: 100%;
+  }
+  .subasta-main > :first-child { margin-top: auto; }
+  .subasta-main > :last-child { margin-bottom: auto; }
+  .order-bar { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  .order-chip {
+    display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.8rem; border-radius: 999px;
+    background: rgb(0 0 0 / 0.35); border: 1px solid var(--line-soft); font-size: 0.85rem; color: var(--text-dim);
+  }
+  .order-chip.starter { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 14px rgb(247 201 72 / 0.35); }
+  .item-card, .game-over-card {
+    text-align: center; padding: 2rem 1.5rem; background: var(--panel);
+    border: 1px solid var(--violet); border-radius: var(--radius); box-shadow: var(--halo);
+  }
+  .item-name { font-size: 2.2rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.04em; margin: 0.3rem 0; overflow-wrap: anywhere; }
+  .item-note { color: var(--text-dim); font-size: 0.95rem; margin: 0; }
+  .item-hint { margin-top: 1rem; font-size: 0.85rem; color: var(--text-dim); }
+  .item-hint strong { color: var(--gold); }
+  .register-btn { width: 100%; justify-content: center; }
+  .table-card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-btn);
+    padding: 1rem; overflow-x: auto; box-shadow: var(--halo);
+  }
+  .subasta-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  .subasta-table th, .subasta-table td { padding: 0.6rem 0.5rem; text-align: left; border-bottom: 1px solid rgb(168 85 247 / 0.18); }
+  .subasta-table th { color: var(--lilac); font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; }
+  .slots { display: flex; gap: 3px; }
+  .slot { width: 12px; height: 12px; border-radius: 4px; background: var(--surface-3); border: 1px solid var(--line-soft); }
+  .slot.full { background: var(--violet); border-color: var(--lilac); box-shadow: 0 0 8px var(--violet); }
+  .items-list { display: flex; flex-wrap: wrap; gap: 3px; }
+  .mini { font-size: 0.68rem; padding: 2px 6px; border-radius: 999px; background: rgb(168 85 247 / 0.2); }
+  .empty-cell { color: var(--text-dim); }
+  .money-out { color: var(--magenta); font-variant-numeric: tabular-nums; }
+  .money-left { color: var(--win); font-variant-numeric: tabular-nums; }
+
+  .consensus-card { text-align: center; }
+  .consensus-proposal { font-size: 1.1rem; margin: 0.2rem 0 0.6rem; }
+  .consensus-proposal strong { color: var(--gold); }
+  .reg-table { width: 100%; border-collapse: collapse; margin: 0.4rem 0 0.2rem; font-size: 0.95rem; }
+  .reg-table th { color: var(--lilac); font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; padding: 0.35rem 0.4rem; border-bottom: 1px solid var(--line-soft); }
+  .reg-table td { padding: 0.5rem 0.4rem; border-bottom: 1px solid rgb(168 85 247 / 0.18); }
+  .reg-table td.reg-price { font-variant-numeric: tabular-nums; color: var(--gold); }
+  .reg-table tr.reg-off td { color: var(--magenta); }
+  .reg-table tr.reg-pending td { opacity: 0.55; font-style: italic; }
+  .reg-alert { color: var(--gold); font-size: 0.92rem; margin: 0.2rem 0 0.4rem; }
+
+  .subasta-end-main {
+    display: flex; flex-direction: column; gap: 1rem;
+    width: 100%; max-width: 520px; margin: 0 auto;
+  }
+  .headline { display: grid; justify-items: center; gap: 0.45rem; padding-top: 0.4rem; text-align: center; }
+  .headline-kicker {
+    display: inline-block; margin: 0; padding: 0.3rem 0.85rem; border-radius: 999px;
+    font-size: 0.82rem; font-weight: 700; letter-spacing: 0;
+  }
+  .headline-kicker.kicker-accent { background: rgb(168 85 247 / 0.16); color: var(--lilac); border: 1px solid var(--line); }
+  .headline-title {
+    margin: 0; font-size: 1.65rem; line-height: 1.1; font-weight: 800;
+    letter-spacing: 0.01em; text-transform: none; text-wrap: balance;
+  }
+  .key-card {
+    border-radius: var(--radius); border: 1px solid var(--line-soft); padding: 0.75rem 0.8rem;
+    background: var(--panel); box-shadow: var(--halo);
+  }
+  .key-card h2 {
+    margin: 0 0 0.5rem; text-align: left; font-size: 0.7rem; font-weight: 700;
+    letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-dim); text-shadow: none;
+  }
+  .legend { display: grid; grid-template-columns: 1fr 1fr; gap: 0.32rem 0.55rem; margin: 0; padding: 0; list-style: none; }
+  .legend li { display: flex; align-items: center; gap: 0.42rem; font-size: 0.75rem; line-height: 1.2; }
+  .legend li:last-child { grid-column: 1 / -1; }
+  .letter {
+    flex: none; display: grid; place-items: center; width: 1.2rem; height: 1.2rem; border-radius: 6px;
+    font-size: 0.68rem; font-weight: 800;
+    background: rgb(255 255 255 / 0.06); border: 1px solid var(--line-soft);
+  }
+  .c-a { color: var(--lilac); }
+  .c-t { color: var(--violet-lit); }
+  .c-u { color: var(--accent-2); }
+  .c-q { color: var(--magenta); }
+  .c-l { color: var(--gold); }
+
+  .mesas { display: grid; gap: 0.85rem; }
+  .mesa {
+    border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line-soft);
+    background: var(--panel); box-shadow: var(--halo);
+  }
+  .mesa::before {
+    content: ""; display: block; height: 2px;
+    background: linear-gradient(90deg, var(--lilac), var(--violet) 55%, var(--magenta)); opacity: 0.85;
+  }
+  .mesa-head {
+    display: flex; align-items: center; gap: 0.6rem;
+    padding: 0.7rem 0.8rem 0.55rem; border-bottom: 1px solid var(--line-soft);
+  }
+  .mesa-head .player-avatar { width: 2.4rem; height: 2.4rem; }
+  .mesa-head .player-avatar .avatar-ic { width: 1.3rem; height: 1.3rem; }
+  .mesa-head .player-dot { width: 1rem; height: 1rem; margin: 0; }
+  .mesa-head h2 {
+    margin: 0; font-size: 1.1rem; font-weight: 800; line-height: 1.2;
+    letter-spacing: 0; text-transform: none; text-shadow: none; overflow-wrap: anywhere;
+  }
+  .mesa-count { margin-left: auto; flex: none; font-size: 0.72rem; color: var(--text-dim); }
+  .chars { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .chars thead th {
+    padding: 0.45rem 0.3rem 0.3rem; font-size: 0.66rem; font-weight: 800; letter-spacing: 0.04em;
+    text-align: center; background: rgb(0 0 0 / 0.18); border-bottom: 1px solid var(--line-soft);
+  }
+  .chars thead th:first-child {
+    width: auto; padding-left: 0.8rem; text-align: left;
+    font-size: 0.6rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-dim);
+  }
+  .chars thead th:not(:first-child) { width: 2.4rem; }
+  .chars abbr { text-decoration: none; cursor: help; }
+  .chars td {
+    padding: 0.45rem 0.3rem; font-size: 0.8rem; font-weight: 600; font-variant-numeric: tabular-nums;
+    text-align: center; border-bottom: 1px solid rgb(244 242 255 / 0.06);
+  }
+  .chars tbody tr:last-child td { border-bottom: 0; }
+  .chars td.cname {
+    padding-left: 0.8rem; text-align: left; font-size: 0.84rem; font-weight: 700;
+    line-height: 1.2; overflow-wrap: anywhere;
+  }
+  .end-actions { display: grid; gap: 0.55rem; width: 100%; max-width: 520px; margin: 0 auto; }
+  .end-actions .btn { width: 100%; min-height: 3.15rem; }
+  @media (prefers-reduced-motion: no-preference) {
+    .subasta-end-main > *, .mesas > .mesa { animation: end-rise 0.38s ease both; }
+    .subasta-end-main > :nth-child(2) { animation-delay: 0.06s; }
+    .subasta-end-main > :nth-child(3) { animation-delay: 0.12s; }
+    .mesas > .mesa:nth-child(2) { animation-delay: 0.18s; }
+    .mesas > .mesa:nth-child(3) { animation-delay: 0.24s; }
+  }
+  @media (max-width: 360px) {
+    .chars thead th:not(:first-child) { width: 2.1rem; }
+    .chars thead th { font-size: 0.62rem; }
+    .chars td { padding-inline: 0.2rem; font-size: 0.76rem; }
+    .mesa-head { padding-inline: 0.65rem; }
+  }
+
+  .gen-overlay {
+    position: fixed; inset: 0; z-index: 200; display: grid; place-items: center;
+    background: radial-gradient(ellipse 60% 40% at 50% 50%, rgb(168 85 247 / 0.28), transparent 70%), rgb(13 11 30 / 0.86);
+    backdrop-filter: blur(10px);
+  }
+  .gen-stage { position: relative; display: grid; justify-items: center; gap: 0.9rem; }
+  .gen-ball {
+    width: 56px; height: 56px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffe9a3, var(--gold) 60%, #a97b0d);
+    box-shadow: 0 10px 30px rgb(247 201 72 / 0.35); animation: gen-drop 2.8s cubic-bezier(0.3, 0.7, 0.4, 1) infinite;
+  }
+  .gen-icon { position: absolute; top: -4px; width: 64px; height: 64px; color: var(--gold); opacity: 0; animation: gen-pop 2.8s infinite; filter: drop-shadow(0 0 12px rgb(247 201 72 / 0.6)); }
+  .gen-icon svg { width: 100%; height: 100%; }
+  .gen-ground { width: 120px; height: 4px; border-radius: 999px; background: var(--violet); box-shadow: var(--glow-v); }
+  .gen-text { margin: 0.4rem 0 0; font-size: 1rem; font-weight: 700; color: var(--text); letter-spacing: 0.04em; text-shadow: var(--neon-soft); }
+
+  /* Hub: global.css :root differences exposed inside the hub specimens */
+  .ds-hub-scope {
+    --radius: 18px;
+    --shadow: 0 18px 40px rgb(0 0 0 / 0.45);
+  }
+  .ds-hub-scope .music-btn { border-color: rgb(168 85 247 / 0.4); }
+
+  .hub-header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.9rem 1.25rem;
+    background: rgb(13 11 30 / 0.72);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgb(244 242 255 / 0.08);
+  }
+  .hub-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    color: var(--text);
+    text-decoration: none;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    font-size: 0.8rem;
+  }
+  .hub-brand__mark { display: inline-flex; color: var(--accent); }
+  .hub-brand__mark svg { width: 1.4em; height: 1.4em; }
+
+  .hub { max-width: 720px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+  .hero { text-align: left; padding: 1.2rem 0.2rem 1rem; }
+  .kicker {
+    display: inline-block; padding: 0.25rem 0.6rem; border-radius: 999px;
+    border: 1.5px solid var(--accent); color: var(--accent);
+    font-size: 0.68rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase;
+    transform: rotate(-2deg);
+  }
+  .hero__title {
+    margin: 0.8rem 0 0; font-size: clamp(2.2rem, 10vw, 3.4rem); line-height: 0.98;
+    font-weight: 900; letter-spacing: -0.02em;
+    background: linear-gradient(90deg, var(--text), var(--accent));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .hero__sub {
+    margin: 0.8rem 0 0; color: var(--text-dim); max-width: 34rem;
+    font-size: 1rem; line-height: 1.4; transform: rotate(-0.6deg);
+  }
+  .install-btn {
+    display: inline-flex; align-items: center; gap: 0.45rem;
+    min-height: 2.75rem; margin-top: 1.1rem; padding: 0.55rem 0.95rem;
+    border-radius: 999px; border: 1.5px solid rgb(168 85 247 / 0.5);
+    background: rgb(168 85 247 / 0.1); color: var(--lilac);
+    font: inherit; font-size: 0.82rem; font-weight: 700; letter-spacing: 0.04em; cursor: pointer;
+    transition: color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .install-btn[hidden] { display: none; }
+  .install-btn__icon { display: inline-flex; color: currentColor; }
+  .install-btn__icon svg { width: 1.05rem; height: 1.05rem; }
+  .install-btn:hover { color: var(--text); border-color: var(--lilac); box-shadow: var(--glow-v); }
+  .install-btn:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+
+  .games { margin-top: 1.4rem; }
+  .games__title { margin: 0 0 0.9rem; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.16em; color: var(--text-dim); }
+  .games__grid { display: grid; gap: 1.1rem; }
   .game-card {
-    display: flex; align-items: center; gap: 1rem; padding: 1.1rem 1.25rem;
-    border-radius: var(--radius-hub); background: linear-gradient(180deg, var(--surface-2), var(--surface));
-    border: 1px solid rgb(244 242 255 / 0.09); box-shadow: var(--shadow-hub);
-    width: min(100%, 24rem); transition: transform 0.15s ease, border-color 0.15s ease;
+    display: flex; align-items: center; min-width: 0; gap: 0.85rem; padding: 1.1rem 1.2rem;
+    border-radius: 12px; background: linear-gradient(160deg, var(--surface-2), var(--surface));
+    border: 1.5px solid var(--surface-3);
+    box-shadow: 0 12px 28px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06);
+    text-decoration: none; color: var(--text); transition: transform 0.15s ease;
   }
-  .game-card:hover { transform: translateY(-2px); border-color: rgb(77 201 255 / 0.5); }
-  .game-card__icon { display: grid; place-items: center; width: 3rem; height: 3rem; flex: none; border-radius: 14px; color: var(--accent); background: rgb(255 77 109 / 0.12); }
+  .game-card:nth-child(1) { transform: rotate(-1.3deg); }
+  .game-card:nth-child(2) { transform: rotate(1.2deg); }
+  .game-card:nth-child(3) { transform: rotate(-0.7deg); }
+  a.game-card:nth-child(1):hover { transform: rotate(-1.3deg) translateY(-3px); }
+  a.game-card:nth-child(2):hover { transform: rotate(1.2deg) translateY(-3px); }
+  a.game-card:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 3px; }
+  .game-card__icon {
+    display: grid; place-items: center; width: 3rem; height: 3rem; flex: none;
+    border-radius: 10px; color: var(--accent); background: rgb(255 77 109 / 0.12);
+  }
   .game-card__icon svg { width: 1.5rem; height: 1.5rem; }
-  .game-card__body { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; flex: 1; }
-  .game-card__name { font-weight: 700; }
-  .game-card__desc { color: var(--text-dim); font-size: 0.92rem; }
-  .game-card__cta { margin-left: auto; flex: none; padding: 0.5rem 0.9rem; border-radius: 999px; font-weight: 600; font-size: 0.9rem; color: #0d0b1e; background: var(--accent-2); }
-
-  /* SVG base (Lucide) */
-  svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .ic { width: 1.25em; height: 1.25em; flex: none; }
-  .ic-inline { width: 1.1em; height: 1.1em; vertical-align: -0.18em; flex: none; }
-
+  .game-card__icon--gold { color: var(--gold); background: rgb(247 201 72 / 0.12); }
+  .game-card__body { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
+  .game-card__name { font-weight: 900; font-size: 1.05rem; text-transform: uppercase; letter-spacing: 0.02em; }
+  .game-card__desc { color: var(--text-dim); font-size: 0.83rem; line-height: 1.3; }
+  .game-card__cta {
+    margin-left: auto; flex: none; padding: 0.5rem 0.8rem; border-radius: 4px;
+    font-weight: 800; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em;
+    color: #0d0b1e; background: var(--accent-2);
+  }
+  .game-card--soon { opacity: 0.55; pointer-events: none; }
+  .game-card--soon .game-card__icon { color: var(--text-dim); background: rgb(244 242 255 / 0.06); }
+  .game-card__badge {
+    margin-left: auto; flex: none; padding: 0.45rem 0.8rem; border-radius: 4px;
+    font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--text-dim); border: 1.5px dashed rgb(244 242 255 / 0.14);
+  }
+  @media (min-width: 640px) {
+    .games__grid { grid-template-columns: repeat(2, 1fr); }
+    .game-card--soon { grid-column: 1 / -1; }
+  }
   @media (prefers-reduced-motion: reduce) {
-    [data-replay], .demo-pulse, .btn, .card, .game-card, .check-box, .swx, .swx::after, .field { animation: none !important; transition: none !important; }
+    .game-card, .game-card:nth-child(n), a.game-card:hover { transition: none; }
+    a.game-card:hover { transform: none; }
+  }
+
+  .app-version {
+    position: fixed; left: 50%; bottom: calc(var(--sab) + 0.0625rem);
+    transform: translateX(-50%); z-index: 3;
+    pointer-events: none; user-select: none;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.625rem; line-height: 1; letter-spacing: 0.04em;
+    color: var(--text-dim); white-space: nowrap;
+    text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+  }
+  @media (max-height: 700px) {
+    .app-version { bottom: var(--sab); font-size: 0.5rem; line-height: 0.7; }
+  }
+
+  .install-sheet {
+    position: fixed; inset: 0; z-index: 40; display: grid; place-items: end center;
+    padding: 1rem 1rem calc(var(--sab) + 1rem);
+    background: rgb(13 11 30 / 0.72);
+    backdrop-filter: blur(6px);
+  }
+  .install-sheet__card {
+    width: min(100%, 24rem); display: grid; justify-items: center; gap: 0.85rem;
+    padding: 1.35rem 1.25rem 1.2rem; border-radius: var(--radius);
+    border: 1.5px solid var(--violet); background: linear-gradient(160deg, var(--surface-2), var(--surface));
+    box-shadow: var(--shadow), var(--glow-v); text-align: center;
+  }
+  .install-sheet__icon {
+    display: grid; place-items: center; width: 3rem; height: 3rem;
+    border-radius: 50%; color: var(--lilac); background: rgb(168 85 247 / 0.16);
+  }
+  .install-sheet__icon svg { width: 1.5rem; height: 1.5rem; }
+  .install-sheet__text { margin: 0; font-size: 1rem; line-height: 1.4; }
+  .install-sheet__close {
+    min-height: 2.75rem; padding: 0.55rem 1.2rem; border-radius: 999px;
+    border: 1.5px solid rgb(168 85 247 / 0.5); background: transparent;
+    color: var(--lilac); font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer;
+  }
+  .install-sheet__close:hover { color: var(--text); border-color: var(--lilac); }
+  .install-sheet__close:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+
+  /* ---------- Keyframes (src/style.css) ---------- */
+  @keyframes screen-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes row-in { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+  @keyframes pop { 0% { transform: scale(2.2); opacity: 0; } 60% { transform: scale(0.95); opacity: 1; } 100% { transform: scale(1); } }
+  @keyframes quiver {
+    0% { transform: translate(0, 0); } 25% { transform: translate(2px, -1px); }
+    50% { transform: translate(-2px, 1px); } 75% { transform: translate(1px, 2px); } 100% { transform: translate(0, 0); }
+  }
+  @keyframes soft { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+  @keyframes blast { 0% { transform: scale(1); opacity: 1; } 100% { transform: scale(3); opacity: 0; } }
+  @keyframes info-slide-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  @keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  @keyframes sheet-scale { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes end-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes gen-drop {
+    0% { transform: translateY(-42vh) scale(1); } 36% { transform: translateY(0) scale(1); }
+    44% { transform: translateY(0) scaleY(0.55) scaleX(1.25); } 50% { transform: translateY(0) scaleY(1) scaleX(1); }
+    60% { transform: translateY(-11vh) scale(1); } 70% { transform: translateY(0) scaleY(0.5) scaleX(1.3); }
+    76% { transform: translateY(0) scaleY(1); } 84% { transform: translateY(0) scale(1); opacity: 1; }
+    90% { transform: translateY(0) scale(0); opacity: 0; } 100% { transform: translateY(-42vh) scale(0); opacity: 0; }
+  }
+  @keyframes gen-pop {
+    0%, 88% { opacity: 0; transform: scale(0) rotate(-24deg); } 93% { opacity: 1; transform: scale(1.18) rotate(0deg); }
+    97%, 100% { opacity: 0; transform: scale(0) rotate(0deg); }
+  }
+
+  /* Reduced motion: source behavior */
+  @media (prefers-reduced-motion: reduce) {
+    .screen, .players li, .tally-row { animation: none; }
+    .countdown.pulse, .explode, .pulse-soft, .count-stack.tick { animation: none; }
+    .card, .btn, .step-btn, .music-btn { transition: none; }
+    .info-sheet, .register-overlay, .register-sheet { animation: none; }
+    .gen-ball { display: none; }
+    .gen-icon { position: static; opacity: 1; animation: none; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .card:hover { transform: translateY(-6px) scale(1.03); box-shadow: var(--glow-v), inset 0 1px 0 rgb(255 255 255 / 0.08); }
+  }
+
+  /* ---------- Board scaffolding (only for this specimen page) ---------- */
+  .board { width: 100%; max-width: 1440px; margin: 0 auto; padding: 2.5rem 2.5rem 5rem; }
+  .ds-header { margin-bottom: 2.25rem; }
+  .ds-header .ds-eyebrow {
+    display: inline-block; margin: 0 0 0.75rem; padding: 0.25rem 0.65rem; border-radius: 999px;
+    border: 1.5px solid var(--violet); color: var(--lilac);
+    font-size: 0.68rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase;
+  }
+  .ds-header h1 {
+    margin: 0 0 0.5rem; font-size: 2.35rem; font-weight: 900; letter-spacing: 0.01em;
+    background: linear-gradient(90deg, var(--text), var(--lilac));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .ds-header p { margin: 0; color: var(--text-dim); font-size: 0.95rem; line-height: 1.5; max-width: 78ch; }
+  .ds-header code, .ds-note code, .ds-spec code { color: var(--lilac); font-family: ui-monospace, monospace; font-size: 0.9em; }
+  .ds-section { margin-bottom: 2.75rem; }
+  .ds-h2 {
+    margin: 0 0 1rem; font-size: 0.72rem; font-weight: 800; text-transform: uppercase;
+    letter-spacing: 0.16em; color: var(--text-dim);
+  }
+  .ds-h3 { margin: 0 0 0.75rem; font-size: 0.82rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text); }
+  .ds-subhead { margin: 0 0 0.75rem; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text-dim); }
+  .ds-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 1.25rem; align-items: start; }
+  .col-5 { grid-column: span 5; }
+  .col-6 { grid-column: span 6; }
+  .col-7 { grid-column: span 7; }
+  .col-12 { grid-column: span 12; }
+  .ds-panel {
+    border-radius: var(--radius); border: 1px solid var(--line-soft);
+    background: var(--panel); padding: 1.1rem 1.15rem; box-shadow: var(--halo);
+    min-width: 0;
+  }
+  .ds-stack { display: flex; flex-direction: column; gap: 1rem; }
+  .ds-row { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+  .ds-note { margin: 0.6rem 0 0; color: var(--text-dim); font-size: 0.8rem; line-height: 1.45; }
+  .ds-spec { display: block; margin-top: 0.25rem; font-family: ui-monospace, monospace; font-size: 0.68rem; color: var(--text-dim); line-height: 1.4; }
+
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.75rem; }
+  .sw { border-radius: var(--radius-btn); border: 1px solid var(--line-soft); background: var(--surface); overflow: hidden; }
+  .sw .chip-color { height: 3.1rem; border-bottom: 1px solid var(--line-soft); }
+  .sw .meta { padding: 0.5rem 0.65rem; }
+  .sw .token { display: block; font-family: ui-monospace, monospace; font-size: 0.72rem; color: var(--text); }
+  .sw .hex { display: block; margin-top: 0.12rem; font-family: ui-monospace, monospace; font-size: 0.64rem; color: var(--text-dim); overflow-wrap: anywhere; }
+
+  .type-list { display: grid; gap: 0.8rem; }
+  .type-row { border-bottom: 1px solid var(--line-soft); padding-bottom: 0.8rem; }
+  .type-row:last-child { border-bottom: 0; padding-bottom: 0; }
+  .ds-static-screen { min-height: 0; padding: 0; justify-content: flex-start; animation: none; background: none; }
+  .ds-static-screen::before { display: none; }
+  .ds-static-home { height: auto; min-height: 0; padding: 0; background: none; overflow: visible; animation: none; }
+  .ds-static-home::before { display: none; }
+
+  .spacing { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; }
+  .sp { display: grid; justify-items: center; gap: 0.25rem; }
+  .sp .bar { width: 2.5rem; background: var(--lilac); border-radius: 4px; opacity: 0.7; }
+  .sp .label { font-size: 0.66rem; color: var(--text-dim); font-family: ui-monospace, monospace; }
+  .radii { display: flex; flex-wrap: wrap; gap: 1rem; }
+  .rad { display: grid; justify-items: center; gap: 0.3rem; }
+  .rad .shape {
+    width: 4.3rem; height: 4.3rem; background: var(--surface-2); border: 1px solid var(--violet);
+    display: grid; place-items: center; font-family: ui-monospace, monospace; font-size: 0.68rem; color: var(--text);
+  }
+  .rad .label { font-size: 0.64rem; color: var(--text-dim); text-align: center; line-height: 1.25; }
+
+  .shadows { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 1rem; }
+  .shd { display: grid; justify-items: center; gap: 0.5rem; }
+  .shd .box {
+    width: 100%; height: 5rem; border-radius: var(--radius); background: var(--surface);
+    display: grid; place-items: center; border: 1px solid var(--line-soft);
+    font-family: ui-monospace, monospace; font-size: 0.68rem; color: var(--text);
+  }
+  .shd .label { font-size: 0.68rem; color: var(--text-dim); text-align: center; font-family: ui-monospace, monospace; line-height: 1.35; }
+  .shd-game { box-shadow: 0 10px 34px rgb(0 0 0 / 0.5); }
+  .shd-hub { box-shadow: 0 18px 40px rgb(0 0 0 / 0.45); }
+  .shd-halo { box-shadow: var(--halo); }
+  .shd-glow-v { box-shadow: var(--glow-v); }
+  .shd-glow-r { box-shadow: var(--glow-r); }
+  .shd-btn { box-shadow: 0 2px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06); }
+  .shd-primary { background: var(--accent) !important; color: var(--bg) !important; box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2); }
+  .shd-dock { box-shadow: 0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35); }
+  .shd-neon { text-shadow: var(--neon); font-size: 1.25rem; font-weight: 900; }
+  .shd-neon-soft { text-shadow: var(--neon-soft); font-size: 1.1rem; font-weight: 800; }
+
+  .motion { display: grid; gap: 1rem; }
+  .demo-stage { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; }
+  .demo {
+    border: 1px solid var(--line-soft); border-radius: var(--radius); background: var(--surface);
+    padding: 1rem; display: grid; gap: 0.5rem; justify-items: center; min-width: 140px;
+  }
+  .demo .tag { font-family: ui-monospace, monospace; font-size: 0.66rem; color: var(--text-dim); }
+  .demo-screen { width: 100%; height: 3.5rem; border-radius: var(--radius-sticker); background: var(--surface-2); display: grid; place-items: center; color: var(--text); font-size: 0.78rem; }
+  .demo-row { width: 100%; padding: 0.5rem 0.7rem; border-radius: var(--radius-btn); background: var(--surface-2); font-size: 0.78rem; }
+  .demo-pop { font-size: 2.6rem; font-weight: 900; color: var(--text); text-shadow: var(--neon); line-height: 1; }
+  .demo-pulse { width: 0.8rem; height: 0.8rem; border-radius: 50%; background: var(--lilac); box-shadow: var(--glow-v); }
+  .demo-sheet { width: 7rem; height: 3.5rem; border-radius: var(--radius) var(--radius) 0 0; background: var(--panel); border: 1px solid var(--violet); border-bottom: 0; display: grid; place-items: center; font-size: 0.72rem; }
+  .demo-screen.is-replaying { animation: screen-in 0.25s ease; }
+  .demo-row.is-replaying { animation: row-in 0.22s ease; }
+  .demo-pop.is-replaying { animation: pop 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+  .demo-quiver.is-replaying { animation: quiver 0.3s ease; }
+  .demo-sheet.is-replaying { animation: sheet-up 0.25s cubic-bezier(0.2, 0.9, 0.3, 1); }
+  .demo-pulse { animation: soft 1.6s ease-in-out infinite; }
+  /* Keep specimen panels stable and readable; the Motion section demos animate on replay. */
+  .ds-panel .screen, .ds-panel .players li, .ds-panel .tally-row,
+  .ds-panel .subasta-end-main > *, .ds-panel .mesas > .mesa { animation: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .demo-screen, .demo-row, .demo-pop, .demo-quiver, .demo-sheet, .demo-pulse,
+    .subasta-end-main > *, .mesas > .mesa { animation: none !important; transition: none !important; }
+  }
+
+  .ds-frame { position: relative; overflow: hidden; border-radius: var(--radius); border: 1px solid var(--line-soft); }
+  .ds-frame .topbar { position: absolute; }
+  .ds-frame .app-version { position: absolute; }
+  .ds-frame .install-sheet { position: absolute; }
+  .ds-game-bg {
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(1000px 520px at 50% -12%, rgb(168 85 247 / 0.2), transparent 62%),
+      radial-gradient(800px 400px at 85% 112%, rgb(232 121 249 / 0.08), transparent 55%),
+      linear-gradient(transparent, rgb(0 0 0 / 0.4));
+  }
+  .ds-hub-bg {
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(1100px 480px at 50% -12%, rgb(255 77 109 / 0.16), transparent 60%),
+      radial-gradient(800px 420px at 88% 108%, rgb(77 201 255 / 0.1), transparent 55%),
+      linear-gradient(transparent, rgb(0 0 0 / 0.35));
+  }
+  .ds-topbar-frame { height: 3.7rem; }
+  .ds-hub-frame { overflow: hidden; border-radius: var(--radius); border: 1px solid var(--line-soft); }
+  .ds-sheet-frame { height: 25rem; }
+  .ds-phone { width: 100%; max-width: 420px; margin: 0 auto; height: 38rem; }
+  /* The phone preview uses the source's mobile 4-column avatar grid while the
+     browser viewport that renders this board is 1280px wide. */
+  .ds-phone .avatar-grid { grid-template-columns: repeat(4, 1fr); width: min(100%, 18rem); }
+  .ds-phone .screen { border-radius: 0; }
+
+  @media (max-width: 960px) {
+    .col-5, .col-6, .col-7 { grid-column: span 12; }
+    .board { padding: 2rem 1.25rem 4rem; }
   }
 </style>
 </head>
 <body>
 <main class="board">
   <header class="ds-header">
-    <h1>Mesa de Juegos</h1>
-    <p>Design system — tokens from <code>src/style.css</code> and <code>src/styles/global.css</code>.</p>
+    <span class="ds-eyebrow">gentle-design · system sync</span>
+    <h1>Mesa de Juegos — Design System</h1>
+    <p>Synced from <code>src/style.css</code> and <code>src/styles/global.css</code>, plus the screens and components that render them. Every specimen below uses the real class names, tokens and values in the app today. App version <code>v2.3.0</code>.</p>
   </header>
 
-  <div class="grid">
-    <section class="col-12">
-      <h2>Color tokens</h2>
-      <div class="swatches">
-        <div class="sw"><div class="chip-color" style="background:#0d0b1e"></div><div class="meta"><span class="token">--bg</span><span class="hex">#0d0b1e</span></div></div>
-        <div class="sw"><div class="chip-color" style="background:#16122e"></div><div class="meta"><span class="token">--surface</span><span class="hex">#16122e</span></div></div>
-        <div class="sw"><div class="chip-color" style="background:#1f1a45"></div><div class="meta"><span class="token">--surface-2</span><span class="hex">#1f1a45</span></div></div>
-        <div class="sw"><div class="chip-color" style="background:#2a2358"></div><div class="meta"><span class="token">--surface-3</span><span class="hex">#2a2358</span></div></div>
-        <div class="sw"><div class="chip-color" style="background:#ff4d6d"></div><div class="meta"><span class="token">--accent</span><span class="hex">#ff4d6d</span></div></div>
-        <div class="sw"><div class="chip-color" style="background:#c9184a"></div><div class="meta"><span class="token">--accent-deep</span><span class="hex">#c9184a</span></div></div>
-        <div class="sw"><div class="chip-color" style="background:#4dc9ff"></div><div class="meta"><span class="token">--accent-2</span><span class="hex">#4dc9ff</span></div></div>
-        <div class="sw"><div class="chip-color" style="background:#f7c948"></div><div class="meta"><span class="token">--gold</span><span class="hex">#f7c948</span></div></div>
-        <div class="sw"><div class="chip-color" style="background:#4ade80"></div><div class="meta"><span class="token">--win</span><span class="hex">#4ade80</span></div></div>
-        <div class="sw"><div class="chip-color" style="background:#f4f2ff"></div><div class="meta"><span class="token">--text</span><span class="hex">#f4f2ff</span></div></div>
-        <div class="sw"><div class="chip-color" style="background:#9b94c0"></div><div class="meta"><span class="token">--text-dim</span><span class="hex">#9b94c0</span></div></div>
-        <div class="sw"><div class="chip-color" style="background:#facc15"></div><div class="meta"><span class="token">level-medium</span><span class="hex">#facc15</span></div></div>
-        <div class="sw"><div class="chip-color" style="background:#f87171"></div><div class="meta"><span class="token">level-hard</span><span class="hex">#f87171</span></div></div>
-      </div>
-    </section>
-  </div>
+  <!-- ============ COLORS ============ -->
+  <section class="ds-section" id="colors">
+    <h2 class="ds-h2">Color tokens</h2>
+    <div class="swatches">
+      <div class="sw"><div class="chip-color" style="background:#0d0b1e"></div><div class="meta"><span class="token">--bg</span><span class="hex">#0d0b1e</span></div></div>
+      <div class="sw"><div class="chip-color" style="background:#16122e"></div><div class="meta"><span class="token">--surface</span><span class="hex">#16122e</span></div></div>
+      <div class="sw"><div class="chip-color" style="background:#1f1a45"></div><div class="meta"><span class="token">--surface-2</span><span class="hex">#1f1a45</span></div></div>
+      <div class="sw"><div class="chip-color" style="background:#2a2358"></div><div class="meta"><span class="token">--surface-3</span><span class="hex">#2a2358</span></div></div>
+      <div class="sw"><div class="chip-color" style="background:#ff4d6d"></div><div class="meta"><span class="token">--accent</span><span class="hex">#ff4d6d</span></div></div>
+      <div class="sw"><div class="chip-color" style="background:#c9184a"></div><div class="meta"><span class="token">--accent-deep</span><span class="hex">#c9184a</span></div></div>
+      <div class="sw"><div class="chip-color" style="background:#4dc9ff"></div><div class="meta"><span class="token">--accent-2</span><span class="hex">#4dc9ff</span></div></div>
+      <div class="sw"><div class="chip-color" style="background:#f7c948"></div><div class="meta"><span class="token">--gold</span><span class="hex">#f7c948</span></div></div>
+      <div class="sw"><div class="chip-color" style="background:#4ade80"></div><div class="meta"><span class="token">--win</span><span class="hex">#4ade80</span></div></div>
+      <div class="sw"><div class="chip-color" style="background:#a855f7"></div><div class="meta"><span class="token">--violet</span><span class="hex">#a855f7</span></div></div>
+      <div class="sw"><div class="chip-color" style="background:#d8b4fe"></div><div class="meta"><span class="token">--lilac</span><span class="hex">#d8b4fe</span></div></div>
+      <div class="sw"><div class="chip-color" style="background:#e879f9"></div><div class="meta"><span class="token">--magenta</span><span class="hex">#e879f9</span></div></div>
+      <div class="sw"><div class="chip-color" style="background:#c084fc"></div><div class="meta"><span class="token">--violet-lit</span><span class="hex">#c084fc · AA small text</span></div></div>
+      <div class="sw"><div class="chip-color" style="background:#f4f2ff"></div><div class="meta"><span class="token">--text</span><span class="hex">#f4f2ff</span></div></div>
+      <div class="sw"><div class="chip-color" style="background:#9b94c0"></div><div class="meta"><span class="token">--text-dim</span><span class="hex">#9b94c0</span></div></div>
+      <div class="sw"><div class="chip-color" style="background:rgb(168 85 247 / 0.5)"></div><div class="meta"><span class="token">--line</span><span class="hex">rgb(168 85 247 / 0.5)</span></div></div>
+      <div class="sw"><div class="chip-color" style="background:rgb(168 85 247 / 0.28)"></div><div class="meta"><span class="token">--line-soft</span><span class="hex">rgb(168 85 247 / 0.28)</span></div></div>
+      <div class="sw"><div class="chip-color" style="background:linear-gradient(180deg, var(--surface-2), var(--surface))"></div><div class="meta"><span class="token">--panel</span><span class="hex">linear-gradient(180deg, surface-2, surface)</span></div></div>
+    </div>
+    <p class="ds-note">Game background depth: violet radial top-center + magenta radial bottom-right + black vignette. Hub background depth (global.css): pink radial top-center + cyan radial bottom-right + vignette. Both use <code>background-attachment: fixed</code>.</p>
+  </section>
 
-  <div class="grid">
-    <section class="col-6">
-      <h2>Type scale</h2>
-      <div class="type">
-        <div class="row-item"><div class="t-logo">Mesa de Juegos</div><span class="spec">.logo — clamp(2.5rem, 12vw, 4rem) · 900 · gradient 180°</span></div>
-        <div class="row-item"><div class="t-hero">Bienvenidos a ciudad batallas</div><span class="spec">.hero__title — clamp(1.9rem, 6vw, 2.8rem) · gradient 90°</span></div>
-        <div class="row-item"><div class="t-item">Nombre del objeto</div><span class="spec">.item-name — 2.2rem · 800</span></div>
-        <div class="row-item"><div class="t-section">Juegos disponibles</div><span class="spec">.games__title — 1rem · uppercase · 0.14em</span></div>
-        <div class="row-item"><div class="t-body">Todos saben la palabra. Menos uno.</div><span class="spec">body — 1rem · 400</span></div>
-        <div class="row-item"><div class="t-btn">Iniciar partida</div><span class="spec">.btn — 1.05rem</span></div>
-        <div class="row-item"><div class="t-hint">Comparte este código con tus amigos</div><span class="spec">.hint — 0.85rem · --text-dim</span></div>
-        <div class="row-item"><div class="t-chip">Animales</div><span class="spec">.cat-chip — 0.94rem</span></div>
-        <div class="row-item"><div class="t-code">XK42</div><span class="spec">.room-code — 3rem · 700 · mono · 0.3em · cyan glow</span></div>
+  <!-- ============ TYPE + SPACING/RADIUS ============ -->
+  <section class="ds-section">
+    <div class="ds-grid">
+      <div class="col-7 ds-panel">
+        <h2 class="ds-h2">Typography</h2>
+        <p class="ds-spec" style="margin-top:0;margin-bottom:0.75rem">Body/UI: system-ui, -apple-system, sans-serif · Mono: ui-monospace, monospace · Version: ui-monospace, SFMono-Regular, Menlo, monospace</p>
+        <div class="type-list">
+          <div class="type-row">
+            <div class="screen home ds-static-home"><h1 class="logo">IMPOSTOR</h1></div>
+            <span class="ds-spec">.logo — clamp(2.5rem, 12vw, 4rem), 900; .home .logo — 800, letter-spacing .22em, neon text-shadow</span>
+          </div>
+          <div class="type-row">
+            <span class="kicker">Noche de juegos</span>
+            <span class="ds-spec">.kicker — 0.68rem, 800, uppercase, 0.14em, accent, rotate(-2deg)</span>
+          </div>
+          <div class="type-row">
+            <h1 class="hero__title">Bienvenidos a ciudad batallas</h1>
+            <span class="ds-spec">.hero__title — clamp(2.2rem, 10vw, 3.4rem), 900, line-height 0.98, gradient text → --accent</span>
+          </div>
+          <div class="type-row">
+            <p class="hero__sub">Castiguense solitos... pero disfruten</p>
+            <span class="ds-spec">.hero__sub — 1rem, line-height 1.4, --text-dim, rotate(-0.6deg)</span>
+          </div>
+          <div class="type-row">
+            <h2 class="games__title">Elige un juego</h2>
+            <span class="ds-spec">.games__title — 0.72rem, 800, uppercase, 0.16em, --text-dim</span>
+          </div>
+          <div class="type-row">
+            <div class="screen ds-static-screen"><h2>¿Quién es el impostor?</h2></div>
+            <span class="ds-spec">.screen h2 — 1.5rem, 800, uppercase, 0.12em, --neon-soft</span>
+          </div>
+          <div class="type-row">
+            <h1 class="item-name" style="margin:0">Goku</h1>
+            <span class="ds-spec">.item-name — 2.2rem, 900, uppercase, 0.04em, --neon-soft</span>
+          </div>
+          <div class="type-row">
+            <h1 class="headline-title">¡Que empiece el debate!</h1>
+            <span class="ds-spec">.headline-title — 1.65rem, 800, line-height 1.1, 0.01em, text-wrap balance, --neon-soft</span>
+          </div>
+          <div class="type-row">
+            <div class="room-code">X K 4 2</div>
+            <span class="ds-spec">.room-code — clamp(1.8rem, 12vw, 3rem), 700 mono, 0.3em, --lilac, --neon-soft</span>
+          </div>
+          <div class="type-row">
+            <p class="hint" style="font-size:0.85rem">Comparte este código con tus amigos</p>
+            <span class="ds-spec">.hint — --text-dim; context sizes 0.85rem / 0.88rem / 0.95rem; .footnote 0.85rem</span>
+          </div>
+        </div>
       </div>
-    </section>
 
-    <section class="col-6">
-      <h2>Spacing</h2>
-      <div class="spacing">
-        <div class="sp"><div class="bar" style="width:40px;height:8px"></div><span class="label">0.5rem</span></div>
-        <div class="sp"><div class="bar" style="width:40px;height:13px"></div><span class="label">0.8rem</span></div>
-        <div class="sp"><div class="bar" style="width:40px;height:16px"></div><span class="label">1rem</span></div>
-        <div class="sp"><div class="bar" style="width:40px;height:20px"></div><span class="label">1.25rem</span></div>
-        <div class="sp"><div class="bar" style="width:40px;height:22px"></div><span class="label">1.4rem</span></div>
-        <div class="sp"><div class="bar" style="width:40px;height:24px"></div><span class="label">1.5rem</span></div>
-        <div class="sp"><div class="bar" style="width:40px;height:32px"></div><span class="label">2rem</span></div>
-        <div class="sp"><div class="bar" style="width:40px;height:48px"></div><span class="label">3rem</span></div>
-        <div class="sp"><div class="bar" style="width:40px;height:67px"></div><span class="label">4.2rem</span></div>
-      </div>
+      <div class="col-5 ds-stack">
+        <div class="ds-panel">
+          <h2 class="ds-h2">Spacing</h2>
+          <div class="spacing">
+            <div class="sp"><div class="bar" style="height:0.5rem"></div><span class="label">0.5rem</span></div>
+            <div class="sp"><div class="bar" style="height:0.8rem"></div><span class="label">0.8rem</span></div>
+            <div class="sp"><div class="bar" style="height:1rem"></div><span class="label">1rem</span></div>
+            <div class="sp"><div class="bar" style="height:1.25rem"></div><span class="label">1.25rem</span></div>
+            <div class="sp"><div class="bar" style="height:1.4rem"></div><span class="label">1.4rem</span></div>
+            <div class="sp"><div class="bar" style="height:1.5rem"></div><span class="label">1.5rem</span></div>
+            <div class="sp"><div class="bar" style="height:2rem"></div><span class="label">2rem</span></div>
+            <div class="sp"><div class="bar" style="height:2.5rem"></div><span class="label">2.5rem</span></div>
+            <div class="sp"><div class="bar" style="height:3rem"></div><span class="label">3rem</span></div>
+            <div class="sp"><div class="bar" style="height:4rem"></div><span class="label">4rem</span></div>
+          </div>
+          <p class="ds-note">Screen padding <code>var(--topbar-h) 1.5rem calc(2rem + var(--sab))</code>; stage <code>0.75rem 1.5rem 1rem</code>; dock <code>1rem 1.25rem calc(0.75rem + max(0.75rem, var(--sab)))</code>; hub <code>2rem 1.25rem 4rem</code>; safe-area tokens <code>--sat</code> / <code>--sab</code> / <code>--topbar-h</code>.</p>
+        </div>
 
-      <h2 style="margin-top:2.5rem">Radius</h2>
-      <div class="radii">
-        <div class="rad"><div class="shape" style="border-radius:6px"><span>6px</span></div><span class="label">check-box</span></div>
-        <div class="rad"><div class="shape" style="border-radius:12px"><span>12px</span></div><span class="label">compact</span></div>
-        <div class="rad"><div class="shape" style="border-radius:14px"><span>14px</span></div><span class="label">icon</span></div>
-        <div class="rad"><div class="shape" style="border-radius:16px"><span>16px</span></div><span class="label">--radius</span></div>
-        <div class="rad"><div class="shape" style="border-radius:18px"><span>18px</span></div><span class="label">--radius hub</span></div>
-        <div class="rad"><div class="shape" style="border-radius:20px"><span>20px</span></div><span class="label">card</span></div>
-        <div class="rad"><div class="shape" style="border-radius:999px"><span>pill</span></div><span class="label">chips</span></div>
-      </div>
-
-      <h2 style="margin-top:2.5rem">Shadows</h2>
-      <div class="shadows">
-        <div class="shd"><div class="box shd-game"><span>--shadow</span></div><span class="label">game 0 10px 34px</span></div>
-        <div class="shd"><div class="box shd-hub"><span>--shadow</span></div><span class="label">hub 0 18px 40px</span></div>
-        <div class="shd"><div class="box shd-btn"><span>button</span></div><span class="label">0 2px 0 + inset</span></div>
-        <div class="shd"><div class="box shd-primary"><span style="color:var(--text)">primary</span></div><span class="label">accent glow</span></div>
-        <div class="shd"><div class="box shd-card"><span>card</span></div><span class="label">0 16px 40px</span></div>
-        <div class="shd"><div class="box shd-inset"><span>inset</span></div><span class="label">inset field</span></div>
-      </div>
-    </section>
-  </div>
-
-  <section class="col-12">
-    <h2>Motion</h2>
-    <div class="motion">
-      <div class="controls">
-        <button class="btn" type="button" id="replay-motion">
-          <svg class="ic" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
-          Replay motion
-        </button>
-        <span style="font-size:0.85rem;color:var(--text-dim)">Respetado por prefers-reduced-motion.</span>
-      </div>
-      <div class="demo-stage">
-        <div class="demo"><div class="demo-screen" data-replay>screen-in · 0.25s ease</div><span class="tag">screen-in</span></div>
-        <div class="demo"><div class="demo-row" data-replay>row-in · 0.22s ease</div><span class="tag">row-in</span></div>
-        <div class="demo"><div class="demo-pop" data-replay>3</div><span class="tag">pop · 0.45s</span></div>
-        <div class="demo"><div class="demo-pulse"></div><span class="tag">soft · 1.6s</span></div>
-        <div class="demo"><div class="card" style="width:9rem;padding:0.6rem"><div><div class="word" style="font-size:1.1rem">hover</div><div class="card-sub">−6px · 1.03</div></div></div><span class="tag">card hover</span></div>
+        <div class="ds-panel">
+          <h2 class="ds-h2">Radius</h2>
+          <div class="radii">
+            <div class="rad"><div class="shape" style="border-radius:4px">4px</div><span class="label">CTA / slot</span></div>
+            <div class="rad"><div class="shape" style="border-radius:6px">6px</div><span class="label">letter</span></div>
+            <div class="rad"><div class="shape" style="border-radius:8px">8px</div><span class="label">option</span></div>
+            <div class="rad"><div class="shape" style="border-radius:10px">10px</div><span class="label">--radius-btn</span></div>
+            <div class="rad"><div class="shape" style="border-radius:12px">12px</div><span class="label">--radius-sticker<br>game-card</span></div>
+            <div class="rad"><div class="shape" style="border-radius:16px">16px</div><span class="label">--radius game</span></div>
+            <div class="rad"><div class="shape" style="border-radius:18px">18px</div><span class="label">--radius hub</span></div>
+            <div class="rad"><div class="shape" style="border-radius:20px">20px</div><span class="label">.card</span></div>
+            <div class="rad"><div class="shape" style="border-radius:999px">pill</div><span class="label">chips / buttons</span></div>
+          </div>
+        </div>
       </div>
     </div>
   </section>
 
-  <div class="grid">
-    <section class="col-6">
-      <h2>Buttons</h2>
-      <div class="comp-row">
-        <button class="btn primary" type="button">Iniciar partida</button>
-        <button class="btn" type="button">Unirme</button>
-        <button class="btn ghost" type="button">
-          <svg class="ic" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
-          Volver
-        </button>
-        <button class="btn" type="button" disabled>Deshabilitado</button>
+  <!-- ============ SHADOWS & GLOW ============ -->
+  <section class="ds-section">
+    <h2 class="ds-h2">Shadows &amp; glow</h2>
+    <div class="ds-panel">
+      <div class="shadows">
+        <div class="shd"><div class="box shd-game">--shadow</div><span class="label">game 0 10px 34px<br>rgb(0 0 0 / .5)</span></div>
+        <div class="shd"><div class="box shd-hub">--shadow</div><span class="label">hub 0 18px 40px<br>rgb(0 0 0 / .45)</span></div>
+        <div class="shd"><div class="box shd-halo">--halo</div><span class="label">hairline violet + depth</span></div>
+        <div class="shd"><div class="box shd-glow-v">--glow-v</div><span class="label">violet neon 18/44px</span></div>
+        <div class="shd"><div class="box shd-glow-r">--glow-r</div><span class="label">red neon 16/36px</span></div>
+        <div class="shd"><div class="box shd-btn">button</div><span class="label">0 2px 0 + inset sheen</span></div>
+        <div class="shd"><div class="box shd-primary">primary</div><span class="label">--glow-r + inset</span></div>
+        <div class="shd"><div class="box shd-dock">dock / sheet</div><span class="label">0 -12px 40px + violet</span></div>
+        <div class="shd"><div class="box shd-neon">3</div><span class="label">--neon text-shadow</span></div>
+        <div class="shd"><div class="box shd-neon-soft">Goku</div><span class="label">--neon-soft text-shadow</span></div>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <section class="col-6">
-      <h2>Fields & controls</h2>
-      <div class="comp-col">
-        <input class="field" type="text" value="Escribe tu nombre" aria-label="Nombre">
-        <div class="comp-row">
-          <label class="check">
+  <!-- ============ MOTION ============ -->
+  <section class="ds-section">
+    <h2 class="ds-h2">Motion</h2>
+    <div class="ds-panel motion">
+      <div class="ds-row">
+        <button class="btn" type="button" id="replay-motion">
+          <svg class="ic lucide lucide-refresh-ccw" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+          Repetir motion
+        </button>
+        <span class="hint" style="font-size:0.85rem">Pulsa «Repetir motion» para ver las animaciones. Respetado por <code>prefers-reduced-motion</code>; hover lift y animaciones de escenario solo bajo <code>no-preference</code>.</span>
+      </div>
+      <div class="demo-stage">
+        <div class="demo"><div class="demo-screen" data-replay>screen-in</div><span class="tag">.screen · 0.25s ease</span></div>
+        <div class="demo"><div class="demo-row" data-replay>row-in</div><span class="tag">.players li · 0.22s ease</span></div>
+        <div class="demo"><div class="demo-pop" data-replay>3</div><span class="tag">pop · 0.45s cubic-bezier</span></div>
+        <div class="demo"><div class="demo-quiver" data-replay>quiver</div><span class="tag">count-stack.tick · 0.3s ease</span></div>
+        <div class="demo"><div class="demo-sheet" data-replay>sheet-up</div><span class="tag">.register-sheet · 0.25s</span></div>
+        <div class="demo"><div class="demo-pulse"></div><span class="tag">soft · 1.6s infinite</span></div>
+      </div>
+      <p class="ds-note">Also in source: <code>stage-glow 5s</code> + <code>stage-fail 6.7s</code> on the game spotlight; <code>home-glow</code>/<code>home-beam-fail</code>, <code>home-neon</code>/<code>home-title-fail</code>, <code>home-knock 2.8s</code>; <code>end-rise 0.38s</code> with 0.06/0.12/0.18/0.24s stagger; <code>gen-drop</code>/<code>gen-pop 2.8s</code>; <code>info-slide-up 0.25s ease-out</code>; <code>overlay-in 0.2s ease</code>; <code>sheet-scale</code> desktop; <code>blast 0.35s</code>.</p>
+    </div>
+  </section>
+
+  <!-- ============ BUTTONS + TOPBAR + MUSIC ============ -->
+  <section class="ds-section">
+    <h2 class="ds-h2">Buttons, topbar &amp; music</h2>
+    <div class="ds-grid">
+      <div class="col-7 ds-panel">
+        <h3 class="ds-subhead">Buttons</h3>
+        <div class="ds-row">
+          <button class="btn primary" type="button">
+            <svg class="ic lucide lucide-crown" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/></svg>
+            <span>Crear sala</span>
+          </button>
+          <button class="btn" type="button">
+            <svg class="ic lucide lucide-user-plus" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg>
+            <span>Unirme</span>
+          </button>
+          <button class="btn ghost vote-btn" type="button">
+            <svg class="ic-inline lucide lucide-eye-off" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>
+            <span>Omitir voto</span>
+          </button>
+          <button class="btn primary" type="button" disabled>Repartiendo…</button>
+          <button class="btn vote-btn chosen" type="button">
+            <svg class="ic-inline lucide lucide-users" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg>
+            <span>Camila</span>
+          </button>
+        </div>
+        <p class="ds-note"><code>.btn</code> is the violet-bordered outline button; <code>.btn.primary</code> is red passion; <code>.btn.ghost</code> is transparent; <code>.btn.ghost.back</code> is the discreet topbar action (here «Salir»); <code>.btn.vote-btn.chosen</code> is the selected vote row.</p>
+
+        <h3 class="ds-subhead" style="margin-top:1.25rem">Topbar «Salir» + topbar-code + music</h3>
+        <div class="ds-frame ds-game-bg ds-topbar-frame">
+          <header class="topbar">
+            <button class="btn ghost back" type="button">
+              <svg class="ic lucide lucide-log-out" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></svg>
+              <span>Salir</span>
+            </button>
+            <span class="topbar-title">Subasta</span>
+            <span class="topbar-code">XK42</span>
+            <button class="music-btn" type="button" aria-label="Música" aria-pressed="true">
+              <span class="music-btn__ic music-btn__on">
+                <svg class="ic lucide lucide-volume-2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></svg>
+              </span>
+              <span class="music-btn__ic music-btn__off">
+                <svg class="ic lucide lucide-volume-x" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z"/><path d="m16.5 14.5 5-5"/><path d="m16.5 9.5 5 5"/></svg>
+              </span>
+            </button>
+          </header>
+        </div>
+        <p class="ds-note"><code>.topbar</code>: <code>rgb(13 11 30 / 0.88)</code>, <code>backdrop-filter: blur(8px)</code>, <code>--line-soft</code> bottom border, violet shadow; <code>.topbar-code</code> mono lilac with glow; <code>.btn.ghost.back</code> uses Lucide <code>log-out</code> + «Salir».</p>
+      </div>
+
+      <div class="col-5 ds-panel">
+        <h3 class="ds-subhead">Music button (.music-btn)</h3>
+        <div class="ds-row">
+          <div style="display:grid;justify-items:center;gap:.4rem">
+            <button class="music-btn" type="button" aria-label="Música apagada" aria-pressed="false">
+              <span class="music-btn__ic music-btn__on">
+                <svg class="ic lucide lucide-volume-2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></svg>
+              </span>
+              <span class="music-btn__ic music-btn__off">
+                <svg class="ic lucide lucide-volume-x" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z"/><path d="m16.5 14.5 5-5"/><path d="m16.5 9.5 5 5"/></svg>
+              </span>
+            </button>
+            <span class="ds-spec">off · aria-pressed="false"</span>
+          </div>
+          <div style="display:grid;justify-items:center;gap:.4rem">
+            <button class="music-btn" type="button" aria-label="Música encendida" aria-pressed="true">
+              <span class="music-btn__ic music-btn__on">
+                <svg class="ic lucide lucide-volume-2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></svg>
+              </span>
+              <span class="music-btn__ic music-btn__off">
+                <svg class="ic lucide lucide-volume-x" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z"/><path d="m16.5 14.5 5-5"/><path d="m16.5 9.5 5 5"/></svg>
+              </span>
+            </button>
+            <span class="ds-spec">on · aria-pressed="true"</span>
+          </div>
+        </div>
+        <p class="ds-note">2.75rem circle, <code>rgb(0 0 0 / 0.35)</code>, border <code>--line-soft</code> (game) / <code>rgb(168 85 247 / 0.4)</code> (hub); on state lilac icon + violet border + <code>--glow-v</code>; both volume icons live in the DOM and CSS swaps them by <code>aria-pressed</code>.</p>
+
+        <h3 class="ds-subhead" style="margin-top:1.25rem">Dock button states</h3>
+        <div class="ds-stack" style="gap:.6rem">
+          <button class="btn primary" type="button" style="width:100%">Continuar</button>
+          <button class="btn" type="button" style="width:100%">Volver</button>
+          <button class="btn" type="button" disabled style="width:100%">Deshabilitado</button>
+        </div>
+        <p class="ds-note">Primary red uses <code>--glow-r</code>; dock buttons stretch to <code>width:100%</code> with min-height <code>3.25rem</code> (3rem/2.9rem on short screens).</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ HUB + INSTALL SHEET ============ -->
+  <section class="ds-section">
+    <h2 class="ds-h2">Hub — Instalar app, game cards &amp; iOS install sheet</h2>
+    <div class="ds-grid">
+      <div class="col-7 ds-panel ds-hub-scope">
+        <h3 class="ds-subhead">Hub shell (global.css) · .hub-header + .hero + .install-btn + .game-card</h3>
+        <div class="ds-frame ds-hub-frame ds-hub-bg">
+          <header class="hub-header">
+            <a class="hub-brand" href="#hub" onclick="return false">
+              <span class="hub-brand__mark">
+                <svg class="lucide lucide-sparkles" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/></svg>
+              </span>
+              <span class="hub-brand__name">Mesa de Juegos</span>
+            </a>
+            <button class="music-btn" type="button" aria-label="Música" aria-pressed="true">
+              <span class="music-btn__ic music-btn__on">
+                <svg class="lucide lucide-volume-2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></svg>
+              </span>
+              <span class="music-btn__ic music-btn__off">
+                <svg class="lucide lucide-volume-x" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z"/><path d="m16.5 14.5 5-5"/><path d="m16.5 9.5 5 5"/></svg>
+              </span>
+            </button>
+          </header>
+          <main class="hub">
+            <section class="hero">
+              <span class="kicker">Noche de juegos</span>
+              <h1 class="hero__title">Bienvenidos a ciudad batallas</h1>
+              <p class="hero__sub">Castiguense solitos... pero disfruten</p>
+              <button class="install-btn" type="button">
+                <span class="install-btn__icon">
+                  <svg class="lucide lucide-download" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>
+                </span>
+                <span>Instalar app</span>
+              </button>
+            </section>
+            <section class="games" aria-label="Juegos">
+              <h2 class="games__title">Elige un juego</h2>
+              <div class="games__grid">
+                <a class="game-card" href="#impostor-demo" onclick="return false">
+                  <span class="game-card__icon">
+                    <svg class="lucide lucide-venetian-mask" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11c-1.5 0-2.5.5-3 2"/><path d="M4 6a2 2 0 0 0-2 2v4a5 5 0 0 0 5 5 8 8 0 0 1 5 2 8 8 0 0 1 5-2 5 5 0 0 0 5-5V8a2 2 0 0 0-2-2h-3a8 8 0 0 0-5 2 8 8 0 0 0-5-2z"/><path d="M6 11c1.5 0 2.5.5 3 2"/></svg>
+                  </span>
+                  <span class="game-card__body">
+                    <span class="game-card__name">Impostor</span>
+                    <span class="game-card__desc">Miente bonito… o delátate solito.</span>
+                  </span>
+                  <span class="game-card__cta">Jugar</span>
+                </a>
+                <a class="game-card" href="#subasta-demo" onclick="return false">
+                  <span class="game-card__icon game-card__icon--gold">
+                    <svg class="lucide lucide-gavel" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 13-8.381 8.38a1 1 0 0 1-3.001-3l8.384-8.381"/><path d="m16 16 6-6"/><path d="m21.5 10.5-8-8"/><path d="m8 8 6-6"/><path d="m8.5 7.5 8 8"/></svg>
+                  </span>
+                  <span class="game-card__body">
+                    <span class="game-card__name">Subasta</span>
+                    <span class="game-card__desc">Cómprate lo mejor… o quédate con lo que nadie quiso.</span>
+                  </span>
+                  <span class="game-card__cta">Jugar</span>
+                </a>
+                <div class="game-card game-card--soon">
+                  <span class="game-card__icon">
+                    <svg class="lucide lucide-circle-help" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9 9.5a3 2.5 0 016 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/></svg>
+                  </span>
+                  <span class="game-card__body">
+                    <span class="game-card__name">Coming soon</span>
+                    <span class="game-card__desc">proximamente pa los que no saben ingles...</span>
+                  </span>
+                  <span class="game-card__badge">Próximamente</span>
+                </div>
+              </div>
+            </section>
+          </main>
+        </div>
+        <p class="ds-note">The new <code>.install-btn</code> renders the Lucide <code>download</code> icon inside <code>.install-btn__icon</code> plus the verbatim label «Instalar app». It stays <code>hidden</code> until <code>beforeinstallprompt</code> (or iOS Safari) — shown here visible so the board documents it. Game cards keep their sticker rotations (-1.3° / 1.2° / -0.7°), <code>4px</code> CTA chips, and the <code>--soon</code> badge.</p>
+      </div>
+
+      <div class="col-5 ds-panel ds-hub-scope">
+        <h3 class="ds-subhead">iOS install sheet (.install-sheet)</h3>
+        <div class="ds-frame ds-sheet-frame ds-hub-bg">
+          <div class="install-sheet" role="dialog" aria-modal="true" aria-label="Instalar Mesa de Juegos">
+            <div class="install-sheet__card">
+              <span class="install-sheet__icon" aria-hidden="true">
+                <svg class="install-sheet__share lucide lucide-share" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v13"/><path d="m16 6-4-4-4 4"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg>
+              </span>
+              <p class="install-sheet__text">Toca Compartir y luego "Agregar a inicio"</p>
+              <button class="install-sheet__close" type="button">Cerrar</button>
+            </div>
+          </div>
+        </div>
+        <p class="ds-note">Opened by the same «Instalar app» button on iOS Safari (no <code>beforeinstallprompt</code>). Overlay <code>rgb(13 11 30 / 0.72)</code> + <code>blur(6px)</code>; card uses hub <code>--radius</code> (18px), <code>linear-gradient(160deg, surface-2, surface)</code>, <code>1.5px solid var(--violet)</code>, <code>--shadow + --glow-v</code>; icon is Lucide <code>share</code>; close pill «Cerrar».</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ STAGE/DOCK + AVATARS + STATUS ============ -->
+  <section class="ds-section">
+    <h2 class="ds-h2">Stage + dock layout, version badge, avatars &amp; notice lines</h2>
+    <div class="ds-grid">
+      <div class="col-6 ds-panel">
+        <h3 class="ds-subhead">.screen.has-dock + .stage + .dock + .app-version</h3>
+        <div class="ds-frame ds-game-bg ds-phone">
+          <main class="screen name has-dock" style="--app-h: 38rem;">
+            <nav class="topbar">
+              <button class="btn ghost back" type="button">
+                <svg class="ic lucide lucide-log-out" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></svg>
+                <span>Volver</span>
+              </button>
+              <button class="music-btn" type="button" aria-label="Música" aria-pressed="true">
+                <span class="music-btn__ic music-btn__on">
+                  <svg class="ic lucide lucide-volume-2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></svg>
+                </span>
+                <span class="music-btn__ic music-btn__off">
+                  <svg class="ic lucide lucide-volume-x" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z"/><path d="m16.5 14.5 5-5"/><path d="m16.5 9.5 5 5"/></svg>
+                </span>
+              </button>
+            </nav>
+            <div class="stage">
+              <h2>Crear sala</h2>
+              <p class="hint">¿Cómo te llamamos?</p>
+              <input class="field" type="text" value="Ale" aria-label="Tu nombre">
+              <p class="hint avatar-hint">Elige tu ícono</p>
+              <div class="avatar-grid" role="radiogroup" aria-label="Elige tu ícono">
+                <button class="avatar-opt" type="button" role="radio" aria-checked="true" aria-label="Gato">
+                  <svg class="avatar-ic lucide lucide-cat" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3-9-7.56c0-1.25.5-2.4 1-3.44 0 0-1.89-6.42-.5-7 1.39-.58 4.72.23 6.5 2.23A9.04 9.04 0 0 1 12 5Z"/><path d="M8 14v.5"/><path d="M16 14v.5"/><path d="M11.25 16.25h1.5L12 17l-.75-.75Z"/></svg>
+                </button>
+                <button class="avatar-opt" type="button" role="radio" aria-checked="false" aria-label="Fantasma">
+                  <svg class="avatar-ic lucide lucide-ghost" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 10v1"/><path d="M7.528 20.472a1.6 1.6 0 012.277 0l1.057 1.056a1.6 1.6 0 002.276 0l1.057-1.056a1.6 1.6 0 012.277 0l1.114 1.114a1.4 1.4 0 002.414-1V10a8 8 0 00-16 0v10.586a1.4 1.4 0 002.414 1z"/><path d="M9 10v1"/></svg>
+                </button>
+                <button class="avatar-opt" type="button" role="radio" aria-checked="false" aria-label="Calavera">
+                  <svg class="avatar-ic lucide lucide-skull" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12.5 17-.5-1-.5 1h1z"/><path d="M15 22a1 1 0 0 0 1-1v-1a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20v1a1 1 0 0 0 1 1z"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="12" r="1"/></svg>
+                </button>
+                <button class="avatar-opt" type="button" role="radio" aria-checked="false" aria-label="Corona">
+                  <svg class="avatar-ic lucide lucide-crown" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/></svg>
+                </button>
+                <button class="avatar-opt" type="button" role="radio" aria-checked="false" aria-label="Estrella">
+                  <svg class="avatar-ic lucide lucide-star" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg>
+                </button>
+                <button class="avatar-opt" type="button" role="radio" aria-checked="false" aria-label="Corazón">
+                  <svg class="avatar-ic lucide lucide-heart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></svg>
+                </button>
+                <button class="avatar-opt" type="button" role="radio" aria-checked="false" aria-label="Cohete">
+                  <svg class="avatar-ic lucide lucide-rocket" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09"/><path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05"/></svg>
+                </button>
+                <button class="avatar-opt" type="button" role="radio" aria-checked="false" aria-label="Pizza">
+                  <svg class="avatar-ic lucide lucide-pizza" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14-1 1"/><path d="m13.75 18.25-1.25 1.42"/><path d="M17.775 5.654a15.68 15.68 0 0 0-12.121 12.12"/><path d="M18.8 9.3a1 1 0 0 0 2.1 7.7"/><path d="M21.964 20.732a1 1 0 0 1-1.232 1.232l-18-5a1 1 0 0 1-.695-1.232A19.68 19.68 0 0 1 15.732 2.037a1 1 0 0 1 1.232.695z"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="dock">
+              <button class="btn primary" type="button">Continuar</button>
+              <p class="hint status-line" role="status"><svg class="ic-inline lucide lucide-triangle-alert" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> El host salió de la sala.</p>
+            </div>
+            <div class="app-version" aria-hidden="true">v2.3.0</div>
+          </main>
+        </div>
+        <p class="ds-note"><code>.screen.has-dock</code> owns exactly <code>var(--app-h, 100dvh)</code>; <code>.stage</code> scrolls in the remaining space (max-width 520px, auto-margins center while it fits); <code>.dock</code> stays on screen with <code>--panel</code>, violet top border, radius 16px top, dock shadow (desktop ≥760px turns it into a rounded floating panel). <code>.app-version</code> sits fixed bottom-center in mono 0.625rem <code>--text-dim</code> — here inside the frame, showing <code>v2.3.0</code>.</p>
+      </div>
+
+      <div class="col-6 ds-stack">
+        <div class="ds-panel">
+          <h3 class="ds-subhead">Avatars · players in room</h3>
+          <div class="ds-grid" style="gap:1rem">
+            <div class="col-6">
+              <ul class="players">
+                <li>
+                  <svg class="ic-inline crown-gold lucide lucide-crown" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/></svg>
+                  <span class="player-avatar" aria-hidden="true">
+                    <svg class="avatar-ic lucide lucide-cat" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3-9-7.56c0-1.25.5-2.4 1-3.44 0 0-1.89-6.42-.5-7 1.39-.58 4.72.23 6.5 2.23A9.04 9.04 0 0 1 12 5Z"/><path d="M8 14v.5"/><path d="M16 14v.5"/><path d="M11.25 16.25h1.5L12 17l-.75-.75Z"/></svg>
+                  </span>
+                  Ale
+                </li>
+                <li>
+                  <svg class="ic-inline dim lucide lucide-users" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg>
+                  <span class="player-avatar" aria-hidden="true">
+                    <svg class="avatar-ic lucide lucide-ghost" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 10v1"/><path d="M7.528 20.472a1.6 1.6 0 012.277 0l1.057 1.056a1.6 1.6 0 002.276 0l1.057-1.056a1.6 1.6 0 012.277 0l1.114 1.114a1.4 1.4 0 002.414-1V10a8 8 0 00-16 0v10.586a1.4 1.4 0 002.414 1z"/><path d="M9 10v1"/></svg>
+                  </span>
+                  Camila
+                </li>
+                <li>
+                  <svg class="ic-inline dim lucide lucide-users" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg>
+                  <span class="player-dot" aria-hidden="true" style="background:#ff5f7e"></span>
+                  Bruno
+                </li>
+              </ul>
+            </div>
+            <div class="col-6">
+              <div class="ds-row" style="gap:.5rem">
+                <span class="player-avatar" aria-hidden="true">
+                  <svg class="avatar-ic lucide lucide-crown" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/></svg>
+                </span>
+                <span class="player-avatar" aria-hidden="true">
+                  <svg class="avatar-ic lucide lucide-skull" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12.5 17-.5-1-.5 1h1z"/><path d="M15 22a1 1 0 0 0 1-1v-1a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20v1a1 1 0 0 0 1 1z"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="12" r="1"/></svg>
+                </span>
+                <span class="player-dot" aria-hidden="true" style="background:#5fd4ff"></span>
+                <span class="player-dot" aria-hidden="true" style="background:#ffcc66"></span>
+                <span class="player-dot" aria-hidden="true" style="background:#6ee7a0"></span>
+                <span class="player-dot" aria-hidden="true" style="background:#ff9f5a"></span>
+                <span class="player-dot" aria-hidden="true" style="background:#7aa2ff"></span>
+              </div>
+              <p class="ds-note"><code>.player-avatar</code> 1.5rem gradient violet ring + lilac icon; <code>.player-dot</code> 0.6rem fallback from the 8-color palette in <code>src/avatar.js</code>. <code>.avatar-grid</code> / <code>.avatar-opt</code> live in the phone frame (selected state uses <code>aria-checked="true"</code> + <code>--glow-v</code>).</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="ds-panel">
+          <h3 class="ds-subhead">Status &amp; notice lines — gold / lilac, never red</h3>
+          <div class="ds-stack" style="gap:.7rem">
+            <p class="hint status-line">
+              <svg class="ic-inline lucide lucide-triangle-alert" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+              El host salió de la sala.
+            </p>
+            <p class="hint redeal-error" role="alert">
+              <svg class="ic-inline lucide lucide-triangle-alert" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+              El reparto falló: intenta de nuevo.
+            </p>
+            <p class="waiting-chip vote-error">
+              <svg class="ic-inline lucide lucide-triangle-alert" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+              No se pudo votar: sin conexión
+            </p>
+            <p class="hint warn">
+              <svg class="ic-inline lucide lucide-triangle-alert" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+              Con 5 jugadores caben hasta 2 impostores.
+            </p>
+            <p class="waiting-chip">
+              <svg class="ic-inline lucide lucide-timer" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/></svg>
+              Esperando al host…
+            </p>
+            <p class="redeal-sub" style="margin:0;text-align:left">O elige una categoría</p>
+            <p class="card-companions" style="margin:0">Compañeros: Goku, Vegeta</p>
+          </div>
+          <p class="ds-note">Gold: <code>.status-line</code>, <code>.redeal-error</code>, <code>.vote-error</code>, <code>.hint.warn</code>. Lilac: <code>.waiting-chip</code>, <code>.player-count-badge</code>, <code>.redeal-sub</code>, <code>.card-companions</code>, <code>.info-src</code>, <code>.public-room-count</code>. No error/notice line is red.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CARDS + CONTROLS ============ -->
+  <section class="ds-section">
+    <h2 class="ds-h2">Cards, countdown &amp; controls</h2>
+    <div class="ds-grid">
+      <div class="col-6 ds-panel">
+        <h3 class="ds-subhead">Impostor word cards (.card)</h3>
+        <div class="ds-row" style="align-items:flex-start">
+          <div class="card face-down" tabindex="0" role="button" aria-label="Revelar carta">
+            <div class="tap-hint">
+              <svg class="ic card-eye lucide lucide-eye" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+              Toca para revelar
+            </div>
+          </div>
+          <div class="card revealed" tabindex="0" role="button" aria-label="Ocultar carta">
+            <div>
+              <div class="word">Guitarra</div>
+              <div class="card-sub" style="text-align:center;padding:0">Toca para ocultar</div>
+            </div>
+          </div>
+        </div>
+        <p class="ds-note"><code>.card</code> 20px radius, <code>var(--panel)</code>, <code>1.5px solid var(--violet)</code>, <code>--halo</code> + inset sheen; face-down violet 45° stripes, revealed white 135° stripes. Impostor card is identical to every revealed card — only the words differ. Hover lift under <code>no-preference</code>; active scale 0.98; focus-visible lilac 2px offset 2px.</p>
+
+        <h3 class="ds-subhead" style="margin-top:1.25rem">Countdown</h3>
+        <div class="count-stack">
+          <p class="hint countdown-label">La palabra está lista</p>
+          <div class="countdown">3</div>
+        </div>
+        <p class="ds-note"><code>.countdown</code> <code>clamp(7rem, 42vw, 13rem)</code>, 900, <code>--text</code>, <code>--neon</code> text-shadow (no red). <code>.pulse</code> runs <code>pop</code>; <code>.count-stack.tick</code> runs <code>quiver</code>.</p>
+      </div>
+
+      <div class="col-6 ds-panel">
+        <h3 class="ds-subhead">Fields, chips, switch &amp; lever</h3>
+        <div class="ds-stack">
+          <div class="ds-row">
+            <input class="field" type="text" value="Ale" aria-label="Tu nombre">
+            <input class="field code" type="text" value="XK42" aria-label="Código de sala" style="max-width:11rem">
+          </div>
+          <div class="ds-row">
+            <button class="cat-chip" type="button" aria-pressed="false">
+              <svg class="ic-inline lucide lucide-paw-print" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z"/></svg>
+              Animales
+            </button>
+            <button class="cat-chip" type="button" aria-pressed="true">
+              <svg class="ic-inline lucide lucide-map-pin" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>
+              Lugares
+            </button>
+            <button class="cat-chip level-chip level-easy" type="button" aria-pressed="true">
+              <span class="level-dot" aria-hidden="true"></span> Fácil
+            </button>
+          </div>
+          <label class="public">
             <input type="checkbox" checked>
-            <span class="check-box"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></span>
+            <span class="swx" aria-hidden="true"></span>
+            <svg class="ic lucide lucide-megaphone" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14"/><path d="M8 6v8"/></svg>
             Sala pública
           </label>
-          <label class="switch">
-            <input type="checkbox" checked>
-            <span class="swx"></span>
-            Modo rápido
-          </label>
+          <div class="fld" style="width:100%;max-width:22rem">
+            <label class="rlabel">
+              <svg class="ic lucide lucide-venetian-mask" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11c-1.5 0-2.5.5-3 2"/><path d="M4 6a2 2 0 0 0-2 2v4a5 5 0 0 0 5 5 8 8 0 0 1 5 2 8 8 0 0 1 5-2 5 5 0 0 0 5-5V8a2 2 0 0 0-2-2h-3a8 8 0 0 0-5 2 8 8 0 0 0-5-2z"/><path d="M6 11c1.5 0 2.5.5 3 2"/></svg>
+              Impostores
+            </label>
+            <div class="lever">
+              <button class="lever-btn" type="button" aria-label="Menos impostores">
+                <svg class="ic lucide lucide-minus" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+              </button>
+              <span class="lever-gauge">1</span>
+              <button class="lever-btn" type="button" aria-label="Más impostores">
+                <svg class="ic lucide lucide-plus" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+              </button>
+            </div>
+            <p class="hint warn">
+              <svg class="ic-inline lucide lucide-triangle-alert" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+              Con 5 jugadores caben hasta 2.
+            </p>
+          </div>
+          <div class="ds-row">
+            <span class="player-count-badge">
+              <svg class="ic-inline lucide lucide-users" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg>
+              4 en sala
+            </span>
+            <span class="start-hint">
+              <svg class="ic-inline lucide lucide-users" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg>
+              Faltan 2 jugadores para empezar
+            </span>
+          </div>
         </div>
-        <div class="comp-row">
-          <button class="chip" type="button" aria-pressed="false">Animales</button>
-          <button class="chip" type="button" aria-pressed="true">Lugares</button>
-          <button class="chip" type="button" aria-pressed="false">Objetos</button>
-        </div>
-        <div class="comp-row">
-          <span class="tier popular">Popular</span>
-          <span class="tier medio">Medio</span>
-          <span class="tier sabotaje">Sabotaje</span>
-        </div>
+        <p class="ds-note">Field radius <code>--radius-btn</code> (10px), border <code>--line-soft</code>, focus lilac + <code>--glow-v</code>. Chips 999px with lilac ring/glow when pressed. Switch track 3rem × 1.7rem, checked violet fill + lilac knob. Lever gauge uses <code>--magenta</code> when <code>.danger</code>.</p>
       </div>
-    </section>
-  </div>
+    </div>
+  </section>
 
-  <div class="grid">
-    <section class="col-6">
-      <h2>Player list</h2>
-      <ul class="players">
-        <li><span class="player-dot dot-accent"></span>Ale<span style="margin-left:auto;font-size:0.72rem;color:var(--accent-2)">tú</span></li>
-        <li><span class="player-dot dot-gold"></span>Camila</li>
-        <li><span class="player-dot" style="background:var(--text-dim)"></span>Bruno</li>
-      </ul>
-    </section>
-
-    <section class="col-6">
-      <h2>Countdown</h2>
-      <div class="countdown">3</div>
-    </section>
-  </div>
-
-  <div class="grid">
-    <section class="col-6">
-      <h2>Word card</h2>
-      <div class="card">
-        <div>
-          <div class="word">Guitarra</div>
-          <div class="card-sub">Toque para revelar</div>
-        </div>
+  <!-- ============ SUBASTA ============ -->
+  <section class="ds-section">
+    <h2 class="ds-h2">Subasta screen &amp; «Las mesas» end table</h2>
+    <div class="ds-grid">
+      <div class="col-6 ds-panel">
+        <h3 class="ds-subhead">Subasta game controls</h3>
+        <main class="subasta-main" style="padding:0;max-width:none;margin:0">
+          <div class="order-bar" aria-label="Orden de oferta">
+            <span class="order-chip starter">▶ Mamá</span>
+            <span class="order-chip">Ale</span>
+            <span class="order-chip">Bruno</span>
+          </div>
+          <div class="item-card">
+            <h1 class="item-name">Goku</h1>
+            <p class="item-note">El protagonista. Todos lo quieren.</p>
+            <p class="item-hint">Empieza la oferta: <strong>Mamá</strong></p>
+          </div>
+          <button class="btn primary register-btn" type="button">
+            <svg class="ic lucide lucide-pencil" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>
+            Registrar quién se lo quedó
+          </button>
+          <div class="table-card">
+            <table class="subasta-table">
+              <thead>
+                <tr><th>Jugador</th><th>Espacios</th><th>Ítems</th><th>Gastado</th><th>Sobra</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Mamá</td>
+                  <td><div class="slots"><span class="slot full"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span></div></td>
+                  <td><div class="items-list"><span class="mini">Goku</span></div></td>
+                  <td class="money-out">$5</td>
+                  <td class="money-left">$15</td>
+                </tr>
+                <tr>
+                  <td>Ale</td>
+                  <td><div class="slots"><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span></div></td>
+                  <td><span class="empty-cell">—</span></td>
+                  <td class="money-out">$0</td>
+                  <td class="money-left">$20</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="price-stepper" style="margin-top:.25rem">
+            <button class="step-btn minus disabled" type="button" aria-label="Restar 5" disabled>−5</button>
+            <button class="step-btn minus disabled" type="button" aria-label="Restar 1" disabled>−1</button>
+            <span class="step-value">$1</span>
+            <button class="step-btn" type="button" aria-label="Sumar 1">+1</button>
+            <button class="step-btn" type="button" aria-label="Sumar 5">+5</button>
+          </div>
+        </main>
+        <p class="ds-note">Item card <code>var(--panel)</code> + violet border + <code>--halo</code>; starter chip gold with glow; table card <code>--radius-btn</code> + <code>--line</code> + <code>--halo</code>; filled slots violet with glow; <code>.money-out</code> magenta and <code>.money-left</code> win green; stepper <code>--radius-btn</code>, minus magenta, value gold 2rem (2.4rem desktop).</p>
       </div>
-    </section>
 
-    <section class="col-6">
-      <h2>Hub game card</h2>
-      <div class="game-card">
-        <div class="game-card__icon">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
-        </div>
-        <div class="game-card__body">
-          <span class="game-card__name">Impostor</span>
-          <span class="game-card__desc">Adivina quién no sabe la palabra</span>
-        </div>
-        <span class="game-card__cta">Jugar</span>
+      <div class="col-6 ds-panel">
+        <h3 class="ds-subhead">Subasta end · «Las mesas»</h3>
+        <main class="subasta-end-main" style="max-width:none;margin:0">
+          <header class="headline">
+            <p class="headline-kicker kicker-accent">Y el ganador es…</p>
+            <h1 class="headline-title">¡Que empiece el debate!</h1>
+          </header>
+          <section class="key-card" aria-labelledby="criteria-title-demo">
+            <h2 id="criteria-title-demo">Los 5 criterios</h2>
+            <ul class="legend">
+              <li><span class="letter c-a" aria-hidden="true">A</span>Aura</li>
+              <li><span class="letter c-t" aria-hidden="true">T</span>Trayectoria e Historia</li>
+              <li><span class="letter c-u" aria-hidden="true">U</span>Utilidad Real / Práctica</li>
+              <li><span class="letter c-q" aria-hidden="true">Q</span>Química / Escenas y Comedia</li>
+              <li><span class="letter c-l" aria-hidden="true">L</span>Legado / Impacto</li>
+            </ul>
+          </section>
+          <section class="mesas" aria-label="Personajes y criterios de cada jugador">
+            <article class="mesa">
+              <div class="mesa-head">
+                <span class="player-avatar" aria-hidden="true">
+                  <svg class="avatar-ic lucide lucide-cat" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3-9-7.56c0-1.25.5-2.4 1-3.44 0 0-1.89-6.42-.5-7 1.39-.58 4.72.23 6.5 2.23A9.04 9.04 0 0 1 12 5Z"/><path d="M8 14v.5"/><path d="M16 14v.5"/><path d="M11.25 16.25h1.5L12 17l-.75-.75Z"/></svg>
+                </span>
+                <h2 class="mesa-name">Ale</h2>
+                <span class="mesa-count">3 personajes</span>
+              </div>
+              <table class="chars">
+                <caption class="sr-only">Personajes de Ale y su nota en los 5 criterios</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Personaje</th>
+                    <th scope="col"><abbr class="c-a" title="Aura">A</abbr></th>
+                    <th scope="col"><abbr class="c-t" title="Trayectoria e Historia">T</abbr></th>
+                    <th scope="col"><abbr class="c-u" title="Utilidad Real / Práctica">U</abbr></th>
+                    <th scope="col"><abbr class="c-q" title="Química / Escenas y Comedia">Q</abbr></th>
+                    <th scope="col"><abbr class="c-l" title="Legado / Impacto">L</abbr></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td class="cname">Goku</td><td>9.0</td><td>8.5</td><td>7.5</td><td>9.5</td><td>10.0</td></tr>
+                  <tr><td class="cname">Vegeta</td><td>8.5</td><td>9.0</td><td>6.0</td><td>8.0</td><td>8.5</td></tr>
+                  <tr><td class="cname">Bulma</td><td>7.0</td><td>8.0</td><td>9.5</td><td>7.5</td><td>8.0</td></tr>
+                </tbody>
+              </table>
+            </article>
+            <article class="mesa">
+              <div class="mesa-head">
+                <span class="player-avatar" aria-hidden="true">
+                  <svg class="avatar-ic lucide lucide-ghost" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 10v1"/><path d="M7.528 20.472a1.6 1.6 0 012.277 0l1.057 1.056a1.6 1.6 0 002.276 0l1.057-1.056a1.6 1.6 0 012.277 0l1.114 1.114a1.4 1.4 0 002.414-1V10a8 8 0 00-16 0v10.586a1.4 1.4 0 002.414 1z"/><path d="M9 10v1"/></svg>
+                </span>
+                <h2 class="mesa-name">Mamá</h2>
+                <span class="mesa-count">2 personajes</span>
+              </div>
+              <table class="chars">
+                <caption class="sr-only">Personajes de Mamá y su nota en los 5 criterios</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Personaje</th>
+                    <th scope="col"><abbr class="c-a" title="Aura">A</abbr></th>
+                    <th scope="col"><abbr class="c-t" title="Trayectoria e Historia">T</abbr></th>
+                    <th scope="col"><abbr class="c-u" title="Utilidad Real / Práctica">U</abbr></th>
+                    <th scope="col"><abbr class="c-q" title="Química / Escenas y Comedia">Q</abbr></th>
+                    <th scope="col"><abbr class="c-l" title="Legado / Impacto">L</abbr></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td class="cname">Piccolo</td><td>8.0</td><td>8.5</td><td>7.0</td><td>7.5</td><td>7.0</td></tr>
+                  <tr><td class="cname">Yamcha</td><td>4.0</td><td>2.0</td><td>1.5</td><td>6.0</td><td>2.5</td></tr>
+                </tbody>
+              </table>
+            </article>
+          </section>
+          <div class="end-actions">
+            <button class="btn primary" type="button">Volver a la sala</button>
+          </div>
+        </main>
+        <p class="ds-note"><code>.headline-kicker.kicker-accent</code> lilac pill «Y el ganador es…»; <code>.key-card</code> with the 5 criteria letters; each <code>.mesa</code> has a lilac→violet→magenta 2px top bar, <code>.mesa-head</code> avatar + name + count, and fixed-column <code>.chars</code> table. Criteria hues: <code>.c-a</code> lilac, <code>.c-t</code> <code>--violet-lit</code>, <code>.c-u</code> cyan, <code>.c-q</code> magenta, <code>.c-l</code> gold. Missing notes render «—»; no money/ranking/winner computed here. <code>.end-actions</code> shows «Volver a la sala» primary, topbar carries «Salir».</p>
       </div>
-    </section>
-  </div>
+    </div>
+  </section>
 </main>
 
 <script>
@@ -472,9 +1762,9 @@
     var targets = document.querySelectorAll('[data-replay]');
     for (var i = 0; i < targets.length; i++) {
       var el = targets[i];
-      el.style.animation = 'none';
+      el.classList.remove('is-replaying');
       void el.offsetWidth;
-      el.style.animation = '';
+      el.classList.add('is-replaying');
     }
   });
 })();
