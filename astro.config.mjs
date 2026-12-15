@@ -56,9 +56,9 @@ export default defineConfig({
         clientsClaim: false,
       },
       manifest: {
-        name: 'Mesa de Juegos',
-        short_name: 'Juegos',
-        description: 'Juegos para compartir en familia: descubre al impostor y más.',
+        name: 'Migthy Games',
+        short_name: 'Migthy Games',
+        description: 'Los juegos de Migthy para compartir en familia: descubre al impostor y más.',
         lang: 'es',
         theme_color: '#0d0b1e',
         background_color: '#0d0b1e',

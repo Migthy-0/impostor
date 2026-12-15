@@ -67,6 +67,32 @@ test('every HTML shell links the SVG favicon and the apple-touch-icon', () => {
   }
 });
 
+test('the manifest carries the Migthy Games installed identity', () => {
+  const config = read('astro.config.mjs');
+  const manifest = config.slice(config.indexOf('manifest: {'), config.indexOf('icons:', config.indexOf('manifest: {')));
+  const name = manifest.match(/\bname:\s*['"]([^'"]+)['"]/);
+  const shortName = manifest.match(/\bshort_name:\s*['"]([^'"]+)['"]/);
+  assert.equal(name?.[1], 'Migthy Games', 'manifest name');
+  assert.equal(shortName?.[1], 'Migthy Games', 'manifest short_name');
+  assert.ok(shortName[1].length <= 12, `manifest short_name must be <= 12 chars, got ${shortName[1].length}`);
+});
+
+test('every HTML shell sets the installed iOS and app name to Migthy Games', () => {
+  for (const file of ['src/layouts/Layout.astro', 'src/pages/impostor.astro', 'src/pages/subasta.astro']) {
+    const html = read(file);
+    assert.match(
+      html,
+      /<meta\s+name="apple-mobile-web-app-title"\s+content="Migthy Games"/,
+      `${file} apple-mobile-web-app-title`,
+    );
+    assert.match(
+      html,
+      /<meta\s+name="application-name"\s+content="Migthy Games"/,
+      `${file} application-name`,
+    );
+  }
+});
+
 test('the manifest is declared in Spanish and every page declares lang es', () => {
   const config = read('astro.config.mjs');
   const manifest = config.slice(config.indexOf('manifest: {'), config.indexOf('icons:', config.indexOf('manifest: {')));
