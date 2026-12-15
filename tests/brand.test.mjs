@@ -99,11 +99,17 @@ test('hub game cards keep their tilt, stagger, hover lift and reduced-motion con
   });
   for (const cls of cards.slice(0, 3)) {
     const tokens = cls.split(/\s+/);
-    assert.ok(tokens.includes('motion-safe:hover:-translate-y-[3px]'), 'playable cards lift on hover');
-    assert.ok(tokens.includes('motion-safe:transition-transform'), 'hover lift transitions');
+    assert.ok(tokens.includes('relative'), 'playable cards are positioned so top offsets apply');
+    assert.ok(tokens.includes('motion-safe:hover:-top-[3px]'), 'playable cards lift on hover');
+    assert.ok(tokens.includes('motion-safe:transition-[top]'), 'hover lift transitions');
     assert.ok(tokens.includes('motion-safe:duration-150'), 'hover transition lasts 150ms');
+    for (const token of tokens) {
+      if (/translate|transition-transform/.test(token)) {
+        assert.fail(`card lift must not promote a compositor layer: ${token}`);
+      }
+    }
   }
-  assert.ok(!cards[3].includes('hover:-translate-y'), 'coming-soon card stays non-interactive');
+  assert.ok(!cards[3].includes('hover:-top-') && !cards[3].includes('hover:-translate-y'), 'coming-soon card stays non-interactive');
 });
 
 test('README and design system title/intro use Migthy Games', () => {
