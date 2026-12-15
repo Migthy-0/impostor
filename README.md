@@ -44,6 +44,25 @@ hub (`/`) → choose a game → **Impostor** (`/impostor/`): home (Host/Join) �
 name → lobby (realtime) → host config → countdown 3-0 → card reveal (own card
 only) → vote → result.
 
+## Basta (local)
+
+Local single-device slice of classic Basta at `/basta/`: a round letter is
+picked from the Spanish alphabet (minus the hard initials K, W, X, Y, Ñ, Q and
+Z) and the answer sheet asks for the six classic categories in order — Nombre,
+Apellido, Lugar, Flor o fruto, Animal and Cosa. Answers validate live (trimmed,
+case- and accent-insensitive: «Álvaro» starts with A) with a warning on a wrong
+first letter; BASTA stays disabled until all six are filled and start with the
+round letter. Pressing it shows «Ronda terminada» with the six answers and an
+«Otra ronda» button that picks a new letter. Multiplayer and scoring are out of
+scope: the other players are static UI state, and `?demo=1` shows the 10 s
+«¡Alguien gritó BASTA! Te quedan 10 s» banner.
+
+- `src/pages/basta.astro` — `/basta/` page shell (no Supabase).
+- `src/screens/basta.js` — vanilla JS screen mounted into `#app`.
+- `src/basta.js` — pure round logic (categories, letter pick, validation, banner countdown).
+- `src/styles/basta.css` — answer-sheet styles imported by the page (shared tokens/components come from `src/style.css`).
+- `tests/basta.test.mjs` — unit tests for the pure rules.
+
 ## Layout
 
 - `src/pages/` — Astro routes: `index.astro` (hub) and `impostor.astro` (game).

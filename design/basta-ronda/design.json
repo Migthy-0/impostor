@@ -1,0 +1,27 @@
+{
+  "title": "Basta — hoja de respuestas",
+  "brief": "Pantalla de respuestas en ronda para Basta (Tutti Frutti / Stop), juego del hub Migthy Games: móvil primero, fiesta con amigos en salas en tiempo real. Seis categorías fijas en orden (Nombre, Apellido, Lugar, Flor o fruto, Animal, Cosa), una letra aleatoria por ronda (M) que todas las respuestas deben iniciar, número de ronda (Ronda 2 de 5), cuántos jugadores ya terminaron (3 de 5 ya terminaron), botón BASTA habilitado solo con las seis categorías llenas, reloj visible y aviso «debe empezar con M». Estados: inicio vacío, a medias con aviso de letra, todo lleno con BASTA activo, y otro jugador gritó BASTA con cuenta de 10 s mientras sigues escribiendo.",
+  "artboards": [
+    {
+      "file": "01-hoja-de-papel.html",
+      "title": "Hoja de papel",
+      "tradeoff": "Todo visible de un vistazo y familiar como hoja de cuaderno; el teclado tapa las filas de abajo.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "02-una-por-una.html",
+      "title": "Una por una",
+      "tradeoff": "Un campo a la vez, teclado sin estorbar y mucho foco; más toques y no ves todo junto",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "03-rejilla-cartas.html",
+      "title": "Rejilla de cartas",
+      "tradeoff": "Rejilla de 6 cartas estilo lotería, ves el avance de un vistazo; escribir en tarjeta chica es más incómodo",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Basta — 01 · Hoja de papel</title>
+<style>
+:root {
+  --bg: #0d0b1e; --surface: #16122e; --surface-2: #1f1a45; --surface-3: #2a2358;
+  --accent: #ff4d6d; --accent-deep: #c9184a; --accent-2: #4dc9ff; --gold: #f7c948;
+  --win: #4ade80; --text: #f4f2ff; --text-dim: #9b94c0; --violet: #a855f7; --lilac: #d8b4fe;
+  --radius: 16px; --radius-sm: 12px; --radius-btn: 10px;
+  --line-soft: rgb(168 85 247 / 0.28);
+  --glow-v: 0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3);
+  --glow-r: 0 0 16px rgb(255 77 109 / 0.55), 0 0 36px rgb(255 77 109 / 0.3);
+  --neon-soft: 0 0 10px rgb(216 180 254 / 0.55), 0 0 26px rgb(168 85 247 / 0.55);
+  --panel: linear-gradient(180deg, var(--surface-2), var(--surface));
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; min-height: 100dvh; }
+body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1100px 480px at 50% -12%, rgb(255 77 109 / 0.16), transparent 60%),
+    radial-gradient(800px 420px at 88% 108%, rgb(77 201 255 / 0.1), transparent 55%),
+    linear-gradient(transparent, rgb(0 0 0 / 0.35));
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: system-ui, -apple-system, sans-serif;
+  display: flex; justify-content: center;
+}
+button, input { font-family: inherit; }
+svg.ic { width: 1.15rem; height: 1.15rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+
+.phone { width: 100%; max-width: 390px; height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+@media (min-width: 480px) {
+  body { align-items: center; padding: 1.5rem 0; }
+  .phone {
+    height: min(844px, calc(100dvh - 3rem));
+    border-radius: 26px; border: 1.5px solid var(--surface-3);
+    box-shadow: 0 18px 40px rgb(0 0 0 / 0.45), 0 0 26px rgb(168 85 247 / 0.2), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  }
+}
+
+/* ---- Estado switcher ---- */
+.switcher {
+  flex: none; display: flex; gap: .15rem; padding: .45rem .5rem .35rem;
+  background: rgb(13 11 30 / 0.78); backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgb(244 242 255 / 0.08);
+}
+.switcher [role="tab"] {
+  flex: 1; min-height: 2.75rem; padding: 0 .2rem; background: transparent; border: 0;
+  border-bottom: 2px solid transparent; color: var(--text-dim); cursor: pointer;
+  font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .09em; line-height: 1.1;
+  transition: color .15s ease, border-color .15s ease;
+}
+.switcher [role="tab"]:hover { color: var(--text); }
+.switcher [role="tab"][aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+
+/* ---- Pantalla ---- */
+.screen { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.topbar { flex: none; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .5rem; padding: .45rem .9rem .25rem; }
+.btn-back {
+  display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; padding: 0 .55rem;
+  background: transparent; border: 0; border-radius: var(--radius-btn); color: var(--lilac);
+  font-size: .95rem; font-weight: 700; cursor: pointer;
+}
+.btn-back:hover { color: var(--text); text-shadow: 0 0 12px rgb(168 85 247 / 0.8); }
+.topbar-title { margin: 0; text-align: center; font-size: .9rem; font-weight: 800; text-transform: uppercase; letter-spacing: .12em; text-shadow: var(--neon-soft); }
+.clock {
+  display: inline-flex; align-items: center; gap: .3rem; padding: .35rem .7rem; border-radius: 999px;
+  border: 1.5px solid var(--line-soft); background: rgb(0 0 0 / 0.35); color: var(--lilac);
+  font-size: .9rem; font-weight: 800; font-variant-numeric: tabular-nums;
+}
+.clock svg { width: 1.05rem; height: 1.05rem; }
+.clock.urgent { color: var(--gold); border-color: rgb(247 201 72 / 0.55); background: rgb(247 201 72 / 0.12); text-shadow: 0 0 12px rgb(247 201 72 / 0.5); }
+
+.stage { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: .35rem 1rem .9rem; display: flex; flex-direction: column; gap: .7rem; }
+
+/* ---- Cabecera: ronda, letra, terminados ---- */
+.head { display: flex; flex-direction: column; gap: .5rem; }
+.kicker {
+  align-self: flex-start; display: inline-flex; padding: .25rem .65rem; border-radius: 999px;
+  border: 1.5px solid var(--accent); color: var(--accent); background: rgb(255 77 109 / 0.08);
+  font-size: .68rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
+  transform: rotate(-2deg);
+}
+.head-row { display: flex; align-items: center; gap: .9rem; }
+.stamp {
+  flex: none; width: 4.9rem; height: 4.9rem; display: grid; place-items: center;
+  border-radius: var(--radius-sm); border: 2px solid var(--gold); background: var(--panel);
+  color: var(--gold); font-size: 3.1rem; font-weight: 900; line-height: 1;
+  text-shadow: 0 0 14px rgb(247 201 72 / 0.4), var(--neon-soft);
+  box-shadow: 0 0 26px rgb(168 85 247 / 0.2), 0 12px 30px rgb(0 0 0 / 0.45),
+    inset 0 0 0 2px var(--surface), inset 0 0 0 3.5px rgb(216 180 254 / 0.6);
+  transform: rotate(-4deg);
+}
+.head-meta { display: flex; flex-direction: column; align-items: flex-start; gap: .4rem; min-width: 0; }
+.head-line { margin: 0; font-size: .95rem; line-height: 1.3; color: var(--text-dim); }
+.head-line strong { color: var(--text); font-weight: 800; }
+.finish-chip {
+  margin: 0; display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .7rem;
+  border-radius: 999px; border: 1.5px solid var(--line-soft); background: rgb(0 0 0 / 0.35);
+  color: var(--lilac); font-size: .85rem; font-weight: 700;
+}
+.finish-chip svg { width: 1rem; height: 1rem; color: var(--win); }
+
+/* ---- Aviso otro jugador ---- */
+.banner {
+  display: flex; align-items: center; gap: .55rem; padding: .7rem .85rem;
+  border-radius: var(--radius-sm); border: 1.5px solid rgb(247 201 72 / 0.55);
+  background: rgb(247 201 72 / 0.12); color: var(--gold);
+  box-shadow: 0 0 18px rgb(247 201 72 / 0.18);
+}
+.banner svg { width: 1.25rem; height: 1.25rem; }
+.banner p { margin: 0; font-size: .9rem; font-weight: 700; line-height: 1.25; }
+
+/* ---- Hoja de papel con renglones ---- */
+.hoja {
+  position: relative; border-radius: var(--radius); background: var(--panel);
+  border: 1.5px solid var(--surface-3); padding: .15rem 0;
+  box-shadow: 0 10px 34px rgb(0 0 0 / 0.5), 0 5px 0 -1px var(--surface), 0 5px 0 0.5px var(--surface-3),
+    inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.row {
+  display: grid; grid-template-columns: 5.6rem minmax(0, 1fr); align-items: start; gap: .55rem;
+  padding: .5rem .75rem; border-bottom: 1px solid rgb(168 85 247 / 0.16);
+}
+.row:last-child { border-bottom: 0; }
+.cat { display: flex; align-items: center; gap: .35rem; min-height: 2.75rem; font-size: .8rem; font-weight: 700; line-height: 1.15; color: var(--lilac); cursor: pointer; }
+.cat svg { width: .95rem; height: .95rem; color: var(--accent-2); }
+.cell { min-width: 0; display: flex; flex-direction: column; gap: .3rem; }
+.answer {
+  width: 100%; min-height: 2.75rem; padding: .55rem .7rem; border-radius: var(--radius-btn);
+  border: 1.5px solid var(--line-soft); background: rgb(0 0 0 / 0.3); color: var(--text);
+  font-size: 1.05rem; font-weight: 600; line-height: 1.2;
+  box-shadow: inset 0 2px 8px rgb(0 0 0 / 0.35);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.answer::placeholder { color: var(--text-dim); opacity: 1; }
+.answer:focus-visible {
+  outline: 2px solid var(--lilac); outline-offset: 2px; border-color: var(--lilac);
+  box-shadow: inset 0 2px 8px rgb(0 0 0 / 0.35), var(--glow-v);
+}
+.row.warn .answer { border-color: var(--gold); }
+.row-hint { margin: 0; display: inline-flex; align-items: center; gap: .3rem; font-size: .8rem; font-weight: 600; color: var(--gold); }
+.row-hint svg { width: .95rem; height: .95rem; }
+
+/* ---- Dock con BASTA ---- */
+.dock {
+  flex: none; display: flex; flex-direction: column; gap: .45rem;
+  padding: .7rem 1rem calc(.75rem + env(safe-area-inset-bottom, 0px));
+  background: var(--panel); border-top: 1px solid var(--violet);
+  border-radius: var(--radius) var(--radius) 0 0;
+  box-shadow: 0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35);
+}
+.dock-hint { margin: 0; text-align: center; font-size: .82rem; color: var(--text-dim); min-height: 1.1em; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem; width: 100%;
+  min-height: 3.25rem; padding: .75rem 1.25rem; border-radius: var(--radius-btn);
+  border: 1.5px solid var(--line-soft);
+  background: linear-gradient(rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.12)), var(--surface);
+  color: var(--text); font-size: 1.05rem; font-weight: 700; cursor: pointer;
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transition: transform .12s ease, box-shadow .15s ease, border-color .15s ease, opacity .15s ease;
+}
+.btn:not(:disabled):hover { border-color: var(--lilac); box-shadow: var(--glow-v); }
+.btn:not(:disabled):active { transform: scale(0.97); }
+.btn.primary {
+  border-color: var(--accent-deep); color: var(--bg);
+  background: linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--accent);
+  box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2);
+  font-size: 1.15rem; font-weight: 800; letter-spacing: .08em;
+}
+.btn.primary:not(:disabled):hover { border-color: var(--accent); box-shadow: 0 0 22px rgb(255 77 109 / 0.75), 0 0 48px rgb(255 77 109 / 0.35); }
+.btn.primary svg.ic { width: 1.3rem; height: 1.3rem; }
+.btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .banner { animation: banner-in .25s ease both; }
+  .banner svg { animation: pulse-soft 1.6s ease-in-out infinite; }
+  @keyframes banner-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+  @keyframes pulse-soft { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<main class="phone">
+  <div class="switcher" role="tablist" aria-label="Estados de la hoja de respuestas">
+    <button role="tab" id="tab-0" type="button" aria-selected="true" aria-controls="panel-hoja" tabindex="0">Vacía</button>
+    <button role="tab" id="tab-1" type="button" aria-selected="false" aria-controls="panel-hoja" tabindex="-1">A medias</button>
+    <button role="tab" id="tab-2" type="button" aria-selected="false" aria-controls="panel-hoja" tabindex="-1">Lista</button>
+    <button role="tab" id="tab-3" type="button" aria-selected="false" aria-controls="panel-hoja" tabindex="-1" aria-label="Otro jugador gritó BASTA">¡Basta!</button>
+  </div>
+
+  <div id="panel-hoja" class="screen" role="tabpanel" aria-labelledby="tab-0">
+    <header class="topbar">
+      <button class="btn-back" type="button">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+        <span>Salir</span>
+      </button>
+      <h1 class="topbar-title">Basta</h1>
+      <div class="clock" id="clock" role="timer" aria-label="Tiempo restante: 42 segundos">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 2h4"/><path d="M12 14v-4"/><circle cx="12" cy="14" r="8"/></svg>
+        <span id="clock-time">0:42</span>
+      </div>
+    </header>
+
+    <div class="stage">
+      <section class="head" aria-label="Ronda actual">
+        <span class="kicker">Ronda 2 de 5</span>
+        <div class="head-row">
+          <div class="stamp" role="img" aria-label="Letra de la ronda: M">M</div>
+          <div class="head-meta">
+            <p class="head-line">Cada respuesta empieza con <strong>M</strong></p>
+            <p class="finish-chip">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg>
+              <span id="finish-text">3 de 5 ya terminaron</span>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <div class="banner" id="basta-banner" role="alert" hidden>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+        <p>¡Alguien gritó BASTA! Te quedan 10 s</p>
+      </div>
+
+      <div class="hoja" role="group" aria-label="Hoja de respuestas">
+        <div class="row" data-field="nombre">
+          <label class="cat" for="f-nombre">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <span>Nombre</span>
+          </label>
+          <div class="cell">
+            <input class="answer" id="f-nombre" data-cat="nombre" type="text" placeholder="Con M…" maxlength="24" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" aria-describedby="hint-nombre">
+            <p class="row-hint" id="hint-nombre" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>debe empezar con M</p>
+          </div>
+        </div>
+        <div class="row" data-field="apellido">
+          <label class="cat" for="f-apellido">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span>Apellido</span>
+          </label>
+          <div class="cell">
+            <input class="answer" id="f-apellido" data-cat="apellido" type="text" placeholder="Con M…" maxlength="24" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" aria-describedby="hint-apellido">
+            <p class="row-hint" id="hint-apellido" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>debe empezar con M</p>
+          </div>
+        </div>
+        <div class="row" data-field="lugar">
+          <label class="cat" for="f-lugar">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>
+            <span>Lugar</span>
+          </label>
+          <div class="cell">
+            <input class="answer" id="f-lugar" data-cat="lugar" type="text" placeholder="Con M…" maxlength="24" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" aria-describedby="hint-lugar">
+            <p class="row-hint" id="hint-lugar" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>debe empezar con M</p>
+          </div>
+        </div>
+        <div class="row" data-field="fruto">
+          <label class="cat" for="f-fruto">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06Z"/><path d="M10 2c1 .5 2 2 2 5"/></svg>
+            <span>Flor o fruto</span>
+          </label>
+          <div class="cell">
+            <input class="answer" id="f-fruto" data-cat="fruto" type="text" placeholder="Con M…" maxlength="24" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" aria-describedby="hint-fruto">
+            <p class="row-hint" id="hint-fruto" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>debe empezar con M</p>
+          </div>
+        </div>
+        <div class="row" data-field="animal">
+          <label class="cat" for="f-animal">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z"/></svg>
+            <span>Animal</span>
+          </label>
+          <div class="cell">
+            <input class="answer" id="f-animal" data-cat="animal" type="text" placeholder="Con M…" maxlength="24" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" aria-describedby="hint-animal">
+            <p class="row-hint" id="hint-animal" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>debe empezar con M</p>
+          </div>
+        </div>
+        <div class="row" data-field="cosa">
+          <label class="cat" for="f-cosa">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+            <span>Cosa</span>
+          </label>
+          <div class="cell">
+            <input class="answer" id="f-cosa" data-cat="cosa" type="text" placeholder="Con M…" maxlength="24" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-describedby="hint-cosa">
+            <p class="row-hint" id="hint-cosa" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>debe empezar con M</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="dock">
+      <p class="dock-hint" id="dock-hint" role="status">Faltan 6 categorías</p>
+      <button class="btn primary" id="basta-btn" type="button" disabled>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+        <span>BASTA</span>
+      </button>
+    </footer>
+  </div>
+</main>
+
+<script>
+(function () {
+  var LETTER = 'M';
+  var presets = [
+    { values: ['', '', '', '', '', ''], banner: false, clock: '0:42', urgent: false, finish: '3 de 5 ya terminaron', time: '42 segundos' },
+    { values: ['Mariana', 'Morales', 'México', 'Mango', 'Camaleón', ''], banner: false, clock: '0:42', urgent: false, finish: '3 de 5 ya terminaron', time: '42 segundos' },
+    { values: ['Mariana', 'Morales', 'México', 'Mango', 'Mapache', 'Mochila'], banner: false, clock: '0:42', urgent: false, finish: '3 de 5 ya terminaron', time: '42 segundos' },
+    { values: ['Mariana', 'Morales', 'México', 'Mango', 'Mapa', ''], banner: true, clock: '0:10', urgent: true, finish: '4 de 5 ya terminaron', time: '10 segundos' }
+  ];
+
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+  var panel = document.getElementById('panel-hoja');
+  var inputs = Array.prototype.slice.call(document.querySelectorAll('.answer'));
+  var banner = document.getElementById('basta-banner');
+  var clock = document.getElementById('clock');
+  var clockTime = document.getElementById('clock-time');
+  var finishText = document.getElementById('finish-text');
+  var dockHint = document.getElementById('dock-hint');
+  var bastaBtn = document.getElementById('basta-btn');
+
+  function update() {
+    var filled = 0;
+    inputs.forEach(function (input) {
+      var val = input.value.trim();
+      var has = val.length > 0;
+      if (has) filled += 1;
+      var warn = has && val.charAt(0).toUpperCase() !== LETTER;
+      input.closest('.row').classList.toggle('warn', warn);
+      var hint = document.getElementById('hint-' + input.getAttribute('data-cat'));
+      if (hint) hint.hidden = !warn;
+      if (warn) input.setAttribute('aria-invalid', 'true');
+      else input.removeAttribute('aria-invalid');
+    });
+    bastaBtn.disabled = filled < 6;
+    var missing = 6 - filled;
+    if (missing === 0) dockHint.textContent = '¡Todo listo! Grita BASTA';
+    else if (missing === 1) dockHint.textContent = 'Te falta 1 categoría';
+    else dockHint.textContent = 'Faltan ' + missing + ' categorías';
+  }
+
+  function applyState(index) {
+    var preset = presets[index];
+    tabs.forEach(function (tab, i) {
+      var selected = i === index;
+      tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+      tab.tabIndex = selected ? 0 : -1;
+    });
+    panel.setAttribute('aria-labelledby', tabs[index].id);
+    inputs.forEach(function (input, i) { input.value = preset.values[i]; });
+    banner.hidden = !preset.banner;
+    clockTime.textContent = preset.clock;
+    clock.classList.toggle('urgent', preset.urgent);
+    clock.setAttribute('aria-label', 'Tiempo restante: ' + preset.time);
+    finishText.textContent = preset.finish;
+    update();
+  }
+
+  tabs.forEach(function (tab, index) {
+    tab.addEventListener('click', function () { applyState(index); });
+    tab.addEventListener('keydown', function (event) {
+      var next = null;
+      if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+      else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabs.length - 1;
+      if (next !== null) {
+        event.preventDefault();
+        applyState(next);
+        tabs[next].focus();
+      }
+    });
+  });
+
+  inputs.forEach(function (input) {
+    input.addEventListener('input', update);
+  });
+
+  bastaBtn.addEventListener('click', function () {
+    if (bastaBtn.disabled) return;
+    dockHint.textContent = '¡BASTA! Esperando al resto…';
+  });
+
+  applyState(0);
+})();
+</script>
+</body>
+</html>

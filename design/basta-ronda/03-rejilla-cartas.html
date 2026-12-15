@@ -1,0 +1,886 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Basta · 03 Rejilla de cartas</title>
+<style>
+  :root {
+    --bg: #0d0b1e;
+    --surface: #16122e;
+    --surface-2: #1f1a45;
+    --surface-3: #2a2358;
+    --accent: #ff4d6d;
+    --accent-deep: #c9184a;
+    --accent-2: #4dc9ff;
+    --gold: #f7c948;
+    --win: #4ade80;
+    --text: #f4f2ff;
+    --text-dim: #9b94c0;
+    --violet: #a855f7;
+    --lilac: #d8b4fe;
+    --magenta: #e879f9;
+    --radius: 16px;
+    --radius-sticker: 12px;
+    --radius-btn: 10px;
+    --panel: linear-gradient(180deg, var(--surface-2), var(--surface));
+    --glow-v: 0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3);
+    --glow-r: 0 0 16px rgb(255 77 109 / 0.55), 0 0 36px rgb(255 77 109 / 0.3);
+    --line: rgb(168 85 247 / 0.5);
+    --line-soft: rgb(168 85 247 / 0.28);
+    --sab: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100dvh; }
+  body {
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(1000px 520px at 50% -12%, rgb(168 85 247 / 0.2), transparent 62%),
+      radial-gradient(800px 400px at 85% 112%, rgb(232 121 249 / 0.08), transparent 55%),
+      linear-gradient(transparent, rgb(0 0 0 / 0.4));
+    background-attachment: fixed;
+    color: var(--text);
+    font-family: system-ui, -apple-system, sans-serif;
+    display: flex;
+    justify-content: center;
+  }
+  button, input { font-family: inherit; }
+  svg.ic {
+    width: 1.25em; height: 1.25em; flex: none;
+    fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+  }
+  :focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+
+  /* ---- Marco del artboard: 390 column, 844 viewport ---- */
+  .stage {
+    width: 100%; max-width: 390px; height: 844px; max-height: 100dvh;
+    display: flex; flex-direction: column;
+  }
+  @media (min-width: 480px) {
+    .stage {
+      margin: 1.25rem 0;
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: 0 30px 70px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(168 85 247 / 0.22);
+    }
+  }
+
+  /* ---- Switcher de estados (chrome del artboard) ---- */
+  .switcher {
+    flex: none; z-index: 20;
+    display: flex; gap: 0.15rem;
+    padding: 0.5rem 0.6rem 0.35rem;
+    background: rgb(13 11 30 / 0.78);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgb(244 242 255 / 0.08);
+  }
+  .switcher [role="tab"] {
+    flex: 1; min-width: 0; min-height: 2.75rem;
+    padding: 0.3rem 0.2rem;
+    background: transparent; border: 0; border-bottom: 2px solid transparent;
+    color: var(--text-dim);
+    font: 800 0.66rem/1.15 system-ui, -apple-system, sans-serif;
+    text-transform: uppercase; letter-spacing: 0.08em;
+    cursor: pointer;
+    transition: color 0.15s ease, border-color 0.15s ease;
+  }
+  .switcher [role="tab"]:hover { color: var(--text); }
+  .switcher [role="tab"][aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+  .switcher [role="tab"]:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+
+  /* ---- Pantallas ---- */
+  .panels { flex: 1; min-height: 0; display: flex; }
+  .screen { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  [role="tabpanel"][hidden] { display: none; }
+
+  /* ---- Topbar ---- */
+  .topbar {
+    flex: none;
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+    padding: 0.35rem 0.75rem 0.25rem 0.6rem;
+  }
+  .btn-back {
+    justify-self: start;
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    min-height: 2.75rem; padding: 0.4rem 0.7rem;
+    background: transparent; border: 0; border-radius: var(--radius-btn);
+    color: var(--lilac); font: 700 0.9rem system-ui, -apple-system, sans-serif;
+    cursor: pointer;
+    transition: color 0.15s ease, text-shadow 0.15s ease;
+  }
+  .btn-back:hover { color: var(--text); text-shadow: 0 0 12px rgb(168 85 247 / 0.8); }
+  .topbar-title {
+    font-size: 0.92rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.14em;
+    color: var(--text); white-space: nowrap;
+  }
+  .topbar-code {
+    justify-self: end;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.78rem; letter-spacing: 0.18em;
+    color: var(--lilac); text-shadow: 0 0 12px rgb(168 85 247 / 0.7);
+  }
+
+  /* ---- Zona desplazable ---- */
+  .scroll {
+    flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    display: flex; flex-direction: column; gap: 0.6rem;
+    padding: 0.3rem 1rem 0.9rem;
+  }
+
+  /* ---- HUD: letra, ronda, terminados, reloj ---- */
+  .hud { flex: none; display: flex; align-items: center; gap: 0.6rem; padding-top: 0.15rem; }
+  .letter {
+    position: relative; flex: none;
+    width: 4.2rem; height: 4.2rem;
+    display: grid; place-items: center; align-content: center;
+    border-radius: var(--radius-sticker);
+    background: linear-gradient(160deg, var(--surface-2), var(--surface));
+    border: 1.5px solid var(--gold);
+    box-shadow: 0 6px 18px rgb(0 0 0 / 0.4), 0 0 16px rgb(247 201 72 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.08);
+    transform: rotate(-2deg);
+  }
+  .letter__k {
+    position: absolute; top: 0.3rem; left: 0; right: 0; text-align: center;
+    font-size: 0.54rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.16em;
+    color: var(--text-dim);
+  }
+  .letter__ch {
+    margin-top: 0.3rem;
+    font-size: 2.45rem; font-weight: 900; line-height: 1;
+    color: var(--gold); text-shadow: 0 0 14px rgb(247 201 72 / 0.45);
+  }
+  .hud__meta { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0.28rem; }
+  .round { margin: 0; font-size: 0.92rem; font-weight: 800; letter-spacing: 0.02em; color: var(--text); }
+  .rounds { display: inline-flex; gap: 0.22rem; }
+  .rounds i {
+    width: 0.4rem; height: 0.4rem; border-radius: 50%;
+    background: var(--surface-3); border: 1px solid rgb(244 242 255 / 0.12);
+  }
+  .rounds i.on { background: var(--accent-2); border-color: var(--accent-2); box-shadow: 0 0 8px rgb(77 201 255 / 0.55); }
+  .finished {
+    display: inline-flex; align-items: center; gap: 0.3rem;
+    margin: 0; padding: 0.24rem 0.6rem;
+    border-radius: 999px;
+    background: rgb(0 0 0 / 0.35); border: 1px solid var(--line-soft);
+    font-size: 0.72rem; line-height: 1.25; color: var(--text-dim);
+    white-space: nowrap;
+  }
+  .finished .ic { width: 0.95rem; height: 0.95rem; color: var(--lilac); }
+  .finished strong { color: var(--lilac); font-weight: 800; }
+  .fin-dots { display: inline-flex; gap: 0.18rem; margin-left: 0.05rem; }
+  .fin-dots i { width: 0.36rem; height: 0.36rem; border-radius: 50%; border: 1px solid var(--line); }
+  .fin-dots i.on { background: var(--lilac); border-color: var(--lilac); box-shadow: 0 0 6px rgb(168 85 247 / 0.7); }
+  .clock {
+    position: relative; flex: none;
+    width: 3.6rem; height: 3.6rem;
+    display: grid; place-items: center;
+  }
+  .clock svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+  .clock circle { fill: none; stroke-width: 5; }
+  .ring-bg { stroke: rgb(168 85 247 / 0.22); }
+  .ring-fg { stroke: var(--accent-2); stroke-linecap: round; filter: drop-shadow(0 0 5px rgb(77 201 255 / 0.6)); }
+  .clock__t { position: relative; font-size: 0.72rem; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--text); }
+  .clock.is-urgent .ring-fg { stroke: var(--gold); filter: drop-shadow(0 0 6px rgb(247 201 72 / 0.7)); }
+  .clock.is-urgent .clock__t { color: var(--gold); text-shadow: 0 0 10px rgb(247 201 72 / 0.45); }
+
+  /* ---- Aviso: alguien gritó BASTA (oro, nunca rojo) ---- */
+  .alert {
+    flex: none; position: sticky; top: 0; z-index: 3;
+    display: flex; align-items: center; gap: 0.65rem;
+    padding: 0.55rem 0.7rem;
+    border-radius: var(--radius-sticker);
+    border: 1.5px solid rgb(247 201 72 / 0.75);
+    background: linear-gradient(160deg, rgb(247 201 72 / 0.18), rgb(247 201 72 / 0.05)), var(--surface);
+    box-shadow: 0 8px 22px rgb(0 0 0 / 0.4), 0 0 18px rgb(247 201 72 / 0.18);
+  }
+  .alert__icon {
+    flex: none; display: grid; place-items: center;
+    width: 2rem; height: 2rem; border-radius: 50%;
+    background: rgb(247 201 72 / 0.16); color: var(--gold);
+  }
+  .alert__icon .ic { width: 1.05rem; height: 1.05rem; }
+  .alert__txt { margin: 0; font-size: 0.82rem; line-height: 1.3; font-weight: 600; color: var(--text); }
+  .alert__txt strong { display: block; font-size: 0.88rem; font-weight: 800; color: var(--gold); }
+  .alert__num {
+    font-size: 1.05rem; font-weight: 900; font-variant-numeric: tabular-nums;
+    color: var(--gold); text-shadow: 0 0 12px rgb(247 201 72 / 0.5);
+  }
+
+  /* ---- Rejilla de cartas 2x3 ---- */
+  .grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem; align-content: start;
+  }
+  .card {
+    position: relative;
+    display: flex; flex-direction: column; gap: 0.3rem;
+    padding: 0.5rem 0.6rem 0.55rem;
+    border-radius: var(--radius-sticker);
+    background: linear-gradient(160deg, var(--surface-2), var(--surface));
+    border: 1.5px solid var(--surface-3);
+    box-shadow: 0 8px 18px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+    cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+  }
+  .card__top { display: flex; align-items: center; gap: 0.4rem; min-width: 0; }
+  .card__icon {
+    flex: none; display: grid; place-items: center;
+    width: 1.6rem; height: 1.6rem; border-radius: 8px;
+    background: rgb(168 85 247 / 0.16); color: var(--lilac);
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .card__icon .ic { width: 0.95rem; height: 0.95rem; }
+  .card__label {
+    min-width: 0;
+    font-size: 0.66rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--text-dim); cursor: pointer;
+    transition: color 0.15s ease;
+  }
+  .card__check {
+    margin-left: auto; display: grid; place-items: center;
+    color: var(--win); opacity: 0; transform: scale(0.6);
+    transition: opacity 0.15s ease, transform 0.15s ease;
+  }
+  .card__check .ic { width: 0.95rem; height: 0.95rem; }
+  .card.is-ok .card__check { opacity: 1; transform: scale(1); }
+  .card__in {
+    width: 100%; min-height: 2.75rem;
+    padding: 0.35rem 0.55rem;
+    border-radius: var(--radius-btn);
+    border: 1.5px solid var(--line-soft);
+    background: rgb(0 0 0 / 0.38);
+    color: var(--text);
+    font: 700 1.05rem/1.2 system-ui, -apple-system, sans-serif;
+    box-shadow: inset 0 2px 8px rgb(0 0 0 / 0.45);
+    text-overflow: ellipsis; cursor: pointer;
+  }
+  .card__in::placeholder { color: var(--text-dim); font-weight: 600; opacity: 0.9; }
+  .card__in:focus { outline: none; }
+  .card.is-ok { border-color: rgb(216 180 254 / 0.32); }
+  .card.is-warn { border-color: rgb(247 201 72 / 0.65); }
+  .card.is-warn .card__label { color: var(--gold); }
+  .card.is-warn .card__icon { background: rgb(247 201 72 / 0.16); color: var(--gold); }
+  .card.is-warn .card__in { border-color: rgb(247 201 72 / 0.6); }
+  .card.is-warn .card__check { opacity: 0; }
+  .card__foot { display: none; align-items: center; justify-content: space-between; gap: 0.5rem; }
+  .card.is-warn .card__foot, .card.is-editing .card__foot { display: flex; }
+  .card__warn {
+    margin: 0;
+    display: inline-flex; align-items: center; gap: 0.3rem;
+    font-size: 0.76rem; font-weight: 700; line-height: 1.2; color: var(--gold);
+  }
+  .card__warn[hidden] { display: none; }
+  .card__warn .ic { width: 0.95rem; height: 0.95rem; }
+  .card__next {
+    display: none; align-items: center; gap: 0.2rem;
+    min-height: 2.75rem; padding: 0 0.75rem;
+    border-radius: 999px; border: 1.5px solid var(--line);
+    background: rgb(0 0 0 / 0.35); color: var(--lilac);
+    font: 800 0.76rem system-ui, -apple-system, sans-serif;
+    cursor: pointer; flex: none;
+    transition: color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .card__next .ic { width: 0.9rem; height: 0.9rem; }
+  .card__next:hover { color: var(--text); border-color: var(--lilac); box-shadow: var(--glow-v); }
+  .card.is-editing .card__next { display: inline-flex; }
+  /* La carta activa se expande en editor inline sobre la rejilla */
+  .card.is-editing {
+    grid-column: 1 / -1; order: -1;
+    border-color: var(--lilac);
+    outline: 2px solid var(--lilac); outline-offset: 2px;
+    box-shadow: var(--glow-v), inset 0 1px 0 rgb(255 255 255 / 0.08);
+    cursor: default;
+  }
+  .card.is-editing .card__label { color: var(--text); }
+  .card.is-editing .card__in {
+    min-height: 3rem; font-size: 1.15rem;
+    border-color: var(--lilac); background: rgb(0 0 0 / 0.48);
+    cursor: text;
+  }
+
+  /* ---- Dock inferior: BASTA fijo, zona de pulgar ---- */
+  .dock {
+    flex: none;
+    display: grid; gap: 0.4rem; justify-items: center;
+    padding: 0.65rem 1rem calc(0.65rem + max(0.5rem, var(--sab)));
+    background: var(--panel);
+    border-top: 1.5px solid var(--violet);
+    border-radius: var(--radius) var(--radius) 0 0;
+    box-shadow: 0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35);
+  }
+  .dock__hint {
+    margin: 0; min-height: 1.2em;
+    font-size: 0.8rem; font-weight: 600; line-height: 1.2;
+    color: var(--text-dim); text-align: center;
+  }
+  .basta {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.55rem;
+    width: 100%; min-height: 3.4rem; padding: 0.8rem 1.25rem;
+    border-radius: var(--radius-btn);
+    border: 1.5px solid var(--accent-deep);
+    background: linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--accent);
+    color: var(--bg);
+    font: 900 1.15rem system-ui, -apple-system, sans-serif;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2);
+    transition: transform 0.12s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+  }
+  .basta .ic { width: 1.3rem; height: 1.3rem; }
+  .basta:hover:not(:disabled) {
+    border-color: var(--accent);
+    box-shadow: 0 0 22px rgb(255 77 109 / 0.75), 0 0 48px rgb(255 77 109 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.2);
+  }
+  .basta:active:not(:disabled) { transform: scale(0.97); }
+  .basta:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+
+  /* ---- Motion ---- */
+  @keyframes soft { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+  @media (prefers-reduced-motion: no-preference) {
+    .alert__icon .ic { animation: soft 1.6s ease-in-out infinite; }
+    .basta:not(:disabled) .ic { animation: soft 1.6s ease-in-out infinite; }
+  }
+</style>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="ic-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+    <symbol id="ic-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="ic-pin" viewBox="0 0 24 24"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
+    <symbol id="ic-flor" viewBox="0 0 24 24"><path d="M12 5a3 3 0 1 1 3 3m-3-3a3 3 0 1 0-3 3m3-3v1M9 8a3 3 0 1 0 3 3M9 8h1m5 0a3 3 0 1 1-3 3m3-3h-1m-2 3v-1"/><circle cx="12" cy="8" r="2"/><path d="M12 10v12"/><path d="M12 22c4.2 0 7-2 7-5-4.2 0-7 2-7 5Z"/><path d="M12 22c-4.2 0-7-2-7-5 4.2 0 7 2 7 5Z"/></symbol>
+    <symbol id="ic-paw" viewBox="0 0 24 24"><circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z"/></symbol>
+    <symbol id="ic-box" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></symbol>
+    <symbol id="ic-megaphone" viewBox="0 0 24 24"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></symbol>
+    <symbol id="ic-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="ic-warn" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="ic-log-out" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+    <symbol id="ic-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  </defs>
+</svg>
+
+<div class="stage">
+  <header class="switcher" role="tablist" aria-label="Estados de la ronda">
+    <button role="tab" id="tab-a" aria-selected="true" aria-controls="st-a">Vacío</button>
+    <button role="tab" id="tab-b" aria-selected="false" aria-controls="st-b" tabindex="-1">A medias</button>
+    <button role="tab" id="tab-c" aria-selected="false" aria-controls="st-c" tabindex="-1">Listo</button>
+    <button role="tab" id="tab-d" aria-selected="false" aria-controls="st-d" tabindex="-1" aria-label="Alguien gritó BASTA">¡Basta!</button>
+  </header>
+
+  <main class="panels">
+
+    <!-- (a) Inicio vacío -->
+    <section class="screen" id="st-a" role="tabpanel" aria-labelledby="tab-a" data-letter="M">
+      <header class="topbar">
+        <button class="btn-back" type="button"><svg class="ic" aria-hidden="true"><use href="#ic-log-out"/></svg><span>Salir</span></button>
+        <span class="topbar-title">Basta</span>
+        <span class="topbar-code">B7KQ2</span>
+      </header>
+      <div class="scroll">
+        <div class="hud">
+          <div class="letter"><span class="letter__k">Letra</span><span class="letter__ch">M</span></div>
+          <div class="hud__meta">
+            <p class="round">Ronda 2 de 5</p>
+            <span class="rounds" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span>
+            <p class="finished"><svg class="ic" aria-hidden="true"><use href="#ic-users"/></svg><span><strong>1 de 5</strong> ya terminaron</span><span class="fin-dots" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i></span></p>
+          </div>
+          <div class="clock" role="timer" aria-label="Reloj de ronda: quedan 45 segundos">
+            <svg viewBox="0 0 64 64" aria-hidden="true"><circle class="ring-bg" cx="32" cy="32" r="26"/><circle class="ring-fg" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="0"/></svg>
+            <span class="clock__t" aria-hidden="true">0:45</span>
+          </div>
+        </div>
+        <form class="grid" novalidate aria-label="Respuestas de la ronda">
+          <div class="card" data-cat="nombre">
+            <div class="card__top">
+              <span class="card__icon" aria-hidden="true"><svg class="ic"><use href="#ic-user"/></svg></span>
+              <label class="card__label" for="a-nombre">Nombre</label>
+              <span class="card__check" aria-hidden="true"><svg class="ic"><use href="#ic-check"/></svg></span>
+            </div>
+            <input class="card__in" id="a-nombre" name="nombre" type="text" value="" placeholder="Empieza con M" enterkeyhint="next" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" aria-describedby="a-nombre-warn">
+            <div class="card__foot">
+              <p class="card__warn" id="a-nombre-warn" hidden><svg class="ic" aria-hidden="true"><use href="#ic-warn"/></svg>Debe empezar con M</p>
+              <button class="card__next" type="button"><span>Siguiente</span><svg class="ic" aria-hidden="true"><use href="#ic-chevron"/></svg></button>
+            </div>
+          </div>
+          <div class="card" data-cat="apellido">
+            <div class="card__top">
+              <span class="card__icon" aria-hidden="true"><svg class="ic"><use href="#ic-users"/></svg></span>
+              <label class="card__label" for="a-apellido">Apellido</label>
+              <span class="card__check" aria-hidden="true"><svg class="ic"><use href="#ic-check"/></svg></span>
+            </div>
+            <input class="card__in" id="a-apellido" name="apellido" type="text" value="" placeholder="Empieza con M" enterkeyhint="next" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" aria-describedby="a-apellido-warn">
+            <div class="card__foot">
+              <p class="card__warn" id="a-apellido-warn" hidden><svg class="ic" aria-hidden="true"><use href="#ic-warn"/></svg>Debe empezar con M</p>
+              <button class="card__next" type="button"><span>Siguiente</span><svg class="ic" aria-hidden="true"><use href="#ic-chevron"/></svg></button>
+            </div>
+          </div>
+          <div class="card" data-cat="lugar">
+            <div class="card__top">
+              <span class="card__icon" aria-hidden="true"><svg class="ic"><use href="#ic-pin"/></svg></span>
+              <label class="card__label" for="a-lugar">Lugar</label>
+              <span class="card__check" aria-hidden="true"><svg class="ic"><use href="#ic-check"/></svg></span>
+            </div>
+            <input class="card__in" id="a-lugar" name="lugar" type="text" value="" placeholder="Empieza con M" enterkeyhint="next" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" aria-describedby="a-lugar-warn">
+            <div class="card__foot">
+              <p class="card__warn" id="a-lugar-warn" hidden><svg class="ic" aria-hidden="true"><use href="#ic-warn"/></svg>Debe empezar con M</p>
+              <button class="card__next" type="button"><span>Siguiente</span><svg class="ic" aria-hidden="true"><use href="#ic-chevron"/></svg></button>
+            </div>
+          </div>
+          <div class="card" data-cat="flor">
+            <div class="card__top">
+              <span class="card__icon" aria-hidden="true"><svg class="ic"><use href="#ic-flor"/></svg></span>
+              <label class="card__label" for="a-flor">Flor o fruto</label>
+              <span class="card__check" aria-hidden="true"><svg class="ic"><use href="#ic-check"/></svg></span>
+            </div>
+            <input class="card__in" id="a-flor" name="flor" type="text" value="" placeholder="Empieza con M" enterkeyhint="next" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" aria-describedby="a-flor-warn">
+            <div class="card__foot">
+              <p class="card__warn" id="a-flor-warn" hidden><svg class="ic" aria-hidden="true"><use href="#ic-warn"/></svg>Debe empezar con M</p>
+              <button class="card__next" type="button"><span>Siguiente</span><svg class="ic" aria-hidden="true"><use href="#ic-chevron"/></svg></button>
+            </div>
+          </div>
+          <div class="card" data-cat="animal">
+            <div class="card__top">
+              <span class="card__icon" aria-hidden="true"><svg class="ic"><use href="#ic-paw"/></svg></span>
+              <label class="card__label" for="a-animal">Animal</label>
+              <span class="card__check" aria-hidden="true"><svg class="ic"><use href="#ic-check"/></svg></span>
+            </div>
+            <input class="card__in" id="a-animal" name="animal" type="text" value="" placeholder="Empieza con M" enterkeyhint="next" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" aria-describedby="a-animal-warn">
+            <div class="card__foot">
+              <p class="card__warn" id="a-animal-warn" hidden><svg class="ic" aria-hidden="true"><use href="#ic-warn"/></svg>Debe empezar con M</p>
+              <button class="card__next" type="button"><span>Siguiente</span><svg class="ic" aria-hidden="true"><use href="#ic-chevron"/></svg></button>
+            </div>
+          </div>
+          <div class="card" data-cat="cosa">
+            <div class="card__top">
+              <span class="card__icon" aria-hidden="true"><svg class="ic"><use href="#ic-box"/></svg></span>
+              <label class="card__label" for="a-cosa">Cosa</label>
+              <span class="card__check" aria-hidden="true"><svg class="ic"><use href="#ic-check"/></svg></span>
+            </div>
+            <input class="card__in" id="a-cosa" name="cosa" type="text" value="" placeholder="Empieza con M" enterkeyhint="done" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" aria-describedby="a-cosa-warn">
+            <div class="card__foot">
+              <p class="card__warn" id="a-cosa-warn" hidden><svg class="ic" aria-hidden="true"><use href="#ic-warn"/></svg>Debe empezar con M</p>
+              <button class="card__next" type="button"><span>Listo</span><svg class="ic" aria-hidden="true"><use href="#ic-chevron"/></svg></button>
+            </div>
+          </div>
+        </form>
+      </div>
+      <footer class="dock">
+        <p class="dock__hint" id="hint-a" aria-live="polite"><span class="hint-txt">Te faltan 6 categorías</span></p>
+        <button class="basta" id="basta-a" type="button" disabled aria-describedby="hint-a"><svg class="ic" aria-hidden="true"><use href="#ic-megaphone"/></svg>BASTA</button>
+      </footer>
+    </section>
+
+    <!-- (b) A medias, con una casilla en aviso -->
+    <section class="screen" id="st-b" role="tabpanel" aria-labelledby="tab-b" data-letter="M" hidden>
+      <header class="topbar">
+        <button class="btn-back" type="button"><svg class="ic" aria-hidden="true"><use href="#ic-log-out"/></svg><span>Salir</span></button>
+        <span class="topbar-title">Basta</span>
+        <span class="topbar-code">B7KQ2</span>
+      </header>
+      <div class="scroll">
+        <div class="hud">
+          <div class="letter"><span class="letter__k">Letra</span><span class="letter__ch">M</span></div>
+          <div class="hud__meta">
+            <p class="round">Ronda 2 de 5</p>
+            <span class="rounds" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span>
+            <p class="finished"><svg class="ic" aria-hidden="true"><use href="#ic-users"/></svg><span><strong>2 de 5</strong> ya terminaron</span><span class="fin-dots" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span></p>
+          </div>
+          <div class="clock" role="timer" aria-label="Reloj de ronda: quedan 31 segundos">
+            <svg viewBox="0 0 64 64" aria-hidden="true"><circle class="ring-bg" cx="32" cy="32" r="26"/><circle class="ring-fg" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="50.8"/></svg>
+            <span class="clock__t" aria-hidden="true">0:31</span>
+          </div>
+        </div>
+        <form class="grid" novalidate aria-label="Respuestas de la ronda">
+          <div class="card" data-cat="nombre">
+            <div class="card__top">
+              <span class="card__icon" aria-hidden="true"><svg class="ic"><use href="#ic-user"/></svg></span>
+              <label class="card__label" for="b-nombre">Nombre</label>
+              <span class="card__check" aria-hidden="true"><svg class="ic"><use href="#ic-check"/></svg></span>
+            </div>
+            <input class="card__in" id="b-nombre" name="nombre" type="text" value="Mariana" placeholder="Empieza con M" enterkeyhint="next" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" aria-describedby="b-nombre-warn">
+            <div class="card__foot">
+              <p class="card__warn" id="b-nombre-warn" hidden><svg class="ic" aria-hidden="true"><use href="#ic-warn"/></svg>Debe empezar con M</p>
+              <button class="card__next" type="button"><span>Siguiente</span><svg class="ic" aria-hidden="true"><use href="#ic-chevron"/></svg></button>
+            </div>
+          </div>
+          <div class="card" data-cat="apellido">
+            <div class="card__top">
+              <span class="card__icon" aria-hidden="true"><svg class="ic"><use href="#ic-users"/></svg></span>
+              <label class="card__label" for="b-apellido">Apellido</label>
+              <span class="card__check" aria-hidden="true"><svg class="ic"><use href="#ic-check"/></svg></span>
+            </div>
+            <input class="card__in" id="b-apellido" name="apellido" type="text" value="Morales" placeholder="Empieza con M" enterkeyhint="next" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" aria-describedby="b-apellido-warn">
+            <div class="card__foot">
+              <p class="card__warn" id="b-apellido-warn" hidden><svg class="ic" aria-hidden="true"><use href="#ic-warn"/></svg>Debe empezar con M</p>
+              <button class="card__next" type="button"><span>Siguiente</span><svg class="ic" aria-hidden="true"><use href="#ic-chevron"/></svg></button>
+            </div>
+          </div>
+          <div class="card" data-cat="lugar">
+            <div class="card__top">
+              <span class="card__icon" aria-hidden="true"><svg class="ic"><use href="#ic-pin"/></svg></span>
+              <label class="card__label" for="b-lugar">Lugar</label>
+              <span class="card__check" aria-hidden="true"><svg class="ic"><use href="#ic-check"/></svg></span>
+            </div>
+            <input class="card__in" id="b-lugar" name="lugar" type="text" value="México" placeholder="Empieza con M" enterkeyhint="next" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" aria-describedby="b-lugar-warn">
+            <div class="card__foot">
+              <p class="card__warn" id="b-lugar-warn" hidden><svg class="ic" aria-hidden="true"><use href="#ic-warn"/></svg>Debe empezar con M</p>
+              <button class="card__next" type="button"><span>Siguiente</span><svg class="ic" aria-hidden="true"><use href="#ic-chevron"/></svg></button>
+            </div>
+          </div>
+          <div class="card is-warn" data-cat="flor">
+            <div class="card__top">
+              <span class="card__icon" aria-hidden="true"><svg class="ic"><use href="#ic-flor"/></svg></span>
+              <label class="card__label" for="b-flor">Flor o fruto</label>
+              <span class="card__check" aria-hidden="true"><svg class="ic"><use href="#ic-check"/></svg></span>
+            </div>
+            <input class="card__in" id="b-flor" name="flor" type="text" value="Banana" placeholder="Empieza con M" enterkeyhint="next" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" aria-describedby="b-flor-warn" aria-invalid="true">
+            <div class="card__foot">
+              <p class="card__warn" id="b-flor-warn"><svg class="ic" aria-hidden="true"><use href="#ic-warn"/></svg>Debe empezar con M</p>
+              <button class="card__next" type="button"><span>Siguiente</span><svg class="ic" aria-hidden="true"><use href="#ic-chevron"/></svg></button>
+            </div>
+          </div>
+          <div class="card" data-cat="animal">
+            <div class="card__top">
+              <span class="card__icon" aria-hidden="true"><svg class="ic"><use href="#ic-paw"/></svg></span>
+              <label class="card__label" for="b-animal">Animal</label>
+              <span class="card__check" aria-hidden="true"><svg class="ic"><use href="#ic-check"/></svg></span>
+            </div>
+            <input class="card__in" id="b-animal" name="animal" type="text" value="" placeholder="Empieza con M" enterkeyhint="next" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" aria-describedby="b-animal-warn">
+            <div class="card__foot">
+              <p class="card__warn" id="b-animal-warn" hidden><svg class="ic" aria-hidden="true"><use href="#ic-warn"/></svg>Debe empezar con M</p>
+              <button class="card__next" type="button"><span>Siguiente</span><svg class="ic" aria-hidden="true"><use href="#ic-chevron"/></svg></button>
+            </div>
+          </div>
+          <div class="card" data-cat="cosa">
+            <div class="card__top">
+              <span class="card__icon" aria-hidden="true"><svg class="ic"><use href="#ic-box"/></svg></span>
+              <label class="card__label" for="b-cosa">Cosa</label>
+              <span class="card__check" aria-hidden="true"><svg class="ic"><use href="#ic-check"/></svg></span>
+            </div>
+            <input class="card__in" id="b-cosa" name="cosa" type="text" value="Mochila" placeholder="Empieza con M" enterkeyhint="done" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" aria-describedby="b-cosa-warn">
+            <div class="card__foot">
+              <p class="card__warn" id="b-cosa-warn" hidden><svg class="ic" aria-hidden="true"><use href="#ic-warn"/></svg>Debe empezar con M</p>
+              <button class="card__next" type="button"><span>Listo</span><svg class="ic" aria-hidden="true"><use href="#ic-chevron"/></svg></button>
+            </div>
+          </div>
+        </form>
+      </div>
+      <footer class="dock">
+        <p class="dock__hint" id="hint-b" aria-live="polite"><span class="hint-txt">Te falta 1 categoría y revisa 1 casilla</span></p>
+        <button class="basta" id="basta-b" type="button" disabled aria-describedby="hint-b"><svg class="ic" aria-hidden="true"><use href="#ic-megaphone"/></svg>BASTA</button>
+      </footer>
+    </section>
+
+    <!-- (c) Todo lleno, BASTA activo -->
+    <section class="screen" id="st-c" role="tabpanel" aria-labelledby="tab-c" data-letter="M" hidden>
+      <header class="topbar">
+        <button class="btn-back" type="button"><svg class="ic" aria-hidden="true"><use href="#ic-log-out"/></svg><span>Salir</span></button>
+        <span class="topbar-title">Basta</span>
+        <span class="topbar-code">B7KQ2</span>
+      </header>
+      <div class="scroll">
+        <div class="hud">
+          <div class="letter"><span class="letter__k">Letra</span><span class="letter__ch">M</span></div>
+          <div class="hud__meta">
+            <p class="round">Ronda 2 de 5</p>
+            <span class="rounds" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span>
+            <p class="finished"><svg class="ic" aria-hidden="true"><use href="#ic-users"/></svg><span><strong>3 de 5</strong> ya terminaron</span><span class="fin-dots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span></p>
+          </div>
+          <div class="clock" role="timer" aria-label="Reloj de ronda: quedan 22 segundos">
+            <svg viewBox="0 0 64 64" aria-hidden="true"><circle class="ring-bg" cx="32" cy="32" r="26"/><circle class="ring-fg" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="83.5"/></svg>
+            <span class="clock__t" aria-hidden="true">0:22</span>
+          </div>
+        </div>
+        <form class="grid" novalidate aria-label="Respuestas de la ronda">
+          <div class="card" data-cat="nombre">
+            <div class="card__top">
+              <span class="card__icon" aria-hidden="true"><svg class="ic"><use href="#ic-user"/></svg></span>
+              <label class="card__label" for="c-nombre">Nombre</label>
+              <span class="card__check" aria-hidden="true"><svg class="ic"><use href="#ic-check"/></svg></span>
+            </div>
+            <input class="card__in" id="c-nombre" name="nombre" type="text" value="Mariana" placeholder="Empieza con M" enterkeyhint="next" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" aria-describedby="c-nombre-warn">
+            <div class="card__foot">
+              <p class="card__warn" id="c-nombre-warn" hidden><svg class="ic" aria-hidden="true"><use href="#ic-warn"/></svg>Debe empezar con M</p>
+              <button class="card__next" type="button"><span>Siguiente</span><svg class="ic" aria-hidden="true"><use href="#ic-chevron"/></svg></button>
+            </div>
+          </div>
+          <div class="card" data-cat="apellido">
+            <div class="card__top">
+              <span class="card__icon" aria-hidden="true"><svg class="ic"><use href="#ic-users"/></svg></span>
+              <label class="card__label" for="c-apellido">Apellido</label>
+              <span class="card__check" aria-hidden="true"><svg class="ic"><use href="#ic-check"/></svg></span>
+            </div>
+            <input class="card__in" id="c-apellido" name="apellido" type="text" value="Morales" placeholder="Empieza con M" enterkeyhint="next" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" aria-describedby="c-apellido-warn">
+            <div class="card__foot">
+              <p class="card__warn" id="c-apellido-warn" hidden><svg class="ic" aria-hidden="true"><use href="#ic-warn"/></svg>Debe empezar con M</p>
+              <button class="card__next" type="button"><span>Siguiente</span><svg class="ic" aria-hidden="true"><use href="#ic-chevron"/></svg></button>
+            </div>
+          </div>
+          <div class="card" data-cat="lugar">
+            <div class="card__top">
+              <span class="card__icon" aria-hidden="true"><svg class="ic"><use href="#ic-pin"/></svg></span>
+              <label class="card__label" for="c-lugar">Lugar</label>
+              <span class="card__check" aria-hidden="true"><svg class="ic"><use href="#ic-check"/></svg></span>
+            </div>
+            <input class="card__in" id="c-lugar" name="lugar" type="text" value="México" placeholder="Empieza con M" enterkeyhint="next" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" aria-describedby="c-lugar-warn">
+            <div class="card__foot">
+              <p class="card__warn" id="c-lugar-warn" hidden><svg class="ic" aria-hidden="true"><use href="#ic-warn"/></svg>Debe empezar con M</p>
+              <button class="card__next" type="button"><span>Siguiente</span><svg class="ic" aria-hidden="true"><use href="#ic-chevron"/></svg></button>
+            </div>
+          </div>
+          <div class="card" data-cat="flor">
+            <div class="card__top">
+              <span class="card__icon" aria-hidden="true"><svg class="ic"><use href="#ic-flor"/></svg></span>
+              <label class="card__label" for="c-flor">Flor o fruto</label>
+              <span class="card__check" aria-hidden="true"><svg class="ic"><use href="#ic-check"/></svg></span>
+            </div>
+            <input class="card__in" id="c-flor" name="flor" type="text" value="Mango" placeholder="Empieza con M" enterkeyhint="next" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" aria-describedby="c-flor-warn">
+            <div class="card__foot">
+              <p class="card__warn" id="c-flor-warn" hidden><svg class="ic" aria-hidden="true"><use href="#ic-warn"/></svg>Debe empezar con M</p>
+              <button class="card__next" type="button"><span>Siguiente</span><svg class="ic" aria-hidden="true"><use href="#ic-chevron"/></svg></button>
+            </div>
+          </div>
+          <div class="card" data-cat="animal">
+            <div class="card__top">
+              <span class="card__icon" aria-hidden="true"><svg class="ic"><use href="#ic-paw"/></svg></span>
+              <label class="card__label" for="c-animal">Animal</label>
+              <span class="card__check" aria-hidden="true"><svg class="ic"><use href="#ic-check"/></svg></span>
+            </div>
+            <input class="card__in" id="c-animal" name="animal" type="text" value="Mapache" placeholder="Empieza con M" enterkeyhint="next" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" aria-describedby="c-animal-warn">
+            <div class="card__foot">
+              <p class="card__warn" id="c-animal-warn" hidden><svg class="ic" aria-hidden="true"><use href="#ic-warn"/></svg>Debe empezar con M</p>
+              <button class="card__next" type="button"><span>Siguiente</span><svg class="ic" aria-hidden="true"><use href="#ic-chevron"/></svg></button>
+            </div>
+          </div>
+          <div class="card" data-cat="cosa">
+            <div class="card__top">
+              <span class="card__icon" aria-hidden="true"><svg class="ic"><use href="#ic-box"/></svg></span>
+              <label class="card__label" for="c-cosa">Cosa</label>
+              <span class="card__check" aria-hidden="true"><svg class="ic"><use href="#ic-check"/></svg></span>
+            </div>
+            <input class="card__in" id="c-cosa" name="cosa" type="text" value="Mochila" placeholder="Empieza con M" enterkeyhint="done" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" aria-describedby="c-cosa-warn">
+            <div class="card__foot">
+              <p class="card__warn" id="c-cosa-warn" hidden><svg class="ic" aria-hidden="true"><use href="#ic-warn"/></svg>Debe empezar con M</p>
+              <button class="card__next" type="button"><span>Listo</span><svg class="ic" aria-hidden="true"><use href="#ic-chevron"/></svg></button>
+            </div>
+          </div>
+        </form>
+      </div>
+      <footer class="dock">
+        <p class="dock__hint" id="hint-c" aria-live="polite"><span class="hint-txt">¡Todo listo! Grita BASTA</span></p>
+        <button class="basta" id="basta-c" type="button" aria-describedby="hint-c"><svg class="ic" aria-hidden="true"><use href="#ic-megaphone"/></svg>BASTA</button>
+      </footer>
+    </section>
+
+    <!-- (d) Alguien más gritó BASTA: cuenta atrás de 10 s -->
+    <section class="screen" id="st-d" role="tabpanel" aria-labelledby="tab-d" data-letter="M" hidden>
+      <header class="topbar">
+        <button class="btn-back" type="button"><svg class="ic" aria-hidden="true"><use href="#ic-log-out"/></svg><span>Salir</span></button>
+        <span class="topbar-title">Basta</span>
+        <span class="topbar-code">B7KQ2</span>
+      </header>
+      <div class="scroll">
+        <div class="hud">
+          <div class="letter"><span class="letter__k">Letra</span><span class="letter__ch">M</span></div>
+          <div class="hud__meta">
+            <p class="round">Ronda 2 de 5</p>
+            <span class="rounds" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span>
+            <p class="finished"><svg class="ic" aria-hidden="true"><use href="#ic-users"/></svg><span><strong>4 de 5</strong> ya terminaron</span><span class="fin-dots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span></p>
+          </div>
+          <div class="clock is-urgent" role="timer" aria-label="Reloj: quedan 10 segundos">
+            <svg viewBox="0 0 64 64" aria-hidden="true"><circle class="ring-bg" cx="32" cy="32" r="26"/><circle class="ring-fg" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="127"/></svg>
+            <span class="clock__t" aria-hidden="true">0:10</span>
+          </div>
+        </div>
+        <div class="alert" role="alert">
+          <span class="alert__icon" aria-hidden="true"><svg class="ic"><use href="#ic-megaphone"/></svg></span>
+          <p class="alert__txt"><strong>¡Alguien gritó BASTA!</strong><span>Te quedan <b class="alert__num">10</b> s</span></p>
+        </div>
+        <form class="grid" novalidate aria-label="Respuestas de la ronda">
+          <div class="card" data-cat="nombre">
+            <div class="card__top">
+              <span class="card__icon" aria-hidden="true"><svg class="ic"><use href="#ic-user"/></svg></span>
+              <label class="card__label" for="d-nombre">Nombre</label>
+              <span class="card__check" aria-hidden="true"><svg class="ic"><use href="#ic-check"/></svg></span>
+            </div>
+            <input class="card__in" id="d-nombre" name="nombre" type="text" value="Mariana" placeholder="Empieza con M" enterkeyhint="next" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" aria-describedby="d-nombre-warn">
+            <div class="card__foot">
+              <p class="card__warn" id="d-nombre-warn" hidden><svg class="ic" aria-hidden="true"><use href="#ic-warn"/></svg>Debe empezar con M</p>
+              <button class="card__next" type="button"><span>Siguiente</span><svg class="ic" aria-hidden="true"><use href="#ic-chevron"/></svg></button>
+            </div>
+          </div>
+          <div class="card" data-cat="apellido">
+            <div class="card__top">
+              <span class="card__icon" aria-hidden="true"><svg class="ic"><use href="#ic-users"/></svg></span>
+              <label class="card__label" for="d-apellido">Apellido</label>
+              <span class="card__check" aria-hidden="true"><svg class="ic"><use href="#ic-check"/></svg></span>
+            </div>
+            <input class="card__in" id="d-apellido" name="apellido" type="text" value="Morales" placeholder="Empieza con M" enterkeyhint="next" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" aria-describedby="d-apellido-warn">
+            <div class="card__foot">
+              <p class="card__warn" id="d-apellido-warn" hidden><svg class="ic" aria-hidden="true"><use href="#ic-warn"/></svg>Debe empezar con M</p>
+              <button class="card__next" type="button"><span>Siguiente</span><svg class="ic" aria-hidden="true"><use href="#ic-chevron"/></svg></button>
+            </div>
+          </div>
+          <div class="card" data-cat="lugar">
+            <div class="card__top">
+              <span class="card__icon" aria-hidden="true"><svg class="ic"><use href="#ic-pin"/></svg></span>
+              <label class="card__label" for="d-lugar">Lugar</label>
+              <span class="card__check" aria-hidden="true"><svg class="ic"><use href="#ic-check"/></svg></span>
+            </div>
+            <input class="card__in" id="d-lugar" name="lugar" type="text" value="México" placeholder="Empieza con M" enterkeyhint="next" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" aria-describedby="d-lugar-warn">
+            <div class="card__foot">
+              <p class="card__warn" id="d-lugar-warn" hidden><svg class="ic" aria-hidden="true"><use href="#ic-warn"/></svg>Debe empezar con M</p>
+              <button class="card__next" type="button"><span>Siguiente</span><svg class="ic" aria-hidden="true"><use href="#ic-chevron"/></svg></button>
+            </div>
+          </div>
+          <div class="card" data-cat="flor">
+            <div class="card__top">
+              <span class="card__icon" aria-hidden="true"><svg class="ic"><use href="#ic-flor"/></svg></span>
+              <label class="card__label" for="d-flor">Flor o fruto</label>
+              <span class="card__check" aria-hidden="true"><svg class="ic"><use href="#ic-check"/></svg></span>
+            </div>
+            <input class="card__in" id="d-flor" name="flor" type="text" value="Mango" placeholder="Empieza con M" enterkeyhint="next" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" aria-describedby="d-flor-warn">
+            <div class="card__foot">
+              <p class="card__warn" id="d-flor-warn" hidden><svg class="ic" aria-hidden="true"><use href="#ic-warn"/></svg>Debe empezar con M</p>
+              <button class="card__next" type="button"><span>Siguiente</span><svg class="ic" aria-hidden="true"><use href="#ic-chevron"/></svg></button>
+            </div>
+          </div>
+          <div class="card is-editing" data-cat="animal">
+            <div class="card__top">
+              <span class="card__icon" aria-hidden="true"><svg class="ic"><use href="#ic-paw"/></svg></span>
+              <label class="card__label" for="d-animal">Animal</label>
+              <span class="card__check" aria-hidden="true"><svg class="ic"><use href="#ic-check"/></svg></span>
+            </div>
+            <input class="card__in" id="d-animal" name="animal" type="text" value="Mapac" placeholder="Empieza con M" enterkeyhint="next" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" aria-describedby="d-animal-warn">
+            <div class="card__foot">
+              <p class="card__warn" id="d-animal-warn" hidden><svg class="ic" aria-hidden="true"><use href="#ic-warn"/></svg>Debe empezar con M</p>
+              <button class="card__next" type="button"><span>Siguiente</span><svg class="ic" aria-hidden="true"><use href="#ic-chevron"/></svg></button>
+            </div>
+          </div>
+          <div class="card" data-cat="cosa">
+            <div class="card__top">
+              <span class="card__icon" aria-hidden="true"><svg class="ic"><use href="#ic-box"/></svg></span>
+              <label class="card__label" for="d-cosa">Cosa</label>
+              <span class="card__check" aria-hidden="true"><svg class="ic"><use href="#ic-check"/></svg></span>
+            </div>
+            <input class="card__in" id="d-cosa" name="cosa" type="text" value="" placeholder="Empieza con M" enterkeyhint="done" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" aria-describedby="d-cosa-warn">
+            <div class="card__foot">
+              <p class="card__warn" id="d-cosa-warn" hidden><svg class="ic" aria-hidden="true"><use href="#ic-warn"/></svg>Debe empezar con M</p>
+              <button class="card__next" type="button"><span>Listo</span><svg class="ic" aria-hidden="true"><use href="#ic-chevron"/></svg></button>
+            </div>
+          </div>
+        </form>
+      </div>
+      <footer class="dock">
+        <p class="dock__hint" id="hint-d" aria-live="polite"><span class="hint-txt">Te falta 1 categoría</span></p>
+        <button class="basta" id="basta-d" type="button" disabled aria-describedby="hint-d"><svg class="ic" aria-hidden="true"><use href="#ic-megaphone"/></svg>BASTA</button>
+      </footer>
+    </section>
+
+  </main>
+</div>
+
+<script>
+(() => {
+  const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+  const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
+
+  function select(id) {
+    tabs.forEach((t) => {
+      const on = t.getAttribute('aria-controls') === id;
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+      t.tabIndex = on ? 0 : -1;
+    });
+    panels.forEach((p) => { p.hidden = p.id !== id; });
+  }
+  tabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => select(tab.getAttribute('aria-controls')));
+    tab.addEventListener('keydown', (e) => {
+      let next = null;
+      if (e.key === 'ArrowRight') next = tabs[(i + 1) % tabs.length];
+      else if (e.key === 'ArrowLeft') next = tabs[(i - 1 + tabs.length) % tabs.length];
+      else if (e.key === 'Home') next = tabs[0];
+      else if (e.key === 'End') next = tabs[tabs.length - 1];
+      if (next) { e.preventDefault(); next.focus(); select(next.getAttribute('aria-controls')); }
+    });
+  });
+
+  function firstLetter(value) {
+    const ch = Array.from(value.trim())[0] || '';
+    return ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  }
+
+  function wire(panel) {
+    const letter = (panel.dataset.letter || 'M').toUpperCase();
+    const cards = Array.from(panel.querySelectorAll('.card'));
+    const inputs = cards.map((c) => c.querySelector('.card__in'));
+    const basta = panel.querySelector('.basta');
+    const hint = panel.querySelector('.hint-txt');
+    if (!cards.length || !basta || !hint) return;
+
+    const form = panel.querySelector('form');
+    if (form) form.addEventListener('submit', (e) => e.preventDefault());
+
+    function check(card) {
+      const input = card.querySelector('.card__in');
+      const warn = card.querySelector('.card__warn');
+      const value = input.value.trim();
+      let state = 'empty';
+      if (value) state = firstLetter(value) === letter ? 'ok' : 'warn';
+      card.classList.toggle('is-ok', state === 'ok');
+      card.classList.toggle('is-warn', state === 'warn');
+      input.setAttribute('aria-invalid', state === 'warn' ? 'true' : 'false');
+      if (warn) warn.hidden = state !== 'warn';
+      return state;
+    }
+
+    function update() {
+      const states = cards.map(check);
+      const ok = states.filter((s) => s === 'ok').length;
+      const warn = states.filter((s) => s === 'warn').length;
+      const empty = states.filter((s) => s === 'empty').length;
+      const ready = ok === cards.length;
+      basta.disabled = !ready;
+      if (ready) {
+        hint.textContent = '¡Todo listo! Grita BASTA';
+        return;
+      }
+      const parts = [];
+      if (empty) parts.push(empty === 1 ? 'te falta 1 categoría' : 'te faltan ' + empty + ' categorías');
+      if (warn) parts.push(warn === 1 ? 'revisa 1 casilla' : 'revisa ' + warn + ' casillas');
+      const msg = parts.join(' y ');
+      hint.textContent = msg.charAt(0).toUpperCase() + msg.slice(1);
+    }
+
+    cards.forEach((card, i) => {
+      const input = inputs[i];
+      const next = card.querySelector('.card__next');
+      card.addEventListener('click', (e) => {
+        if (e.target === input || e.target.closest('button')) return;
+        input.focus();
+      });
+      input.addEventListener('focus', () => {
+        cards.forEach((other) => { if (other !== card) other.classList.remove('is-editing'); });
+        card.classList.add('is-editing');
+      });
+      input.addEventListener('blur', (e) => {
+        if (!card.contains(e.relatedTarget)) card.classList.remove('is-editing');
+      });
+      input.addEventListener('input', update);
+      if (next) {
+        next.addEventListener('mousedown', (e) => e.preventDefault());
+        next.addEventListener('click', () => {
+          const target = inputs[(i + 1) % inputs.length];
+          target.focus();
+        });
+      }
+    });
+
+    update();
+  }
+
+  panels.forEach(wire);
+})();
+</script>
+</body>
+</html>

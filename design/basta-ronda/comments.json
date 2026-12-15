@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "comments": [
+    {
+      "id": "797z7uig",
+      "file": "01-hoja-de-papel.html",
+      "selector": "#panel-hoja > div > div:nth-of-type(2)",
+      "excerpt": "Nombre Apellido Lugar Flor o fruto Animal Cosa",
+      "comment": "Baby esa linea roja que, me gusta ese diseño pero eso que? xD",
+      "createdAt": "2026-12-15T20:17:27.655Z",
+      "status": "resolved",
+      "sentAt": "2026-12-15T20:17:32.686Z",
+      "resolvedAt": "2026-12-15T20:18:07.742Z",
+      "resolution": "Quité la línea roja decorativa de margen (parecía marcador de error) y reequilibré el padding de las filas."
+    }
+  ]
+}

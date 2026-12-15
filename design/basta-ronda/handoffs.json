@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "chosen": "01-hoja-de-papel.html",
+  "handoffs": {
+    "01-hoja-de-papel.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-12-15T20:18:47.186Z",
+      "startedAt": "2026-12-15T20:19:09.017Z",
+      "implementedAt": "2026-12-15T20:25:14.982Z",
+      "note": "Ronda local de un dispositivo: hoja de 6 categorías, validación de letra y BASTA. Sin salas aún. ?demo=1 muestra el banner de 10 s.",
+      "previewUrl": "http://127.0.0.1:4321/basta/"
+    }
+  }
+}

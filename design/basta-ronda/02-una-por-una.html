@@ -1,0 +1,940 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Basta · Una por una — 02</title>
+<style>
+:root {
+  --bg: #0d0b1e;
+  --surface: #16122e;
+  --surface-2: #1f1a45;
+  --surface-3: #2a2358;
+  --accent: #ff4d6d;
+  --accent-deep: #c9184a;
+  --accent-2: #4dc9ff;
+  --gold: #f7c948;
+  --win: #4ade80;
+  --text: #f4f2ff;
+  --text-dim: #9b94c0;
+  --violet: #a855f7;
+  --lilac: #d8b4fe;
+  --magenta: #e879f9;
+  --radius: 16px;
+  --radius-sticker: 12px;
+  --radius-btn: 10px;
+  --line: rgb(168 85 247 / 0.5);
+  --line-soft: rgb(168 85 247 / 0.28);
+  --panel: linear-gradient(180deg, var(--surface-2), var(--surface));
+  --shadow: 0 10px 34px rgb(0 0 0 / 0.5);
+  --halo: 0 0 26px rgb(168 85 247 / 0.2), 0 12px 30px rgb(0 0 0 / 0.45);
+  --glow-v: 0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3);
+  --glow-r: 0 0 16px rgb(255 77 109 / 0.55), 0 0 36px rgb(255 77 109 / 0.3);
+  --neon-soft: 0 0 10px rgb(216 180 254 / 0.55), 0 0 26px rgb(168 85 247 / 0.55);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100dvh; }
+body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1000px 520px at 50% -12%, rgb(168 85 247 / 0.2), transparent 62%),
+    radial-gradient(800px 400px at 85% 112%, rgb(232 121 249 / 0.08), transparent 55%),
+    linear-gradient(transparent, rgb(0 0 0 / 0.4));
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: system-ui, -apple-system, sans-serif;
+  display: flex;
+  justify-content: center;
+}
+[hidden] { display: none !important; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+svg.ic {
+  width: 1.25em; height: 1.25em; flex: none;
+  fill: none; stroke: currentColor; stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+button, input { font-family: inherit; }
+
+/* Centered 390px phone column on wide screens */
+.shell {
+  width: min(100%, 390px);
+  height: 100dvh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* ---- State switcher (artboard only) ---- */
+.switcher {
+  flex: none;
+  display: flex;
+  gap: 0.2rem;
+  padding: 0.4rem 0.6rem;
+  background: rgb(13 11 30 / 0.72);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgb(244 242 255 / 0.08);
+  z-index: 20;
+}
+.switcher [role="tab"] {
+  flex: 1;
+  min-height: 44px;
+  padding: 0.25rem 0.2rem;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: var(--radius-btn) var(--radius-btn) 0 0;
+  color: var(--text-dim);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.switcher [role="tab"][aria-selected="true"] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+.switcher [role="tab"]:focus-visible {
+  outline: 2px solid var(--lilac);
+  outline-offset: 2px;
+}
+
+.app {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+/* ---- Topbar ---- */
+.topbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 1rem;
+  background: rgb(13 11 30 / 0.88);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line-soft);
+  box-shadow: 0 4px 24px rgb(168 85 247 / 0.14);
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.8rem;
+  padding: 0.45rem 0.55rem;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-btn);
+  color: var(--lilac);
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color 0.15s ease, text-shadow 0.15s ease;
+}
+.back svg { width: 1.1rem; height: 1.1rem; }
+.back:hover { color: var(--text); text-shadow: 0 0 12px rgb(168 85 247 / 0.8); }
+.round {
+  margin-left: auto;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text);
+  text-shadow: var(--neon-soft);
+  white-space: nowrap;
+}
+.clock {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-soft);
+  background: rgb(0 0 0 / 0.35);
+  color: var(--lilac);
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.clock svg { width: 1rem; height: 1rem; }
+.clock.urgent {
+  color: var(--gold);
+  border-color: rgb(247 201 72 / 0.55);
+}
+
+/* ---- Stage ---- */
+.stage {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 0.65rem 1.25rem 0.9rem;
+  width: 100%;
+}
+.stage > * { flex: none; }
+
+.basta-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius-sticker);
+  border: 1.5px solid rgb(247 201 72 / 0.55);
+  background: rgb(247 201 72 / 0.12);
+  box-shadow: 0 0 16px rgb(247 201 72 / 0.18);
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.basta-banner svg { color: var(--gold); }
+.basta-banner p { margin: 0; }
+.basta-banner strong { color: var(--gold); font-variant-numeric: tabular-nums; }
+
+/* ---- Hero: big letter ---- */
+.hero {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+.letter-tile {
+  flex: none;
+  width: 5.25rem;
+  height: 5.25rem;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius);
+  background: var(--panel);
+  border: 1.5px solid var(--violet);
+  box-shadow: var(--halo), inset 0 1px 0 rgb(255 255 255 / 0.08);
+  color: var(--text);
+  font-size: 3.6rem;
+  font-weight: 900;
+  line-height: 1;
+  text-shadow: var(--neon-soft);
+  transform: rotate(-2deg);
+}
+.hero-copy { display: flex; flex-direction: column; gap: 0.28rem; min-width: 0; }
+.eyebrow {
+  margin: 0;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.hero-line { margin: 0; font-size: 0.96rem; line-height: 1.25; color: var(--text); }
+.hero-line strong { color: var(--lilac); font-weight: 900; }
+.finished {
+  margin: 0.1rem 0 0;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-soft);
+  background: rgb(0 0 0 / 0.35);
+  color: var(--lilac);
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.finished svg { width: 0.95rem; height: 0.95rem; }
+
+/* ---- Progress segments ---- */
+.progress {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.3rem;
+}
+.seg {
+  height: 2.1rem;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-btn);
+  border: 1.5px solid var(--line-soft);
+  background: rgb(0 0 0 / 0.35);
+  color: var(--text-dim);
+  font-size: 0.74rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
+}
+.seg svg { width: 1rem; height: 1rem; }
+.seg.filled {
+  color: var(--win);
+  border-color: rgb(74 222 128 / 0.55);
+  background: rgb(74 222 128 / 0.1);
+}
+.seg.active {
+  border-color: var(--lilac);
+  background: rgb(168 85 247 / 0.18);
+  box-shadow: 0 0 14px rgb(168 85 247 / 0.4);
+  color: var(--text);
+}
+.seg.filled.active { color: var(--win); }
+
+/* ---- Step view ---- */
+.step, .summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.step-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.cat-title {
+  margin: 0;
+  font-size: clamp(1.45rem, 7.4vw, 1.85rem);
+  line-height: 1.05;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text);
+  text-shadow: var(--neon-soft);
+  overflow-wrap: anywhere;
+}
+.cat-title:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+.step-count {
+  flex: none;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.answer-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius-btn);
+  border: 1.5px solid var(--line-soft);
+  background: rgb(0 0 0 / 0.4);
+  box-shadow: inset 0 2px 8px rgb(0 0 0 / 0.45);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.answer-wrap:focus-within {
+  border-color: var(--lilac);
+  box-shadow: inset 0 2px 8px rgb(0 0 0 / 0.45), var(--glow-v);
+  outline: 2px solid var(--lilac);
+  outline-offset: 2px;
+}
+.answer-wrap.invalid {
+  border-color: rgb(247 201 72 / 0.65);
+}
+.answer-letter {
+  flex: none;
+  width: 2.2rem;
+  height: 2.2rem;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-btn);
+  border: 1px solid var(--line-soft);
+  background: rgb(168 85 247 / 0.18);
+  color: var(--lilac);
+  font-size: 1.1rem;
+  font-weight: 900;
+  line-height: 1;
+}
+.answer {
+  flex: 1;
+  min-width: 0;
+  min-height: 3.25rem;
+  padding: 0.3rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+.answer:focus { outline: none; }
+.answer::placeholder { color: var(--text-dim); font-weight: 500; }
+
+.hint {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 1.3rem;
+  font-size: 0.85rem;
+  line-height: 1.2;
+  color: var(--text-dim);
+}
+.hint svg { width: 1rem; height: 1rem; }
+.hint.warn { color: var(--gold); font-weight: 700; }
+
+.nav { display: flex; gap: 0.55rem; margin-top: 0.1rem; }
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 3rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: var(--radius-btn);
+  border: 1.5px solid var(--line);
+  background: linear-gradient(rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.12)), var(--surface);
+  color: var(--text);
+  font-size: 0.96rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+}
+.btn:hover:not(:disabled) {
+  border-color: var(--lilac);
+  box-shadow: var(--glow-v);
+}
+.btn:active:not(:disabled) { transform: scale(0.97); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+.btn.ghost { flex: 1; background: transparent; border-color: var(--line-soft); box-shadow: none; color: var(--lilac); }
+.btn.ghost:hover:not(:disabled) { border-color: var(--lilac); color: var(--text); }
+.btn.next { flex: 1.4; border-color: rgb(77 201 255 / 0.55); }
+.btn.next:hover:not(:disabled) { border-color: var(--accent-2); }
+.btn.next svg { width: 1.1rem; height: 1.1rem; }
+
+/* ---- Summary view ---- */
+.sum-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.sum-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 3rem;
+  padding: 0.45rem 0.75rem;
+  text-align: left;
+  border-radius: var(--radius-btn);
+  border: 1.5px solid var(--line-soft);
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.25);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.sum-row:hover { border-color: var(--lilac); box-shadow: var(--glow-v); }
+.sum-row.invalid { border-color: rgb(247 201 72 / 0.5); }
+.sum-main { display: flex; flex-direction: column; gap: 0.08rem; min-width: 0; }
+.sum-cat {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.sum-val { font-size: 0.98rem; font-weight: 700; overflow-wrap: anywhere; }
+.sum-val.empty { color: var(--text-dim); font-weight: 500; font-style: italic; }
+.sum-status { margin-left: auto; flex: none; display: inline-flex; }
+.sum-status svg { width: 1.15rem; height: 1.15rem; }
+.sum-status.ok { color: var(--win); }
+.sum-status.warn { color: var(--gold); }
+.sum-status.empty { color: var(--text-dim); }
+.summary > .btn.ghost { width: 100%; flex: none; }
+
+/* ---- Dock with BASTA ---- */
+.dock {
+  flex: none;
+  width: 100%;
+  z-index: 2;
+  display: grid;
+  gap: 0.45rem;
+  justify-items: center;
+  padding: 0.65rem 1.25rem calc(0.65rem + max(0.65rem, env(safe-area-inset-bottom, 0px)));
+  background: var(--panel);
+  border-top: 1px solid var(--violet);
+  border-radius: var(--radius) var(--radius) 0 0;
+  box-shadow: 0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35);
+}
+.dock-hint {
+  margin: 0;
+  min-height: 1.05em;
+  text-align: center;
+  font-size: 0.8rem;
+  line-height: 1.2;
+  color: var(--text-dim);
+}
+.dock-hint.ready { color: var(--win); font-weight: 700; }
+.basta {
+  width: 100%;
+  min-height: 3.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.75rem 1.25rem;
+  border-radius: var(--radius-btn);
+  border: 1.5px solid var(--accent-deep);
+  background: linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--accent);
+  color: var(--bg);
+  font-size: 1.15rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2);
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+}
+.basta svg { width: 1.25rem; height: 1.25rem; }
+.basta:hover:not(:disabled) {
+  border-color: var(--accent);
+  box-shadow: 0 0 22px rgb(255 77 109 / 0.75), 0 0 48px rgb(255 77 109 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.2);
+}
+.basta:active:not(:disabled) { transform: scale(0.97); }
+.basta:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+.basta:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+
+@media (max-width: 340px) {
+  .stage { padding-inline: 0.9rem; }
+  .dock { padding-inline: 0.9rem; }
+  .letter-tile { width: 4.5rem; height: 4.5rem; font-size: 3rem; }
+  .switcher [role="tab"] { font-size: 0.58rem; letter-spacing: 0.04em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <div class="switcher" role="tablist" aria-label="Estados de la pantalla de respuestas">
+    <button type="button" role="tab" id="tab-empty" aria-selected="true" aria-controls="sheet-panel" tabindex="0" data-state="empty">Vacío</button>
+    <button type="button" role="tab" id="tab-warn" aria-selected="false" aria-controls="sheet-panel" tabindex="-1" data-state="warn">Aviso</button>
+    <button type="button" role="tab" id="tab-ready" aria-selected="false" aria-controls="sheet-panel" tabindex="-1" data-state="ready">Listo</button>
+    <button type="button" role="tab" id="tab-basta" aria-selected="false" aria-controls="sheet-panel" tabindex="-1" data-state="basta">Basta ajeno</button>
+  </div>
+
+  <div class="app" id="sheet-panel" role="tabpanel" aria-labelledby="tab-empty">
+
+    <header class="topbar">
+      <button type="button" class="back">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+        <span>Salir</span>
+      </button>
+      <span class="round">Ronda 2 de 5</span>
+      <span class="clock" id="clock" aria-label="Tiempo restante de la ronda">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <span id="clock-time">0:47</span>
+      </span>
+    </header>
+
+    <main class="stage" id="stage">
+
+      <div class="basta-banner" id="banner" role="status" aria-live="polite" hidden>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+        <p id="banner-text">¡Alguien gritó BASTA! Te quedan <strong>10 s</strong></p>
+      </div>
+
+      <div class="hero">
+        <div class="letter-tile" aria-hidden="true">M</div>
+        <div class="hero-copy">
+          <p class="eyebrow">Letra de la ronda</p>
+          <p class="hero-line">Todas empiezan con <strong>M</strong></p>
+          <p class="finished">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span>3 de 5 ya terminaron</span>
+          </p>
+        </div>
+      </div>
+
+      <ol class="progress" id="progress" aria-label="Progreso de las 6 categorías"></ol>
+
+      <section class="step" id="step-view" aria-labelledby="cat-title">
+        <div class="step-meta">
+          <h1 class="cat-title" id="cat-title" tabindex="-1">Nombre</h1>
+          <span class="step-count" id="step-count">1 de 6</span>
+        </div>
+        <div class="answer-wrap" id="answer-wrap">
+          <span class="answer-letter" aria-hidden="true">M</span>
+          <input
+            class="answer"
+            id="answer"
+            type="text"
+            inputmode="text"
+            enterkeyhint="next"
+            autocapitalize="words"
+            autocomplete="off"
+            autocorrect="off"
+            spellcheck="false"
+            maxlength="24"
+            placeholder="Escribe aquí"
+            aria-labelledby="cat-title"
+            aria-describedby="hint">
+        </div>
+        <p class="hint" id="hint" role="status" aria-live="polite">
+          <svg class="ic" id="hint-icon" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+          <span id="hint-text">Escribe una palabra que empiece con M.</span>
+        </p>
+        <div class="nav">
+          <button type="button" class="btn ghost" id="prev" disabled>Anterior</button>
+          <button type="button" class="btn next" id="next">
+            <span id="next-label">Siguiente</span>
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <section class="summary" id="summary-view" aria-labelledby="sum-title" hidden>
+        <div class="step-meta">
+          <h1 class="cat-title" id="sum-title" tabindex="-1">Tus respuestas</h1>
+          <span class="step-count">6 de 6</span>
+        </div>
+        <ul class="sum-list" id="sum-list"></ul>
+        <button type="button" class="btn ghost" id="sum-back">Anterior</button>
+      </section>
+
+    </main>
+
+    <footer class="dock">
+      <p class="dock-hint" id="dock-hint" role="status" aria-live="polite">Te faltan 6 categorías</p>
+      <button type="button" class="basta" id="basta" disabled>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        <span>BASTA</span>
+      </button>
+    </footer>
+
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var CATEGORIES = ['Nombre', 'Apellido', 'Lugar', 'Flor o fruto', 'Animal', 'Cosa'];
+  var LETTER = 'M';
+
+  var ICON = {
+    check: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
+    checkCircle: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>',
+    alert: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>',
+    circle: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/></svg>'
+  };
+
+  var PRESETS = {
+    empty: { values: ['', '', '', '', '', ''], step: 0, clock: 47, countdown: null },
+    warn: { values: ['Mariana', 'Morales', 'México', 'Rosa', '', ''], step: 3, clock: 35, countdown: null },
+    ready: { values: ['Mariana', 'Morales', 'México', 'Mango', 'Mapache', 'Mochila'], step: 6, clock: 19, countdown: null },
+    basta: { values: ['Mariana', 'Morales', 'México', 'Mango', 'Map', ''], step: 4, clock: 10, countdown: 10 }
+  };
+
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+  var panel = document.getElementById('sheet-panel');
+  var clockEl = document.getElementById('clock');
+  var clockTime = document.getElementById('clock-time');
+  var banner = document.getElementById('banner');
+  var bannerText = document.getElementById('banner-text');
+  var progressEl = document.getElementById('progress');
+  var stepView = document.getElementById('step-view');
+  var summaryView = document.getElementById('summary-view');
+  var catTitle = document.getElementById('cat-title');
+  var stepCount = document.getElementById('step-count');
+  var answerWrap = document.getElementById('answer-wrap');
+  var input = document.getElementById('answer');
+  var hint = document.getElementById('hint');
+  var hintIcon = document.getElementById('hint-icon');
+  var hintText = document.getElementById('hint-text');
+  var prevBtn = document.getElementById('prev');
+  var nextBtn = document.getElementById('next');
+  var nextLabel = document.getElementById('next-label');
+  var sumList = document.getElementById('sum-list');
+  var sumTitle = document.getElementById('sum-title');
+  var sumBack = document.getElementById('sum-back');
+  var stageEl = document.getElementById('stage');
+  var dockHint = document.getElementById('dock-hint');
+  var bastaBtn = document.getElementById('basta');
+
+  var stateKey = 'empty';
+  var data = clonePreset(PRESETS.empty);
+  var timer = null;
+
+  function clonePreset(preset) {
+    return {
+      values: preset.values.slice(),
+      step: preset.step,
+      clock: preset.clock,
+      countdown: preset.countdown,
+      shouted: false
+    };
+  }
+  function esc(str) {
+    return String(str).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+  function valueAt(i) { return data.values[i] || ''; }
+  function filled(i) { return valueAt(i).trim().length > 0; }
+  function startsOk(i) { return valueAt(i).trim().toUpperCase().indexOf(LETTER) === 0; }
+  function allFilled() {
+    for (var i = 0; i < CATEGORIES.length; i++) { if (!filled(i)) return false; }
+    return true;
+  }
+  function allValid() {
+    for (var i = 0; i < CATEGORIES.length; i++) { if (!filled(i) || !startsOk(i)) return false; }
+    return true;
+  }
+  function formatClock(sec) {
+    var s = Math.max(0, sec);
+    var m = Math.floor(s / 60);
+    var r = s % 60;
+    return m + ':' + (r < 10 ? '0' : '') + r;
+  }
+
+  function renderClock() {
+    clockTime.textContent = formatClock(data.clock);
+    clockEl.classList.toggle('urgent', data.countdown !== null);
+  }
+
+  function renderBanner() {
+    if (data.countdown === null) {
+      banner.hidden = true;
+      return;
+    }
+    banner.hidden = false;
+    if (data.countdown > 0) {
+      bannerText.innerHTML = '¡Alguien gritó BASTA! Te quedan <strong>' + data.countdown + ' s</strong>';
+    } else {
+      bannerText.textContent = '¡Se acabó el tiempo!';
+    }
+  }
+
+  function updateProgress() {
+    var html = '';
+    for (var i = 0; i < CATEGORIES.length; i++) {
+      var done = filled(i) && startsOk(i);
+      var active = data.step === i;
+      var cls = 'seg' + (done ? ' filled' : '') + (active ? ' active' : '');
+      var stateLabel = done ? 'lista' : (active ? 'en curso' : 'pendiente');
+      html += '<li class="' + cls + '">' +
+        (done ? ICON.check : '<span aria-hidden="true">' + (i + 1) + '</span>') +
+        '<span class="sr-only">' + CATEGORIES[i] + ': ' + stateLabel + '</span>' +
+        '</li>';
+    }
+    progressEl.innerHTML = html;
+  }
+
+  function updateField() {
+    if (data.step > 5) return;
+    var raw = input.value;
+    var trimmed = raw.trim();
+    var invalid = trimmed.length > 0 && trimmed.toUpperCase().indexOf(LETTER) !== 0;
+    input.setAttribute('aria-invalid', invalid ? 'true' : 'false');
+    answerWrap.classList.toggle('invalid', invalid);
+    hint.classList.toggle('warn', invalid);
+    hintIcon.hidden = !invalid;
+    if (invalid) {
+      hintText.textContent = 'Debe empezar con M';
+    } else if (trimmed.length > 0) {
+      hintText.textContent = '¡Bien! Empieza con M.';
+    } else {
+      hintText.textContent = 'Escribe una palabra que empiece con M.';
+    }
+  }
+
+  function updateDock() {
+    var filledCount = 0;
+    for (var i = 0; i < CATEGORIES.length; i++) { if (filled(i)) filledCount++; }
+    var ready = allFilled() && allValid();
+    var canShout = ready && !data.shouted;
+    bastaBtn.disabled = !canShout;
+    dockHint.classList.toggle('ready', canShout);
+    if (data.shouted) {
+      dockHint.textContent = '¡Gritaste BASTA! Esperando al resto…';
+    } else if (ready) {
+      dockHint.textContent = '¡Todo listo! Grita BASTA';
+    } else if (allFilled()) {
+      dockHint.textContent = 'Revisa las respuestas que no empiezan con M';
+    } else {
+      var missing = CATEGORIES.length - filledCount;
+      dockHint.textContent = missing === 1 ? 'Te falta 1 categoría' : 'Te faltan ' + missing + ' categorías';
+    }
+  }
+
+  function renderSummary() {
+    var html = '';
+    for (var i = 0; i < CATEGORIES.length; i++) {
+      var v = valueAt(i).trim();
+      var empty = v.length === 0;
+      var ok = !empty && startsOk(i);
+      var statusCls = empty ? 'empty' : (ok ? 'ok' : 'warn');
+      var icon = empty ? ICON.circle : (ok ? ICON.checkCircle : ICON.alert);
+      var valText = empty ? 'Sin respuesta' : v;
+      var aria = empty
+        ? CATEGORIES[i] + ': sin respuesta. Editar'
+        : (ok ? CATEGORIES[i] + ': ' + v + '. Editar'
+              : CATEGORIES[i] + ': ' + v + ', no empieza con M. Editar');
+      html += '<li><button type="button" class="sum-row' + (statusCls === 'warn' ? ' invalid' : '') +
+        '" data-edit="' + i + '" aria-label="' + esc(aria) + '">' +
+        '<span class="sum-main">' +
+        '<span class="sum-cat">' + CATEGORIES[i] + '</span>' +
+        '<span class="sum-val' + (empty ? ' empty' : '') + '">' + esc(valText) + '</span>' +
+        '</span>' +
+        '<span class="sum-status ' + statusCls + '" aria-hidden="true">' + icon + '</span>' +
+        '</button></li>';
+    }
+    sumList.innerHTML = html;
+  }
+
+  function render() {
+    renderBanner();
+    renderClock();
+    updateProgress();
+    updateDock();
+
+    var summaryMode = data.step >= 6;
+    stepView.hidden = summaryMode;
+    summaryView.hidden = !summaryMode;
+
+    if (summaryMode) {
+      renderSummary();
+    } else {
+      catTitle.textContent = CATEGORIES[data.step];
+      stepCount.textContent = (data.step + 1) + ' de 6';
+      input.value = valueAt(data.step);
+      updateField();
+    }
+    prevBtn.disabled = data.step === 0;
+    nextLabel.textContent = data.step === 5 ? 'Ver resumen' : 'Siguiente';
+  }
+
+  function focusInput() {
+    if (data.step >= 6) return;
+    input.focus({ preventScroll: true });
+    var end = input.value.length;
+    try { input.setSelectionRange(end, end); } catch (e) {}
+  }
+
+  function startCountdown() {
+    if (timer) { clearInterval(timer); timer = null; }
+    if (data.countdown === null) return;
+    timer = setInterval(function () {
+      if (data.countdown > 0) data.countdown -= 1;
+      if (data.clock > 0) data.clock -= 1;
+      if (data.countdown <= 0) {
+        clearInterval(timer);
+        timer = null;
+      }
+      renderBanner();
+      renderClock();
+    }, 1000);
+  }
+
+  function setState(key) {
+    stateKey = key;
+    data = clonePreset(PRESETS[key]);
+    if (timer) { clearInterval(timer); timer = null; }
+    tabs.forEach(function (tab) {
+      var active = tab.dataset.state === key;
+      tab.setAttribute('aria-selected', active ? 'true' : 'false');
+      tab.setAttribute('tabindex', active ? '0' : '-1');
+      if (active) panel.setAttribute('aria-labelledby', tab.id);
+    });
+    startCountdown();
+    render();
+    stageEl.scrollTop = 0;
+  }
+
+  tabs.forEach(function (tab, idx) {
+    tab.addEventListener('click', function () { setState(tab.dataset.state); });
+    tab.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      e.preventDefault();
+      var step = e.key === 'ArrowRight' ? 1 : -1;
+      var target = tabs[(idx + step + tabs.length) % tabs.length];
+      target.focus();
+      setState(target.dataset.state);
+    });
+  });
+
+  input.addEventListener('input', function () {
+    data.values[data.step] = input.value;
+    data.shouted = false;
+    updateField();
+    updateProgress();
+    updateDock();
+  });
+
+  input.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    nextBtn.click();
+  });
+
+  prevBtn.addEventListener('click', function () {
+    if (data.step > 0 && data.step < 6) {
+      data.step -= 1;
+      render();
+      focusInput();
+    }
+  });
+
+  nextBtn.addEventListener('click', function () {
+    if (data.step >= 6) return;
+    data.step += 1;
+    render();
+    if (data.step === 6) {
+      stageEl.scrollTop = 0;
+      sumTitle.focus({ preventScroll: true });
+    } else {
+      focusInput();
+    }
+  });
+
+  sumBack.addEventListener('click', function () {
+    data.step = 5;
+    render();
+    focusInput();
+  });
+
+  sumList.addEventListener('click', function (e) {
+    var row = e.target.closest ? e.target.closest('[data-edit]') : null;
+    if (!row) return;
+    data.step = Number(row.dataset.edit);
+    render();
+    focusInput();
+  });
+
+  bastaBtn.addEventListener('click', function () {
+    if (bastaBtn.disabled) return;
+    data.shouted = true;
+    updateDock();
+  });
+
+  setState('empty');
+})();
+</script>
+</body>
+</html>

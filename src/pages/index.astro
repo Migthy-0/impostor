@@ -2,6 +2,7 @@
 import Layout from '../layouts/Layout.astro';
 import mask from 'lucide-static/icons/venetian-mask.svg?raw';
 import gavel from 'lucide-static/icons/gavel.svg?raw';
+import pencilLine from 'lucide-static/icons/pencil-line.svg?raw';
 import circleHelp from 'lucide-static/icons/circle-help.svg?raw';
 ---
 
@@ -32,6 +33,15 @@ import circleHelp from 'lucide-static/icons/circle-help.svg?raw';
           <span class="game-card__body">
             <span class="game-card__name">Subasta</span>
             <span class="game-card__desc">Cómprate lo mejor… o quédate con lo que nadie quiso.</span>
+          </span>
+          <span class="game-card__cta">Jugar</span>
+        </a>
+
+        <a class="game-card" href="/basta/">
+          <span class="game-card__icon" set:html={pencilLine} />
+          <span class="game-card__body">
+            <span class="game-card__name">Basta</span>
+            <span class="game-card__desc">Nombre, apellido, lugar… ¡el primero que grite BASTA gana!</span>
           </span>
           <span class="game-card__cta">Jugar</span>
         </a>
