@@ -4,6 +4,7 @@ import { state, saveSession, leaveRoom, isRoomDeleted, startRoomHeartbeat, start
 import { icons } from '../icons.js';
 import { avatarBadge } from '../avatars.js';
 import { generatingOverlay } from '../components/generating-overlay.js';
+import { pageInterval, clearPageInterval, pageTimeout } from '../lifecycle.js';
 
 /** Live lobby: realtime subscriptions on the room row and the players table. */
 registerScreen('lobby', () => {
@@ -78,7 +79,7 @@ registerScreen('lobby', () => {
         // lobby down so stale events and the poll fallback never re-launch it.
         if (roomRow.state === 'playing') {
           gone = true;
-          clearInterval(pollTimer);
+          clearPageInterval(pollTimer);
           channel.unsubscribe();
           state.channel = null;
           if ((roomRow.config?.game ?? 'impostor') === 'subasta') go('subasta-game');
@@ -87,7 +88,7 @@ registerScreen('lobby', () => {
         }
         if (roomRow.state === 'result') {
           gone = true;
-          clearInterval(pollTimer);
+          clearPageInterval(pollTimer);
           channel.unsubscribe();
           state.channel = null;
           if ((roomRow.config?.game ?? 'impostor') === 'subasta') go('subasta-end');
@@ -134,7 +135,7 @@ registerScreen('lobby', () => {
   // 8 s read-only poll is the net underneath it.
   const pollRoom = async () => {
     if (gone) {
-      clearInterval(pollTimer);
+      clearPageInterval(pollTimer);
       return;
     }
     const { data: row } = await supabase
@@ -144,7 +145,7 @@ registerScreen('lobby', () => {
       .maybeSingle();
     if (!row) {
       gone = true;
-      clearInterval(pollTimer);
+      clearPageInterval(pollTimer);
       localStorage.removeItem('impostor:session');
       resetSessionSoft();
       document.querySelector('.gen-overlay')?.remove();
@@ -154,7 +155,7 @@ registerScreen('lobby', () => {
     syncGenOverlay(row);
     if (row.state === 'playing') {
       gone = true;
-      clearInterval(pollTimer);
+      clearPageInterval(pollTimer);
       channel.unsubscribe();
       state.channel = null;
       if ((row.config?.game ?? 'impostor') === 'subasta') go('subasta-game');
@@ -163,14 +164,14 @@ registerScreen('lobby', () => {
     }
     if (row.state === 'result') {
       gone = true;
-      clearInterval(pollTimer);
+      clearPageInterval(pollTimer);
       channel.unsubscribe();
       state.channel = null;
       if ((row.config?.game ?? 'impostor') === 'subasta') go('subasta-end');
       else go('result');
     }
   };
-  const pollTimer = setInterval(pollRoom, 8000);
+  const pollTimer = pageInterval(pollRoom, 8000);
 
   function resetSessionSoft() {
     state.playerId = null;
@@ -184,7 +185,7 @@ registerScreen('lobby', () => {
   const copyCode = async () => {
     await navigator.clipboard?.writeText(code).catch(() => {});
     codeCopied.replaceChildren(icons.check('ic-inline check-green'), ' Copiado');
-    setTimeout(() => codeCopied.replaceChildren(), 1600);
+    pageTimeout(() => codeCopied.replaceChildren(), 1600);
   };
 
   const isSubasta = (state.room?.config?.game ?? state.game) === 'subasta';
@@ -236,14 +237,14 @@ registerScreen('lobby', () => {
     syncGenOverlay(room);
     if (room.state === 'playing') {
       gone = true;
-      clearInterval(pollTimer);
+      clearPageInterval(pollTimer);
       channel.unsubscribe();
       state.channel = null;
       if ((room.config?.game ?? 'impostor') === 'subasta') go('subasta-game');
       else go('countdown', { startedAt: room.started_at });
     } else if (room.state === 'result') {
       gone = true;
-      clearInterval(pollTimer);
+      clearPageInterval(pollTimer);
       channel.unsubscribe();
       state.channel = null;
       if ((room.config?.game ?? 'impostor') === 'subasta') go('subasta-end');

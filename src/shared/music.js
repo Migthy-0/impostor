@@ -1043,8 +1043,15 @@ if (typeof window !== 'undefined') {
  * and the context menu a phone long-press would otherwise raise is cancelled,
  * so the diagnostics never flip the music by accident.
  */
+const boundMusicButtons = new WeakSet();
+
 export function mountMusicButton(button) {
   if (!button) return button;
+  if (boundMusicButtons.has(button)) {
+    button.setAttribute('aria-pressed', String(isMusicOn()));
+    return button;
+  }
+  boundMusicButtons.add(button);
   button.setAttribute('data-music', '');
   if (!button.hasAttribute('type')) button.setAttribute('type', 'button');
   const sync = () => button.setAttribute('aria-pressed', String(isMusicOn()));

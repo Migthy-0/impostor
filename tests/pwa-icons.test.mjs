@@ -60,7 +60,7 @@ test('the manifest advertises any icons plus the maskable icon', () => {
 });
 
 test('every HTML shell links the SVG favicon and the apple-touch-icon', () => {
-  for (const file of ['src/layouts/Layout.astro', 'src/pages/impostor.astro', 'src/pages/subasta.astro']) {
+  for (const file of ['src/layouts/Layout.astro', 'src/layouts/GameLayout.astro']) {
     const html = read(file);
     assert.match(html, /<link\s+rel="icon"[^>]*href="\/favicon\.svg"/, `${file} favicon link`);
     assert.match(html, /<link\s+rel="apple-touch-icon"[^>]*href="\/apple-touch-icon\.png"/, `${file} apple-touch-icon link`);
@@ -78,7 +78,7 @@ test('the manifest carries the Migthy Games installed identity', () => {
 });
 
 test('every HTML shell sets the installed iOS and app name to Migthy Games', () => {
-  for (const file of ['src/layouts/Layout.astro', 'src/pages/impostor.astro', 'src/pages/subasta.astro']) {
+  for (const file of ['src/layouts/Layout.astro', 'src/layouts/GameLayout.astro']) {
     const html = read(file);
     assert.match(
       html,
@@ -98,7 +98,10 @@ test('the manifest is declared in Spanish and every page declares lang es', () =
   const manifest = config.slice(config.indexOf('manifest: {'), config.indexOf('icons:', config.indexOf('manifest: {')));
   assert.match(manifest, /lang:\s*['"]es['"]/, 'manifest lang is es');
   assert.doesNotMatch(manifest, /lang:\s*['"]en['"]/, 'old English manifest lang is gone');
-  for (const file of ['src/layouts/Layout.astro', 'src/pages/impostor.astro', 'src/pages/subasta.astro']) {
+  for (const file of ['src/layouts/Layout.astro', 'src/layouts/GameLayout.astro']) {
     assert.match(read(file), /<html\s+lang="es"/, `${file} html lang es`);
+  }
+  for (const page of ['src/pages/impostor.astro', 'src/pages/subasta.astro', 'src/pages/basta.astro']) {
+    assert.match(read(page), /<GameLayout\b/, `${page} uses GameLayout`);
   }
 });

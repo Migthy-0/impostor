@@ -6,7 +6,7 @@
 [hidden] { display: none !important; }
 
 /* Topbar: Salir / Basta / clock, mapped onto the project .topbar shell. */
-.basta-topbar {
+.topbar.basta-topbar {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -197,8 +197,8 @@
   font-size: 0.82rem;
   color: var(--text-dim);
 }
-.basta-btn { font-size: 1.15rem; font-weight: 800; letter-spacing: 0.08em; }
-.basta-btn .ic { width: 1.3rem; height: 1.3rem; }
+.btn.basta-btn { font-size: 1.15rem; font-weight: 800; letter-spacing: 0.08em; }
+.btn.basta-btn .ic { width: 1.3rem; height: 1.3rem; }
 
 /* End state: «Ronda terminada» + the six answers + «Otra ronda». */
 .basta-end-head {

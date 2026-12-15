@@ -1,5 +1,6 @@
 import { supabase } from './supabase.js';
 import { createPresenceTracker } from './presence.js';
+import { pageInterval, clearPageInterval } from './lifecycle.js';
 
 /** Shared in-memory session state; single source of truth for the UI. */
 export const state = {
@@ -122,12 +123,12 @@ export function startRoomHeartbeat(code) {
       .eq('id', code)
       .then(() => {}, () => {});
   beat();
-  heartbeat = setInterval(beat, 30_000);
+  heartbeat = pageInterval(beat, 30_000);
 }
 
 export function stopRoomHeartbeat() {
   if (heartbeat) {
-    clearInterval(heartbeat);
+    clearPageInterval(heartbeat);
     heartbeat = null;
   }
 }
@@ -163,12 +164,12 @@ export function startHostWatch(code, onGone) {
       // ignore: offline is not the host leaving
     }
   };
-  hostWatch = setInterval(check, 30_000);
+  hostWatch = pageInterval(check, 30_000);
 }
 
 export function stopHostWatch() {
   if (hostWatch) {
-    clearInterval(hostWatch);
+    clearPageInterval(hostWatch);
     hostWatch = null;
   }
 }

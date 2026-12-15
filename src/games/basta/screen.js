@@ -1,5 +1,6 @@
 import '../../shared/viewport.js';
-import { mountVersionBadge } from '../../shared/app-version.js';
+import { navigate } from 'astro:transitions/client';
+import { pageInterval, clearPageInterval } from '../../shared/lifecycle.js';
 import { icons } from '../../shared/icons.js';
 import {
   CATEGORIES,
@@ -94,7 +95,7 @@ export function mountBasta(root, { demo = false, now = () => Date.now() } = {}) 
 
   function stopTimer() {
     if (timer) {
-      clearInterval(timer);
+      clearPageInterval(timer);
       timer = null;
     }
   }
@@ -128,7 +129,7 @@ export function mountBasta(root, { demo = false, now = () => Date.now() } = {}) 
           type: 'button',
           onclick: () => {
             stopTimer();
-            window.location.href = '/';
+            navigate('/');
           },
         },
         icons.leave(),
@@ -151,7 +152,7 @@ export function mountBasta(root, { demo = false, now = () => Date.now() } = {}) 
 
   function startTimer() {
     stopTimer();
-    timer = setInterval(() => {
+    timer = pageInterval(() => {
       if (state.ended) {
         stopTimer();
         return;
@@ -387,20 +388,4 @@ export function mountBasta(root, { demo = false, now = () => Date.now() } = {}) 
     stop: stopTimer,
     getState: () => ({ ...state, answers: { ...state.answers } }),
   };
-}
-
-function boot() {
-  const root = document.querySelector('#app');
-  if (!root) return;
-  mountVersionBadge();
-  const demo = new URLSearchParams(window.location.search).has('demo');
-  mountBasta(root, { demo });
-}
-
-if (typeof document !== 'undefined') {
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', boot, { once: true });
-  } else {
-    boot();
-  }
 }

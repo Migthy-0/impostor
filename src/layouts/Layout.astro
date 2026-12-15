@@ -1,4 +1,5 @@
 ---
+import { ClientRouter } from 'astro:transitions';
 import '../styles/tailwind.css';
 import '../styles/global.css';
 import sparkles from 'lucide-static/icons/sparkles.svg?raw';
@@ -25,6 +26,7 @@ const { title = 'Migthy Games' } = Astro.props;
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>{title}</title>
+    <ClientRouter />
   </head>
   <body
     class="min-h-[var(--app-h,100dvh)] bg-bg bg-hub bg-fixed font-sans leading-[normal] text-text"
@@ -64,8 +66,15 @@ const { title = 'Migthy Games' } = Astro.props;
       import '../shared/viewport.js';
       import { mountMusicButton } from '../shared/music.js';
       import { mountVersionBadge } from '../shared/app-version.js';
-      mountMusicButton(document.querySelector('.hub-header .music-btn'));
-      mountVersionBadge();
+      import { initInstallPrompt } from '../shared/install-prompt.js';
+      function bootHub() {
+        const music = document.querySelector('.hub-header .music-btn');
+        if (music) mountMusicButton(music);
+        mountVersionBadge();
+        initInstallPrompt();
+      }
+      bootHub();
+      document.addEventListener('astro:page-load', bootHub);
     </script>
   </body>
 </html>

@@ -5,6 +5,7 @@ import { icons } from '../icons.js';
 import { loadAvatar } from '../saved-name.js';
 import { avatarBadge, normalizeAvatar } from '../avatars.js';
 import { isOutdated, OUTDATED_MSG } from '../version.js';
+import { pageInterval, clearPageInterval } from '../lifecycle.js';
 
 registerScreen('join', () => {
   const input = el('input', {
@@ -163,7 +164,7 @@ registerScreen('join', () => {
 
   refreshPublic();
   // Keep the list fresh without a socket: cheap poll.
-  const pollTimer = setInterval(refreshPublic, 10000);
+  const pollTimer = pageInterval(refreshPublic, 10000);
 
   return el(
     'main',
@@ -173,7 +174,7 @@ registerScreen('join', () => {
       { class: 'topbar' },
       el(
         'button',
-        { class: 'btn ghost back', onclick: () => { clearInterval(pollTimer); go('home'); } },
+        { class: 'btn ghost back', onclick: () => { clearPageInterval(pollTimer); go('home'); } },
         icons.leave(),
         el('span', {}, 'Volver'),
       ),

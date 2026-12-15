@@ -1,8 +1,9 @@
 import { registerScreen, go, el, topbar } from '../../../shared/ui.js';
-import { supabase } from '../../../shared/supabase.js';
+import { supabase, freshChannel } from '../../../shared/supabase.js';
 import { icons } from '../../../shared/icons.js';
 import { state, isRoomDeleted } from '../../../shared/state.js';
 import { generatingOverlay } from '../../../shared/components/generating-overlay.js';
+import { pageTimeout } from '../../../shared/lifecycle.js';
 
 /**
  * Subasta config (host): theme for the AI, generate the catalog server-side,
@@ -87,7 +88,7 @@ registerScreen('subasta-config', () => {
       if (startErr) throw startErr;
       // Success: the screen change takes over; drop the overlay only if we
       // are still on this screen when the watcher fires.
-      setTimeout(() => overlay.remove(), 4000);
+      pageTimeout(() => overlay.remove(), 4000);
     } catch (error) {
       overlay.remove();
       fail(error?.message ?? 'Algo salió mal');
@@ -106,8 +107,7 @@ registerScreen('subasta-config', () => {
   // The config screen replaces the lobby, whose channel died on navigation.
   // Without its own watcher the host never learns the room went 'playing'
   // (the screen just sat there after the AI answered — Ale's frozen bug).
-  const watcher = supabase
-    .channel(`subasta-config:${state.roomCode}`)
+  const watcher = freshChannel(`subasta-config:${state.roomCode}`)
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${state.roomCode}` },

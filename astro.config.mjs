@@ -19,7 +19,9 @@ function registerServiceWorker() {
   return {
     name: 'register-service-worker',
     hooks: {
-      'astro:config:setup': ({ injectScript }) => {
+      'astro:config:setup': ({ injectScript, command }) => {
+        // /sw.js only exists in a build; registering it in dev is a 404.
+        if (command !== 'build') return;
         injectScript(
           'head-inline',
           "if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/', type: 'classic', updateViaCache: 'imports' });",

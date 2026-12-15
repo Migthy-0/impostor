@@ -238,6 +238,29 @@ test('a tap calls prompt(), waits for userChoice, then hides the button', async 
   assert.equal(button.hidden, true, 'hidden after the user choice resolves');
 });
 
+test('after a ClientRouter body swap the captured prompt moves to the new hub button', () => {
+  const oldButton = makeNode('button');
+  const win = fakeWindow();
+  const doc = fakeDocument(oldButton);
+  initInstallPrompt(win, doc);
+
+  const { event } = deferredPrompt();
+  win.dispatch('beforeinstallprompt', event);
+  assert.equal(oldButton.hidden, false);
+
+  const newButton = makeNode('button');
+  newButton.hidden = true;
+  initInstallPrompt(win, doc, { button: newButton });
+  assert.equal(newButton.hidden, false, 'the new hub button shows the remembered prompt');
+
+  oldButton.dispatch('click');
+  assert.equal(event.promptCalls, 0, 'the old detached button stayed bound');
+  assert.equal(newButton.hidden, false, 'an old-button tap hid the new invitation');
+
+  newButton.dispatch('click');
+  assert.equal(event.promptCalls, 1, 'the new hub button did not open the install prompt');
+});
+
 test('appinstalled hides the button forever', () => {
   const storage = memory();
   const button = makeNode('button');

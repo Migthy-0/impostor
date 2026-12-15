@@ -36,8 +36,12 @@ test('the hub topbar brand and default page title say Migthy Games', () => {
 });
 
 test('every page title uses Migthy Games and keeps the existing title pattern', () => {
-  assert.equal(read('src/pages/subasta.astro').match(/<title>([^<]+)<\/title>/)?.[1], 'Subasta · Migthy Games');
-  assert.equal(read('src/pages/impostor.astro').match(/<title>([^<]+)<\/title>/)?.[1], 'Impostor · Migthy Games');
+  const gameLayout = read('src/layouts/GameLayout.astro');
+  assert.match(gameLayout, /<title>\{title\}<\/title>/, 'GameLayout renders the title prop');
+  const titleProp = (file) => read(file).match(/<GameLayout[^>]*\btitle="([^"]+)"/)?.[1];
+  assert.equal(titleProp('src/pages/subasta.astro'), 'Subasta · Migthy Games');
+  assert.equal(titleProp('src/pages/impostor.astro'), 'Impostor · Migthy Games');
+  assert.equal(titleProp('src/pages/basta.astro'), 'Basta · Migthy Games');
   const index = read('src/pages/index.astro');
   assert.match(index, /<Layout>/, 'index inherits the Layout default title (Migthy Games)');
   assert.doesNotMatch(index, /title=/, 'index does not override the default title');

@@ -1,5 +1,6 @@
 import { registerScreen, go, el, musicButton } from '../../../shared/ui.js';
 import { state } from '../../../shared/state.js';
+import { pageInterval, clearPageInterval, pageTimeout } from '../../../shared/lifecycle.js';
 
 /**
  * Countdown 3→0, synced to the server's started_at timestamp so every device
@@ -27,7 +28,7 @@ registerScreen('countdown', ({ startedAt, label: labelText = 'Revelando cartas e
   // Late arrival: the round's absolute end already passed — flip straight to
   // the card instead of counting down for a round that is already over.
   if (roundStart && end <= Date.now()) {
-    setTimeout(() => go('card'), 0);
+    pageTimeout(() => go('card'), 0);
     return shell;
   }
   let shown = null;
@@ -46,9 +47,9 @@ registerScreen('countdown', ({ startedAt, label: labelText = 'Revelando cartas e
       void stack.offsetWidth; // restart the quiver animation
       stack.classList.add('tick');
       if (remaining === 0) {
-        clearInterval(timer);
+        clearPageInterval(timer);
         stack.classList.add('explode');
-        setTimeout(() => go('card'), 350);
+        pageTimeout(() => go('card'), 350);
         return;
       }
       num.textContent = String(shownNum);
@@ -58,7 +59,7 @@ registerScreen('countdown', ({ startedAt, label: labelText = 'Revelando cartas e
     }
   };
 
-  timer = setInterval(tick, 150);
+  timer = pageInterval(tick, 150);
   tick();
 
   return shell;

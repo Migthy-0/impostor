@@ -8,6 +8,7 @@ import { CATEGORIES } from '../wordpacks.js';
 import { buildQuery, buildUrl, buildExactUrl, parseInfo, titleMatches, firstSentence } from '../wiki-info.js';
 import { describeWord } from '../descriptions.js';
 import { englishName, fandomUrl, parseFandomImage } from '../fandom-image.js';
+import { pageTimeout, clearPageTimeout, onPageLeave } from '../../../shared/lifecycle.js';
 
 /** Card reveal: only the owner sees their card; can hide it again. */
 registerScreen('card', () => {
@@ -29,6 +30,8 @@ registerScreen('card', () => {
     closeSheet();
     leaveRoom().finally(() => go('home'));
   };
+  // A page swap removes the body while the info/redeal sheet may be open.
+  onPageLeave(closeSheet);
 
   // Re-deal: know which round we are in before reacting to any room event.
   const roundReady = ensureRoundStartedAt();
@@ -221,7 +224,7 @@ registerScreen('card', () => {
     if (infoCache.has(word)) return { info: infoCache.get(word), failed: false };
     const ctrl = new AbortController();
     infoAbort = ctrl;
-    const timer = setTimeout(() => ctrl.abort(), 8000);
+    const timer = pageTimeout(() => ctrl.abort(), 8000);
     let failed = false;
     const getJson = async (url) => {
       try {
@@ -280,7 +283,7 @@ registerScreen('card', () => {
       failed = true;
       return { info: null, failed: true };
     } finally {
-      clearTimeout(timer);
+      clearPageTimeout(timer);
     }
   };
 
@@ -427,7 +430,7 @@ registerScreen('card', () => {
     const readyBtn = [...container.querySelectorAll('button')].find((b) => b.textContent.includes('Todos listos'));
     if (readyBtn) {
       readyBtn.disabled = true;
-      setTimeout(() => { readyBtn.disabled = false; }, 5000);
+      pageTimeout(() => { readyBtn.disabled = false; }, 5000);
     }
 
     // The host closed the room: nobody is left to play with, back to start.

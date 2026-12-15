@@ -1,4 +1,4 @@
-import { registerScreen, go, el, topbar } from '../ui.js';
+import { registerScreen, go, el, topbar, navigateTo } from '../ui.js';
 import { icons } from '../icons.js';
 import { state } from '../state.js';
 
@@ -38,7 +38,7 @@ registerScreen('home', () => {
     'main',
     { class: 'screen home' },
     el('div', { class: 'home-beam', 'aria-hidden': 'true' }),
-    topbar(() => { window.location.href = '/'; }, 'Volver'),
+    topbar(() => { navigateTo('/'); }, 'Volver'),
     el(
       'div',
       { class: 'home-stage' },

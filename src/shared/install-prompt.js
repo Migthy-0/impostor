@@ -51,12 +51,23 @@ const storageOf = (win) => {
 
 export function initInstallPrompt(win = globalThis.window, doc = globalThis.document, options = {}) {
   if (!win || !doc) return null;
-  if (win.__impostorInstallPrompt) return win.__impostorInstallPrompt;
+  const findButton = () => options.button ?? doc.querySelector?.('[data-install-app]');
 
-  const button = options.button ?? doc.querySelector?.('[data-install-app]');
-  if (!button) return null;
+  // ClientRouter swaps the body: the singleton controller keeps its captured
+  // browser event and re-binds to the new hub button on every hub arrival.
+  const existing = win.__impostorInstallPrompt;
+  if (existing) {
+    const button = findButton();
+    if (typeof existing.attach === 'function') existing.attach(button);
+    else existing.refresh?.();
+    return existing;
+  }
+
+  const initialButton = findButton();
+  if (!initialButton) return null;
 
   const storage = options.storage !== undefined ? options.storage : storageOf(win);
+  let currentButton = null;
   let deferred = null;
   let busy = false;
   let installed = readFlag(storage, INSTALLED_KEY);
@@ -64,12 +75,13 @@ export function initInstallPrompt(win = globalThis.window, doc = globalThis.docu
   let sheet = null;
 
   const hideButton = () => {
-    button.hidden = true;
+    if (currentButton) currentButton.hidden = true;
   };
 
   const showButton = () => {
+    if (!currentButton) return;
     if (installed || isStandalone(win)) return hideButton();
-    button.hidden = false;
+    currentButton.hidden = false;
   };
 
   const refresh = () => {
@@ -177,13 +189,24 @@ export function initInstallPrompt(win = globalThis.window, doc = globalThis.docu
     if (isIOS(win)) openSheet();
   };
 
+  const attach = (nextButton) => {
+    if (nextButton === currentButton) {
+      refresh();
+      return;
+    }
+    currentButton?.removeEventListener?.('click', onClick);
+    currentButton = nextButton ?? null;
+    closeSheet();
+    currentButton?.addEventListener?.('click', onClick);
+    refresh();
+  };
+
   win.addEventListener?.('beforeinstallprompt', onBeforeInstallPrompt);
   win.addEventListener?.('appinstalled', onAppInstalled);
-  button.addEventListener?.('click', onClick);
-  refresh();
 
-  const controller = { refresh, closeSheet };
+  const controller = { refresh, closeSheet, attach };
   win.__impostorInstallPrompt = controller;
+  attach(initialButton);
   return controller;
 }
 

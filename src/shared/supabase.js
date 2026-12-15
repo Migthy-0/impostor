@@ -14,6 +14,9 @@ export const supabase = createClient(url, anonKey, {
   global: { headers: { 'x-app-proto': APP_PROTO } },
 });
 
+/** Every channel created by freshChannel, so a page swap can drop them all. */
+const channels = new Set();
+
 /**
  * A channel with a fresh topic on every call. supabase.channel(name) returns the
  * existing instance while it is still registered, and unsubscribe() never
@@ -21,7 +24,21 @@ export const supabase = createClient(url, anonKey, {
  * postgres_changes callbacks then throws. Use this for every screen channel.
  */
 export function freshChannel(name) {
-  return supabase.channel(`${name}:${Math.random().toString(36).slice(2, 8)}`);
+  const channel = supabase.channel(`${name}:${Math.random().toString(36).slice(2, 8)}`);
+  channels.add(channel);
+  return channel;
+}
+
+/** Unsubscribe every channel this page created (called on astro:before-swap). */
+export function removeAllChannels() {
+  for (const channel of channels) {
+    try {
+      channel.unsubscribe();
+    } catch {
+      // A channel already torn down is fine.
+    }
+  }
+  channels.clear();
 }
 
 /**

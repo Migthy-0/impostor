@@ -5,6 +5,14 @@ import { state, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch } f
 import { avatarBadge } from '../../../shared/avatars.js';
 import { showRegisterSheet } from '../components/register-sheet.js';
 import { loteriaCards } from '../components/loteria-cards.js';
+import * as uiModule from '../../../shared/ui.js';
+import { pageInterval, clearPageInterval } from '../../../shared/lifecycle.js';
+
+/** Leave the game through ClientRouter (falls back to a hard exit in tests). */
+function goHome() {
+  if (typeof uiModule.navigateTo === 'function') return uiModule.navigateTo('/');
+  window.location.href = '/';
+}
 
 /**
  * Main action of the shared end screen.
@@ -69,7 +77,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
   let pollTimer = null;
   const stopPolls = () => {
     if (pollTimer) {
-      clearInterval(pollTimer);
+      clearPageInterval(pollTimer);
       pollTimer = null;
     }
   };
@@ -504,7 +512,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
     // websockets anyway. The host re-runs the arbiter every 4 s; a joiner
     // re-reads the room every 6 s. Stopped on every exit path (lobby style).
     stopPolls();
-    pollTimer = setInterval(state.isHost ? pollRegistrations : pollRoom, state.isHost ? 4000 : 6000);
+    pollTimer = pageInterval(state.isHost ? pollRegistrations : pollRoom, state.isHost ? 4000 : 6000);
   };
 
   (async () => {
@@ -565,7 +573,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
 
   const showLocalGameOver = () => {
     screen.replaceChildren(
-      topbar(() => { window.location.href = '/'; }, 'Salir'),
+      topbar(() => { goHome(); }, 'Salir'),
       // No room means no private scores: every note is a «—» until the debate.
       loteriaCards(gameState.players),
       el(
@@ -578,7 +586,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
               await saveRemote(true);
               go('subasta-end', { fromRoom: true });
             } else {
-              window.location.href = '/';
+              goHome();
             }
           } },
           'Volver al inicio',
@@ -850,7 +858,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
           if (isRoomMode) {
             await leaveRoom().catch(() => {});
           }
-          window.location.href = '/';
+          goHome();
         } },
         icons.leave(),
         'Salir',
@@ -917,7 +925,7 @@ registerScreen('subasta-end', ({ fromRoom } = {}) => {
 
   const stopWatch = () => {
     if (pollTimer) {
-      clearInterval(pollTimer);
+      clearPageInterval(pollTimer);
       pollTimer = null;
     }
     const ch = channel;
@@ -1003,7 +1011,7 @@ registerScreen('subasta-end', ({ fromRoom } = {}) => {
     'button',
     { class: 'btn primary', onclick: () => {
       if (action === 'home') {
-        window.location.href = '/';
+        goHome();
         return;
       }
       if (action === 'reopen-lobby') {
@@ -1093,7 +1101,7 @@ registerScreen('subasta-end', ({ fromRoom } = {}) => {
     }
     // Poll net under the realtime channel: a frozen websocket (backgrounded
     // phone) must not leave the players stuck on the end screen.
-    pollTimer = setInterval(async () => {
+    pollTimer = pageInterval(async () => {
       if (gone) {
         stopWatch();
         return;

@@ -4,6 +4,7 @@ import { state, leaveRoom, startRoomHeartbeat } from '../../../shared/state.js';
 import { icons, CATEGORY_ICONS } from '../../../shared/icons.js';
 import { CATEGORIES } from '../wordpacks.js';
 import { avatarBadge } from '../../../shared/avatars.js';
+import { onPageLeave } from '../../../shared/lifecycle.js';
 
 registerScreen('config', () => {
   let category = CATEGORIES[0].id;
@@ -89,8 +90,13 @@ registerScreen('config', () => {
     if (!trigger.isConnected) return document.removeEventListener('click', outside);
     if (!listRow.contains(e.target)) setMenu(false);
   };
+  const onConfigKeydown = (e) => e.key === 'Escape' && setMenu(false);
   document.addEventListener('click', outside);
-  document.addEventListener('keydown', (e) => e.key === 'Escape' && setMenu(false));
+  document.addEventListener('keydown', onConfigKeydown);
+  onPageLeave(() => {
+    document.removeEventListener('click', outside);
+    document.removeEventListener('keydown', onConfigKeydown);
+  });
   for (const c of CATEGORIES) {
     menu.append(
       el(

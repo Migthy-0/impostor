@@ -123,7 +123,9 @@ export function installViewport(win = globalThis.window, doc = globalThis.docume
     });
   }
   if (typeof MutationObserver === 'function') {
-    new MutationObserver(measureTopbar).observe(doc.body ?? root, { childList: true, subtree: true });
+    // Observe <html>, not <body>: ClientRouter replaces the whole body on
+    // navigation, and this observer must keep watching the new one.
+    new MutationObserver(measureTopbar).observe(root, { childList: true, subtree: true });
   }
 
   const apply = () => {
@@ -137,6 +139,7 @@ export function installViewport(win = globalThis.window, doc = globalThis.docume
   win.addEventListener('orientationchange', apply);
   win.addEventListener('focus', apply);
   doc.addEventListener('visibilitychange', apply);
+  doc.addEventListener?.('astro:page-load', apply);
   win.visualViewport?.addEventListener?.('resize', apply);
   win.visualViewport?.addEventListener?.('scroll', apply);
 

@@ -1,25 +1,11 @@
 ---
 // Basta game page — local single-device slice (no rooms, no Supabase).
+import GameLayout from '../layouts/GameLayout.astro';
+import '../games/basta/basta.css';
 ---
-<!doctype html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#0d0b1e" />
-  <meta name="apple-mobile-web-app-title" content="Migthy Games" />
-  <meta name="application-name" content="Migthy Games" />
-  <title>Basta · Migthy Games</title>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-  <link rel="manifest" href="/manifest.webmanifest" />
-</head>
-<body>
-  <div id="app"></div>
-  <script type="module">
-    import '../shared/styles/game-shell.css';
-    import '../games/basta/basta.css';
-    import '../games/basta/screen.js';
+
+<GameLayout title="Basta · Migthy Games" game="basta">
+  <script>
+    import '../games/basta/boot.js';
   </script>
-</body>
-</html>
+</GameLayout>

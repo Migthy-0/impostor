@@ -1,9 +1,7 @@
 // The viewport measurements install themselves when this module loads in a
 // browser: the game pages get them through here.
 import './viewport.js';
-
-export const app = document.querySelector('#app');
-
+import { navigate } from 'astro:transitions/client';
 import { icons } from './icons.js';
 import { mountMusicButton } from './music.js';
 import { mountVersionBadge } from './app-version.js';
@@ -12,6 +10,15 @@ import { stopRoomHeartbeat, stopHostWatch } from './state.js';
 // Every game screen (Impostor, Subasta, local/demo and end screens) shares the
 // page shell: the version badge lives on <body> and survives screen swaps.
 mountVersionBadge();
+// ClientRouter swaps the whole body: the badge belongs to the new body too.
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('astro:page-load', () => mountVersionBadge());
+}
+
+/** Navigate through Astro's ClientRouter, so leaving a game never reloads the app. */
+export function navigateTo(href) {
+  return navigate(href);
+}
 
 /** Minimal screen router: each screen is a function returning DOM content. */
 const screens = new Map();
@@ -27,7 +34,9 @@ export function go(name, params = {}) {
   // still need one start their own after mounting.
   stopRoomHeartbeat();
   stopHostWatch();
-  app.replaceChildren(render(params));
+  const root = document.querySelector('#app');
+  if (!root) throw new Error('Missing #app');
+  root.replaceChildren(render(params));
   window.scrollTo(0, 0);
 }
 

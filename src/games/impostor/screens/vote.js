@@ -5,6 +5,7 @@ import { icons } from '../../../shared/icons.js';
 import { avatarBadge } from '../../../shared/avatars.js';
 import { isNewRound } from '../redeal.js';
 import { isOutdated, OUTDATED_MSG } from '../../../shared/version.js';
+import { pageInterval, clearPageInterval } from '../../../shared/lifecycle.js';
 
 /**
  * Room UPDATE shared by the vote and result watchers. Returns true when the
@@ -120,7 +121,7 @@ registerScreen('vote', () => {
     const renderVoting = (deadline) => {
       if (armed) return;
       armed = true;
-      clearInterval(waitTimer);
+      clearPageInterval(waitTimer);
       list = el('div', { class: 'vote-list' });
       for (const p of others) {
         const b = el(
@@ -142,12 +143,12 @@ registerScreen('vote', () => {
         timer.textContent = `Tiempo para votar: ${left} s`;
         timer.classList.toggle('urgent', left <= 5);
         if (left === 0 && !voted) {
-          clearInterval(clock);
+          clearPageInterval(clock);
           castVote(skipBtn, 'skip'); // time is up: the vote counts as skipped
         }
       };
-      const clock = setInterval(() => {
-        if (!container.isConnected) return clearInterval(clock);
+      const clock = pageInterval(() => {
+        if (!container.isConnected) return clearPageInterval(clock);
         tick();
       }, 250);
       tick();
@@ -172,7 +173,7 @@ registerScreen('vote', () => {
       const missing = el('p', { class: 'hint wait-missing', role: 'status' }, 'Revisando quién falta…');
       container.replaceChildren(el('h2', {}, '¿Quién es el impostor?'), waitMsg, missing);
       const refreshMissing = async () => {
-        if (!container.isConnected) return clearInterval(waitTimer);
+        if (!container.isConnected) return clearPageInterval(waitTimer);
         const { data } = await supabase.from('players').select('id, name, avatar, ready_at').eq('room_code', state.roomCode);
         if (!data) return;
         const pending = data
@@ -183,13 +184,13 @@ registerScreen('vote', () => {
           : 'Todos listos, el reloj arranca…';
       };
       refreshMissing();
-      waitTimer = setInterval(refreshMissing, 2000);
+      waitTimer = pageInterval(refreshMissing, 2000);
       // A tab opened before a deploy can never send “listo”, so the vote would
       // wait forever. Tell the player to reload as soon as a newer build exists.
-      const staleWatch = setInterval(async () => {
-        if (!container.isConnected) return clearInterval(staleWatch);
+      const staleWatch = pageInterval(async () => {
+        if (!container.isConnected) return clearPageInterval(staleWatch);
         if (!(await isOutdated())) return;
-        clearInterval(staleWatch);
+        clearPageInterval(staleWatch);
         const reload = el('button', { class: 'btn', onclick: () => location.reload() }, 'Recargar');
         waitMsg.replaceChildren(OUTDATED_MSG + ' ');
         waitMsg.append(reload);
