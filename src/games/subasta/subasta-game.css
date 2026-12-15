@@ -724,6 +724,8 @@
 .subasta-game .fix-slot-count.is-over { color: var(--gold); }
 .subasta-game .fix-warn { margin: 0.1rem 0 0; text-align: center; font-size: 0.78rem; font-weight: 800; line-height: 1.25; color: var(--gold); }
 .subasta-game .fix-warn:empty { display: none; }
+.subasta-game .fix-error { margin: 0.1rem 0 0; text-align: center; font-size: 0.78rem; font-weight: 800; line-height: 1.25; color: var(--magenta); }
+.subasta-game .fix-error:empty { display: none; }
 .subasta-game .fix-save { width: 100%; margin-top: 0.3rem; min-height: 3.2rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.04em; }
 .subasta-game .fix-remove {
   align-self: center;

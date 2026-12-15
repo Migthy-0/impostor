@@ -171,6 +171,8 @@ function makeSupabase() {
     roomUpdates: [],
     regUpserts: [],
     regDeletes: 0,
+    regUpsertError: null,
+    regDeleteError: null,
     channels: [],
     from(table) {
       const q = { table, select: null, filters: [], orders: [], deleting: false };
@@ -198,6 +200,9 @@ function makeSupabase() {
         },
         upsert(row) {
           if (table === 'subasta_registrations') {
+            if (client.regUpsertError) {
+              return Promise.resolve({ data: null, error: client.regUpsertError });
+            }
             client.regUpserts.push(row);
             const i = client.registrations.findIndex(
               (r) => r.room_code === row.room_code
@@ -216,6 +221,9 @@ function makeSupabase() {
         },
         then(onF, onR) {
           if (q.deleting && table === 'subasta_registrations') {
+            if (client.regDeleteError) {
+              return Promise.resolve({ data: null, error: client.regDeleteError }).then(onF, onR);
+            }
             client.registrations = client.registrations.filter(
               (row) => !q.filters.every(([col, val]) => row[col] === val),
             );
@@ -733,6 +741,52 @@ test('Quitar registro asks inline for confirmation, can be cancelled, and return
   );
 });
 
+test('a rejected correction upsert keeps the correction sheet open and shows the warning', async () => {
+  const room = baseRoomFixture();
+  const screen = await mountRoom({ host: false, room, playerId: 'p2' });
+  await flushAll(4);
+  const fixA = byClass(screen, 'hist-fix').find((b) => b.getAttribute('data-lot') === '0');
+  assert.ok(fixA, 'Corregir for lot A is missing');
+  click(fixA);
+  assert.equal(byId(screen, 'fix-layer').hidden, false);
+
+  m.supabase.regUpsertError = { message: 'row level security' };
+  click(byId(screen, 'fix-save'));
+  await flushAll(5);
+
+  assert.equal(byId(screen, 'fix-layer').hidden, false, 'the sheet must stay open on failure');
+  const warning = byId(screen, 'fix-error');
+  assert.ok(warning, 'a warning node inside the sheet is missing');
+  assert.equal(warning.hidden, false);
+  assert.match(text(warning), /No se pudo guardar/);
+});
+
+test('a rejected removal keeps the correction sheet open and shows the warning', async () => {
+  const room = baseRoomFixture();
+  const screen = await mountRoom({ host: false, room, playerId: 'p2' });
+  await flushAll(4);
+  const fixA = byClass(screen, 'hist-fix').find((b) => b.getAttribute('data-lot') === '0');
+  assert.ok(fixA, 'Corregir for lot A is missing');
+  click(fixA);
+  click(byId(screen, 'fix-remove-btn'));
+  assert.equal(byId(screen, 'fix-confirm').hidden, false);
+
+  m.supabase.regDeleteError = { message: 'row level security' };
+  click(byId(screen, 'fix-confirm-yes'));
+  await flushAll(5);
+
+  assert.equal(byId(screen, 'fix-layer').hidden, false, 'the sheet must stay open on failure');
+  const warning = byId(screen, 'fix-error');
+  assert.ok(warning, 'a warning node inside the sheet is missing');
+  assert.equal(warning.hidden, false);
+  assert.match(text(warning), /No se pudo guardar/);
+  assert.equal(
+    byClass(screen, 'hist-row').some((r) => text(firstClass(r, 'hist-item')) === 'A'),
+    true,
+    'the lot registration is kept on failure',
+  );
+});
+
 // ---- Mi mesa state + auto-assign callout -----------------------------------
 
 test('Mi mesa shows the auto-assigned callout «Le tocó / Le costó $0» and every player table when finished', () => {
@@ -1026,4 +1080,148 @@ test('room mode undo deletes the registration row and the host mirrors the lot b
   assert.equal(after.config.game_state.lots[2].winner_id, null);
   assert.equal(text(firstClass(screen, 'item-name')), 'C');
   assert.ok(m.supabase.roomUpdates.length > before);
+});
+
+// ---- host conflict feedback on rejected reconcile candidates --------------
+
+test('the host sees a conflict status when every reconcile candidate is rejected', async () => {
+  const items = itemsOf(['A', 'B']);
+  const room = {
+    id: 'CODE',
+    state: 'playing',
+    config: {
+      game: 'subasta',
+      auction_theme: 'Dragon Ball',
+      catalog: items,
+      game_state: {
+        item_index: 1,
+        players: [
+          { id: 'host', name: 'Hosta', money: 20, items: [], slots: 4 },
+          { id: 'p2', name: 'Beto', money: 20, items: [], slots: 4 },
+        ],
+        order: [0, 1],
+        starter_index: 0,
+        lots: [
+          { index: 0, name: 'A', winner_id: 'host', price: 20, auto: false },
+          { index: 1, name: 'B', winner_id: null, price: 0, auto: false },
+        ],
+      },
+    },
+  };
+  const screen = await mountRoom({ host: true, room, playerId: 'host' });
+  await flushAll(6);
+
+  // A guest row that would over-spend the already-broke host (lot A is $20).
+  m.supabase.registrations.push({
+    room_code: 'CODE',
+    item_index: 1,
+    player_id: 'p2',
+    winner_id: 'host',
+    price: 1,
+    confirmed: true,
+    created_at: '2026-01-01T00:00:01Z',
+  });
+  const handler = channelHandler('subasta_registrations');
+  assert.ok(handler, 'the host subscribed to registrations');
+  handler({ eventType: 'INSERT', new: m.supabase.registrations.at(-1) });
+  await flushAll(10);
+
+  assert.equal(text(firstClass(screen, 'live-msg')), 'Registro en conflicto descartado: B.');
+  assert.equal(firstClass(screen, 'toast').hidden, true, 'no success toast for a rejected candidate');
+});
+
+test('the host suppresses the success toast when its own write is rejected in a mixed reconcile', async () => {
+  const items = itemsOf(['A', 'B', 'C']);
+  const room = {
+    id: 'CODE',
+    state: 'playing',
+    config: {
+      game: 'subasta',
+      auction_theme: 'Dragon Ball',
+      catalog: items,
+      game_state: {
+        item_index: 1,
+        players: [
+          { id: 'host', name: 'Hosta', money: 20, items: [], slots: 4 },
+          { id: 'p2', name: 'Beto', money: 20, items: [], slots: 4 },
+        ],
+        order: [0, 1],
+        starter_index: 0,
+        lots: [
+          { index: 0, name: 'A', winner_id: 'p2', price: 1, auto: false },
+          { index: 1, name: 'B', winner_id: null, price: 0, auto: false },
+          { index: 2, name: 'C', winner_id: null, price: 0, auto: false },
+        ],
+      },
+    },
+  };
+  const screen = await mountRoom({ host: true, room, playerId: 'host' });
+  await flushAll(6);
+
+  // A guest correction the host hasn't mirrored yet: lot A moves to the host
+  // for $20, leaving the host broke for its own tap on lot B.
+  m.supabase.registrations.push({
+    room_code: 'CODE',
+    item_index: 0,
+    player_id: 'p2',
+    winner_id: 'host',
+    price: 20,
+    confirmed: true,
+    created_at: '2026-01-01T00:00:01Z',
+  });
+
+  click(targetRow(screen, 'host'));
+  await flushAll(20);
+
+  assert.equal(firstClass(screen, 'toast').hidden, true, 'no success toast for a rejected host write');
+  assert.match(text(firstClass(screen, 'live-msg')), /No quedó guardado/);
+  assert.equal(text(firstClass(screen, 'item-name')), 'B', 'the rejected lot stays pending');
+});
+
+test('the host keeps its success toast and shows a conflict status for another rejected candidate', async () => {
+  const items = itemsOf(['A', 'B', 'C']);
+  const room = {
+    id: 'CODE',
+    state: 'playing',
+    config: {
+      game: 'subasta',
+      auction_theme: 'Dragon Ball',
+      catalog: items,
+      game_state: {
+        item_index: 1,
+        players: [
+          { id: 'host', name: 'Hosta', money: 20, items: [], slots: 4 },
+          { id: 'p2', name: 'Beto', money: 20, items: [], slots: 4 },
+        ],
+        order: [0, 1],
+        starter_index: 0,
+        lots: [
+          { index: 0, name: 'A', winner_id: 'host', price: 15, auto: false },
+          { index: 1, name: 'B', winner_id: null, price: 0, auto: false },
+          { index: 2, name: 'C', winner_id: null, price: 0, auto: false },
+        ],
+      },
+    },
+  };
+  const screen = await mountRoom({ host: true, room, playerId: 'host' });
+  await flushAll(6);
+
+  // An invalid guest candidate for lot C (unknown winner) is rejected while
+  // the host's own tap on lot B lands.
+  m.supabase.registrations.push({
+    room_code: 'CODE',
+    item_index: 2,
+    player_id: 'p2',
+    winner_id: 'ghost',
+    price: 5,
+    confirmed: true,
+    created_at: '2026-01-01T00:00:01Z',
+  });
+
+  click(targetRow(screen, 'host'));
+  await flushAll(20);
+
+  assert.equal(firstClass(screen, 'toast').hidden, false, 'the host write still shows success');
+  assert.match(text(firstClass(firstClass(screen, 'toast'), 'toast-text')), /B → Hosta por \$1/);
+  assert.equal(text(firstClass(screen, 'live-msg')), 'Registro en conflicto descartado: C.');
 });

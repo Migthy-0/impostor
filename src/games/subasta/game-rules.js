@@ -237,21 +237,36 @@ export function historyEntries(lots = []) {
  * a lot deletes every row for that index, which the host sees as a lot it had
  * already seen (seenIndices) losing its rows. Auto-assigned lots never have a
  * row and are never treated as removed.
+ *
+ * Client-side concurrency safeguard (NOT an atomic server guarantee): every
+ * candidate row is validated before it is applied. A row with an unknown
+ * winner or an out-of-range price is rejected, and a row that would push a
+ * winner over $20 spent or over four slots is rejected too, keeping the lot's
+ * previous valid value. Competing rows for the same lot are ordered by their
+ * timestamp and, on a tie, by player_id / winner_id / price so every phone
+ * reaches the same winner regardless of arrival order.
  */
-export function reconcileLots({ lots = [], rows = [], seenIndices = [], maxIndex = null } = {}) {
+export function reconcileLots({ lots = [], rows = [], seenIndices = [], maxIndex = null, players = [] } = {}) {
   const list = Array.isArray(lots) ? lots : [];
   const seen = new Set(Array.isArray(seenIndices) ? seenIndices : []);
+  const knownIds = new Set((Array.isArray(players) ? players : []).map((p) => p?.id).filter(Boolean));
+  const cmpStr = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
   const ordered = (Array.isArray(rows) ? rows : [])
-    .map((row, order) => ({ row, order }))
-    .filter(({ row }) => row && row.confirmed !== false && Number.isInteger(Number(row.item_index)))
-    .map(({ row, order }) => ({
+    .filter((row) => row && row.confirmed !== false && Number.isInteger(Number(row.item_index)))
+    .map((row) => ({
       row,
-      order,
       index: Number(row.item_index),
       at: Date.parse(row.created_at ?? '') || 0,
     }))
     .filter(({ index }) => index >= 0 && (maxIndex === null || index < maxIndex))
-    .sort((a, b) => (a.at === b.at ? a.order - b.order : a.at - b.at));
+    .sort((a, b) => {
+      if (a.at !== b.at) return a.at - b.at;
+      const byPlayer = cmpStr(String(a.row.player_id ?? ''), String(b.row.player_id ?? ''));
+      if (byPlayer !== 0) return byPlayer;
+      const byWinner = cmpStr(String(a.row.winner_id ?? ''), String(b.row.winner_id ?? ''));
+      if (byWinner !== 0) return byWinner;
+      return priceOf(a.row.price) - priceOf(b.row.price);
+    });
 
   const latest = new Map();
   for (const entry of ordered) latest.set(entry.index, entry.row);
@@ -260,7 +275,19 @@ export function reconcileLots({ lots = [], rows = [], seenIndices = [], maxIndex
   const registered = [];
   const corrected = [];
   const removed = [];
+  const rejected = [];
   let changed = false;
+
+  const winnerIsKnown = (winnerId) =>
+    typeof winnerId === 'string' && winnerId && (knownIds.size === 0 || knownIds.has(winnerId));
+  const priceIsValid = (value) => {
+    const n = priceOf(value);
+    return n >= MIN_PRICE && n <= BASE_MONEY;
+  };
+  // Stats with the candidate applied to `index` (the lot's current assignment
+  // is excluded so a correction releases the previous winner's money/slot).
+  const statsWithCandidate = (index, winnerId, price) =>
+    playerStats(next, players, { excludeIndex: index, override: { winnerId, price } });
 
   for (let index = 0; index < next.length; index += 1) {
     const lot = next[index];
@@ -268,8 +295,18 @@ export function reconcileLots({ lots = [], rows = [], seenIndices = [], maxIndex
     if (row) {
       seen.add(index);
       const winnerId = typeof row.winner_id === 'string' && row.winner_id ? row.winner_id : null;
-      if (!winnerId) continue;
       const price = priceOf(row.price);
+      if (!winnerIsKnown(winnerId) || !priceIsValid(price)) {
+        rejected.push(index);
+        continue;
+      }
+      if (knownIds.size > 0) {
+        const stat = statsWithCandidate(index, winnerId, price)[winnerId];
+        if (!stat || stat.money < 0 || stat.used > SLOTS_PER_PLAYER) {
+          rejected.push(index);
+          continue;
+        }
+      }
       if (!lot.winner_id) {
         next[index] = { ...lot, winner_id: winnerId, price, auto: false };
         changed = true;
@@ -286,7 +323,7 @@ export function reconcileLots({ lots = [], rows = [], seenIndices = [], maxIndex
     }
   }
 
-  return { lots: next, changed, registered, corrected, removed, seen: [...seen] };
+  return { lots: next, changed, registered, corrected, removed, rejected, seen: [...seen] };
 }
 
 /** Next starter: the player after the latest recorded winner in room order. */

@@ -366,13 +366,34 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
   }
 
   async function removeRegistration(index) {
-    if (!isRoomMode) return;
+    if (!isRoomMode) return true;
     const { error } = await supabase
       .from('subasta_registrations')
       .delete()
       .eq('room_code', code)
       .eq('item_index', index);
-    if (error) console.error('subasta remove registration', error.message);
+    if (error) {
+      console.error('subasta remove registration', error.message);
+      return false;
+    }
+    return true;
+  }
+
+  /** Visible conflict note for rows the host rejected (invalid/over-budget). */
+  function rejectionNote(result) {
+    const rejected = Array.isArray(result?.rejected) ? result.rejected : [];
+    if (rejected.length === 0) return '';
+    const names = rejected
+      .map((i) => lots[i]?.name ?? `Lote ${i + 1}`)
+      .filter(Boolean);
+    return `Registro en conflicto descartado: ${names.join(', ')}.`;
+  }
+
+  /** True when reconcile demonstrably did not land the host's own write. */
+  function hostWriteRejected(outcome, index, winnerId, price) {
+    if (!outcome || !Array.isArray(outcome.rejected)) return false; // reconcile did not run
+    if (outcome.rejected.includes(index)) return true;
+    return lots[index]?.winner_id !== winnerId || lots[index]?.price !== price;
   }
 
   async function reconcileOnce() {
@@ -387,9 +408,20 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
       rows,
       seenIndices: [...seenRowIndices],
       maxIndex: Math.max(itemsOf().length, lots.length),
+      players: gameState.players,
     });
     seenRowIndices = new Set(result.seen);
-    if (!result.changed) return { changed: false, finished: false, ...result };
+
+    const note = rejectionNote(result);
+    if (note) {
+      liveMsg = note;
+      statusMsg.textContent = note;
+    }
+
+    if (!result.changed) {
+      if (note) render();
+      return { changed: false, finished: false, ...result };
+    }
 
     let nextLots = result.lots;
     let autoInfo = null;
@@ -408,7 +440,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
       gameState.order,
       gameState.starterIndex,
     );
-    liveMsg = '';
+    if (!note) liveMsg = '';
     const finished = isFinished(lots, gameState.players);
     if (finished) {
       await saveRemote(true);
@@ -640,9 +672,18 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
     }
     livePrice = MIN_PRICE;
     liveMsg = '';
-    if (state.isHost) await reconcileRegistrations();
-    if (gone) return;
-    if (!state.isHost) render();
+    if (state.isHost) {
+      const outcome = await reconcileRegistrations();
+      if (gone) return;
+      if (hostWriteRejected(outcome, index, player.id, price)) {
+        liveMsg = 'No quedó guardado: este registro se descartó por conflicto.';
+        statusMsg.textContent = liveMsg;
+        render();
+        return;
+      }
+    } else {
+      render();
+    }
     if (isFinished(lots, gameState.players)) return;
     showToast(`${itemName} → ${player.name} por $${price} ·`, async () => {
       livePrice = beforePrice;
@@ -708,10 +749,18 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
     }
   }
 
+  /** Visible, in-sheet feedback for a rejected write (RLS/network failure). */
+  function showFixError(message) {
+    if (!fixUi?.error) return;
+    fixUi.error.textContent = message;
+    setHidden(fixUi.error, false);
+  }
+
   function updateFixSheet() {
     if (!fixUi || fix.index < 0) return;
     const lot = lots[fix.index];
     if (!lot) return;
+    if (fixUi.error) setHidden(fixUi.error, true);
     fixUi.title.textContent = `Corregir lote: ${lot.name}`;
     const excluded = statsExcludingLot(lots, gameState.players, fix.index);
     fixUi.selectedChip = null;
@@ -793,11 +842,11 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
     const itemName = lot?.name ?? '';
     const winner = gameState.players.find((p) => p.id === winnerId);
     const winnerName = winner?.name ?? '';
-    fix.index = -1;
-    fix.confirmOpen = false;
-    setHidden(fixUi.layer, true);
 
     if (!isRoomMode) {
+      fix.index = -1;
+      fix.confirmOpen = false;
+      setHidden(fixUi.layer, true);
       lots = applyLot(lots, index, winnerId, price);
       gameState.players = recomputePlayers(gameState.players, lots);
       gameState.starterIndex = starterIndexAfter(
@@ -812,13 +861,24 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
       return;
     }
 
+    // Keep the sheet open until the write is accepted: a rejected write must
+    // leave the user's correction intact with visible feedback.
     const ok = await writeRegistration(index, winnerId, price);
     if (!ok) {
-      render();
+      showFixError('No se pudo guardar. Intenta de nuevo.');
       return;
     }
-    if (state.isHost) await reconcileRegistrations();
-    if (gone) return;
+    if (state.isHost) {
+      const outcome = await reconcileRegistrations();
+      if (gone) return;
+      if (hostWriteRejected(outcome, index, winnerId, price)) {
+        showFixError('No se pudo guardar: el cambio se descartó por conflicto.');
+        return; // keep the sheet open
+      }
+    }
+    fix.index = -1;
+    fix.confirmOpen = false;
+    setHidden(fixUi.layer, true);
     if (!state.isHost) render();
     showToast(`Lote corregido: ${itemName} → ${winnerName} por $${price}`, null);
   }
@@ -828,11 +888,11 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
     const index = fix.index;
     const itemName = lots[index]?.name ?? '';
     const beforeCurrent = currentLotIndex(lots);
-    fix.index = -1;
-    fix.confirmOpen = false;
-    setHidden(fixUi.layer, true);
 
     if (!isRoomMode) {
+      fix.index = -1;
+      fix.confirmOpen = false;
+      setHidden(fixUi.layer, true);
       lots = clearLot(lots, index);
       gameState.players = recomputePlayers(gameState.players, lots);
       gameState.starterIndex = starterIndexAfter(
@@ -848,7 +908,15 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
       return;
     }
 
-    await removeRegistration(index);
+    // Keep the sheet open (and its confirm state) when the delete is rejected.
+    const ok = await removeRegistration(index);
+    if (!ok) {
+      showFixError('No se pudo guardar. Intenta de nuevo.');
+      return;
+    }
+    fix.index = -1;
+    fix.confirmOpen = false;
+    setHidden(fixUi.layer, true);
     if (state.isHost) await reconcileRegistrations();
     if (gone) return;
     if (currentLotIndex(lots) !== beforeCurrent) livePrice = MIN_PRICE;
@@ -905,6 +973,13 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
     const warn = el('p', {
       class: 'fix-warn',
       id: 'fix-warn',
+      role: 'status',
+      'aria-live': 'polite',
+      hidden: true,
+    });
+    const error = el('p', {
+      class: 'fix-error',
+      id: 'fix-error',
       role: 'status',
       'aria-live': 'polite',
       hidden: true,
@@ -1037,13 +1112,14 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
             ),
           ),
           warn,
+          error,
         ),
         save,
         remove,
         confirm,
       ),
     );
-    fixUi = { title, chips, minus, value, plus, slots, slotCount, money, warn, save, remove, confirm, confirmText, layer, selectedChip: null };
+    fixUi = { title, chips, minus, value, plus, slots, slotCount, money, warn, error, save, remove, confirm, confirmText, layer, selectedChip: null };
   }
 
   // ---- Rendering ----------------------------------------------------------
