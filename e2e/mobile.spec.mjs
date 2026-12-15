@@ -1,12 +1,32 @@
-// Phone layout check: no horizontal scroll, tap targets at least 44px.
-// Read-only: it only opens the home screen and the join screen, so it never
-// writes rooms or players. Point E2E_URL at any deployed build.
+// Phone layout checks for the ticket cartelera and the name/join flow.
+// Read-only: every screen uses `?demo=rooms` (local sample data, no Supabase)
+// and a denied-by-default network guard, so a stray Supabase call would be
+// aborted and fail the run instead of reaching a live project. Point E2E_URL
+// at the local dev server.
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { phoneCheck, dockCheck } from './phone-check.mjs';
+import { installSafeNetwork } from './support/fake-supabase.mjs';
 
 const BASE = process.env.E2E_URL ?? 'http://localhost:4321/impostor/';
+const HOME = `${BASE}?demo=rooms`;
+const ORIGIN = new URL(BASE).origin;
 const APP_VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+
+let blocked = [];
+test.beforeEach(async ({ context }) => {
+  const guard = await installSafeNetwork(context, { allowOrigin: ORIGIN });
+  blocked = guard.blocked;
+});
+test.afterEach(() => {
+  expect(blocked, 'no external request left the phone').toEqual([]);
+});
+
+// Astro's dev toolbar is a bottom overlay that intercepts taps aimed at the
+// bottom sheet/dock buttons (dev only, never in the built app): hide it right
+// after each full navigation.
+const HIDE_DEV_TOOLBAR = 'astro-dev-toolbar { display: none !important; }';
+
 const PHONES = [
   { name: 'android-360', width: 360, height: 800 },
   { name: 'iphone-390', width: 390, height: 844 },
@@ -17,8 +37,10 @@ for (const phone of PHONES) {
     test.use({ viewport: { width: phone.width, height: phone.height }, isMobile: true, hasTouch: true });
 
     test('home has no horizontal overflow and big tap targets', async ({ page }) => {
-      await page.goto(BASE, { waitUntil: 'networkidle' });
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      await page.goto(HOME, { waitUntil: 'networkidle' });
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
       expect(overflow, 'horizontal overflow in px').toBeLessThanOrEqual(0);
 
       const small = await page.evaluate(() =>
@@ -32,24 +54,29 @@ for (const phone of PHONES) {
       await phoneCheck(page, `${phone.name}-home`);
     });
 
-    test('name and join screens fit the phone (no writes: stops before Continuar)', async ({ page }) => {
-      await page.goto(BASE, { waitUntil: 'networkidle' });
+    test('name and join screens fit the phone (demo data only)', async ({ page }) => {
+      await page.goto(HOME, { waitUntil: 'networkidle' });
+      await page.addStyleTag({ content: HIDE_DEV_TOOLBAR });
       await page.getByRole('button', { name: 'Crear sala' }).click();
       await expect(page.getByPlaceholder('Tu nombre')).toBeVisible();
       await phoneCheck(page, `${phone.name}-name`);
-      await page.goto(BASE, { waitUntil: 'networkidle' });
-      await page.getByRole('button', { name: 'Unirme' }).click();
-      await page.getByPlaceholder('Tu nombre').fill('Revision');
-      await page.getByRole('button', { name: 'Continuar' }).click();
-      await expect(page.getByPlaceholder('CÓDIGO')).toBeVisible();
+
+      // Join now flows through the cartelera ticket, not a code entry.
+      await page.goto(HOME, { waitUntil: 'networkidle' });
+      await page.addStyleTag({ content: HIDE_DEV_TOOLBAR });
+      await page.getByRole('button', { name: /Entrar a la sala de Mari/ }).click();
+      await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+      await expect(page.getByText('Entras a la sala de Mari')).toBeVisible();
       await phoneCheck(page, `${phone.name}-join`);
     });
   });
 }
 
-// The devices this family actually uses, from Ale's Pixel 9 report: the dock's
-// primary actions must be on screen without scrolling, including with Android's
-// larger system font (Chrome scales rem with it).
+// The devices this family actually uses, from Ale's Pixel 9 report: the
+// name/join dock's primary action must be on screen without scrolling, even
+// with Android's larger system font (Chrome scales rem with it). The entry
+// screen has no dock anymore (its big «Crear sala» sits in the scrollable
+// cartelera), so there we only pin the tap target and the horizontal fit.
 const DEVICES = [
   { name: 'android-360x640', width: 360, height: 640, deviceScaleFactor: 2 },
   { name: 'iphone-se-375x667', width: 375, height: 667, deviceScaleFactor: 2 },
@@ -69,10 +96,10 @@ for (const device of DEVICES) {
       hasTouch: true,
     });
 
-    test('primary actions are on screen without scrolling', async ({ page }) => {
-      // A larger system font must not push the dock's actions under the fold.
+    test('primary actions are reachable without scrolling', async ({ page }) => {
       const openHome = async () => {
-        await page.goto(BASE, { waitUntil: 'networkidle' });
+        await page.goto(HOME, { waitUntil: 'networkidle' });
+        await page.addStyleTag({ content: HIDE_DEV_TOOLBAR });
         if (device.textScale) {
           await page.addStyleTag({ content: `html { font-size: ${device.textScale}% }` });
         }
@@ -86,8 +113,10 @@ for (const device of DEVICES) {
 
       await openHome();
       await expect(page.getByRole('button', { name: 'Crear sala' })).toBeVisible();
-      await dockCheck(page, `${device.name}-entry`);
       await noOverflow(`${device.name}-entry`);
+      const createBox = await page.locator('.rooms-crear').boundingBox();
+      expect(createBox, `${device.name}-entry: Crear sala has a box`).not.toBeNull();
+      expect(createBox.height, `${device.name}-entry: Crear sala tap target`).toBeGreaterThanOrEqual(44);
 
       await page.getByRole('button', { name: 'Crear sala' }).click();
       await expect(page.getByPlaceholder('Tu nombre')).toBeVisible();
@@ -95,10 +124,9 @@ for (const device of DEVICES) {
       await noOverflow(`${device.name}-name`);
 
       await openHome();
-      await page.getByRole('button', { name: 'Unirme' }).click();
-      await page.getByPlaceholder('Tu nombre').fill('Revision');
-      await page.getByRole('button', { name: 'Continuar' }).click();
-      await expect(page.getByPlaceholder('CÓDIGO')).toBeVisible();
+      await page.getByRole('button', { name: /Entrar a la sala de Mari/ }).click();
+      await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+      await expect(page.getByText('Entras a la sala de Mari')).toBeVisible();
       await dockCheck(page, `${device.name}-join`);
       await noOverflow(`${device.name}-join`);
     });
@@ -109,20 +137,23 @@ for (const device of DEVICES) {
 // viewport-fit=cover, so Android 15 draws the app edge to edge — the status bar
 // and the gesture pill lie ON the page (Ale's Pixel 9: the dock buttons ended
 // up under the pill). Playwright cannot emulate safe-area insets, so this pins
-// the same custom properties the CSS feeds from env() and checks the layout
-// clears them without pushing any button out of the screen.
+// the same custom properties the CSS feeds from env() and checks the name
+// screen's dock (the real bottom dock of the flow) clears them.
 test.describe('installed app safe areas', () => {
   test.use({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2.625, isMobile: true, hasTouch: true });
 
-  test('dock clears the gesture bar and the topbar the status bar', async ({ page }) => {
-    await page.goto(BASE, { waitUntil: 'networkidle' });
+  test('the name dock clears the gesture bar and the topbar the status bar', async ({ page }) => {
+    await page.goto(HOME, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'Crear sala' }).click();
+    await expect(page.getByPlaceholder('Tu nombre')).toBeVisible();
+
     const viewport = await page.getAttribute('meta[name="viewport"]', 'content');
     expect(viewport, 'viewport meta opts into the safe areas').toContain('viewport-fit=cover');
 
     const read = () =>
       page.evaluate(() => {
         const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-        const dock = document.querySelector('.home-dock, .dock');
+        const dock = document.querySelector('.dock');
         const topbar = document.querySelector('.topbar');
         return {
           rem,
@@ -137,34 +168,28 @@ test.describe('installed app safe areas', () => {
 
     // Same phone, now with an Android gesture bar (34px) and status bar (44px).
     await page.addStyleTag({ content: ':root { --sab: 34px; --sat: 44px }' });
-    await dockCheck(page, 'pwa-entry');
+    await dockCheck(page, 'pwa-name');
     const inset = await read();
     expect(inset.dockPadBottom, 'dock padding includes the gesture bar').toBeGreaterThanOrEqual(34 + 0.5 * inset.rem);
     // The topbar sits at y=0 and the status bar was drawn over it, so its own
     // top padding IS the inset: adding a rem on top of it made the bar twice
     // its height (Ale's Pixel 9 report).
     expect(Math.abs(inset.topbarPadTop - 44), 'the topbar pads exactly the status bar').toBeLessThanOrEqual(1);
-    // And the screens reserve exactly the measured bar, not a guess. (The bar
-    // grew when the insets were pinned; this browser does not deliver
-    // ResizeObserver updates, so tell the page the viewport changed — the same
-    // path a rotation or a status bar appearing takes on a real phone.)
+    // And the screens reserve exactly the measured bar, not a guess.
     await page.evaluate(() => window.dispatchEvent(new Event('resize')));
     const reserved = await page.evaluate(() => ({
       variable: getComputedStyle(document.documentElement).getPropertyValue('--topbar-h').trim(),
       measured: `${Math.round(document.querySelector('.topbar').getBoundingClientRect().height)}px`,
     }));
     expect(reserved.variable, 'the content offset equals the real topbar height').toBe(reserved.measured);
-    // Nothing sits where the pill is: the actions stay above the gesture area.
+
+    // Nothing sits where the pill is: the name action stays above the gesture area.
     const abovePill = await page.evaluate(() => {
-      const buttons = [...document.querySelectorAll('.home-dock .btn')].map((b) => b.getBoundingClientRect().bottom);
+      const buttons = [...document.querySelectorAll('.dock .btn')].map((b) => b.getBoundingClientRect().bottom);
       return { lowest: Math.max(...buttons), limit: window.innerHeight - 34 };
     });
-    expect(abovePill.lowest, 'entry actions stay above the gesture bar').toBeLessThanOrEqual(abovePill.limit);
+    expect(abovePill.lowest, 'name action stays above the gesture bar').toBeLessThanOrEqual(abovePill.limit);
 
-    // The name screen (taller content) must also keep its action above the bar.
-    await page.getByRole('button', { name: 'Crear sala' }).click();
-    await expect(page.getByPlaceholder('Tu nombre')).toBeVisible();
-    await dockCheck(page, 'pwa-name');
     const nameDock = await page.evaluate(() => {
       const dock = document.querySelector('.dock');
       const r = dock.getBoundingClientRect();
@@ -175,16 +200,8 @@ test.describe('installed app safe areas', () => {
         rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
       };
     });
-    expect(nameDock.pad, 'name dock padding includes the gesture bar').toBeGreaterThanOrEqual(
-      34 + 0.5 * nameDock.rem,
-    );
+    expect(nameDock.pad, 'name dock padding includes the gesture bar').toBeGreaterThanOrEqual(34 + 0.5 * nameDock.rem);
     expect(nameDock.bottom, 'name dock sits inside the screen').toBeLessThanOrEqual(nameDock.vh + 0.5);
-    const nameButtons = await page.evaluate(() =>
-      [...document.querySelectorAll('.dock .btn')].map((b) => Math.round(b.getBoundingClientRect().bottom)),
-    );
-    for (const bottom of nameButtons) {
-      expect(bottom, 'name action stays above the gesture bar').toBeLessThanOrEqual(nameDock.vh - 34);
-    }
   });
 });
 
@@ -195,7 +212,7 @@ test.describe('installed app safe areas', () => {
 test.describe('visual viewport shorter than the layout viewport', () => {
   test.use({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2.625, isMobile: true, hasTouch: true });
 
-  test('the dock and its buttons stay inside the area the user can see', async ({ page }) => {
+  test('the name dock stays inside the area the user can see', async ({ page }) => {
     // 40px of system band over the page: visualViewport is shorter than
     // innerHeight, which is exactly what the screenshots showed.
     await page.addInitScript(() => {
@@ -209,7 +226,9 @@ test.describe('visual viewport shorter than the layout viewport', () => {
         },
       });
     });
-    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await page.goto(HOME, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'Crear sala' }).click();
+    await expect(page.getByPlaceholder('Tu nombre')).toBeVisible();
 
     const measured = await page.evaluate(() => ({
       innerHeight: window.innerHeight,
@@ -219,21 +238,6 @@ test.describe('visual viewport shorter than the layout viewport', () => {
     expect(measured.visualHeight, 'the emulated visual viewport is 40px shorter').toBe(measured.innerHeight - 40);
     expect(measured.appHeight, '--app-h follows the visual viewport').toBe(Math.round(measured.visualHeight));
 
-    const dock = await page.evaluate(() => {
-      const node = document.querySelector('.home-dock');
-      const buttons = [...node.querySelectorAll('.btn')].map((b) => b.getBoundingClientRect().bottom);
-      return { bottom: node.getBoundingClientRect().bottom, lowest: Math.max(...buttons) };
-    });
-    expect(dock.bottom, 'the dock ends where the visible area ends').toBeLessThanOrEqual(measured.visualHeight + 0.5);
-    expect(dock.lowest, 'every entry action is inside the visible area').toBeLessThanOrEqual(
-      measured.visualHeight + 0.5,
-    );
-    await dockCheck(page, 'visual-viewport-entry');
-
-    // The same on a screen without a dock: the shell is the visible height too.
-    await page.goto(BASE, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'Crear sala' }).click();
-    await expect(page.getByPlaceholder('Tu nombre')).toBeVisible();
     // The screen slides in 8px while .screen-in runs: measure once it lands.
     await page.waitForTimeout(450);
     const nameDock = await page.evaluate(() => ({
@@ -247,6 +251,7 @@ test.describe('visual viewport shorter than the layout viewport', () => {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(overflow, 'horizontal overflow in px').toBeLessThanOrEqual(0);
+    await dockCheck(page, 'visual-viewport-name');
   });
 });
 
@@ -279,7 +284,11 @@ test.describe('navigation band painted over the page', () => {
         });
       };
     });
-    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await page.goto(HOME, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'Crear sala' }).click();
+    await expect(page.getByPlaceholder('Tu nombre')).toBeVisible();
+    // The screen slides in 8px while .screen-in runs: measure once it lands.
+    await page.waitForTimeout(450);
 
     const flags = await page.evaluate(() => ({
       edgeNav: document.documentElement.classList.contains('edge-nav'),
@@ -293,8 +302,8 @@ test.describe('navigation band painted over the page', () => {
         return value;
       })(),
       rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
-      dockPad: parseFloat(getComputedStyle(document.querySelector('.home-dock')).paddingBottom),
-      dockBottom: document.querySelector('.home-dock').getBoundingClientRect().bottom,
+      dockPad: parseFloat(getComputedStyle(document.querySelector('.dock')).paddingBottom),
+      dockBottom: document.querySelector('.dock').getBoundingClientRect().bottom,
       innerHeight: window.innerHeight,
     }));
     expect(flags.gap, 'the layout already covers the whole screen').toBeLessThan(8);
@@ -304,7 +313,7 @@ test.describe('navigation band painted over the page', () => {
       Math.max(48, flags.rem * 0.75),
     );
     expect(flags.dockBottom, 'the dock still ends at the bottom edge').toBeLessThanOrEqual(flags.innerHeight + 0.5);
-    await dockCheck(page, 'edge-nav-entry');
+    await dockCheck(page, 'edge-nav-name');
 
     // A browser tab on the same phone must not reserve anything extra: the
     // browser chrome keeps innerHeight well below screen.height.
@@ -322,7 +331,7 @@ test.describe('screen diagnostics', () => {
   test.use({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2.625, isMobile: true, hasTouch: true });
 
   test('a long press shows the panel without toggling the music', async ({ page }) => {
-    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await page.goto(HOME, { waitUntil: 'networkidle' });
     const music = page.locator('.music-btn').first();
     const before = await music.getAttribute('aria-pressed');
     const box = await music.boundingBox();
@@ -365,8 +374,6 @@ test.describe('screen diagnostics', () => {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(overflow, 'horizontal overflow in px').toBeLessThanOrEqual(0);
-    // The release of the long press must not dismiss it either (phones dispatch
-    // a click after the hold): the panel ignores taps for a quarter second.
     await page.waitForTimeout(300);
     await panel.click();
     await expect(page.locator('.vp-diag')).toHaveCount(0);
@@ -426,7 +433,6 @@ for (const width of [390, 320]) {
       const intersects = (a, b) =>
         a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
-      // Topbar row order: brand, install pill, then the speaker to its right.
       expect(intersects(box, speakerBox), 'install pill overlaps the speaker').toBe(false);
       expect(intersects(box, brandBox), 'install pill overlaps the brand').toBe(false);
       expect(box.x + box.width, 'pill sits to the left of the speaker').toBeLessThanOrEqual(speakerBox.x + 0.5);
@@ -479,7 +485,7 @@ for (const width of [390, 320]) {
         await page.waitForTimeout(450);
         const badgeBox = await badge.boundingBox();
         expect(badgeBox, `${label}: badge has a box`).not.toBeNull();
-        for (const selector of ['.dock .btn', '.home-dock .btn']) {
+        for (const selector of ['.dock .btn']) {
           const buttons = page.locator(selector);
           const count = await buttons.count();
           for (let i = 0; i < count; i++) {
@@ -494,9 +500,7 @@ for (const width of [390, 320]) {
         expect(overflow, `${label}: horizontal overflow in px`).toBeLessThanOrEqual(0);
       };
 
-      await page.goto(BASE, { waitUntil: 'networkidle' });
-      // The Astro dev toolbar can cover a dock button at 320px in dev; it is
-      // never part of the built app, so hide it before tapping through.
+      await page.goto(HOME, { waitUntil: 'networkidle' });
       await page.addStyleTag({ content: 'astro-dev-toolbar { display: none !important; }' });
       await check(`${width}-entry`);
       await page.getByRole('button', { name: 'Crear sala' }).click();
