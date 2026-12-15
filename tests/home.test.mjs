@@ -1,0 +1,521 @@
+import { test, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+
+/**
+ * Mounts the real src/shared/screens/home.js (plus the real room-ticket /
+ * room-sheet components) in Node with a minimal fake DOM and fake supabase.
+ * The tests assert on the public screen tree and routing calls.
+ */
+
+// ---- minimal DOM -----------------------------------------------------------
+
+function flatten(kids) {
+  return kids.flat(Infinity).filter((k) => k !== null && k !== undefined && k !== false);
+}
+
+function textOf(node) {
+  if (node === null || node === undefined) return '';
+  if (typeof node !== 'object') return String(node);
+  return (node.children ?? []).map(textOf).join(' ');
+}
+
+function makeNode(tag, attrs = {}) {
+  const node = {
+    tag,
+    parentNode: null,
+    children: [],
+    _attrs: new Map(),
+    _listeners: new Map(),
+    _className: '',
+    tabIndex: 0,
+  };
+  const classes = new Set();
+  Object.defineProperty(node, 'className', {
+    get() { return node._className; },
+    set(v) {
+      node._className = String(v ?? '');
+      classes.clear();
+      for (const t of node._className.split(/\s+/).filter(Boolean)) classes.add(t);
+    },
+  });
+  node.classList = {
+    add(...ts) { for (const t of ts) classes.add(t); node._className = [...classes].join(' '); },
+    remove(...ts) { for (const t of ts) classes.delete(t); node._className = [...classes].join(' '); },
+    toggle(t, force) {
+      const on = force === undefined ? !classes.has(t) : Boolean(force);
+      if (on) classes.add(t); else classes.delete(t);
+      node._className = [...classes].join(' ');
+      return on;
+    },
+    contains(t) { return classes.has(t); },
+  };
+  Object.defineProperty(node, 'textContent', {
+    get() { return textOf(node); },
+    set(v) {
+      clearParents(node);
+      node.children = v === '' || v === null || v === undefined ? [] : [String(v)];
+    },
+  });
+  node.setAttribute = (k, v) => {
+    node._attrs.set(k, String(v));
+    if (k === 'class') node.className = v;
+  };
+  node.getAttribute = (k) => (node._attrs.has(k) ? node._attrs.get(k) : null);
+  node.hasAttribute = (k) => node._attrs.has(k);
+  node.removeAttribute = (k) => node._attrs.delete(k);
+  node.addEventListener = (type, fn) => {
+    const arr = node._listeners.get(type) ?? [];
+    arr.push(fn);
+    node._listeners.set(type, arr);
+  };
+  node.removeEventListener = (type, fn) => {
+    const arr = node._listeners.get(type) ?? [];
+    node._listeners.set(type, arr.filter((f) => f !== fn));
+  };
+  node.dispatchEvent = (event) => {
+    const ev = {
+      type: event.type ?? 'click',
+      key: event.key,
+      bubbles: event.bubbles !== false,
+      defaultPrevented: false,
+      _stopped: false,
+      target: node,
+      currentTarget: node,
+      preventDefault() { ev.defaultPrevented = true; },
+      stopPropagation() { ev._stopped = true; },
+      ...event,
+    };
+    let cur = node;
+    while (cur && !ev._stopped) {
+      ev.currentTarget = cur;
+      for (const fn of cur._listeners.get(ev.type) ?? []) fn(ev);
+      if (!ev.bubbles) break;
+      cur = cur.parentNode;
+    }
+    return !ev.defaultPrevented;
+  };
+  node.append = (...kids) => {
+    for (const k of kids.flat(Infinity)) {
+      if (k === null || k === undefined || k === false) continue;
+      if (typeof k === 'object') {
+        k.parentNode = node;
+        node.children.push(k);
+      } else {
+        node.children.push(String(k));
+      }
+    }
+  };
+  node.replaceChildren = (...kids) => {
+    clearParents(node);
+    node.children = [];
+    node.append(...kids);
+  };
+  node.remove = () => {
+    if (!node.parentNode) return;
+    const siblings = node.parentNode.children;
+    const idx = siblings.indexOf(node);
+    if (idx >= 0) siblings.splice(idx, 1);
+    node.parentNode = null;
+  };
+  node.focus = () => { globalThis.document.activeElement = node; };
+  node.blur = () => { if (globalThis.document.activeElement === node) globalThis.document.activeElement = null; };
+  if (attrs.class) node.className = attrs.class;
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') continue;
+    node.setAttribute(k, v);
+  }
+  return node;
+}
+
+function clearParents(node) {
+  for (const c of node.children ?? []) {
+    if (c && typeof c === 'object') c.parentNode = null;
+  }
+}
+
+function makeEl(tag, attrs = {}, ...children) {
+  const node = makeNode(tag, {});
+  for (const [k, v] of Object.entries(attrs ?? {})) {
+    if (k === 'class') node.className = v;
+    else if (k.startsWith('on')) {
+      if (typeof v === 'function') {
+        const type = k.slice(2);
+        node.addEventListener(type, v);
+        node[k] = v;
+      }
+    } else if (typeof v === 'boolean') {
+      if (v) node.setAttribute(k, '');
+    } else if (v !== null && v !== undefined) {
+      node.setAttribute(k, v);
+    }
+  }
+  node.append(...flatten(children));
+  return node;
+}
+
+function findAll(node, match, out = []) {
+  if (!node || typeof node !== 'object') return out;
+  if (match(node)) out.push(node);
+  for (const child of node.children ?? []) findAll(child, match, out);
+  return out;
+}
+
+const hasClass = (node, name) => Boolean(node.classList?.contains(name));
+const buttonWithText = (tree, label) =>
+  findAll(tree, (n) => n.tag === 'button' && textOf(n).includes(label));
+
+// ---- mock state ------------------------------------------------------------
+
+const doc = {
+  activeElement: null,
+  _listeners: new Map(),
+  addEventListener(type, fn) {
+    const arr = this._listeners.get(type) ?? [];
+    arr.push(fn);
+    this._listeners.set(type, arr);
+  },
+  removeEventListener(type, fn) {
+    const arr = this._listeners.get(type) ?? [];
+    this._listeners.set(type, arr.filter((f) => f !== fn));
+  },
+  dispatchEvent(event) {
+    const ev = { type: event.type, key: event.key, defaultPrevented: false, preventDefault() { ev.defaultPrevented = true; } };
+    for (const fn of [...(this._listeners.get(ev.type) ?? [])]) fn(ev);
+    return !ev.defaultPrevented;
+  },
+  createElement(tag) { return makeNode(tag); },
+  querySelector() { return null; },
+  body: makeNode('body'),
+};
+
+function makeSupabaseClient() {
+  const store = { rooms: [], players: [], roomsError: null, playersError: null };
+  const calls = [];
+  const compare = (row, [op, col, val]) => {
+    const cell = row[col];
+    if (op === 'eq') return cell === val;
+    if (op === 'gt') return new Date(cell).getTime() > new Date(val).getTime();
+    if (op === 'in') return val.includes(cell);
+    return true;
+  };
+  const from = (table) => {
+    const q = { table, select: null, filters: [], orders: [], limit: null };
+    const resolve = async () => {
+      calls.push({ table, select: q.select, filters: q.filters, orders: q.orders, limit: q.limit });
+      if (table === 'rooms') {
+        if (store.roomsError) return { data: null, error: store.roomsError };
+        let rows = store.rooms.filter((r) => q.filters.every((f) => compare(r, f)));
+        if (q.limit != null) rows = rows.slice(0, q.limit);
+        return { data: rows, error: null };
+      }
+      if (table === 'players') {
+        if (store.playersError) return { data: null, error: store.playersError };
+        let rows = store.players.filter((r) => q.filters.every((f) => compare(r, f)));
+        for (const [col, opts] of [...q.orders].reverse()) {
+          const dir = opts?.ascending === false ? -1 : 1;
+          rows.sort((a, b) => (a[col] < b[col] ? -1 : a[col] > b[col] ? 1 : 0) * dir);
+        }
+        return { data: rows, error: null };
+      }
+      return { data: null, error: null };
+    };
+    const builder = {
+      select(cols) { q.select = cols; return builder; },
+      eq(col, val) { q.filters.push(['eq', col, val]); return builder; },
+      gt(col, val) { q.filters.push(['gt', col, val]); return builder; },
+      in(col, vals) { q.filters.push(['in', col, vals]); return builder; },
+      order(col, opts) { q.orders.push([col, opts]); return builder; },
+      limit(n) { q.limit = n; return builder; },
+      then(onFulfilled, onRejected) { return resolve().then(onFulfilled, onRejected); },
+    };
+    return builder;
+  };
+  return { store, calls, from };
+}
+
+const m = {
+  screens: {},
+  goCalls: [],
+  navigateCalls: [],
+  identityCalls: 0,
+  intervals: [],
+  cleared: [],
+  state: { game: 'impostor', notice: null },
+  supabase: null,
+  registerScreen(name, render) { m.screens[name] = render; },
+  go(name, params = {}) { m.goCalls.push({ name, params }); },
+  navigateTo(href) { m.navigateCalls.push(href); },
+  el: makeEl,
+  musicButton: () => makeNode('button', { class: 'music-btn', 'aria-label': 'Música' }),
+  topbar: () => makeNode('nav', { class: 'topbar' }),
+  makeIcon: (name) => makeNode('svg', { class: 'ic', 'data-icon': name }),
+  ensurePlayerIdentity: async () => {
+    m.identityCalls += 1;
+    if (m.identityError) throw m.identityError;
+    return 'player-1';
+  },
+};
+globalThis.__homeMocks = m;
+m.supabase = makeSupabaseClient();
+
+Object.defineProperty(globalThis, 'document', { value: doc, configurable: true });
+Object.defineProperty(globalThis, 'localStorage', {
+  value: {
+    _store: {},
+    getItem(k) { return this._store[k] ?? null; },
+    setItem(k, v) { this._store[k] = String(v); },
+    removeItem(k) { delete this._store[k]; },
+  },
+  configurable: true,
+});
+Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true });
+
+const SUPABASE_SRC = `
+const g = () => globalThis.__homeMocks;
+export const supabase = { from: (...args) => g().supabase.from(...args) };
+export const ensurePlayerIdentity = () => g().ensurePlayerIdentity();
+export const freshChannel = () => ({});
+export const getPlayerId = () => null;
+export const removeAllChannels = () => {};
+`;
+const UI_SRC = `
+const g = () => globalThis.__homeMocks;
+export function registerScreen(name, render) { g().registerScreen(name, render); }
+export function go(name, params) { g().go(name, params); }
+export function navigateTo(href) { g().navigateTo(href); }
+export function el(tag, attrs, ...children) { return g().el(tag, attrs, ...children); }
+export function topbar(...args) { return g().topbar(...args); }
+export function musicButton(...args) { return g().musicButton(...args); }
+`;
+const ICONS_SRC = `
+const g = () => globalThis.__homeMocks;
+export const icons = new Proxy({}, { get(_t, prop) { return () => g().makeIcon(prop); } });
+export const CATEGORY_ICONS = {};
+`;
+const STATE_SRC = `
+const g = () => globalThis.__homeMocks;
+export const state = g().state;
+`;
+const LIFECYCLE_SRC = `
+const g = () => globalThis.__homeMocks;
+export function pageInterval(fn, ms) { g().intervals.push({ fn, ms }); return g().intervals.length; }
+export function clearPageInterval(id) { g().cleared.push(id); }
+export function pageTimeout(fn, ms) { return 0; }
+export function clearPageTimeout() {}
+export function onPageLeave(fn) { return () => {}; }
+`;
+function pickMock(url) {
+  if (url.endsWith('/src/shared/supabase.js')) return SUPABASE_SRC;
+  if (url.endsWith('/src/shared/ui.js')) return UI_SRC;
+  if (url.endsWith('/src/shared/icons.js')) return ICONS_SRC;
+  if (url.endsWith('/src/shared/state.js')) return STATE_SRC;
+  if (url.endsWith('/src/shared/lifecycle.js')) return LIFECYCLE_SRC;
+  return null;
+}
+registerHooks({
+  load(url, context, nextLoad) {
+    const source = pickMock(url);
+    if (source != null) return { format: 'module', shortCircuit: true, source };
+    return nextLoad(url, context);
+  },
+});
+
+await import('../src/shared/screens/home.js');
+
+// ---- helpers ---------------------------------------------------------------
+
+const NOW = Date.now();
+const ago = (min) => new Date(NOW - min * 60 * 1000).toISOString();
+
+async function settle() {
+  for (let i = 0; i < 12; i += 1) await Promise.resolve();
+  await new Promise((resolve) => setImmediate(resolve));
+}
+
+function mountHome() {
+  const tree = m.screens['home']({});
+  return tree;
+}
+
+function room(id, overrides = {}) {
+  return {
+    id,
+    state: 'lobby',
+    config: { game: 'impostor' },
+    last_seen: ago(1),
+    created_at: ago(5),
+    is_public: true,
+    ...overrides,
+  };
+}
+
+function players(roomCode, names) {
+  return names.map((name, i) => ({
+    room_code: roomCode,
+    id: `${roomCode}-p${i}`,
+    name,
+    avatar: null,
+    joined_at: ago(10 - i),
+  }));
+}
+
+beforeEach(() => {
+  m.goCalls.length = 0;
+  m.navigateCalls.length = 0;
+  m.identityCalls = 0;
+  m.identityError = null;
+  m.intervals.length = 0;
+  m.cleared.length = 0;
+  m.state.game = 'impostor';
+  m.state.notice = null;
+  m.supabase = makeSupabaseClient();
+  doc.activeElement = null;
+  doc._listeners.clear();
+});
+
+afterEach(() => {
+  doc._listeners.clear();
+  doc.activeElement = null;
+});
+
+// ---- tests -----------------------------------------------------------------
+
+test('home renders the loading skeleton, then exactly ONE primary Crear sala button and no Unirme button', async () => {
+  const tree = mountHome();
+  assert.match(textOf(tree), /Buscando salas abiertas…/, 'loading state not shown while auth/query runs');
+  assert.equal(m.identityCalls, 1, 'home must ensure the anonymous identity on mount');
+
+  await settle();
+  assert.doesNotMatch(textOf(tree), /Buscando salas abiertas…/, 'loading state did not clear');
+  assert.match(textOf(tree), /No hay salas todavía/, 'empty state missing when there are no rooms');
+
+  const primaries = findAll(tree, (n) => n.tag === 'button' && hasClass(n, 'primary'));
+  assert.equal(primaries.length, 1, `expected exactly one primary button, got ${primaries.length}`);
+  assert.match(textOf(primaries[0]), /Crear sala/);
+  assert.equal(buttonWithText(tree, 'Unirme').length, 0, 'the old Unirme button must be gone');
+  assert.equal(m.intervals.length, 1, 'home must start one lifecycle poll interval');
+  assert.equal(m.intervals[0].ms, 10000);
+
+  primaries[0].dispatchEvent({ type: 'click' });
+  assert.deepEqual(m.goCalls, [{ name: 'name', params: { mode: 'host' } }]);
+  assert.equal(m.cleared.length, 1, 'leaving home with Crear sala must clear the poll interval');
+});
+
+test('locked tickets are aria-disabled with a visible reason; open ticket is actionable', async () => {
+  m.supabase.store.rooms = [
+    room('OPEN'),
+    room('PLAY', { state: 'playing' }),
+    room('FULL'),
+  ];
+  m.supabase.store.players = [
+    // Deliberately out of joined_at order: host must still be the earliest.
+    { room_code: 'OPEN', id: 'OPEN-z', name: 'Zoe', avatar: null, joined_at: ago(1) },
+    { room_code: 'OPEN', id: 'OPEN-m', name: 'Mari', avatar: null, joined_at: ago(10) },
+    ...players('PLAY', ['Ale', 'Ana']),
+    ...players('FULL', Array.from({ length: 10 }, (_, i) => `J${i}`)),
+  ];
+
+  const tree = mountHome();
+  await settle();
+
+  const tickets = findAll(tree, (n) => n.tag === 'button' && hasClass(n, 'rooms-ticket'));
+  assert.equal(tickets.length, 3, 'expected one ticket per live room');
+  const byRoom = new Map(tickets.map((t) => [t.getAttribute('data-room'), t]));
+
+  const open = byRoom.get('OPEN');
+  assert.equal(open.getAttribute('aria-disabled'), null, 'open ticket must not be aria-disabled');
+  assert.equal(findAll(open, (n) => hasClass(n, 'rooms-host'))[0].textContent, 'Mari');
+
+  const playing = byRoom.get('PLAY');
+  assert.equal(playing.getAttribute('aria-disabled'), 'true');
+  assert.match(textOf(playing), /Jugando/);
+  assert.match(textOf(playing), /En partida/);
+
+  const full = byRoom.get('FULL');
+  assert.equal(full.getAttribute('aria-disabled'), 'true');
+  assert.match(textOf(full), /Llena/);
+  assert.match(textOf(full), /10\s*\/\s*10/);
+
+  // Clicking a locked ticket never opens the confirmation sheet.
+  playing.dispatchEvent({ type: 'click' });
+  assert.equal(findAll(tree, (n) => n.getAttribute('role') === 'dialog').length, 0);
+});
+
+test('home shows an error state with Reintentar and recovers on retry', async () => {
+  m.supabase.store.roomsError = new Error('offline');
+  const tree = mountHome();
+  await settle();
+
+  assert.match(textOf(tree), /No se pudieron cargar las salas/);
+  const retry = buttonWithText(tree, 'Reintentar');
+  assert.equal(retry.length, 1, 'error state must offer a single Reintentar button');
+
+  m.supabase.store.roomsError = null;
+  m.supabase.store.rooms = [];
+  retry[0].dispatchEvent({ type: 'click' });
+  await settle();
+
+  assert.match(textOf(tree), /No hay salas todavía/);
+  assert.equal(m.intervals.length, 1, 'retry must not leak a second poll interval');
+});
+
+test('open ticket opens the confirmation sheet, traps/returns focus, closes on Cancelar and Escape, and confirms into join mode', async () => {
+  m.supabase.store.rooms = [room('MARI')];
+  m.supabase.store.players = players('MARI', ['Mari', 'Ana', 'Luis', 'Chuy']);
+
+  const tree = mountHome();
+  await settle();
+
+  const ticket = findAll(tree, (n) => n.tag === 'button' && hasClass(n, 'rooms-ticket'))[0];
+  const openSheet = () => {
+    ticket.focus();
+    ticket.dispatchEvent({ type: 'click' });
+  };
+
+  openSheet();
+  const dialog = findAll(tree, (n) => n.getAttribute('role') === 'dialog')[0];
+  assert.ok(dialog, 'confirmation sheet did not open');
+  assert.equal(dialog.getAttribute('aria-modal'), 'true');
+  const dialogText = textOf(dialog);
+  assert.match(dialogText, /Confirmar entrada/);
+  assert.match(dialogText, /Entrar a la sala de Mari/);
+  assert.match(dialogText, /4 de 10 jugadores/);
+  assert.match(dialogText, /Quedan 6 lugares libres/);
+
+  const cancel = findAll(dialog, (n) => n.tag === 'button' && textOf(n).includes('Cancelar'))[0];
+  const enter = findAll(dialog, (n) => n.tag === 'button' && textOf(n).includes('Entrar'))[0];
+  assert.ok(cancel && enter);
+  assert.equal(doc.activeElement, enter, 'focus must start on Entrar');
+
+  // Focus trap: Tab from the last control wraps to Cancelar, Shift+Tab wraps back.
+  doc.dispatchEvent({ type: 'keydown', key: 'Tab' });
+  assert.equal(doc.activeElement, cancel, 'Tab must wrap to the first control');
+  doc.dispatchEvent({ type: 'keydown', key: 'Tab', shiftKey: true });
+  assert.equal(doc.activeElement, enter, 'Shift+Tab must wrap to the last control');
+
+  // Cancelar closes and returns focus to the opening ticket.
+  cancel.dispatchEvent({ type: 'click' });
+  assert.equal(findAll(tree, (n) => n.getAttribute('role') === 'dialog').length, 0, 'Cancelar did not close the sheet');
+  assert.equal(doc.activeElement, ticket, 'focus did not return to the ticket');
+
+  // Escape closes too.
+  openSheet();
+  assert.equal(findAll(tree, (n) => n.getAttribute('role') === 'dialog').length, 1);
+  doc.dispatchEvent({ type: 'keydown', key: 'Escape' });
+  assert.equal(findAll(tree, (n) => n.getAttribute('role') === 'dialog').length, 0, 'Escape did not close the sheet');
+  assert.equal(doc.activeElement, ticket);
+
+  // Backdrop click closes too.
+  openSheet();
+  const layer = findAll(tree, (n) => hasClass(n, 'rooms-sheet-layer'))[0];
+  layer.dispatchEvent({ type: 'click', target: layer });
+  assert.equal(findAll(tree, (n) => n.getAttribute('role') === 'dialog').length, 0, 'backdrop did not close the sheet');
+
+  // Confirmar goes to the name step in join mode with the room preselected.
+  openSheet();
+  const enterAgain = findAll(tree, (n) => n.tag === 'button' && hasClass(n, 'rooms-sheet-enter'))[0];
+  enterAgain.dispatchEvent({ type: 'click' });
+  assert.deepEqual(m.goCalls.at(-1), { name: 'name', params: { mode: 'join', roomCode: 'MARI' } });
+  assert.equal(findAll(tree, (n) => n.getAttribute('role') === 'dialog').length, 0, 'sheet stayed after confirming');
+});

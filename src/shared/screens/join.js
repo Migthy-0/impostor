@@ -3,11 +3,11 @@ import { supabase, ensurePlayerIdentity } from '../supabase.js';
 import { state, saveSession } from '../state.js';
 import { icons } from '../icons.js';
 import { loadAvatar } from '../saved-name.js';
-import { avatarBadge, normalizeAvatar } from '../avatars.js';
+import { normalizeAvatar } from '../avatars.js';
 import { isOutdated, OUTDATED_MSG } from '../version.js';
-import { pageInterval, clearPageInterval } from '../lifecycle.js';
 
-registerScreen('join', () => {
+registerScreen('join', ({ roomCode } = {}) => {
+  const hasPreselected = Boolean(roomCode);
   const input = el('input', {
     class: 'field code',
     type: 'text',
@@ -17,7 +17,7 @@ registerScreen('join', () => {
     style: 'text-transform: uppercase',
     'aria-label': 'Código de sala',
   });
-  const hint = el('p', { class: 'hint', role: 'status' }, '');
+  const hint = el('p', { class: 'hint', role: 'status' }, hasPreselected ? 'Entrando…' : '');
   // Shown only when the name is already taken in the room: the player keeps the
   // code and types another name here, no going back.
   const renameBox = el('div', { class: 'rename-box' });
@@ -46,7 +46,7 @@ registerScreen('join', () => {
   const join = async (code) => {
     code = (code ?? input.value).trim().toUpperCase();
     if (code.length !== 4) {
-      input.focus();
+      if (!hasPreselected) input.focus();
       return;
     }
 
@@ -70,9 +70,13 @@ registerScreen('join', () => {
       .eq('id', code)
       .maybeSingle();
     if (!room) {
-      input.value = '';
-      input.placeholder = 'NO EXISTE';
-      input.focus();
+      if (hasPreselected) {
+        hint.replaceChildren(icons.alert('ic-inline'), ' Esa sala ya no existe.');
+      } else {
+        input.value = '';
+        input.placeholder = 'NO EXISTE';
+        input.focus();
+      }
       return;
     }
 
@@ -99,82 +103,19 @@ registerScreen('join', () => {
 
   input.addEventListener('keydown', (e) => e.key === 'Enter' && join());
 
-  // Public rooms: live list, one tap joins.
-  const list = el('div', { class: 'players public-list' });
-  const LIVE_WINDOW_MS = 10 * 60 * 1000; // host heartbeat tolerance
-
-  let lastSignature = '';
-
-  async function refreshPublic() {
-    const fresh = new Date(Date.now() - LIVE_WINDOW_MS).toISOString();
-    // Only rooms whose host is still around: a closed tab never deletes its
-    // room, so without this filter joiners land in a room nobody runs.
-    const { data: rooms } = await supabase
-      .from('rooms')
-      .select('id, created_at, last_seen')
-      .eq('is_public', true)
-      .eq('state', 'lobby')
-      .gt('last_seen', fresh)
-      .order('last_seen', { ascending: false })
-      .limit(20);
-
-    if (!rooms?.length) {
-      list.replaceChildren(el('p', { class: 'hint' }, 'No hay salas públicas ahora — crea la tuya'));
-      return;
-    }
-
-    // Who is inside, so a player can pick their friend's room instead of
-    // guessing from a bare code.
-    const codes = rooms.map((r) => r.id);
-    const { data: everyone } = await supabase
-      .from('players')
-      .select('room_code, id, name, avatar')
-      .in('room_code', codes);
-    const byRoom = new Map();
-    for (const p of everyone ?? []) {
-      if (!byRoom.has(p.room_code)) byRoom.set(p.room_code, []);
-      byRoom.get(p.room_code).push(p);
-    }
-
-    // The list refreshes every 5 s; rebuilding identical rows made them blink.
-    const signature = JSON.stringify(rooms.map((r) => [r.id, byRoom.get(r.id) ?? []]));
-    if (signature === lastSignature) return;
-    lastSignature = signature;
-
-    list.replaceChildren(
-      ...rooms.map((r) => {
-        const people = byRoom.get(r.id) ?? [];
-        const host = people[0];
-        return el(
-          'button',
-          { class: 'btn public-room', onclick: () => join(r.id) },
-          icons.globe('ic-inline'),
-          el('span', { class: 'public-room-main' },
-            el('span', { class: 'mono' }, r.id),
-            el('span', { class: 'public-room-host' },
-              host ? avatarBadge(host, { el, icons }) : null,
-              host?.name ?? 'sin jugadores',
-            ),
-          ),
-          el('span', { class: 'public-room-count' }, `${people.length}`),
-        );
-      }),
-    );
-  }
-
-  refreshPublic();
-  // Keep the list fresh without a socket: cheap poll.
-  const pollTimer = pageInterval(refreshPublic, 10000);
+  // A ticket from the home cartelera arrives here with its room preselected:
+  // the name/avatar step already ran, so join that room directly.
+  if (hasPreselected) join(roomCode);
 
   return el(
     'main',
-    { class: 'screen join has-dock' },
+    { class: `screen join${hasPreselected ? '' : ' has-dock'}` },
     el(
       'nav',
       { class: 'topbar' },
       el(
         'button',
-        { class: 'btn ghost back', onclick: () => { clearPageInterval(pollTimer); go('home'); } },
+        { class: 'btn ghost back', onclick: () => go('home') },
         icons.leave(),
         el('span', {}, 'Volver'),
       ),
@@ -183,14 +124,16 @@ registerScreen('join', () => {
     el(
       'div',
       { class: 'stage' },
-      el('h2', {}, 'Unirme'),
-      el('p', { class: 'hint' }, 'Escribe el código de tu amigo'),
-      input,
+      el('h2', {}, hasPreselected ? 'Entrar a la sala' : 'Unirme'),
+      hasPreselected
+        ? el('p', { class: 'hint' }, 'Sala ', el('span', { class: 'mono' }, roomCode.split('').join(' ')))
+        : el('p', { class: 'hint' }, 'Escribe el código de tu amigo'),
+      hasPreselected ? null : input,
       hint,
       renameBox,
-      el('div', { class: 'divider' }, el('span', { class: 'divider-text' }, 'o entra a una sala pública')),
-      list,
     ),
-    el('div', { class: 'dock' }, el('button', { class: 'btn primary', onclick: () => join() }, 'Entrar')),
+    hasPreselected
+      ? null
+      : el('div', { class: 'dock' }, el('button', { class: 'btn primary', onclick: () => join() }, 'Entrar')),
   );
 });

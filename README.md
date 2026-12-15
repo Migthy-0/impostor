@@ -57,10 +57,19 @@ and only then drops its `game-shell.css` dependency.
 
 ## Flow
 
-hub (`/`) → choose a game → **Impostor** (`/impostor/`): home (Host/Join) →
-name → lobby (realtime) → host config → countdown 3-0 → card reveal (own card
-only) → vote → result. **Subasta** (`/subasta/`) follows the same room flow
-with an auction screen and an end screen.
+hub (`/`) → choose a game → **Impostor** (`/impostor/`): the entry screen is
+the salas cartelera — one primary **Crear sala** button and the list of open
+rooms for the current game (loading skeleton → empty / list / error with
+«Reintentar»; 10 s poll via `src/shared/rooms-list.js`). Tapping an open room
+opens the confirmation sheet and goes to the name/avatar step in join mode
+with that room preselected (name taken → rename in place → `join_room` RPC);
+locked rooms («Jugando» / «Llena») stay visible as `aria-disabled` tickets with
+their textual reason. Creating a room goes name → lobby (realtime) → host
+config → countdown 3-0 → card reveal (own card only) → vote → result.
+**Subasta** (`/subasta/`) follows the same entry flow and then the auction
+screen and end screen. Basta stays a local single-device game (no rooms). In
+dev, `?demo=rooms` fills the list with fake lobby/playing/full rooms without
+hitting Supabase.
 
 ## Basta (local)
 
@@ -86,8 +95,8 @@ scope: the other players are static UI state, and `?demo=1` shows the 10 s
 
 - `src/pages/` — Astro routes: `index.astro` (`/`), `impostor.astro` (`/impostor/`), `subasta.astro` (`/subasta/`) and `basta.astro` (`/basta/`).
 - `src/layouts/Layout.astro` — hub shell: imports `src/styles/tailwind.css` + `src/styles/global.css`, renders `<ClientRouter />`, and boots the hub widgets (music, version badge, install prompt) on first load and on `astro:page-load`.
-- `src/layouts/GameLayout.astro` — game shell: imports `src/shared/styles/game-shell.css`, renders `<ClientRouter />` and the empty `<div id="app" data-game="…">` that each game mounts into.
-- `src/shared/` — shared game infrastructure: `ui.js` (screen registry, `go()`, `el()`), `state.js`, `supabase.js`, `lifecycle.js`, room-flow screens (`screens/`), components and `styles/game-shell.css`.
+- `src/layouts/GameLayout.astro` — game shell: imports `src/shared/styles/game-shell.css`, renders `<ClientRouter />` and the empty `<div id="app" data-game="…">` that each game mounts into. Impostor and Subasta pages also import `src/shared/styles/rooms.css` (Basta does not).
+- `src/shared/` — shared game infrastructure: `ui.js` (screen registry, `go()`, `el()`), `state.js`, `supabase.js`, `lifecycle.js`, `rooms-list.js` (pure open-rooms mapping/query), room-flow screens (`screens/`), components (`components/room-ticket.js`, `room-sheet.js`) and styles.
 - `src/games/<game>/` — one folder per game:
   - `src/games/impostor/` — Impostor (`main.js` boot + `screens/`, word packs, wiki/description helpers).
   - `src/games/subasta/` — Subasta (`boot.js` + `screens/` and `components/`).

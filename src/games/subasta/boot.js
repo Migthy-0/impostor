@@ -66,8 +66,10 @@ export async function start() {
   mountVersionBadge();
   state.game = GAME;
 
-  if (new URLSearchParams(location.search).has('demo')) {
-    // Standalone demo data (Dragon Ball Z) for UI testing.
+  const demoParam = new URLSearchParams(location.search).get('demo');
+  if (demoParam && demoParam !== 'rooms') {
+    // Standalone demo data (Dragon Ball Z) for UI testing. `?demo=rooms`
+    // belongs to the salas cartelera on the home screen instead.
     const demoPlayers = [
       { id: 'mama', name: 'Mamá' },
       { id: 'papa', name: 'Papá' },

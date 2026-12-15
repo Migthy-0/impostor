@@ -1,78 +1,299 @@
-import { registerScreen, go, el, topbar, navigateTo } from '../ui.js';
+import { registerScreen, go, el, navigateTo, musicButton } from '../ui.js';
 import { icons } from '../icons.js';
 import { state } from '../state.js';
+import { supabase, ensurePlayerIdentity } from '../supabase.js';
+import {
+  fetchLiveRooms,
+  demoTickets,
+  roomListSignature,
+} from '../rooms-list.js';
+import { pageInterval, clearPageInterval } from '../lifecycle.js';
+import { roomTicket } from '../components/room-ticket.js';
+import { openRoomSheet } from '../components/room-sheet.js';
 
 registerScreen('home', () => {
   // One-shot message (e.g. the host left): show it once, then clear it.
   const notice = state.notice;
   state.notice = null;
-  const isSubasta = state.game === 'subasta';
-  const hostBtn = el(
-    'button',
-    { class: 'btn primary', onclick: () => go('name', { mode: 'host' }) },
-    icons.crown(),
-    el('span', {}, 'Crear sala'),
+  const game = state.game === 'subasta' ? 'subasta' : 'impostor';
+
+  let alive = true;
+  let pollTimer = null;
+  let lastSignature = null;
+
+  const liveNum = el('span', { class: 'rooms-live__num' }, '…');
+  const liveLabel = el('span', { class: 'rooms-live__label' });
+  const listBody = el('div', { class: 'rooms-list__body' });
+  const listSection = el(
+    'section',
+    { class: 'rooms-list', 'aria-label': 'Salas disponibles', 'aria-busy': 'true' },
+    el('h2', { class: 'rooms-list__title' }, 'Cartelera · toca para entrar'),
+    listBody,
   );
-  const joinBtn = el(
+  const status = el('p', { class: 'sr-only', role: 'status', 'aria-live': 'polite' }, '');
+
+  const setLive = (num, label) => {
+    liveNum.textContent = num;
+    liveLabel.replaceChildren(
+      el('span', { class: 'rooms-live__dot', 'aria-hidden': 'true' }),
+      el('span', {}, label),
+    );
+  };
+
+  const showLoading = () => {
+    lastSignature = null;
+    listSection.setAttribute('aria-busy', 'true');
+    setLive('…', 'buscando');
+    status.textContent = 'Cargando salas…';
+    listBody.replaceChildren(loadingBlock());
+  };
+
+  const showEmpty = () => {
+    listSection.setAttribute('aria-busy', 'false');
+    setLive('0', 'en vivo');
+    status.textContent = 'No hay salas todavía. Crea la primera.';
+    listBody.replaceChildren(
+      el(
+        'div',
+        { class: 'rooms-empty' },
+        el('span', { class: 'rooms-empty__ic', 'aria-hidden': 'true' }, icons.ticket('ic')),
+        el('h2', {}, 'No hay salas todavía'),
+        el(
+          'p',
+          {},
+          'Crea la primera y comparte el código. ',
+          el('strong', {}, 'Aparecerá aquí'),
+          ' para que tus amigos entren tocando.',
+        ),
+      ),
+    );
+  };
+
+  const showError = () => {
+    listSection.setAttribute('aria-busy', 'false');
+    setLive('—', 'reintenta');
+    status.textContent = 'No se pudieron cargar las salas.';
+    const retry = el(
+      'button',
+      {
+        type: 'button',
+        class: 'btn rooms-retry',
+        onclick: () => {
+          showLoading();
+          load();
+        },
+      },
+      icons.refresh('ic'),
+      el('span', {}, 'Reintentar'),
+    );
+    listBody.replaceChildren(
+      el(
+        'div',
+        { class: 'rooms-error' },
+        el('span', { class: 'rooms-error__ic', 'aria-hidden': 'true' }, icons.alert('ic')),
+        el('h2', {}, 'No se pudieron cargar las salas'),
+        el('p', {}, 'Revisa tu conexión e inténtalo de nuevo.'),
+        retry,
+      ),
+    );
+  };
+
+  const openSheet = (ticket, opener) => {
+    openRoomSheet({
+      root: screen,
+      ticket,
+      opener,
+      onConfirm: (room) => {
+        stop();
+        go('name', { mode: 'join', roomCode: room.id });
+      },
+    });
+  };
+
+  const renderTickets = (tickets) => {
+    listSection.setAttribute('aria-busy', 'false');
+    setLive(String(tickets.length), 'en vivo');
+    status.textContent = `${tickets.length} ${
+      tickets.length === 1 ? 'sala abierta' : 'salas abiertas'
+    }. Toca una para entrar.`;
+    const list = el('ul', { class: 'rooms-tickets' });
+    for (const ticket of tickets) {
+      list.append(roomTicket(ticket, { onOpen: openSheet }));
+    }
+    listBody.replaceChildren(list);
+  };
+
+  const apply = (tickets) => {
+    const signature = roomListSignature(tickets);
+    if (signature === lastSignature) return;
+    lastSignature = signature;
+    if (!tickets.length) showEmpty();
+    else renderTickets(tickets);
+  };
+
+  const stop = () => {
+    alive = false;
+    if (pollTimer !== null) {
+      clearPageInterval(pollTimer);
+      pollTimer = null;
+    }
+  };
+
+  const refresh = async () => {
+    if (!alive) return;
+    try {
+      const tickets = await fetchLiveRooms(supabase, { game });
+      if (!alive) return;
+      apply(tickets);
+    } catch {
+      // A transient poll failure keeps the painted list; next tick retries.
+    }
+  };
+
+  const startPolling = (demo) => {
+    if (demo || pollTimer !== null || !alive) return;
+    pollTimer = pageInterval(refresh, 10000);
+  };
+
+  const isDemoRooms = () => {
+    if (!import.meta.env?.DEV) return false;
+    if (typeof location === 'undefined') return false;
+    return new URLSearchParams(location.search).get('demo') === 'rooms';
+  };
+
+  const load = async () => {
+    const demo = isDemoRooms();
+    if (demo) {
+      // Dev-only sample rooms (lobby, playing, full) without hitting Supabase.
+      if (alive) apply(demoTickets(game));
+      return;
+    }
+    try {
+      // Anonymous auth first: the anon role cannot select rooms/players.
+      await ensurePlayerIdentity();
+      if (!alive) return;
+      const tickets = await fetchLiveRooms(supabase, { game });
+      if (!alive) return;
+      apply(tickets);
+    } catch {
+      if (!alive) return;
+      showError();
+    } finally {
+      startPolling(demo);
+    }
+  };
+
+  const createBtn = el(
     'button',
-    { class: 'btn', onclick: () => go('name', { mode: 'join' }) },
-    icons.userPlus(),
-    el('span', {}, 'Unirme'),
+    {
+      type: 'button',
+      class: 'btn primary rooms-crear',
+      onclick: () => {
+        stop();
+        go('name', { mode: 'host' });
+      },
+    },
+    el('span', { class: 'rooms-crear__ic', 'aria-hidden': 'true' }, icons.plus('ic')),
+    el(
+      'span',
+      { class: 'rooms-crear__copy' },
+      el('strong', {}, 'Crear sala'),
+      el('small', {}, 'Invita con un código de 4 letras'),
+    ),
+    icons.arrowRight('ic rooms-crear__go'),
   );
 
-  // Subasta draws a gavel on a podium; Impostor keeps its mask under the same spotlight.
-  const art = isSubasta
-    ? svgFrom(GAVEL_ART, 'home-art')
-    : icons.secret('ic home-mask');
-  const rules = isSubasta
-    ? el(
-        'p',
-        { class: 'footnote home-rules', 'aria-label': '$20 y 4 lugares por jugador' },
-        el('span', { class: 'rules-chip' }, '$20'),
-        el('span', { class: 'rules-slots', 'aria-hidden': 'true' }, el('i'), el('i'), el('i'), el('i')),
-        el('span', {}, '$20 y 4 lugares por jugador'),
-      )
-    : el('p', { class: 'footnote' }, icons.users('ic-inline'), ' Juega de 3 a 10 con un celular cada uno');
-
-  return el(
+  const screen = el(
     'main',
-    { class: 'screen home' },
-    el('div', { class: 'home-beam', 'aria-hidden': 'true' }),
-    topbar(() => { navigateTo('/'); }, 'Volver'),
+    { class: 'screen rooms-screen' },
+    el(
+      'nav',
+      { class: 'topbar' },
+      el(
+        'button',
+        {
+          class: 'btn ghost back',
+          type: 'button',
+          onclick: () => {
+            stop();
+            navigateTo('/');
+          },
+        },
+        icons.leave(),
+        el('span', {}, 'Salir'),
+      ),
+      el('span', { class: 'topbar-title' }, 'Migthy Games'),
+      musicButton(),
+    ),
     el(
       'div',
-      { class: 'home-stage' },
-      el('div', { class: 'home-art-wrap' }, isSubasta ? el('div', { class: 'home-podium', 'aria-hidden': 'true' }) : null, art),
-      el('h1', { class: 'logo' }, isSubasta ? 'SUBASTA' : 'IMPOSTOR'),
-      isSubasta
-        ? el('p', { class: 'tagline' }, 'Cómprate lo mejor… ', el('b', {}, 'o quédate con lo que nadie quiso.'))
-        : el('p', { class: 'tagline' }, 'Todos saben la palabra. Menos uno.'),
-      notice && el('p', { class: 'hint status-line', role: 'status' }, notice),
+      { class: 'rooms-stage' },
+      el(
+        'section',
+        { class: 'rooms-head', 'aria-labelledby': 'rooms-title' },
+        el('span', { class: 'rooms-kicker' }, 'Cartelera en vivo'),
+        el(
+          'div',
+          { class: 'rooms-head__row' },
+          el('h1', { class: 'rooms-heading', id: 'rooms-title' }, 'Salas', el('br'), 'abiertas'),
+          el('span', { class: 'rooms-live' }, liveNum, liveLabel),
+        ),
+        el('p', { class: 'rooms-head__sub' }, 'Toca una sala y entras al instante. Sin códigos.'),
+      ),
+      createBtn,
+      notice ? el('p', { class: 'hint status-line', role: 'status' }, notice) : null,
+      listSection,
     ),
-    el('section', { class: 'home-dock', 'aria-label': 'Acciones' }, rules, el('div', { class: 'actions' }, hostBtn, joinBtn)),
+    status,
   );
+
+  showLoading();
+  load();
+  return screen;
 });
 
-/** Build an SVG element from a trusted inline string (our own artwork). */
-function svgFrom(markup, cls) {
-  const t = document.createElement('template');
-  t.innerHTML = markup.trim();
-  const node = t.content.firstElementChild;
-  node.setAttribute('class', cls);
-  node.setAttribute('aria-hidden', 'true');
-  return node;
-}
+/** Skeleton of three tickets while the identity and the room list load. */
+function loadingBlock() {
+  const skeleton = () =>
+    el(
+      'li',
+      {},
+      el(
+        'div',
+        { class: 'rooms-sk-ticket' },
+        el('span', { class: 'rooms-sk-band' }),
+        el(
+          'div',
+          { class: 'rooms-sk-main' },
+          el('span', { class: 'rooms-sk rooms-sk-badge' }),
+          el('span', { class: 'rooms-sk rooms-sk-host' }),
+          el(
+            'span',
+            { class: 'rooms-sk-row' },
+            el('span', { class: 'rooms-sk rooms-sk-av' }),
+            el('span', { class: 'rooms-sk rooms-sk-av' }),
+            el('span', { class: 'rooms-sk rooms-sk-av' }),
+            el('span', { class: 'rooms-sk rooms-sk-av' }),
+          ),
+        ),
+        el(
+          'div',
+          { class: 'rooms-sk-stub' },
+          el('span', { class: 'rooms-sk rooms-sk-count' }),
+          el('span', { class: 'rooms-sk rooms-sk-enter' }),
+        ),
+      ),
+    );
 
-const GAVEL_ART = `<svg viewBox="0 0 300 300">
-  <ellipse cx="150" cy="262" rx="104" ry="14" fill="#0d0b1e" opacity=".6"/>
-  <rect x="88" y="236" width="124" height="22" rx="10" fill="#a855f7"/>
-  <rect x="88" y="236" width="124" height="8" rx="4" fill="#d8b4fe" opacity=".55"/>
-  <g class="gavel-hammer">
-    <g transform="rotate(38 150 150)" stroke="#0d0b1e" stroke-width="3">
-      <rect x="140" y="140" width="20" height="130" rx="8" fill="#2a2358" stroke="#d8b4fe"/>
-      <rect x="82" y="62" width="136" height="64" rx="16" fill="#ff4d6d" stroke="#c9184a"/>
-      <rect x="98" y="62" width="14" height="64" fill="#e879f9" stroke="none"/>
-      <rect x="188" y="62" width="14" height="64" fill="#e879f9" stroke="none"/>
-    </g>
-  </g>
-</svg>`;
+  return el(
+    'div',
+    { class: 'rooms-loading' },
+    el(
+      'p',
+      { class: 'rooms-loading__note' },
+      icons.loader('ic'),
+      'Buscando salas abiertas…',
+    ),
+    el('ul', { class: 'rooms-tickets', 'aria-hidden': 'true' }, skeleton(), skeleton(), skeleton()),
+  );
+}

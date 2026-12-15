@@ -7,7 +7,7 @@ import { normalizeAvatar } from '../avatars.js';
 import { avatarPicker } from '../components/avatar-picker.js';
 import { isOutdated, OUTDATED_MSG } from '../version.js';
 
-registerScreen('name', ({ mode }) => {
+registerScreen('name', ({ mode, roomCode } = {}) => {
   const input = el('input', {
     class: 'field',
     type: 'text',
@@ -66,7 +66,7 @@ registerScreen('name', ({ mode }) => {
       saveName(name);
 
       if (mode === 'join') {
-        go('join');
+        go('join', roomCode ? { roomCode } : {});
         return;
       }
 
