@@ -1,10 +1,10 @@
-# Mesa de Juegos — Design System
+# Migthy Games — Design System
 
 Synced from the current CSS and markup. Only values present in the sources are recorded; nothing is invented.
 
 Sources (READ-ONLY):
 - `src/style.css` — Impostor/Subasta game SPA tokens, components, entry screen, motion.
-- `src/styles/global.css` — Mesa de Juegos hub shell, install invitation/sheet, version badge, music button.
+- `src/styles/global.css` — Migthy Games hub shell, install invitation/sheet, version badge, music button.
 - Markup and runtime behavior: `src/pages/index.astro`, `src/layouts/Layout.astro`, `src/screens/*.js`, `src/components/*.js`, `src/install-prompt.js`, `src/icons.js`, `src/avatars.js`, `src/avatar.js`, `src/app-version.js`, `src/ui.js`.
 
 Scope notes:
@@ -280,7 +280,7 @@ Reduced motion:
 - Fixed overlay `inset: 0`, `z-index: 40`, grid `place-items: end center`, padding `1rem 1rem calc(var(--sab) + 1rem)`, background `rgb(13 11 30 / 0.72)`, `backdrop-filter: blur(6px)`.
 - `.install-sheet__card`: width `min(100%, 24rem)`, grid centered, gap `0.85rem`, padding `1.35rem 1.25rem 1.2rem`, radius `var(--radius)` (18px in hub scope), border `1.5px solid var(--violet)`, background `linear-gradient(160deg, var(--surface-2), var(--surface))`, shadow `var(--shadow), var(--glow-v)`, centered text.
 - `.install-sheet__icon`: `3rem` circle, `--lilac` color, `rgb(168 85 247 / 0.16)` background; contains the Lucide `share` SVG (`1.5rem`). `.install-sheet__text`: exact string `Toca Compartir y luego "Agregar a inicio"`. `.install-sheet__close`: min-height `2.75rem`, padding `0.55rem 1.2rem`, radius `999px`, border `1.5px solid rgb(168 85 247 / 0.5)`, transparent background, `--lilac`, `0.85rem` weight 700; hover `--text` + `--lilac` border; focus-visible lilac 2px offset 2px. Label «Cerrar».
-- The sheet is a labeled modal dialog (`role="dialog"`, `aria-modal="true"`, `aria-label="Instalar Mesa de Juegos"`); tapping the backdrop or Escape closes it, and dismissal hides the button.
+- The sheet is a labeled modal dialog (`role="dialog"`, `aria-modal="true"`, `aria-label="Instalar Migthy Games"`); tapping the backdrop or Escape closes it, and dismissal hides the button.
 
 ### Stage and dock layout `.screen.has-dock` / `.stage` / `.dock`
 - `.screen` is a flex column, centered, gap `1rem`, min-height `var(--app-h, 100dvh)`, padding `var(--topbar-h) 1.5rem calc(2rem + var(--sab))`; `.screen.has-dock` owns exactly the viewport height (`height: var(--app-h, 100dvh); min-height: 0; justify-content: flex-start; gap: 0; padding: var(--topbar-h) 0 0; overflow: hidden`).

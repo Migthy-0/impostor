@@ -1,4 +1,4 @@
-# Mesa de Juegos
+# Migthy Games
 
 Family game hub built with Astro: a landing page with a menu that links to the
 games. The first game is **Impostor**: crewmates share a secret word, impostors

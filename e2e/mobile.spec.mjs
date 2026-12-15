@@ -416,6 +416,11 @@ for (const width of [390, 320]) {
       expect(box, 'the install button has a box').not.toBeNull();
       expect(speakerBox, 'the speaker button has a box').not.toBeNull();
       expect(brandBox, 'the brand has a box').not.toBeNull();
+      await expect(header.locator('.hub-brand__name'), 'topbar brand is Migthy Games').toHaveText('Migthy Games');
+      const brandTruncated = await header.locator('.hub-brand__name').evaluate(
+        (el) => el.scrollWidth - el.clientWidth,
+      );
+      expect(brandTruncated, 'brand text is not truncated at this width').toBeLessThanOrEqual(1);
       expect(box.height, 'install button tap target').toBeGreaterThanOrEqual(44);
       expect(Math.abs(box.height - speakerBox.height), 'pill matches the speaker height').toBeLessThanOrEqual(1);
       const intersects = (a, b) =>

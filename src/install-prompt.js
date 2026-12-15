@@ -105,7 +105,7 @@ export function initInstallPrompt(win = globalThis.window, doc = globalThis.docu
     node.className = 'install-sheet';
     node.setAttribute('role', 'dialog');
     node.setAttribute('aria-modal', 'true');
-    node.setAttribute('aria-label', 'Instalar Mesa de Juegos');
+    node.setAttribute('aria-label', 'Instalar Migthy Games');
 
     const card = doc.createElement('div');
     card.className = 'install-sheet__card';
