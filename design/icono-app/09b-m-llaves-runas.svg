@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="b-title">
+  <title id="b-title">migthy — monograma M entre llaves angulares con banda corta de runas</title>
+  <defs>
+    <radialGradient id="b-bg" cx="50%" cy="44%" r="72%">
+      <stop offset="0" stop-color="#1c1640"/>
+      <stop offset="0.6" stop-color="#13102a"/>
+      <stop offset="1" stop-color="#0d0b1e"/>
+    </radialGradient>
+    <linearGradient id="b-gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f0cd68"/>
+      <stop offset="0.5" stop-color="#e0b140"/>
+      <stop offset="1" stop-color="#bd8f18"/>
+    </linearGradient>
+    <filter id="b-glow" x="-35%" y="-35%" width="170%" height="170%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+
+    <!-- runas inventadas, caja local 10 × 22 centrada en 0,0 -->
+    <path id="b-r1" d="M 4.5 -11 L -4.5 0 L 4.5 11"/>
+    <path id="b-r2" d="M 4 -11 L -2 -11 L -2 -1.5 L -5 0 L -2 1.5 L -2 11 L 4 11"/>
+    <path id="b-r3" d="M -4.5 -11 L 4.5 -11 M 0 -11 L 0 11 M -4.5 11 L 4.5 11"/>
+    <path id="b-r4" d="M -4 -11 L 2 -11 L 2 -1.5 L 5 0 L 2 1.5 L 2 11 L -4 11"/>
+    <path id="b-r5" d="M -4.5 -11 L 4.5 0 L -4.5 11"/>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#b-bg)"/>
+
+  <!-- llaves angulares en línea fina, centradas en la M -->
+  <g fill="none" stroke="#a855f7" stroke-width="14" stroke-linejoin="miter" stroke-miterlimit="6"
+     stroke-linecap="butt" opacity="0.75">
+    <path d="M 144 178 L 100 258 L 144 338"/>
+    <path d="M 368 178 L 412 258 L 368 338"/>
+  </g>
+
+  <!-- M geométrica en una sola línea (idéntica a 06) -->
+  <path d="M 180 340 L 180 176 L 256 276 L 332 176 L 332 340" fill="none" stroke="#a855f7" stroke-width="26"
+        stroke-linejoin="round" stroke-linecap="round" opacity="0.5" filter="url(#b-glow)"/>
+  <path d="M 180 340 L 180 176 L 256 276 L 332 176 L 332 340" fill="none" stroke="#d8b4fe" stroke-width="20"
+        stroke-linejoin="miter" stroke-miterlimit="6" stroke-linecap="butt"/>
+
+  <!-- banda corta de runas, recta y centrada bajo la M -->
+  <rect x="128" y="370" width="256" height="46" rx="6" fill="url(#b-gold)"/>
+  <g fill="none" stroke="#1a1440" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"
+     opacity="0.85">
+    <use href="#b-r1" transform="translate(152 393)"/>
+    <use href="#b-r2" transform="translate(204 393)"/>
+    <use href="#b-r3" transform="translate(256 393)"/>
+    <use href="#b-r4" transform="translate(308 393)"/>
+    <use href="#b-r5" transform="translate(360 393)"/>
+  </g>
+</svg>

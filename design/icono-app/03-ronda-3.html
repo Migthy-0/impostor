@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ícono de la app — ronda 3</title>
+<style>
+:root{
+  --bg:#0d0b1e;--surface:#16122e;--surface-2:#1f1a45;--surface-3:#2a2358;
+  --violet:#a855f7;--lilac:#d8b4fe;--magenta:#e879f9;--red:#ff4d6d;--red-2:#c9184a;--gold:#f7c948;
+  --text:#f4f2ff;--dim:#9b94c0;--r:18px;
+}
+*{box-sizing:border-box;margin:0}
+body{
+  background:
+    radial-gradient(ellipse 70% 50% at 50% -10%,rgb(168 85 247/.18),transparent 70%),
+    var(--bg);
+  color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.35;
+  padding:16px 24px 14px;max-width:1200px;margin:0 auto;
+}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-bottom:10px}
+h1{font-size:1.58rem;letter-spacing:.02em}
+h1 b{color:var(--lilac);text-shadow:0 0 18px rgb(168 85 247/.55)}
+.sub{color:var(--dim);font-size:.83rem;max-width:78ch;margin-top:3px}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--lilac);border:1px solid var(--surface-3);border-radius:999px;padding:6px 12px;background:var(--surface)}
+h2{font-size:.78rem;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin:12px 0 7px;
+  display:flex;align-items:center;gap:10px}
+h2::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--surface-3),transparent)}
+h2 em{font-style:normal;text-transform:none;letter-spacing:.02em;color:#6f6795;font-size:.72rem}
+
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card{background:var(--surface);border:1px solid var(--surface-3);border-radius:var(--r);padding:10px;display:flex;flex-direction:column;gap:8px}
+.big{width:256px;height:256px;border-radius:20px;overflow:hidden;box-shadow:0 10px 30px rgb(0 0 0/.45),0 0 0 1px rgb(216 180 254/.14);line-height:0;margin:0 auto}
+.big svg{width:100%;height:100%;display:block}
+.name{font-size:.95rem;font-weight:700}
+.name span{color:var(--dim);font-weight:500;margin-right:7px;font-variant-numeric:tabular-nums}
+.desc{font-size:.77rem;color:var(--dim);line-height:1.3}
+.canvas{font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:#6f6795;text-align:center}
+
+.wallgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.col{background:var(--surface);border:1px solid var(--surface-3);border-radius:var(--r);padding:9px;display:flex;flex-direction:column;gap:7px}
+.col h3{font-size:.8rem;font-weight:600;color:var(--lilac);margin-bottom:2px}
+.wall{border-radius:12px;padding:7px 7px 5px;border:1px solid transparent}
+.wall.dark{background:linear-gradient(160deg,#1b1435,#120f28);border-color:#2b2358}
+.wall.light{background:linear-gradient(160deg,#f6f4ff,#e9e5f6);border-color:#cec6e6}
+.wall .lab{font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;margin-bottom:5px}
+.wall.dark .lab{color:#8f86b8}
+.wall.light .lab{color:#6b6486}
+.sizes{display:flex;align-items:flex-end;gap:6px}
+figure{display:flex;flex-direction:column;align-items:center;gap:4px;line-height:0}
+figcaption{font-size:.6rem;line-height:1;font-variant-numeric:tabular-nums}
+.wall.dark figcaption{color:#8f86b8}
+.wall.light figcaption{color:#6b6486}
+.mask{overflow:hidden;display:block;line-height:0;background:#0000}
+.mask.circle{border-radius:50%}
+.mask.rounded{border-radius:22%}
+.s64{width:64px;height:64px}
+.s48{width:48px;height:48px}
+.mask svg{width:100%;height:100%;display:block}
+footer{margin-top:12px;font-size:.72rem;color:var(--dim);border-top:1px solid var(--surface-3);padding-top:10px;display:flex;gap:18px;flex-wrap:wrap}
+footer b{color:var(--lilac);font-weight:600}
+.sprite{position:absolute;width:0;height:0;overflow:hidden}
+@media (max-width:980px){
+  .grid,.wallgrid{grid-template-columns:repeat(2,1fr)}
+  .big{width:min(256px,100%);height:auto;aspect-ratio:1}
+}
+@media (max-width:620px){
+  body{padding:14px}
+  .grid,.wallgrid{grid-template-columns:1fr}
+  h1{font-size:1.32rem}
+  .sizes{flex-wrap:wrap}
+}
+</style>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" focusable="false">
+<symbol id="ico6" viewBox="0 0 512 512">
+
+  <title id="n-title">migthy — monograma M en línea fina dentro de un anillo con runas de código</title>
+  <defs>
+    <radialGradient id="n-bg" cx="50%" cy="44%" r="72%">
+      <stop offset="0" stop-color="#1c1640"/>
+      <stop offset="0.6" stop-color="#13102a"/>
+      <stop offset="1" stop-color="#0d0b1e"/>
+    </radialGradient>
+    <linearGradient id="n-gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f0cd68"/>
+      <stop offset="0.5" stop-color="#e0b140"/>
+      <stop offset="1" stop-color="#bd8f18"/>
+    </linearGradient>
+    <filter id="n-glow" x="-35%" y="-35%" width="170%" height="170%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+
+    <!-- runas inventadas, caja local 10 × 22 centrada en 0,0 -->
+    <path id="n-r1" d="M 4.5 -11 L -4.5 0 L 4.5 11"/>
+    <path id="n-r2" d="M 4 -11 L -2 -11 L -2 -1.5 L -5 0 L -2 1.5 L -2 11 L 4 11"/>
+    <path id="n-r3" d="M -4.5 -11 L 4.5 -11 M 0 -11 L 0 11 M -4.5 11 L 4.5 11"/>
+    <path id="n-r4" d="M -4 -11 L 2 -11 L 2 -1.5 L 5 0 L 2 1.5 L 2 11 L -4 11"/>
+    <path id="n-r5" d="M -4.5 -11 L 4.5 0 L -4.5 11"/>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#n-bg)"/>
+
+  <!-- anillo fino -->
+  <circle cx="256" cy="256" r="176" fill="none" stroke="#a855f7" stroke-width="14" opacity="0.75"/>
+
+  <!-- placa corta de runas, incrustada en el arco inferior -->
+  <path d="M 373.6 406.5 A 191 191 0 0 1 138.4 406.5 L 156.9 382.9 A 161 161 0 0 0 355.1 382.9 Z"
+        fill="url(#n-gold)"/>
+  <g fill="none" stroke="#1a1440" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"
+     opacity="0.85">
+    <use href="#n-r1" transform="translate(356.9 400.2) rotate(-26)"/>
+    <use href="#n-r2" transform="translate(308.9 423.9) rotate(-13)"/>
+    <use href="#n-r3" transform="translate(256 432)"/>
+    <use href="#n-r4" transform="translate(203.1 423.9) rotate(13)"/>
+    <use href="#n-r5" transform="translate(155.1 400.2) rotate(26)"/>
+  </g>
+
+  <!-- M geométrica en una sola línea -->
+  <path d="M 180 340 L 180 176 L 256 276 L 332 176 L 332 340" fill="none" stroke="#a855f7" stroke-width="26"
+        stroke-linejoin="round" stroke-linecap="round" opacity="0.5" filter="url(#n-glow)"/>
+  <path d="M 180 340 L 180 176 L 256 276 L 332 176 L 332 340" fill="none" stroke="#d8b4fe" stroke-width="20"
+        stroke-linejoin="miter" stroke-miterlimit="6" stroke-linecap="butt"/>
+</symbol>
+<symbol id="ico9" viewBox="0 0 512 512">
+
+  <title id="k-title">migthy — monograma M entre llaves angulares</title>
+  <defs>
+    <radialGradient id="k-bg" cx="50%" cy="44%" r="72%">
+      <stop offset="0" stop-color="#1c1640"/>
+      <stop offset="0.6" stop-color="#13102a"/>
+      <stop offset="1" stop-color="#0d0b1e"/>
+    </radialGradient>
+    <filter id="k-glow" x="-35%" y="-35%" width="170%" height="170%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#k-bg)"/>
+
+  <!-- llaves angulares en línea fina, centradas en la M -->
+  <g fill="none" stroke="#a855f7" stroke-width="14" stroke-linejoin="miter" stroke-miterlimit="6"
+     stroke-linecap="butt" opacity="0.75">
+    <path d="M 144 178 L 100 258 L 144 338"/>
+    <path d="M 368 178 L 412 258 L 368 338"/>
+  </g>
+
+  <!-- M geométrica en una sola línea (idéntica a 06) -->
+  <path d="M 180 340 L 180 176 L 256 276 L 332 176 L 332 340" fill="none" stroke="#a855f7" stroke-width="26"
+        stroke-linejoin="round" stroke-linecap="round" opacity="0.5" filter="url(#k-glow)"/>
+  <path d="M 180 340 L 180 176 L 256 276 L 332 176 L 332 340" fill="none" stroke="#d8b4fe" stroke-width="20"
+        stroke-linejoin="miter" stroke-miterlimit="6" stroke-linecap="butt"/>
+</symbol>
+<symbol id="ico9b" viewBox="0 0 512 512">
+
+  <title id="b-title">migthy — monograma M entre llaves angulares con banda corta de runas</title>
+  <defs>
+    <radialGradient id="b-bg" cx="50%" cy="44%" r="72%">
+      <stop offset="0" stop-color="#1c1640"/>
+      <stop offset="0.6" stop-color="#13102a"/>
+      <stop offset="1" stop-color="#0d0b1e"/>
+    </radialGradient>
+    <linearGradient id="b-gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f0cd68"/>
+      <stop offset="0.5" stop-color="#e0b140"/>
+      <stop offset="1" stop-color="#bd8f18"/>
+    </linearGradient>
+    <filter id="b-glow" x="-35%" y="-35%" width="170%" height="170%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+
+    <!-- runas inventadas, caja local 10 × 22 centrada en 0,0 -->
+    <path id="b-r1" d="M 4.5 -11 L -4.5 0 L 4.5 11"/>
+    <path id="b-r2" d="M 4 -11 L -2 -11 L -2 -1.5 L -5 0 L -2 1.5 L -2 11 L 4 11"/>
+    <path id="b-r3" d="M -4.5 -11 L 4.5 -11 M 0 -11 L 0 11 M -4.5 11 L 4.5 11"/>
+    <path id="b-r4" d="M -4 -11 L 2 -11 L 2 -1.5 L 5 0 L 2 1.5 L 2 11 L -4 11"/>
+    <path id="b-r5" d="M -4.5 -11 L 4.5 0 L -4.5 11"/>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#b-bg)"/>
+
+  <!-- llaves angulares en línea fina, centradas en la M -->
+  <g fill="none" stroke="#a855f7" stroke-width="14" stroke-linejoin="miter" stroke-miterlimit="6"
+     stroke-linecap="butt" opacity="0.75">
+    <path d="M 144 178 L 100 258 L 144 338"/>
+    <path d="M 368 178 L 412 258 L 368 338"/>
+  </g>
+
+  <!-- M geométrica en una sola línea (idéntica a 06) -->
+  <path d="M 180 340 L 180 176 L 256 276 L 332 176 L 332 340" fill="none" stroke="#a855f7" stroke-width="26"
+        stroke-linejoin="round" stroke-linecap="round" opacity="0.5" filter="url(#b-glow)"/>
+  <path d="M 180 340 L 180 176 L 256 276 L 332 176 L 332 340" fill="none" stroke="#d8b4fe" stroke-width="20"
+        stroke-linejoin="miter" stroke-miterlimit="6" stroke-linecap="butt"/>
+
+  <!-- banda corta de runas, recta y centrada bajo la M -->
+  <rect x="128" y="370" width="256" height="46" rx="6" fill="url(#b-gold)"/>
+  <g fill="none" stroke="#1a1440" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"
+     opacity="0.85">
+    <use href="#b-r1" transform="translate(152 393)"/>
+    <use href="#b-r2" transform="translate(204 393)"/>
+    <use href="#b-r3" transform="translate(256 393)"/>
+    <use href="#b-r4" transform="translate(308 393)"/>
+    <use href="#b-r5" transform="translate(360 393)"/>
+  </g>
+</symbol>
+</svg>
+
+<header>
+  <div>
+    <h1>Ícono de la app <b>· ronda 3, la M entre llaves</b></h1>
+    <p class="sub">La idea 06 conserva su M tal cual y cambia el anillo por llaves angulares «&lt;» y «&gt;» en línea fina.
+    Van las tres versiones juntas: la 06 original para comparar, la 09 sin oro y la 09b con la banda corta de runas.</p>
+  </div>
+  <span class="tag">512 × 512</span>
+</header>
+
+<h2>A tamaño grande <em>lienzo completo 512 × 512 · arte dentro del 80% central</em></h2>
+<div class="grid">
+    <article class="card">
+      <div class="big"><svg class="" aria-hidden="true" focusable="false"><use href="#ico6"/></svg></div>
+      <p class="name"><span>06</span>Monograma rúnico</p>
+      <p class="desc">Referencia de la ronda 2: la M en una sola línea fina dentro del anillo fino, con la placa de runas en el arco.</p>
+    </article>
+    <article class="card">
+      <div class="big"><svg class="" aria-hidden="true" focusable="false"><use href="#ico9"/></svg></div>
+      <p class="name"><span>09</span>M entre llaves</p>
+      <p class="desc">La misma M lila con su brillo, sin anillo ni placa: dos llaves angulares finas la flanquean, centradas.</p>
+    </article>
+    <article class="card">
+      <div class="big"><svg class="" aria-hidden="true" focusable="false"><use href="#ico9b"/></svg></div>
+      <p class="name"><span>09b</span>M entre llaves con runas</p>
+      <p class="desc">Igual que la 09, con la placa de runas de la 06 enderezada como banda corta centrada bajo la M.</p>
+    </article>
+</div>
+
+<h2>En el lanzador del teléfono</h2>
+<div class="wallgrid">
+    <div class="col">
+      <h3>06 · Monograma rúnico</h3>
+      <div class="wall dark">
+        <p class="lab">fondo oscuro</p>
+        <div class="sizes">
+          <figure><span class="mask circle s64"><svg class="" aria-hidden="true" focusable="false"><use href="#ico6"/></svg></span><figcaption>64</figcaption></figure>
+          <figure><span class="mask circle s48"><svg class="" aria-hidden="true" focusable="false"><use href="#ico6"/></svg></span><figcaption>48</figcaption></figure>
+          <figure><span class="mask rounded s64"><svg class="" aria-hidden="true" focusable="false"><use href="#ico6"/></svg></span><figcaption>64</figcaption></figure>
+          <figure><span class="mask rounded s48"><svg class="" aria-hidden="true" focusable="false"><use href="#ico6"/></svg></span><figcaption>48</figcaption></figure>
+        </div>
+      </div>
+      <div class="wall light">
+        <p class="lab">fondo claro</p>
+        <div class="sizes">
+          <figure><span class="mask circle s64"><svg class="" aria-hidden="true" focusable="false"><use href="#ico6"/></svg></span><figcaption>64</figcaption></figure>
+          <figure><span class="mask circle s48"><svg class="" aria-hidden="true" focusable="false"><use href="#ico6"/></svg></span><figcaption>48</figcaption></figure>
+          <figure><span class="mask rounded s64"><svg class="" aria-hidden="true" focusable="false"><use href="#ico6"/></svg></span><figcaption>64</figcaption></figure>
+          <figure><span class="mask rounded s48"><svg class="" aria-hidden="true" focusable="false"><use href="#ico6"/></svg></span><figcaption>48</figcaption></figure>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <h3>09 · M entre llaves</h3>
+      <div class="wall dark">
+        <p class="lab">fondo oscuro</p>
+        <div class="sizes">
+          <figure><span class="mask circle s64"><svg class="" aria-hidden="true" focusable="false"><use href="#ico9"/></svg></span><figcaption>64</figcaption></figure>
+          <figure><span class="mask circle s48"><svg class="" aria-hidden="true" focusable="false"><use href="#ico9"/></svg></span><figcaption>48</figcaption></figure>
+          <figure><span class="mask rounded s64"><svg class="" aria-hidden="true" focusable="false"><use href="#ico9"/></svg></span><figcaption>64</figcaption></figure>
+          <figure><span class="mask rounded s48"><svg class="" aria-hidden="true" focusable="false"><use href="#ico9"/></svg></span><figcaption>48</figcaption></figure>
+        </div>
+      </div>
+      <div class="wall light">
+        <p class="lab">fondo claro</p>
+        <div class="sizes">
+          <figure><span class="mask circle s64"><svg class="" aria-hidden="true" focusable="false"><use href="#ico9"/></svg></span><figcaption>64</figcaption></figure>
+          <figure><span class="mask circle s48"><svg class="" aria-hidden="true" focusable="false"><use href="#ico9"/></svg></span><figcaption>48</figcaption></figure>
+          <figure><span class="mask rounded s64"><svg class="" aria-hidden="true" focusable="false"><use href="#ico9"/></svg></span><figcaption>64</figcaption></figure>
+          <figure><span class="mask rounded s48"><svg class="" aria-hidden="true" focusable="false"><use href="#ico9"/></svg></span><figcaption>48</figcaption></figure>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <h3>09b · M entre llaves con runas</h3>
+      <div class="wall dark">
+        <p class="lab">fondo oscuro</p>
+        <div class="sizes">
+          <figure><span class="mask circle s64"><svg class="" aria-hidden="true" focusable="false"><use href="#ico9b"/></svg></span><figcaption>64</figcaption></figure>
+          <figure><span class="mask circle s48"><svg class="" aria-hidden="true" focusable="false"><use href="#ico9b"/></svg></span><figcaption>48</figcaption></figure>
+          <figure><span class="mask rounded s64"><svg class="" aria-hidden="true" focusable="false"><use href="#ico9b"/></svg></span><figcaption>64</figcaption></figure>
+          <figure><span class="mask rounded s48"><svg class="" aria-hidden="true" focusable="false"><use href="#ico9b"/></svg></span><figcaption>48</figcaption></figure>
+        </div>
+      </div>
+      <div class="wall light">
+        <p class="lab">fondo claro</p>
+        <div class="sizes">
+          <figure><span class="mask circle s64"><svg class="" aria-hidden="true" focusable="false"><use href="#ico9b"/></svg></span><figcaption>64</figcaption></figure>
+          <figure><span class="mask circle s48"><svg class="" aria-hidden="true" focusable="false"><use href="#ico9b"/></svg></span><figcaption>48</figcaption></figure>
+          <figure><span class="mask rounded s64"><svg class="" aria-hidden="true" focusable="false"><use href="#ico9b"/></svg></span><figcaption>64</figcaption></figure>
+          <figure><span class="mask rounded s48"><svg class="" aria-hidden="true" focusable="false"><use href="#ico9b"/></svg></span><figcaption>48</figcaption></figure>
+        </div>
+      </div>
+    </div>
+</div>
+
+<footer>
+  <span><b>Máscaras:</b> círculo y cuadrado redondeado, sobre fondo oscuro y fondo claro.</span>
+  <span><b>Paleta:</b> base #0d0b1e / #16122e, violeta #a855f7, lila #d8b4fe, acento: oro #f0cd68.</span>
+</footer>
+</body>
+</html>

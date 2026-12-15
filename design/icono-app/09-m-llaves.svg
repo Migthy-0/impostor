@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="k-title">
+  <title id="k-title">migthy — monograma M entre llaves angulares</title>
+  <defs>
+    <radialGradient id="k-bg" cx="50%" cy="44%" r="72%">
+      <stop offset="0" stop-color="#1c1640"/>
+      <stop offset="0.6" stop-color="#13102a"/>
+      <stop offset="1" stop-color="#0d0b1e"/>
+    </radialGradient>
+    <filter id="k-glow" x="-35%" y="-35%" width="170%" height="170%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#k-bg)"/>
+
+  <!-- llaves angulares en línea fina, centradas en la M -->
+  <g fill="none" stroke="#a855f7" stroke-width="14" stroke-linejoin="miter" stroke-miterlimit="6"
+     stroke-linecap="butt" opacity="0.75">
+    <path d="M 144 178 L 100 258 L 144 338"/>
+    <path d="M 368 178 L 412 258 L 368 338"/>
+  </g>
+
+  <!-- M geométrica en una sola línea (idéntica a 06) -->
+  <path d="M 180 340 L 180 176 L 256 276 L 332 176 L 332 340" fill="none" stroke="#a855f7" stroke-width="26"
+        stroke-linejoin="round" stroke-linecap="round" opacity="0.5" filter="url(#k-glow)"/>
+  <path d="M 180 340 L 180 176 L 256 276 L 332 176 L 332 340" fill="none" stroke="#d8b4fe" stroke-width="20"
+        stroke-linejoin="miter" stroke-miterlimit="6" stroke-linecap="butt"/>
+</svg>
