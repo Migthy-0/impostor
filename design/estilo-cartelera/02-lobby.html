@@ -1,0 +1,735 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lobby de sala — Estilo cartelera</title>
+<style>
+:root {
+  --bg: #0d0b1e; --surface: #16122e; --surface-2: #1f1a45; --surface-3: #2a2358;
+  --accent: #ff4d6d; --accent-deep: #c9184a; --accent-2: #4dc9ff; --gold: #f7c948;
+  --win: #4ade80; --text: #f4f2ff; --text-dim: #9b94c0; --violet: #a855f7; --lilac: #d8b4fe;
+  --radius: 16px; --radius-sm: 12px; --radius-btn: 10px;
+  --line-soft: rgb(168 85 247 / 0.28);
+  --line: rgb(168 85 247 / 0.5);
+  --glow-v: 0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3);
+  --glow-r: 0 0 16px rgb(255 77 109 / 0.55), 0 0 36px rgb(255 77 109 / 0.3);
+  --neon-soft: 0 0 10px rgb(216 180 254 / 0.55), 0 0 26px rgb(168 85 247 / 0.55);
+  --panel: linear-gradient(180deg, var(--surface-2), var(--surface));
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; min-height: 100dvh; }
+body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1100px 480px at 50% -12%, rgb(255 77 109 / 0.16), transparent 60%),
+    radial-gradient(800px 420px at 88% 108%, rgb(77 201 255 / 0.1), transparent 55%),
+    linear-gradient(transparent, rgb(0 0 0 / 0.35));
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: system-ui, -apple-system, sans-serif;
+  display: flex; justify-content: center; align-items: stretch;
+}
+button { font-family: inherit; }
+svg.ic { width: 1.15rem; height: 1.15rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ---- Workspace: selector de juego FUERA de la columna de la app ---- */
+.workspace { width: 100%; max-width: 390px; min-height: 0; display: flex; flex-direction: column; gap: .5rem; }
+.rail {
+  flex: none; display: flex; align-items: center; gap: .45rem; margin: .5rem .5rem 0;
+  padding: .3rem .4rem; border-radius: var(--radius-sm);
+  border: 1.5px dashed var(--surface-3); background: rgb(0 0 0 / 0.3);
+}
+.rail-note {
+  flex: none; padding-left: .2rem;
+  font-size: .56rem; font-weight: 800; text-transform: uppercase; letter-spacing: .12em;
+  color: var(--text-dim);
+}
+.game-switch { flex: 1; display: flex; gap: .2rem; min-width: 0; }
+.game-switch button {
+  flex: 1; min-height: 2.75rem; padding: 0 .3rem; border-radius: 999px;
+  border: 1.5px solid transparent; background: rgb(0 0 0 / 0.35);
+  color: var(--text-dim); cursor: pointer; white-space: nowrap;
+  font-size: .66rem; font-weight: 800; text-transform: uppercase; letter-spacing: .07em;
+  transition: color .15s ease, border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+.game-switch button:hover { color: var(--text); }
+.game-switch button[aria-pressed="true"] {
+  color: var(--text); border-color: var(--lilac);
+  background: rgb(168 85 247 / 0.22);
+  box-shadow: 0 0 14px rgb(168 85 247 / 0.45), inset 0 0 0 1px rgb(216 180 254 / 0.25);
+}
+
+.phone {
+  --gc: var(--accent); --gc-deep: var(--accent-deep);
+  --gc-soft: rgb(255 77 109 / 0.14); --gc-line: rgb(255 77 109 / 0.55); --gc-glow: rgb(255 77 109 / 0.35);
+  --gc-btn: var(--accent); --gc-btn-border: var(--accent-deep);
+  --gc-btn-shadow: var(--glow-r);
+  --gc-pulse-1: rgb(255 77 109 / 0.55); --gc-pulse-2: rgb(255 77 109 / 0.85);
+  --gc-pulse-3: rgb(255 77 109 / 0.45); --gc-pulse-4: rgb(255 77 109 / 0.18);
+  flex: 1 1 auto; min-height: 0; width: 100%; max-width: 390px; display: flex; flex-direction: column; overflow: hidden;
+}
+.phone[data-game="subasta"] {
+  --gc: var(--gold); --gc-deep: #a97b0d;
+  --gc-soft: rgb(247 201 72 / 0.14); --gc-line: rgb(247 201 72 / 0.55); --gc-glow: rgb(247 201 72 / 0.35);
+  --gc-btn: var(--gold); --gc-btn-border: #a97b0d;
+  --gc-btn-shadow: 0 0 16px rgb(247 201 72 / 0.5), 0 0 36px rgb(247 201 72 / 0.28);
+  --gc-pulse-1: rgb(247 201 72 / 0.5); --gc-pulse-2: rgb(247 201 72 / 0.8);
+  --gc-pulse-3: rgb(247 201 72 / 0.4); --gc-pulse-4: rgb(247 201 72 / 0.16);
+}
+@media (min-width: 760px) {
+  body { align-items: center; padding: 1.5rem; }
+  .workspace {
+    flex-direction: row; align-items: flex-start; justify-content: center;
+    gap: 1.25rem; max-width: none; width: auto; height: min(844px, calc(100dvh - 3rem));
+  }
+  .rail { flex-direction: column; align-items: stretch; gap: .5rem; margin: 0; width: 12.5rem; padding: .75rem .7rem; }
+  .rail-note { padding-left: 0; }
+  .game-switch { flex-direction: column; }
+  .game-switch button { flex: none; min-height: 2.75rem; text-align: left; padding: 0 .85rem; }
+  .phone {
+    flex: none; height: 100%; border-radius: 26px; border: 1.5px solid var(--surface-3);
+    box-shadow: 0 18px 40px rgb(0 0 0 / 0.45), 0 0 26px rgb(168 85 247 / 0.2), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  }
+}
+
+/* ---- Switcher de estados ---- */
+.switcher {
+  flex: none; position: relative; z-index: 30; display: flex; gap: .15rem;
+  padding: calc(.45rem + env(safe-area-inset-top, 0px)) max(.5rem, env(safe-area-inset-right, 0px)) .35rem max(.5rem, env(safe-area-inset-left, 0px));
+  background: rgb(13 11 30 / 0.78); backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgb(244 242 255 / 0.08);
+}
+.switcher [role="tab"] {
+  flex: 1; min-height: 2.75rem; padding: 0 .1rem; background: transparent; border: 0;
+  border-bottom: 2px solid transparent; color: var(--text-dim); cursor: pointer;
+  font-size: .66rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; line-height: 1.1;
+  transition: color .15s ease, border-color .15s ease;
+}
+.switcher [role="tab"]:hover { color: var(--text); }
+.switcher [role="tab"][aria-selected="true"] { color: var(--text); border-bottom-color: var(--gc); }
+
+/* ---- Pantalla ---- */
+.screen { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.topbar { flex: none; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .5rem; padding: .45rem max(.75rem, env(safe-area-inset-right, 0px)) .2rem max(.75rem, env(safe-area-inset-left, 0px)); }
+.btn-back {
+  display: inline-flex; align-items: center; gap: .35rem; min-height: 2.75rem; padding: 0 .55rem;
+  background: transparent; border: 0; border-radius: var(--radius-btn); color: var(--lilac);
+  font-size: .95rem; font-weight: 700; cursor: pointer;
+}
+.btn-back:hover { color: var(--text); text-shadow: 0 0 12px rgb(168 85 247 / 0.8); }
+.topbar-title { margin: 0; text-align: center; font-size: .9rem; font-weight: 800; text-transform: uppercase; letter-spacing: .12em; color: var(--gc); text-shadow: 0 0 10px var(--gc-line), 0 0 26px var(--gc-glow); }
+.music-btn {
+  justify-self: end; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0;
+  border-radius: 50%; border: 1.5px solid rgb(168 85 247 / 0.4); background: rgb(0 0 0 / 0.35);
+  color: var(--text-dim); cursor: pointer; transition: color .15s ease, border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.music-btn:hover { color: var(--text); border-color: var(--lilac); }
+.music-btn[aria-pressed="true"] { color: var(--lilac); border-color: var(--violet); background: rgb(168 85 247 / 0.18); box-shadow: var(--glow-v); }
+.music-btn__on { display: none; }
+.music-btn[aria-pressed="true"] .music-btn__on { display: block; }
+.music-btn[aria-pressed="true"] .music-btn__off { display: none; }
+
+.stage {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: .75rem;
+  padding: .15rem max(1rem, env(safe-area-inset-right, 0px)) calc(1rem + env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
+}
+.stage > * { flex: none; }
+
+/* ---- Boleto de identidad del juego ---- */
+.game-banner {
+  position: relative; display: flex; align-items: center; gap: .8rem;
+  margin-top: .25rem; padding: .85rem .85rem .65rem .8rem; overflow: hidden;
+  border: 1.5px solid var(--gc-line); border-radius: var(--radius);
+  background: var(--panel);
+  transform: rotate(-0.5deg);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.5), 0 0 22px var(--gc-glow), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.g-icon {
+  flex: none; width: 3.35rem; height: 3.35rem; display: grid; place-items: center;
+  border-radius: var(--radius-sm); border: 2px solid var(--gc); background: var(--gc-soft);
+  color: var(--gc); transform: rotate(-3.5deg);
+  box-shadow: 0 0 18px var(--gc-glow), inset 0 1px 0 rgb(255 255 255 / 0.08);
+}
+.g-icon .ic { width: 1.85rem; height: 1.85rem; }
+.g-copy { display: flex; flex-direction: column; gap: .12rem; min-width: 0; }
+.g-label {
+  font-size: .58rem; font-weight: 800; text-transform: uppercase; letter-spacing: .18em;
+  color: var(--text-dim);
+}
+.g-name {
+  margin: 0; font-size: clamp(2.2rem, 11.2vw, 2.7rem); line-height: .88; font-weight: 900;
+  letter-spacing: -.02em; text-transform: uppercase; overflow-wrap: anywhere;
+  background: linear-gradient(95deg, var(--text) 20%, var(--gc) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 14px var(--gc-line));
+}
+
+/* ---- Fila de rol y conteo ---- */
+.head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.kicker {
+  align-self: center; display: inline-flex; padding: .25rem .65rem; border-radius: 999px;
+  border: 1.5px solid var(--gc); color: var(--gc); background: var(--gc-soft);
+  font-size: .68rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
+  transform: rotate(-2deg);
+}
+.count-sticker {
+  flex: none; display: grid; justify-items: center; gap: .1rem; min-width: 3.9rem;
+  padding: .35rem .55rem .3rem; border-radius: var(--radius-sm);
+  border: 2px solid var(--win); background: rgb(74 222 128 / 0.1); color: var(--win);
+  transform: rotate(3deg);
+  box-shadow: 0 0 18px rgb(74 222 128 / 0.25), 0 8px 18px rgb(0 0 0 / 0.4);
+}
+.cs-num { font-size: 1.75rem; font-weight: 900; line-height: .9; font-variant-numeric: tabular-nums; }
+.cs-label { display: inline-flex; align-items: center; gap: .25rem; font-size: .56rem; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; }
+.cs-dot { width: .42rem; height: .42rem; border-radius: 50%; background: var(--win); box-shadow: 0 0 10px var(--win); }
+
+/* ---- Colores por juego (heredados de .phone[data-game]) ---- */
+.t-band {
+  position: absolute; inset: 0 0 auto 0; height: 7px; z-index: 1;
+  background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 6px, transparent 6px 12px), var(--gc);
+  box-shadow: 0 2px 16px var(--gc);
+}
+/* ---- Lista de jugadores como boletos ---- */
+.lista-title {
+  display: flex; align-items: center; gap: .5rem; margin: .2rem 0 .55rem;
+  font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .16em; color: var(--text-dim);
+}
+.lista-title::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line-soft), transparent); }
+.players-section { flex: 1 0 auto; display: flex; flex-direction: column; min-height: 0; }
+.players { flex: 1 0 auto; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .6rem; }
+.p-row {
+  position: relative; flex: 1 0 auto; min-height: 4.5rem; display: grid; grid-template-columns: minmax(0, 1fr) 4.5rem;
+  overflow: hidden; border: 1.5px solid var(--surface-3); border-radius: var(--radius);
+  background: var(--panel); color: var(--text);
+  transform: rotate(var(--rot, 0deg));
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.players > .p-row:nth-child(1) { --rot: -0.5deg; }
+.players > .p-row:nth-child(2) { --rot: 0.45deg; }
+.players > .p-row:nth-child(3) { --rot: -0.4deg; }
+.players > .p-row:nth-child(4) { --rot: 0.55deg; }
+.players > .p-row:nth-child(5) { --rot: -0.45deg; }
+.p-row::before, .p-row::after {
+  content: ""; position: absolute; z-index: 3; width: 14px; height: 14px; border-radius: 50%;
+  left: calc(100% - 4.5rem - 7px); background: var(--bg);
+}
+.p-row::before { top: -7px; }
+.p-row::after { bottom: -7px; }
+.p-band {
+  position: absolute; inset: 0 auto 0 0; width: 6px;
+  background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 5px, transparent 5px 10px), var(--av, var(--violet));
+  box-shadow: 2px 0 12px var(--av, var(--violet));
+}
+.p-main { display: flex; align-items: center; gap: .7rem; min-width: 0; padding: .8rem .6rem .8rem 1.05rem; }
+.p-name {
+  font-size: 1.22rem; font-weight: 900; text-transform: uppercase; letter-spacing: .01em;
+  line-height: 1.05; overflow-wrap: anywhere; color: var(--text);
+}
+.p-stub {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem;
+  padding: .55rem .3rem; border-left: 2px dashed rgb(216 180 254 / 0.3); background: rgb(0 0 0 / 0.18);
+  color: var(--text-dim);
+}
+.p-stub .ic { width: 1.05rem; height: 1.05rem; }
+.p-stub--host { color: var(--gold); }
+.p-stub--host .ic { width: 1.15rem; height: 1.15rem; filter: drop-shadow(0 0 6px rgb(247 201 72 / 0.55)); }
+.p-stub--player .ic { opacity: .35; }
+.p-tag { font-size: .56rem; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; }
+.p-row--host { border-color: rgb(247 201 72 / 0.45); }
+.p-row--empty {
+  border-style: dashed; border-color: var(--line-soft);
+  background: rgb(0 0 0 / 0.22); box-shadow: none;
+}
+.p-row--empty .p-band { box-shadow: none; opacity: .7; }
+.p-row--empty .p-name { color: var(--text-dim); font-weight: 800; letter-spacing: .04em; }
+
+/* avatares (mismo lenguaje que la app: ícono en círculo violeta o punto de color) */
+.player-avatar {
+  width: 2.5rem; height: 2.5rem; flex: none; display: grid; place-items: center; border-radius: 50%;
+  background: radial-gradient(circle at 50% 30%, rgb(232 121 249 / 0.32), rgb(168 85 247 / 0.14));
+  border: 1px solid var(--line-soft); box-shadow: 0 0 10px rgb(168 85 247 / 0.4); color: var(--lilac);
+}
+.player-avatar .ic { width: 1.35rem; height: 1.35rem; }
+.player-dot {
+  width: 2.5rem; height: 2.5rem; flex: none; display: grid; place-items: center; border-radius: 50%;
+  background: rgb(0 0 0 / 0.35); border: 1px solid var(--line-soft);
+}
+.dot-core {
+  width: .95rem; height: .95rem; border-radius: 50%; background: var(--av);
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.08), 0 0 10px var(--av);
+}
+.p-empty-avatar {
+  width: 2.5rem; height: 2.5rem; flex: none; display: grid; place-items: center; border-radius: 50%;
+  background: rgb(0 0 0 / 0.2); border: 1.5px dashed var(--line-soft); color: var(--text-dim);
+}
+.p-empty-avatar .ic { width: 1.2rem; height: 1.2rem; }
+
+/* ---- Dock con la acción ---- */
+.dock {
+  position: relative; z-index: 2; flex: none; display: grid; gap: .5rem; justify-items: center;
+  padding: .9rem max(1rem, env(safe-area-inset-right, 0px)) calc(.7rem + max(.75rem, env(safe-area-inset-bottom, 0px))) max(1rem, env(safe-area-inset-left, 0px));
+  background: var(--panel); border-top: 1.5px solid var(--gc); border-radius: var(--radius) var(--radius) 0 0;
+  box-shadow: 0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px var(--gc-glow);
+}
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+  min-height: 3.2rem; padding: .75rem 1.1rem; border-radius: var(--radius-btn);
+  border: 1.5px solid var(--line-soft);
+  background: linear-gradient(rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.12)), var(--surface);
+  color: var(--text); font-size: 1.02rem; font-weight: 800; cursor: pointer;
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transition: transform .12s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.btn:active { transform: scale(0.97); }
+.btn.primary {
+  border-color: var(--gc-btn-border); color: var(--bg);
+  background: linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--gc-btn);
+  box-shadow: var(--gc-btn-shadow), inset 0 1px 0 rgb(255 255 255 / 0.2);
+  font-weight: 900; text-transform: uppercase; letter-spacing: .07em;
+}
+.dock .btn.primary { width: 100%; min-height: 3.4rem; font-size: 1.15rem; }
+.btn.primary:hover { border-color: var(--gc); box-shadow: 0 0 22px var(--gc-line), 0 0 48px var(--gc-glow), inset 0 1px 0 rgb(255 255 255 / 0.2); }
+.dock .btn.primary:disabled {
+  opacity: .55; cursor: not-allowed; color: var(--text-dim);
+  border-color: var(--line-soft); text-shadow: none;
+  background: linear-gradient(rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.12)), var(--surface);
+  box-shadow: none;
+}
+.dock .btn.primary:disabled:active { transform: none; }
+.start-hint {
+  margin: 0; display: flex; align-items: center; justify-content: center; gap: .35rem;
+  min-height: 1.2em; font-size: .85rem; font-weight: 600; color: var(--text-dim); text-align: center;
+}
+.start-hint .ic { width: 1.05rem; height: 1.05rem; }
+.start-hint--ready { color: var(--lilac); font-weight: 700; }
+.start-hint--ready .ic { color: var(--win); }
+.waiting-chip {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+  min-height: 3.2rem; margin: 0; padding: .5rem 1.2rem; border-radius: 999px;
+  color: var(--lilac); background: rgb(0 0 0 / 0.35); border: 1.5px dashed var(--line);
+  font-size: 1rem; font-weight: 800;
+}
+.waiting-chip .ic { width: 1.15rem; height: 1.15rem; }
+
+/* ---- Hoja de aviso de sala cerrada ---- */
+.sheet-layer {
+  position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; justify-content: flex-end;
+  background: rgb(6 4 16 / 0.62);
+}
+.sheet {
+  display: flex; flex-direction: column; width: 100%;
+  padding: 1rem 1.1rem calc(1rem + max(0.9rem, env(safe-area-inset-bottom, 0px)));
+  border: 1.5px solid var(--violet); border-bottom: 0; border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--panel);
+  box-shadow: 0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35);
+}
+.sheet-grab { display: block; width: 2.6rem; height: .3rem; margin: 0 auto .8rem; border-radius: 999px; background: var(--surface-3); }
+.sheet-kicker {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: .3rem; margin: 0;
+  font-size: .66rem; font-weight: 800; text-transform: uppercase; letter-spacing: .14em;
+  color: var(--gold); border: 1.5px solid rgb(247 201 72 / 0.55); background: rgb(247 201 72 / 0.1);
+  border-radius: 999px; padding: .2rem .55rem; transform: rotate(-1.5deg);
+}
+.sheet-kicker .ic { width: .9rem; height: .9rem; }
+.sheet-title { margin: .5rem 0 .6rem; font-size: 1.75rem; font-weight: 900; line-height: .95; text-transform: uppercase; letter-spacing: -.01em; text-shadow: var(--neon-soft); }
+.sheet-desc { margin: 0 0 1rem; font-size: .95rem; font-weight: 600; line-height: 1.4; color: var(--gold); }
+.sheet-actions { display: flex; gap: .6rem; }
+.sheet-actions .btn.primary { flex: 1; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .cs-dot { animation: pulse-soft 1.6s ease-in-out infinite; }
+  .dock .btn.primary:not(:disabled) { animation: crear-pulse 2.8s ease-in-out infinite; }
+  .waiting-chip .ic { animation: pulse-soft 1.6s ease-in-out infinite; }
+  .sheet-layer { animation: overlay-in .2s ease; }
+  .sheet { animation: sheet-up .25s cubic-bezier(0.2, 0.9, 0.3, 1); }
+  @keyframes pulse-soft { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+  @keyframes crear-pulse {
+    0%, 100% { box-shadow: var(--gc-btn-shadow), inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 0 var(--gc-pulse-1); }
+    50% { box-shadow: 0 0 26px var(--gc-pulse-2), 0 0 64px var(--gc-pulse-3), inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 4px var(--gc-pulse-4); }
+  }
+  @keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="ic-logout" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></symbol>
+    <symbol id="ic-mask" viewBox="0 0 24 24"><path d="M2 12a5 5 0 0 0 5 5 8 8 0 0 1 5 2 8 8 0 0 1 5-2 5 5 0 0 0 5-5V7h-5a8 8 0 0 0-5 2 8 8 0 0 0-5-2H2Z"/><path d="M6 11c2 0 2 2 2 2s0-2 2-2"/><path d="M14 11c2 0 2 2 2 2s0-2 2-2"/></symbol>
+    <symbol id="ic-gavel" viewBox="0 0 24 24"><path d="m14 13-7.5 7.5a2.12 2.12 0 0 1-3-3L11 10"/><path d="m16 16 6-6"/><path d="m8 8 6-6"/><path d="m9 7 8 8"/><path d="m21 11-8-8"/></symbol>
+    <symbol id="ic-crown" viewBox="0 0 24 24"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/></symbol>
+    <symbol id="ic-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></symbol>
+    <symbol id="ic-timer" viewBox="0 0 24 24"><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/></symbol>
+    <symbol id="ic-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="ic-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="ic-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></symbol>
+    <symbol id="ic-ghost" viewBox="0 0 24 24"><path d="M15 10v1"/><path d="M7.528 20.472a1.6 1.6 0 0 1 2.277 0l1.057 1.056a1.6 1.6 0 0 0 2.276 0l1.057-1.056a1.6 1.6 0 0 1 2.277 0l1.114 1.114a1.4 1.4 0 0 0 2.414-1V10a8 8 0 0 0-16 0v10.586a1.4 1.4 0 0 0 2.414 1z"/><path d="M9 10v1"/></symbol>
+    <symbol id="ic-pizza" viewBox="0 0 24 24"><path d="m12 14-1 1"/><path d="m13.75 18.25-1.25 1.42"/><path d="M17.775 5.654a15.68 15.68 0 0 0-12.121 12.12"/><path d="M18.8 9.3a1 1 0 0 0 2.1 7.7"/><path d="M21.964 20.732a1 1 0 0 1-1.232 1.232l-18-5a1 1 0 0 1-.695-1.232A19.68 19.68 0 0 1 15.732 2.037a1 1 0 0 1 1.232.695z"/></symbol>
+    <symbol id="ic-volume-on" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></symbol>
+    <symbol id="ic-volume-off" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/></symbol>
+  </defs>
+</svg>
+
+<div class="workspace">
+  <!-- Selector de juego: SOLO vista previa, fuera de la columna de la app -->
+  <aside class="rail" aria-label="Selector de juego para la vista previa">
+    <span class="rail-note">Vista previa</span>
+    <div class="game-switch" role="group" aria-label="Juego de demostración">
+      <button type="button" data-demo-game="impostor" aria-pressed="true">Impostor</button>
+      <button type="button" data-demo-game="subasta" aria-pressed="false">Subasta</button>
+    </div>
+  </aside>
+
+  <main class="phone" data-game="impostor">
+  <div class="switcher" role="tablist" aria-label="Estados del lobby de sala">
+    <button role="tab" id="tab-pocos" type="button" aria-selected="true" aria-controls="panel-lobby" tabindex="0">Pocos</button>
+    <button role="tab" id="tab-listo" type="button" aria-selected="false" aria-controls="panel-lobby" tabindex="-1">Listo</button>
+    <button role="tab" id="tab-espera" type="button" aria-selected="false" aria-controls="panel-lobby" tabindex="-1">Esperando</button>
+    <button role="tab" id="tab-cerrada" type="button" aria-selected="false" aria-controls="panel-lobby" tabindex="-1">Cerrada</button>
+  </div>
+
+  <div class="screen" id="panel-lobby" role="tabpanel" aria-labelledby="tab-pocos">
+    <header class="topbar">
+      <button class="btn-back" id="btn-leave" type="button">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-logout"/></svg>
+        <span>Salir</span>
+      </button>
+      <h2 class="topbar-title" id="topbar-title">Impostor</h2>
+      <button class="music-btn" id="music-btn" type="button" aria-pressed="false" aria-label="Música">
+        <svg class="ic music-btn__on" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-volume-on"/></svg>
+        <svg class="ic music-btn__off" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-volume-off"/></svg>
+      </button>
+    </header>
+
+    <div class="stage">
+      <!-- Boleto de identidad del juego -->
+      <section class="game-banner" aria-label="Juego de la sala">
+        <span class="t-band" aria-hidden="true"></span>
+        <span class="g-icon" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use id="game-icon-use" href="#ic-mask"/></svg></span>
+        <span class="g-copy">
+          <span class="g-label">Sala de</span>
+          <h1 class="g-name" id="game-name">Impostor</h1>
+        </span>
+      </section>
+
+      <section class="head" aria-label="Estado de la sala">
+        <span class="kicker" id="kicker">Eres el host</span>
+        <span class="count-sticker">
+          <span class="cs-num" id="count-num">2</span>
+          <span class="cs-label"><span class="cs-dot" aria-hidden="true"></span>en sala</span>
+        </span>
+      </section>
+
+      <section class="players-section" aria-labelledby="players-title">
+        <h2 class="lista-title" id="players-title">Jugadores</h2>
+
+        <ul class="players" id="list-pocos" aria-label="Jugadores en la sala">
+          <li class="p-row p-row--host" style="--av:#ff5f7e">
+            <span class="p-band" aria-hidden="true"></span>
+            <span class="p-main">
+              <span class="player-avatar" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-star"/></svg></span>
+              <span class="p-name">Mari</span>
+            </span>
+            <span class="p-stub p-stub--host">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-crown"/></svg>
+              <span class="p-tag">Host</span>
+            </span>
+          </li>
+          <li class="p-row" style="--av:#5fd4ff">
+            <span class="p-band" aria-hidden="true"></span>
+            <span class="p-main">
+              <span class="player-dot" aria-hidden="true"><span class="dot-core"></span></span>
+              <span class="p-name">Alex</span>
+            </span>
+            <span class="p-stub p-stub--player">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-users"/></svg>
+              <span class="sr-only">Jugador</span>
+            </span>
+          </li>
+          <li class="p-row p-row--empty" aria-hidden="true" style="--av:var(--surface-3)">
+            <span class="p-band" aria-hidden="true"></span>
+            <span class="p-main">
+              <span class="p-empty-avatar" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-users"/></svg></span>
+              <span class="p-name">Lugar libre</span>
+            </span>
+            <span class="p-stub p-stub--player">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-users"/></svg>
+            </span>
+          </li>
+          <li class="p-row p-row--empty" aria-hidden="true" style="--av:var(--surface-3)">
+            <span class="p-band" aria-hidden="true"></span>
+            <span class="p-main">
+              <span class="p-empty-avatar" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-users"/></svg></span>
+              <span class="p-name">Lugar libre</span>
+            </span>
+            <span class="p-stub p-stub--player">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-users"/></svg>
+            </span>
+          </li>
+        </ul>
+
+        <ul class="players" id="list-full" aria-label="Jugadores en la sala" hidden>
+          <li class="p-row p-row--host" style="--av:#ff5f7e">
+            <span class="p-band" aria-hidden="true"></span>
+            <span class="p-main">
+              <span class="player-avatar" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-star"/></svg></span>
+              <span class="p-name">Mari</span>
+            </span>
+            <span class="p-stub p-stub--host">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-crown"/></svg>
+              <span class="p-tag">Host</span>
+            </span>
+          </li>
+          <li class="p-row" style="--av:#ff9f5a">
+            <span class="p-band" aria-hidden="true"></span>
+            <span class="p-main">
+              <span class="player-avatar" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-pizza"/></svg></span>
+              <span class="p-name">Chuy</span>
+            </span>
+            <span class="p-stub p-stub--player">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-users"/></svg>
+              <span class="sr-only">Jugador</span>
+            </span>
+          </li>
+          <li class="p-row" style="--av:#6ee7a0">
+            <span class="p-band" aria-hidden="true"></span>
+            <span class="p-main">
+              <span class="player-avatar" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-ghost"/></svg></span>
+              <span class="p-name">Pau</span>
+            </span>
+            <span class="p-stub p-stub--player">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-users"/></svg>
+              <span class="sr-only">Jugador</span>
+            </span>
+          </li>
+          <li class="p-row" style="--av:#5fd4ff">
+            <span class="p-band" aria-hidden="true"></span>
+            <span class="p-main">
+              <span class="player-dot" aria-hidden="true"><span class="dot-core"></span></span>
+              <span class="p-name">Alex</span>
+            </span>
+            <span class="p-stub p-stub--player">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-users"/></svg>
+              <span class="sr-only">Jugador</span>
+            </span>
+          </li>
+        </ul>
+      </section>
+    </div>
+
+    <p class="sr-only" id="status-msg" role="status" aria-live="polite"></p>
+
+    <div class="dock">
+      <button class="btn primary" id="btn-start" type="button" disabled>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-crown"/></svg>
+        <span>Empezar</span>
+      </button>
+      <p class="start-hint" id="start-hint">
+        <svg class="ic" id="hint-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use id="hint-use" href="#ic-users"/></svg>
+        <span id="hint-text">Faltan 2 jugadores para empezar</span>
+      </p>
+      <p class="waiting-chip" id="waiting-chip" hidden>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-timer"/></svg>
+        <span>Esperando al host…</span>
+      </p>
+    </div>
+
+    <div class="sheet-layer" id="closed-layer" hidden>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="closed-title" aria-describedby="closed-desc">
+        <span class="sheet-grab" aria-hidden="true"></span>
+        <p class="sheet-kicker">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-alert"/></svg>
+          Aviso
+        </p>
+        <h2 class="sheet-title" id="closed-title">Sala cerrada</h2>
+        <p class="sheet-desc" id="closed-desc">El host salió de la sala.</p>
+        <div class="sheet-actions">
+          <button class="btn primary" id="closed-home" type="button">Volver al inicio</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  </main>
+</div>
+
+<script>
+(function () {
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+  var panel = document.getElementById('panel-lobby');
+  var kicker = document.getElementById('kicker');
+  var headingGame = document.getElementById('heading-game');
+  var gameName = document.getElementById('game-name');
+  var gameIconUse = document.getElementById('game-icon-use');
+  var topbarTitle = document.getElementById('topbar-title');
+  var phone = document.querySelector('.phone');
+  var gameButtons = Array.prototype.slice.call(document.querySelectorAll('[data-demo-game]'));
+  var countNum = document.getElementById('count-num');
+  var listPocos = document.getElementById('list-pocos');
+  var listFull = document.getElementById('list-full');
+  var btnStart = document.getElementById('btn-start');
+  var startHint = document.getElementById('start-hint');
+  var hintUse = document.getElementById('hint-use');
+  var hintText = document.getElementById('hint-text');
+  var waitingChip = document.getElementById('waiting-chip');
+  var statusMsg = document.getElementById('status-msg');
+  var musicBtn = document.getElementById('music-btn');
+  var leaveBtn = document.getElementById('btn-leave');
+  var closedLayer = document.getElementById('closed-layer');
+  var closedHome = document.getElementById('closed-home');
+
+  var GAMES = {
+    impostor: { name: 'Impostor', icon: '#ic-mask' },
+    subasta: { name: 'Subasta', icon: '#ic-gavel' }
+  };
+
+  var STATES = [
+    {
+      kicker: 'Eres el host',
+      count: '2', list: 'pocos', dock: 'blocked',
+      hint: 'Faltan 2 jugadores para empezar', sheet: false,
+      status: 'Lobby de {game}. 2 en sala. Eres el host y faltan 2 jugadores para empezar.'
+    },
+    {
+      kicker: 'Eres el host',
+      count: '4', list: 'full', dock: 'ready',
+      hint: '4 en sala · mínimo 3', sheet: false,
+      status: 'Lobby de {game}. 4 en sala. Listo para empezar.'
+    },
+    {
+      kicker: 'En espera',
+      count: '4', list: 'full', dock: 'waiting',
+      hint: '', sheet: false,
+      status: 'Lobby de {game}. Ya estás dentro. Esperando al host.'
+    },
+    {
+      kicker: 'En espera',
+      count: '4', list: 'full', dock: 'waiting',
+      hint: '', sheet: true,
+      status: 'Sala cerrada. El host salió de la sala.'
+    }
+  ];
+
+  var currentState = 0;
+  var currentGame = 'impostor';
+
+  function updateTabs(index) {
+    tabs.forEach(function (tab, i) {
+      var on = i === index;
+      tab.setAttribute('aria-selected', on ? 'true' : 'false');
+      tab.tabIndex = on ? 0 : -1;
+    });
+    panel.setAttribute('aria-labelledby', tabs[index].id);
+  }
+
+  function closeClosed(goHome) {
+    if (closedLayer.hidden) return;
+    closedLayer.hidden = true;
+    if (goHome) {
+      statusMsg.textContent = 'Volviendo al inicio.';
+      tabs[currentState].focus();
+    }
+  }
+
+  function statusFor(index) {
+    return STATES[index].status.replace('{game}', GAMES[currentGame].name);
+  }
+
+  function applyState(index) {
+    var state = STATES[index];
+    currentState = index;
+    updateTabs(index);
+    kicker.textContent = state.kicker;
+    countNum.textContent = state.count;
+
+    listPocos.hidden = state.list !== 'pocos';
+    listFull.hidden = state.list !== 'full';
+
+    var waiting = state.dock === 'waiting';
+    var blocked = state.dock === 'blocked';
+
+    btnStart.hidden = waiting;
+    waitingChip.hidden = !waiting;
+    startHint.hidden = waiting;
+    if (!waiting) {
+      btnStart.disabled = blocked;
+      startHint.className = blocked ? 'start-hint' : 'start-hint start-hint--ready';
+      hintUse.setAttribute('href', blocked ? '#ic-users' : '#ic-check');
+      hintText.textContent = state.hint;
+    }
+
+    statusMsg.textContent = statusFor(index);
+    closedLayer.hidden = !state.sheet;
+    if (state.sheet) closedHome.focus();
+  }
+
+  function setGame(key) {
+    var g = GAMES[key];
+    if (!g) return;
+    currentGame = key;
+    phone.setAttribute('data-game', key);
+    topbarTitle.textContent = g.name;
+    gameName.textContent = g.name;
+    headingGame.textContent = g.name;
+    gameIconUse.setAttribute('href', g.icon);
+    gameButtons.forEach(function (btn) {
+      btn.setAttribute('aria-pressed', btn.getAttribute('data-demo-game') === key ? 'true' : 'false');
+    });
+    applyState(currentState);
+  }
+
+  tabs.forEach(function (tab, index) {
+    tab.addEventListener('click', function () { applyState(index); });
+    tab.addEventListener('keydown', function (event) {
+      var next = null;
+      if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+      else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabs.length - 1;
+      if (next !== null) {
+        event.preventDefault();
+        tabs[next].focus();
+        applyState(next);
+      }
+    });
+  });
+
+  closedHome.addEventListener('click', function () { closeClosed(true); });
+  closedLayer.addEventListener('click', function (event) {
+    if (event.target === closedLayer) closeClosed(true);
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && !closedLayer.hidden) {
+      event.preventDefault();
+      closeClosed(true);
+    }
+  });
+
+  leaveBtn.addEventListener('click', function () {
+    statusMsg.textContent = 'Saliendo de la sala.';
+  });
+
+  musicBtn.addEventListener('click', function () {
+    var on = musicBtn.getAttribute('aria-pressed') === 'true';
+    musicBtn.setAttribute('aria-pressed', on ? 'false' : 'true');
+  });
+
+  gameButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      setGame(btn.getAttribute('data-demo-game'));
+    });
+  });
+
+  setGame('impostor');
+})();
+</script>
+</body>
+</html>

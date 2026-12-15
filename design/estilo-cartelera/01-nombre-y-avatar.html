@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nombre y avatar — Estilo cartelera</title>
+<style>
+:root {
+  --bg: #0d0b1e; --surface: #16122e; --surface-2: #1f1a45; --surface-3: #2a2358;
+  --accent: #ff4d6d; --accent-deep: #c9184a; --accent-2: #4dc9ff; --gold: #f7c948;
+  --win: #4ade80; --text: #f4f2ff; --text-dim: #9b94c0; --violet: #a855f7; --lilac: #d8b4fe;
+  --radius: 16px; --radius-sm: 12px; --radius-btn: 10px;
+  --line-soft: rgb(168 85 247 / 0.28);
+  --line: rgb(168 85 247 / 0.5);
+  --glow-v: 0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3);
+  --glow-r: 0 0 16px rgb(255 77 109 / 0.55), 0 0 36px rgb(255 77 109 / 0.3);
+  --neon-soft: 0 0 10px rgb(216 180 254 / 0.55), 0 0 26px rgb(168 85 247 / 0.55);
+  --panel: linear-gradient(180deg, var(--surface-2), var(--surface));
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; min-height: 100dvh; }
+body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1100px 480px at 50% -12%, rgb(255 77 109 / 0.16), transparent 60%),
+    radial-gradient(800px 420px at 88% 108%, rgb(77 201 255 / 0.1), transparent 55%),
+    linear-gradient(transparent, rgb(0 0 0 / 0.35));
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: system-ui, -apple-system, sans-serif;
+  display: flex; justify-content: center;
+}
+button, input { font-family: inherit; }
+svg.ic { width: 1.15rem; height: 1.15rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+.phone { width: 100%; max-width: 390px; height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+@media (min-width: 480px) {
+  body { align-items: center; padding: 1.5rem 0; }
+  .phone {
+    height: min(844px, calc(100dvh - 3rem));
+    border-radius: 26px; border: 1.5px solid var(--surface-3);
+    box-shadow: 0 18px 40px rgb(0 0 0 / 0.45), 0 0 26px rgb(168 85 247 / 0.2), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  }
+}
+
+/* ---- Switcher de estados ---- */
+.switcher {
+  flex: none; position: relative; z-index: 30; display: flex; gap: .15rem;
+  padding: calc(.45rem + env(safe-area-inset-top, 0px)) max(.5rem, env(safe-area-inset-right, 0px)) .35rem max(.5rem, env(safe-area-inset-left, 0px));
+  background: rgb(13 11 30 / 0.78); backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgb(244 242 255 / 0.08);
+}
+.switcher [role="tab"] {
+  flex: 1; min-height: 2.75rem; padding: 0 .15rem; background: transparent; border: 0;
+  border-bottom: 2px solid transparent; color: var(--text-dim); cursor: pointer;
+  font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .09em; line-height: 1.1;
+  transition: color .15s ease, border-color .15s ease;
+}
+.switcher [role="tab"]:hover { color: var(--text); }
+.switcher [role="tab"][aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+
+/* ---- Pantalla ---- */
+.screen { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.topbar { flex: none; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .5rem; padding: .45rem max(.75rem, env(safe-area-inset-right, 0px)) .2rem max(.75rem, env(safe-area-inset-left, 0px)); }
+.btn-back {
+  display: inline-flex; align-items: center; gap: .35rem; min-height: 2.75rem; padding: 0 .55rem;
+  background: transparent; border: 0; border-radius: var(--radius-btn); color: var(--lilac);
+  font-size: .95rem; font-weight: 700; cursor: pointer;
+}
+.btn-back:hover { color: var(--text); text-shadow: 0 0 12px rgb(168 85 247 / 0.8); }
+.topbar-title { margin: 0; text-align: center; font-size: .9rem; font-weight: 800; text-transform: uppercase; letter-spacing: .12em; text-shadow: var(--neon-soft); }
+.music-btn {
+  justify-self: end; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0;
+  border-radius: 50%; border: 1.5px solid rgb(168 85 247 / 0.4); background: rgb(0 0 0 / 0.35);
+  color: var(--text-dim); cursor: pointer; transition: color .15s ease, border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.music-btn:hover { color: var(--text); border-color: var(--lilac); }
+.music-btn[aria-pressed="true"] { color: var(--lilac); border-color: var(--violet); background: rgb(168 85 247 / 0.18); box-shadow: var(--glow-v); }
+.music-btn__on { display: none; }
+.music-btn[aria-pressed="true"] .music-btn__on { display: block; }
+.music-btn[aria-pressed="true"] .music-btn__off { display: none; }
+
+.stage {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: .7rem;
+  padding: .15rem max(1rem, env(safe-area-inset-right, 0px)) calc(1rem + env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
+}
+
+/* ---- Cabecera póster ---- */
+.head { display: flex; flex-direction: column; gap: .35rem; }
+.kicker {
+  align-self: flex-start; display: inline-flex; padding: .25rem .65rem; border-radius: 999px;
+  border: 1.5px solid var(--accent); color: var(--accent); background: rgb(255 77 109 / 0.08);
+  font-size: .68rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
+  transform: rotate(-2deg);
+}
+.head-row { display: flex; align-items: flex-end; justify-content: space-between; gap: .6rem; }
+.heading {
+  margin: 0; font-size: clamp(2.4rem, 11.2vw, 2.9rem); line-height: .88; font-weight: 900;
+  letter-spacing: -.025em; text-transform: uppercase;
+  background: linear-gradient(95deg, var(--text) 22%, var(--lilac) 66%, var(--accent) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.av-sticker {
+  flex: none; display: grid; place-items: center; width: 4.3rem; height: 4.3rem;
+  margin: 0 .25rem .3rem 0; border-radius: var(--radius-sm);
+  border: 2px solid var(--lilac); color: var(--text);
+  background: linear-gradient(rgb(168 85 247 / 0.28), transparent), var(--surface-2);
+  transform: rotate(4deg);
+  box-shadow: var(--glow-v), 0 8px 18px rgb(0 0 0 / 0.4);
+}
+.av-sticker-ic { width: 2rem; height: 2rem; }
+.head-sub { margin: 0; font-size: .9rem; font-weight: 600; line-height: 1.35; color: var(--text-dim); }
+
+/* ---- Boletos ---- */
+.t-band {
+  position: absolute; inset: 0 0 auto 0; height: 7px; z-index: 1;
+  background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 6px, transparent 6px 12px), var(--gc);
+  box-shadow: 0 2px 16px var(--gc);
+}
+.t-label { font-size: .56rem; font-weight: 800; text-transform: uppercase; letter-spacing: .16em; color: var(--text-dim); }
+
+/* ---- Boleto del nombre ---- */
+.name-ticket {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 4.2rem;
+  overflow: hidden; border: 1.5px solid var(--surface-3); border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.name-ticket::before, .name-ticket::after {
+  content: ""; position: absolute; z-index: 3; width: 16px; height: 16px; border-radius: 50%;
+  left: calc(100% - 4.2rem - 8px); background: var(--bg);
+}
+.name-ticket::before { top: -8px; }
+.name-ticket::after { bottom: -8px; }
+.name-ticket .t-band { --gc: var(--accent); --gc-line: rgb(255 77 109 / 0.55); }
+.name-main { display: flex; flex-direction: column; gap: .1rem; min-width: 0; padding: .95rem .6rem .65rem .85rem; }
+.name-input {
+  width: 100%; min-width: 0; margin: 0; padding: 0; border: 0; background: transparent;
+  color: var(--text); font-size: 1.55rem; font-weight: 900; line-height: 1.1;
+  letter-spacing: -.01em; text-shadow: var(--neon-soft); caret-color: var(--lilac);
+}
+.name-input::placeholder { color: var(--text-dim); text-shadow: none; font-weight: 800; }
+.name-input:focus-visible { outline: none; }
+.name-ticket:focus-within {
+  border-color: var(--lilac); outline: 2px solid var(--lilac); outline-offset: 2px;
+  box-shadow: var(--glow-v), 0 10px 26px rgb(0 0 0 / 0.5);
+}
+.name-ticket[data-state="error"] { border-color: rgb(247 201 72 / 0.65); }
+.name-ticket[data-state="error"] .t-band { background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 6px, transparent 6px 12px), var(--gold); box-shadow: 0 2px 16px rgb(247 201 72 / 0.35); }
+.name-stub {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .12rem;
+  padding: .9rem .25rem .6rem; border-left: 2px dashed rgb(216 180 254 / 0.3); background: rgb(0 0 0 / 0.18);
+}
+.name-count { font-size: 1.05rem; font-weight: 900; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.name-stub .t-stubtext { font-size: .54rem; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: var(--text-dim); }
+
+/* ---- Galería de íconos ---- */
+.gallery { display: flex; flex-direction: column; gap: .55rem; }
+.lista-title {
+  display: flex; align-items: center; gap: .5rem; margin: 0;
+  font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .16em; color: var(--text-dim);
+}
+.lista-title::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line-soft), transparent); }
+.avatar-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; width: 100%; }
+.avatar-opt {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  min-height: 3rem; padding: .4rem;
+  border-radius: var(--radius-sm); border: 1.5px solid var(--line-soft);
+  background: rgb(0 0 0 / 0.35); color: var(--lilac); cursor: pointer;
+  transition: border-color .15s ease, box-shadow .15s ease, background .15s ease, color .15s ease;
+}
+.avatar-opt .avatar-ic { width: 1.5rem; height: 1.5rem; }
+.avatar-opt:hover { border-color: var(--line); color: var(--text); box-shadow: 0 0 12px rgb(168 85 247 / 0.35); }
+.avatar-opt[aria-checked="true"] {
+  border-color: var(--lilac); color: var(--text);
+  background: linear-gradient(rgb(168 85 247 / 0.28), transparent), var(--surface-2);
+  box-shadow: var(--glow-v);
+}
+.avatar-opt .sel-tick {
+  position: absolute; top: -.3rem; right: -.3rem; width: 1.15rem; height: 1.15rem; padding: .2rem;
+  border-radius: 50%; background: var(--lilac); color: var(--bg); stroke-width: 3.5;
+  opacity: 0; transform: scale(.5); transition: opacity .15s ease, transform .15s ease;
+}
+.avatar-opt[aria-checked="true"] .sel-tick { opacity: 1; transform: scale(1); }
+
+/* ---- Dock con la acción primaria ---- */
+.dock {
+  position: relative; z-index: 2; flex: none; display: grid; gap: .5rem; justify-items: center;
+  padding: .9rem max(1rem, env(safe-area-inset-right, 0px)) calc(.7rem + max(.75rem, env(safe-area-inset-bottom, 0px))) max(1rem, env(safe-area-inset-left, 0px));
+  background: var(--panel); border-top: 1.5px solid var(--violet); border-radius: var(--radius) var(--radius) 0 0;
+  box-shadow: 0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35);
+}
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+  min-height: 3.2rem; padding: .75rem 1.1rem; border-radius: var(--radius-btn);
+  border: 1.5px solid var(--line-soft);
+  background: linear-gradient(rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.12)), var(--surface);
+  color: var(--text); font-size: 1.02rem; font-weight: 800; cursor: pointer;
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transition: transform .12s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.btn:active { transform: scale(0.97); }
+.btn.primary {
+  border-color: var(--accent-deep); color: var(--bg);
+  background: linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--accent);
+  box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2);
+  font-weight: 900; text-transform: uppercase; letter-spacing: .07em;
+}
+.dock .btn.primary { width: 100%; min-height: 3.4rem; font-size: 1.15rem; }
+.btn.primary:hover { border-color: var(--accent); box-shadow: 0 0 22px rgb(255 77 109 / 0.75), 0 0 48px rgb(255 77 109 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.2); }
+.status-line {
+  margin: 0; display: flex; align-items: center; justify-content: center; gap: .35rem;
+  min-height: 1.2em; font-size: .88rem; font-weight: 700; color: var(--gold); text-align: center;
+}
+.status-line .ic { width: 1.05rem; height: 1.05rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .dock .btn.primary { animation: crear-pulse 2.8s ease-in-out infinite; }
+  @keyframes crear-pulse {
+    0%, 100% { box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 0 rgb(255 77 109 / 0.55); }
+    50% { box-shadow: 0 0 26px rgb(255 77 109 / 0.85), 0 0 64px rgb(255 77 109 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 4px rgb(255 77 109 / 0.18); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="ic-logout" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></symbol>
+    <symbol id="ic-mask" viewBox="0 0 24 24"><path d="M2 12a5 5 0 0 0 5 5 8 8 0 0 1 5 2 8 8 0 0 1 5-2 5 5 0 0 0 5-5V7h-5a8 8 0 0 0-5 2 8 8 0 0 0-5-2H2Z"/><path d="M6 11c2 0 2 2 2 2s0-2 2-2"/><path d="M14 11c2 0 2 2 2 2s0-2 2-2"/></symbol>
+    <symbol id="ic-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="ic-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="ic-volume-on" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></symbol>
+    <symbol id="ic-volume-off" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/></symbol>
+    <symbol id="ic-cat" viewBox="0 0 24 24"><path d="M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3-9-7.56c0-1.25.5-2.4 1-3.44 0 0-1.89-6.42-.5-7 1.39-.58 4.72.23 6.5 2.23A9.04 9.04 0 0 1 12 5Z"/><path d="M8 14v.5"/><path d="M16 14v.5"/><path d="M11.25 16.25h1.5L12 17l-.75-.75Z"/></symbol>
+    <symbol id="ic-dog" viewBox="0 0 24 24"><path d="M11.25 16.25h1.5L12 17z"/><path d="M16 14v.5"/><path d="M4.42 11.247A13.152 13.152 0 0 0 4 14.556C4 18.728 7.582 21 12 21s8-2.272 8-6.444a11.702 11.702 0 0 0-.493-3.309"/><path d="M8 14v.5"/><path d="M8.5 8.5c-.384 1.05-1.083 2.028-2.344 2.5-1.931.722-3.576-.297-3.656-1-.113-.994 1.177-6.53 4-7 1.923-.321 3.651.845 3.651 2.235A7.497 7.497 0 0 1 14 5.277c0-1.39 1.844-2.598 3.767-2.277 2.823.47 4.113 6.006 4 7-.08.703-1.725 1.722-3.656 1-1.261-.472-1.855-1.45-2.239-2.5"/></symbol>
+    <symbol id="ic-rabbit" viewBox="0 0 24 24"><path d="M13 16a3 3 0 0 1 2.24 5"/><path d="M18 12h.01"/><path d="M18 21h-8a4 4 0 0 1-4-4 7 7 0 0 1 7-7h.2L9.6 6.4a1 1 0 1 1 2.8-2.8L15.8 7h.2c3.3 0 6 2.7 6 6v1a2 2 0 0 1-2 2h-1a3 3 0 0 0-3 3"/><path d="M20 8.54V4a2 2 0 1 0-4 0v3"/><path d="M7.612 12.524a3 3 0 1 0-1.6 4.3"/></symbol>
+    <symbol id="ic-ghost" viewBox="0 0 24 24"><path d="M15 10v1"/><path d="M7.528 20.472a1.6 1.6 0 0 1 2.277 0l1.057 1.056a1.6 1.6 0 0 0 2.276 0l1.057-1.056a1.6 1.6 0 0 1 2.277 0l1.114 1.114a1.4 1.4 0 0 0 2.414-1V10a8 8 0 0 0-16 0v10.586a1.4 1.4 0 0 0 2.414 1z"/><path d="M9 10v1"/></symbol>
+    <symbol id="ic-skull" viewBox="0 0 24 24"><path d="m12.5 17-.5-1-.5 1h1z"/><path d="M15 22a1 1 0 0 0 1-1v-1a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20v1a1 1 0 0 0 1 1z"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="12" r="1"/></symbol>
+    <symbol id="ic-crown" viewBox="0 0 24 24"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/></symbol>
+    <symbol id="ic-flame" viewBox="0 0 24 24"><path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"/></symbol>
+    <symbol id="ic-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></symbol>
+    <symbol id="ic-heart" viewBox="0 0 24 24"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></symbol>
+    <symbol id="ic-rocket" viewBox="0 0 24 24"><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09"/><path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05"/></symbol>
+    <symbol id="ic-gamepad-2" viewBox="0 0 24 24"><line x1="6" x2="10" y1="11" y2="11"/><line x1="8" x2="8" y1="9" y2="13"/><line x1="15" x2="15.01" y1="12" y2="12"/><line x1="18" x2="18.01" y1="10" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/></symbol>
+    <symbol id="ic-music" viewBox="0 0 24 24"><path d="M21 16V3a1 1 0 0 0-1.28-.96l-10 2.917a1 1 0 0 0-.72.96V19"/><circle cx="18" cy="16" r="3"/><circle cx="6" cy="19" r="3"/></symbol>
+    <symbol id="ic-pizza" viewBox="0 0 24 24"><path d="m12 14-1 1"/><path d="m13.75 18.25-1.25 1.42"/><path d="M17.775 5.654a15.68 15.68 0 0 0-12.121 12.12"/><path d="M18.8 9.3a1 1 0 0 0 2.1 7.7"/><path d="M21.964 20.732a1 1 0 0 1-1.232 1.232l-18-5a1 1 0 0 1-.695-1.232A19.68 19.68 0 0 1 15.732 2.037a1 1 0 0 1 1.232.695z"/></symbol>
+    <symbol id="ic-cherry" viewBox="0 0 24 24"><path d="M2 17a5 5 0 0 0 10 0c0-2.76-2.5-5-5-3-2.5-2-5 .24-5 3Z"/><path d="M12 17a5 5 0 0 0 10 0c0-2.76-2.5-5-5-3-2.5-2-5 .24-5 3Z"/><path d="M7 14c3.22-2.91 4.29-8.75 5-12 1.66 2.38 4.94 9 5 12"/><path d="M22 9c-4.29 0-7.14-2.33-10-7 5.71 0 10 4.67 10 7Z"/></symbol>
+    <symbol id="ic-zap" viewBox="0 0 24 24"><path d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z"/></symbol>
+    <symbol id="ic-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></symbol>
+  </defs>
+</svg>
+
+<main class="phone">
+  <div class="switcher" role="tablist" aria-label="Estados del paso de nombre y avatar">
+    <button role="tab" id="tab-host" type="button" aria-selected="true" aria-controls="panel-name" tabindex="0">Crear</button>
+    <button role="tab" id="tab-join" type="button" aria-selected="false" aria-controls="panel-name" tabindex="-1">Unirme</button>
+    <button role="tab" id="tab-taken" type="button" aria-selected="false" aria-controls="panel-name" tabindex="-1">Repetido</button>
+    <button role="tab" id="tab-empty" type="button" aria-selected="false" aria-controls="panel-name" tabindex="-1">Vacío</button>
+  </div>
+
+  <div class="screen" id="panel-name" role="tabpanel" aria-labelledby="tab-host">
+    <header class="topbar">
+      <button class="btn-back" type="button">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-logout"/></svg>
+        <span>Volver</span>
+      </button>
+      <h2 class="topbar-title">Migthy Games</h2>
+      <button class="music-btn" id="music-btn" type="button" aria-pressed="false" aria-label="Música">
+        <svg class="ic music-btn__on" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-volume-on"/></svg>
+        <svg class="ic music-btn__off" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-volume-off"/></svg>
+      </button>
+    </header>
+
+    <div class="stage">
+      <section class="head" aria-labelledby="heading">
+        <span class="kicker" id="kicker">Vas a crear una sala</span>
+        <div class="head-row">
+          <h1 class="heading" id="heading">Ponte un<br>nombre</h1>
+          <span class="av-sticker" aria-hidden="true">
+            <svg class="ic av-sticker-ic" viewBox="0 0 24 24" focusable="false"><use id="pick-use" href="#ic-crown"/></svg>
+          </span>
+        </div>
+        <p class="head-sub" id="sub">Crea la sala y comparte el código con tus amigos.</p>
+      </section>
+
+      <section aria-labelledby="nombre-label">
+        <div class="name-ticket" id="name-ticket" data-state="ok">
+          <span class="t-band" aria-hidden="true"></span>
+          <div class="name-main">
+            <label class="t-label" id="nombre-label" for="name-input">Tu nombre</label>
+            <input class="name-input" id="name-input" type="text" maxlength="16" placeholder="Tu nombre" autocomplete="off" enterkeyhint="go" value="Mari">
+          </div>
+          <div class="name-stub" aria-hidden="true">
+            <span class="name-count" id="name-count">4/16</span>
+            <span class="t-stubtext">letras</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="gallery" aria-labelledby="avatar-title">
+        <h2 class="lista-title" id="avatar-title">Elige tu ícono</h2>
+        <div class="avatar-grid" id="avatar-grid" role="radiogroup" aria-label="Elige tu ícono">
+          <button class="avatar-opt" type="button" role="radio" aria-checked="false" aria-label="Gato" data-avatar="cat" tabindex="-1">
+            <svg class="ic avatar-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-cat"/></svg>
+            <svg class="ic sel-tick" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg>
+          </button>
+          <button class="avatar-opt" type="button" role="radio" aria-checked="false" aria-label="Perro" data-avatar="dog" tabindex="-1">
+            <svg class="ic avatar-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-dog"/></svg>
+            <svg class="ic sel-tick" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg>
+          </button>
+          <button class="avatar-opt" type="button" role="radio" aria-checked="false" aria-label="Conejo" data-avatar="rabbit" tabindex="-1">
+            <svg class="ic avatar-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-rabbit"/></svg>
+            <svg class="ic sel-tick" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg>
+          </button>
+          <button class="avatar-opt" type="button" role="radio" aria-checked="false" aria-label="Fantasma" data-avatar="ghost" tabindex="-1">
+            <svg class="ic avatar-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-ghost"/></svg>
+            <svg class="ic sel-tick" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg>
+          </button>
+          <button class="avatar-opt" type="button" role="radio" aria-checked="false" aria-label="Calavera" data-avatar="skull" tabindex="-1">
+            <svg class="ic avatar-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-skull"/></svg>
+            <svg class="ic sel-tick" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg>
+          </button>
+          <button class="avatar-opt" type="button" role="radio" aria-checked="true" aria-label="Corona" data-avatar="crown" tabindex="0">
+            <svg class="ic avatar-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-crown"/></svg>
+            <svg class="ic sel-tick" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg>
+          </button>
+          <button class="avatar-opt" type="button" role="radio" aria-checked="false" aria-label="Llama" data-avatar="flame" tabindex="-1">
+            <svg class="ic avatar-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-flame"/></svg>
+            <svg class="ic sel-tick" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg>
+          </button>
+          <button class="avatar-opt" type="button" role="radio" aria-checked="false" aria-label="Estrella" data-avatar="star" tabindex="-1">
+            <svg class="ic avatar-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-star"/></svg>
+            <svg class="ic sel-tick" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg>
+          </button>
+          <button class="avatar-opt" type="button" role="radio" aria-checked="false" aria-label="Corazón" data-avatar="heart" tabindex="-1">
+            <svg class="ic avatar-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-heart"/></svg>
+            <svg class="ic sel-tick" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg>
+          </button>
+          <button class="avatar-opt" type="button" role="radio" aria-checked="false" aria-label="Cohete" data-avatar="rocket" tabindex="-1">
+            <svg class="ic avatar-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-rocket"/></svg>
+            <svg class="ic sel-tick" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg>
+          </button>
+          <button class="avatar-opt" type="button" role="radio" aria-checked="false" aria-label="Mando" data-avatar="gamepad-2" tabindex="-1">
+            <svg class="ic avatar-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-gamepad-2"/></svg>
+            <svg class="ic sel-tick" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg>
+          </button>
+          <button class="avatar-opt" type="button" role="radio" aria-checked="false" aria-label="Música" data-avatar="music" tabindex="-1">
+            <svg class="ic avatar-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-music"/></svg>
+            <svg class="ic sel-tick" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg>
+          </button>
+          <button class="avatar-opt" type="button" role="radio" aria-checked="false" aria-label="Pizza" data-avatar="pizza" tabindex="-1">
+            <svg class="ic avatar-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-pizza"/></svg>
+            <svg class="ic sel-tick" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg>
+          </button>
+          <button class="avatar-opt" type="button" role="radio" aria-checked="false" aria-label="Cereza" data-avatar="cherry" tabindex="-1">
+            <svg class="ic avatar-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-cherry"/></svg>
+            <svg class="ic sel-tick" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg>
+          </button>
+          <button class="avatar-opt" type="button" role="radio" aria-checked="false" aria-label="Rayo" data-avatar="zap" tabindex="-1">
+            <svg class="ic avatar-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-zap"/></svg>
+            <svg class="ic sel-tick" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg>
+          </button>
+          <button class="avatar-opt" type="button" role="radio" aria-checked="false" aria-label="Luna" data-avatar="moon" tabindex="-1">
+            <svg class="ic avatar-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-moon"/></svg>
+            <svg class="ic sel-tick" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg>
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <div class="dock">
+      <button class="btn primary" id="submit" type="button">Continuar</button>
+      <p class="status-line" id="status" role="status" aria-live="polite">
+        <svg class="ic" id="status-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" hidden><use href="#ic-alert"/></svg>
+        <span id="status-text"></span>
+      </p>
+    </div>
+  </div>
+</main>
+
+<script>
+(function () {
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+  var panel = document.getElementById('panel-name');
+  var kicker = document.getElementById('kicker');
+  var sub = document.getElementById('sub');
+  var ticket = document.getElementById('name-ticket');
+  var input = document.getElementById('name-input');
+  var count = document.getElementById('name-count');
+  var statusText = document.getElementById('status-text');
+  var statusIc = document.getElementById('status-ic');
+  var pickUse = document.getElementById('pick-use');
+  var avatars = Array.prototype.slice.call(document.querySelectorAll('.avatar-opt'));
+  var musicBtn = document.getElementById('music-btn');
+
+  var STATES = [
+    {
+      kicker: 'Vas a crear una sala',
+      sub: 'Crea tu sala y comparte el código.',
+      value: 'Mari',
+      error: ''
+    },
+    {
+      kicker: 'Entras a la sala de Mari',
+      sub: 'Vas a entrar a la sala de Mari. Quedan 4 lugares libres.',
+      value: 'Alex',
+      error: ''
+    },
+    {
+      kicker: 'Entras a la sala de Mari',
+      sub: 'Vas a entrar a la sala de Mari. Quedan 4 lugares libres.',
+      value: 'Mari',
+      error: 'Ese nombre ya está en la sala. Elige otro.'
+    },
+    {
+      kicker: 'Vas a crear una sala',
+      sub: 'Crea tu sala y comparte el código.',
+      value: '',
+      error: 'Escribe tu nombre para continuar'
+    }
+  ];
+
+  function updateCount() {
+    count.textContent = input.value.length + '/16';
+  }
+
+  function updateTabs(index) {
+    tabs.forEach(function (tab, i) {
+      var on = i === index;
+      tab.setAttribute('aria-selected', on ? 'true' : 'false');
+      tab.tabIndex = on ? 0 : -1;
+    });
+    panel.setAttribute('aria-labelledby', tabs[index].id);
+  }
+
+  function applyState(index) {
+    var state = STATES[index];
+    updateTabs(index);
+    kicker.textContent = state.kicker;
+    sub.textContent = state.sub;
+    input.value = state.value;
+    updateCount();
+    var invalid = Boolean(state.error);
+    ticket.setAttribute('data-state', invalid ? 'error' : 'ok');
+    if (invalid) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+    statusText.textContent = state.error;
+    statusIc.hidden = !invalid;
+  }
+
+  tabs.forEach(function (tab, index) {
+    tab.addEventListener('click', function () { applyState(index); });
+    tab.addEventListener('keydown', function (event) {
+      var next = null;
+      if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+      else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabs.length - 1;
+      if (next !== null) {
+        event.preventDefault();
+        tabs[next].focus();
+        applyState(next);
+      }
+    });
+  });
+
+  function selectAvatar(index, focus) {
+    avatars.forEach(function (btn, i) {
+      var on = i === index;
+      btn.setAttribute('aria-checked', on ? 'true' : 'false');
+      btn.tabIndex = on ? 0 : -1;
+      if (on) {
+        pickUse.setAttribute('href', '#ic-' + btn.getAttribute('data-avatar'));
+        if (focus) btn.focus();
+      }
+    });
+  }
+
+  avatars.forEach(function (btn, index) {
+    btn.addEventListener('click', function () { selectAvatar(index, false); });
+    btn.addEventListener('keydown', function (event) {
+      var next = null;
+      if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (index + 1) % avatars.length;
+      else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = index <= 0 ? avatars.length - 1 : index - 1;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = avatars.length - 1;
+      if (next !== null) {
+        event.preventDefault();
+        selectAvatar(next, true);
+      }
+    });
+  });
+
+  input.addEventListener('input', updateCount);
+
+  musicBtn.addEventListener('click', function () {
+    var on = musicBtn.getAttribute('aria-pressed') === 'true';
+    musicBtn.setAttribute('aria-pressed', on ? 'false' : 'true');
+  });
+
+  applyState(0);
+  selectAvatar(avatars.length ? avatars.findIndex(function (b) { return b.getAttribute('aria-checked') === 'true'; }) : 0, false);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Menú principal más bold — Estilo cartelera</title>
+<style>
+:root {
+  --bg: #0d0b1e; --surface: #16122e; --surface-2: #1f1a45; --surface-3: #2a2358;
+  --accent: #ff4d6d; --accent-deep: #c9184a; --accent-2: #4dc9ff; --gold: #f7c948;
+  --win: #4ade80; --text: #f4f2ff; --text-dim: #9b94c0; --violet: #a855f7; --lilac: #d8b4fe;
+  --radius: 16px; --radius-sm: 12px; --radius-btn: 10px;
+  --line-soft: rgb(168 85 247 / 0.28);
+  --line: rgb(168 85 247 / 0.5);
+  --glow-v: 0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3);
+  --glow-r: 0 0 16px rgb(255 77 109 / 0.55), 0 0 36px rgb(255 77 109 / 0.3);
+  --neon-soft: 0 0 10px rgb(216 180 254 / 0.55), 0 0 26px rgb(168 85 247 / 0.55);
+  --panel: linear-gradient(180deg, var(--surface-2), var(--surface));
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; min-height: 100dvh; }
+body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1100px 480px at 50% -12%, rgb(255 77 109 / 0.16), transparent 60%),
+    radial-gradient(800px 420px at 88% 108%, rgb(77 201 255 / 0.1), transparent 55%),
+    linear-gradient(transparent, rgb(0 0 0 / 0.35));
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: system-ui, -apple-system, sans-serif;
+  display: flex; justify-content: center;
+}
+button { font-family: inherit; }
+svg.ic { width: 1.15rem; height: 1.15rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+.phone { position: relative; width: 100%; max-width: 390px; height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+@media (min-width: 480px) {
+  body { align-items: center; padding: 1.5rem 0; }
+  .phone {
+    height: min(844px, calc(100dvh - 3rem));
+    border-radius: 26px; border: 1.5px solid var(--surface-3);
+    box-shadow: 0 18px 40px rgb(0 0 0 / 0.45), 0 0 26px rgb(168 85 247 / 0.2), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  }
+}
+
+/* ---- Switcher de estados ---- */
+.switcher {
+  flex: none; position: relative; z-index: 30; display: flex; gap: .15rem;
+  padding: calc(.45rem + env(safe-area-inset-top, 0px)) max(.5rem, env(safe-area-inset-right, 0px)) .35rem max(.5rem, env(safe-area-inset-left, 0px));
+  background: rgb(13 11 30 / 0.78); backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgb(244 242 255 / 0.08);
+}
+.switcher [role="tab"] {
+  flex: 1; min-height: 2.75rem; padding: 0 .15rem; background: transparent; border: 0;
+  border-bottom: 2px solid transparent; color: var(--text-dim); cursor: pointer;
+  font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .09em; line-height: 1.1;
+  transition: color .15s ease, border-color .15s ease;
+}
+.switcher [role="tab"]:hover { color: var(--text); }
+.switcher [role="tab"][aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+
+/* ---- Pantalla ---- */
+.screen { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+
+/* ---- Cabecera del hub ---- */
+.hub-header {
+  flex: none; display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: .85rem max(1.25rem, env(safe-area-inset-right, 0px)) .85rem max(1.25rem, env(safe-area-inset-left, 0px));
+  background: rgb(13 11 30 / 0.72); backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgb(244 242 255 / 0.08);
+}
+.hub-brand {
+  display: inline-flex; align-items: center; gap: .6rem; min-width: 0;
+  color: var(--text); text-decoration: none;
+  font-size: .8rem; font-weight: 800; text-transform: uppercase; letter-spacing: .1em;
+}
+.hub-brand__mark { display: inline-flex; flex: none; color: var(--accent); }
+.hub-brand__mark svg { width: 1.4em; height: 1.4em; }
+.hub-brand__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-actions { display: flex; flex: none; align-items: center; gap: .5rem; margin-left: auto; }
+.install-btn {
+  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: .4rem;
+  height: 2.75rem; padding: 0 .9rem; border-radius: 999px;
+  border: 1.5px solid rgb(168 85 247 / 0.5); background: rgb(168 85 247 / 0.1);
+  color: var(--lilac); font-size: .82rem; font-weight: 700; letter-spacing: .04em;
+  white-space: nowrap; cursor: pointer;
+  transition: color .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.install-btn svg { width: 1.05rem; height: 1.05rem; }
+.install-btn:hover { color: var(--text); border-color: var(--lilac); box-shadow: var(--glow-v); }
+.music-btn {
+  display: grid; place-items: center; width: 2.75rem; height: 2.75rem; flex: none; padding: 0;
+  border-radius: 50%; border: 1.5px solid rgb(168 85 247 / 0.4); background: rgb(0 0 0 / 0.35);
+  color: var(--text-dim); cursor: pointer;
+  transition: color .15s ease, border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.music-btn:hover { color: var(--text); border-color: var(--lilac); }
+.music-btn[aria-pressed="true"] { color: var(--lilac); border-color: var(--violet); background: rgb(168 85 247 / 0.18); box-shadow: var(--glow-v); }
+.music-btn__on { display: none; }
+.music-btn[aria-pressed="true"] .music-btn__on { display: block; }
+.music-btn[aria-pressed="true"] .music-btn__off { display: none; }
+
+/* ---- Escenario desplazable ---- */
+.stage {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: .85rem;
+  padding: .15rem max(1rem, env(safe-area-inset-right, 0px)) calc(2rem + env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
+}
+.stage > * { flex: none; }
+
+/* ---- Cabecera póster ---- */
+.hero { display: flex; flex-direction: column; gap: .4rem; padding: .2rem .1rem 0; }
+.kicker {
+  align-self: flex-start; display: inline-flex; padding: .25rem .65rem; border-radius: 999px;
+  border: 1.5px solid var(--accent); color: var(--accent); background: rgb(255 77 109 / 0.08);
+  font-size: .68rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
+  transform: rotate(-2deg);
+}
+.hero-title {
+  margin: 0; font-size: clamp(2.25rem, 11.8vw, 3rem); line-height: .86; font-weight: 900;
+  letter-spacing: -.03em; text-transform: uppercase;
+  background: linear-gradient(95deg, var(--text) 22%, var(--lilac) 66%, var(--accent) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.hero-sub {
+  margin: .15rem 0 0; max-width: 34rem; transform: rotate(-0.6deg);
+  font-size: .95rem; font-weight: 600; line-height: 1.35; color: var(--text-dim);
+}
+
+/* ---- Boletos (salas + juegos) ---- */
+.tk {
+  --stub: 5.2rem;
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) var(--stub);
+  width: 100%; padding: 0; overflow: hidden; text-align: left; text-decoration: none;
+  border: 1.5px solid var(--surface-3); border-radius: var(--radius);
+  background: var(--panel); color: var(--text);
+  transform: rotate(var(--rot, 0deg));
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.tk::before, .tk::after {
+  content: ""; position: absolute; z-index: 3; width: 18px; height: 18px; border-radius: 50%;
+  left: calc(100% - var(--stub) - 9px); background: var(--bg);
+}
+.tk::before { top: -9px; }
+.tk::after { bottom: -9px; }
+.tk:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 3px; }
+.tk-band {
+  position: absolute; inset: 0 0 auto 0; height: 7px; z-index: 1;
+  background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 6px, transparent 6px 12px), var(--gc);
+  box-shadow: 0 2px 16px var(--gc);
+}
+.tk-main { display: flex; flex-direction: column; gap: .3rem; min-width: 0; padding: 1.05rem .75rem .8rem .85rem; }
+.tk-stub {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .28rem;
+  padding: .85rem .3rem .75rem; border-left: 2px dashed rgb(216 180 254 / 0.3); background: rgb(0 0 0 / 0.18);
+}
+.tk-cta {
+  display: inline-flex; align-items: center; justify-content: center; gap: .1rem; width: 100%;
+  margin-top: .1rem; padding: .42rem .15rem; border-radius: 8px; border: 0;
+  background: var(--gc); color: #0d0b1e; font-size: .64rem; font-weight: 900; text-transform: uppercase;
+  letter-spacing: .04em; white-space: nowrap;
+  box-shadow: 0 0 14px var(--gc-line), inset 0 1px 0 rgb(255 255 255 / 0.35);
+}
+.tk-cta svg { width: .72rem; height: .72rem; stroke-width: 3; }
+
+/* colores por juego */
+.g-impostor { --gc: var(--accent); --gc-soft: rgb(255 77 109 / 0.14); --gc-line: rgb(255 77 109 / 0.55); --gc-glow: rgb(255 77 109 / 0.35); }
+.g-subasta { --gc: var(--gold); --gc-soft: rgb(247 201 72 / 0.14); --gc-line: rgb(247 201 72 / 0.55); --gc-glow: rgb(247 201 72 / 0.35); }
+.g-basta { --gc: var(--accent-2); --gc-soft: rgb(77 201 255 / 0.14); --gc-line: rgb(77 201 255 / 0.55); --gc-glow: rgb(77 201 255 / 0.35); }
+.g-live { --gc: var(--win); --gc-soft: rgb(74 222 128 / 0.12); --gc-line: rgb(74 222 128 / 0.55); --gc-glow: rgb(74 222 128 / 0.3); }
+.g-soon { --gc: var(--surface-3); --gc-soft: rgb(244 242 255 / 0.06); --gc-line: rgb(155 148 192 / 0.45); --gc-glow: transparent; }
+
+/* ---- Boleto destacado: salas abiertas ---- */
+.salas-tk {
+  --stub: 6.2rem; --rot: -0.7deg;
+  border-color: rgb(74 222 128 / 0.5);
+  box-shadow: 0 0 22px rgb(74 222 128 / 0.16), 0 12px 28px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.08);
+}
+.salas-tk .tk-main { gap: .22rem; padding: 1.1rem .75rem .85rem .9rem; }
+.s-kicker {
+  display: inline-flex; align-items: center; gap: .35rem;
+  font-size: .64rem; font-weight: 800; text-transform: uppercase; letter-spacing: .14em; color: var(--win);
+}
+.live-dot { width: .45rem; height: .45rem; border-radius: 50%; background: var(--win); box-shadow: 0 0 10px var(--win); }
+.s-title {
+  font-size: 1.65rem; font-weight: 900; line-height: .95; text-transform: uppercase;
+  letter-spacing: -.01em; text-shadow: var(--neon-soft);
+}
+.s-sub { font-size: .78rem; line-height: 1.32; color: var(--text-dim); }
+.s-num { font-size: 2.15rem; font-weight: 900; line-height: .9; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+.s-numlabel { font-size: .56rem; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: var(--text-dim); margin-top: -.12rem; }
+.salas-tk .tk-stub { gap: .22rem; padding: .9rem .32rem .8rem; }
+
+/* ---- Sección de juegos ---- */
+.games { display: flex; flex-direction: column; gap: .75rem; margin-top: .15rem; }
+.section-title {
+  display: flex; align-items: center; gap: .5rem; margin: .25rem 0 0;
+  font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .16em; color: var(--text-dim);
+}
+.section-title::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line-soft), transparent); }
+.game-list { display: flex; flex-direction: column; gap: .85rem; }
+.game-list > :nth-child(1) { --rot: -0.8deg; }
+.game-list > :nth-child(2) { --rot: 0.6deg; }
+.game-list > :nth-child(3) { --rot: -0.5deg; }
+.game-list > :nth-child(4) { --rot: 0.8deg; }
+
+.tk-top { display: flex; align-items: center; gap: .55rem; min-width: 0; }
+.tk-ic {
+  display: grid; place-items: center; width: 2.35rem; height: 2.35rem; flex: none;
+  border-radius: var(--radius-btn); border: 1.5px solid var(--gc-line); background: var(--gc-soft); color: var(--gc);
+}
+.tk-ic svg { width: 1.3rem; height: 1.3rem; }
+.tk-name {
+  font-size: 1.4rem; font-weight: 900; line-height: .95; text-transform: uppercase;
+  letter-spacing: -.01em; text-shadow: var(--neon-soft); overflow-wrap: anywhere;
+}
+.tk-desc { font-size: .8rem; line-height: 1.3; color: var(--text-dim); }
+
+/* ---- Próximamente ---- */
+.tk--soon {
+  opacity: .62; pointer-events: none;
+  border-color: var(--surface-3); background: linear-gradient(180deg, var(--surface), var(--surface));
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.4);
+}
+.tk--soon .tk-band { background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 6px, transparent 6px 12px), var(--surface-3); box-shadow: none; }
+.tk--soon .tk-name { color: var(--text); text-shadow: none; }
+.tk--soon .tk-ic { color: var(--text-dim); border-color: var(--gc-line); background: var(--gc-soft); }
+.tk--soon .tk-stub { background: rgb(0 0 0 / 0.28); border-left-color: rgb(155 148 192 / 0.3); }
+.tk-soon-badge {
+  align-self: flex-start; display: inline-flex; align-items: center; margin-top: .1rem;
+  padding: .32rem .6rem; border-radius: 6px; border: 1.5px dashed rgb(244 242 255 / 0.14);
+  font-size: .64rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--text-dim);
+}
+.tk-lock {
+  display: grid; place-items: center; width: 2.1rem; height: 2.1rem;
+  border-radius: 8px; border: 1.5px dashed rgb(155 148 192 / 0.5); background: rgb(0 0 0 / 0.3); color: var(--text-dim);
+}
+.tk-lock svg { width: 1rem; height: 1rem; }
+
+/* ---- Hoja inferior de instalación (iOS) ---- */
+.sheet-layer {
+  position: absolute; inset: 0; z-index: 40; display: grid; place-items: end center;
+  padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom, 0px));
+  background: rgb(13 11 30 / 0.72); backdrop-filter: blur(6px);
+}
+.sheet {
+  display: grid; justify-items: center; gap: .85rem; width: min(100%, 24rem);
+  padding: 1.35rem 1.25rem 1.2rem; border-radius: 18px;
+  border: 1.5px solid var(--violet);
+  background: linear-gradient(160deg, var(--surface-2), var(--surface));
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.45), var(--glow-v);
+  text-align: center;
+}
+.sheet-ic {
+  display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%;
+  color: var(--lilac); background: rgb(168 85 247 / 0.16);
+}
+.sheet-ic svg { width: 1.5rem; height: 1.5rem; }
+.sheet-text { margin: 0; font-size: 1rem; line-height: 1.4; }
+.sheet-close {
+  min-height: 2.75rem; padding: .55rem 1.2rem; border-radius: 999px;
+  border: 1.5px solid rgb(168 85 247 / 0.5); background: transparent;
+  color: var(--lilac); font-size: .85rem; font-weight: 700; cursor: pointer;
+  transition: color .15s ease, border-color .15s ease;
+}
+.sheet-close:hover { color: var(--text); border-color: var(--lilac); }
+
+/* ---- Badge de versión ---- */
+.app-version {
+  position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 0.0625rem);
+  transform: translateX(-50%); z-index: 6; pointer-events: none; user-select: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.625rem; line-height: 1; letter-spacing: 0.04em; color: var(--text-dim);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6); white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .live-dot { animation: pulse-soft 1.6s ease-in-out infinite; }
+  .tk:hover {
+    border-color: var(--gc-line);
+    transform: rotate(var(--rot, 0deg)) translateY(-3px);
+    box-shadow: 0 0 18px var(--gc-glow), 0 14px 30px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.08);
+  }
+  .tk:active { transform: rotate(var(--rot, 0deg)) scale(0.98); }
+  .salas-tk:hover { box-shadow: 0 0 22px rgb(74 222 128 / 0.35), 0 14px 30px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.08); }
+  .sheet-layer { animation: overlay-in .2s ease; }
+  .sheet { animation: sheet-up .25s cubic-bezier(0.2, 0.9, 0.3, 1); }
+  @keyframes pulse-soft { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+  @keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="ic-sparkles" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/></symbol>
+    <symbol id="ic-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+    <symbol id="ic-volume-on" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></symbol>
+    <symbol id="ic-volume-off" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/></symbol>
+    <symbol id="ic-mask" viewBox="0 0 24 24"><path d="M2 12a5 5 0 0 0 5 5 8 8 0 0 1 5 2 8 8 0 0 1 5-2 5 5 0 0 0 5-5V7h-5a8 8 0 0 0-5 2 8 8 0 0 0-5-2H2Z"/><path d="M6 11c2 0 2 2 2 2s0-2 2-2"/><path d="M14 11c2 0 2 2 2 2s0-2 2-2"/></symbol>
+    <symbol id="ic-gavel" viewBox="0 0 24 24"><path d="m14 13-7.5 7.5a2.12 2.12 0 0 1-3-3L11 10"/><path d="m16 16 6-6"/><path d="m8 8 6-6"/><path d="m9 7 8 8"/><path d="m21 11-8-8"/></symbol>
+    <symbol id="ic-pencil" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/><path d="m15 5 3 3"/></symbol>
+    <symbol id="ic-circle-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
+    <symbol id="ic-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+    <symbol id="ic-share" viewBox="0 0 24 24"><path d="M12 2v13"/><path d="m16 6-4-4-4 4"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></symbol>
+  </defs>
+</svg>
+
+<main class="phone">
+  <div class="switcher" role="tablist" aria-label="Estados del menú principal">
+    <button role="tab" id="tab-hub" type="button" aria-selected="true" aria-controls="panel-hub" tabindex="0">Hub</button>
+    <button role="tab" id="tab-instalar" type="button" aria-selected="false" aria-controls="panel-hub" tabindex="-1">Instalar</button>
+    <button role="tab" id="tab-musica" type="button" aria-selected="false" aria-controls="panel-hub" tabindex="-1">Sin música</button>
+    <button role="tab" id="tab-sinapp" type="button" aria-selected="false" aria-controls="panel-hub" tabindex="-1">Sin app</button>
+  </div>
+
+  <div class="screen" id="panel-hub" role="tabpanel" aria-labelledby="tab-hub">
+    <header class="hub-header">
+      <a class="hub-brand" href="#inicio">
+        <span class="hub-brand__mark" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-sparkles"/></svg></span>
+        <span class="hub-brand__name">Migthy Games</span>
+      </a>
+      <div class="hub-actions">
+        <button class="install-btn" id="install-pill" type="button" aria-label="Instalar app">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-download"/></svg>
+          <span class="install-btn__label">Instalar</span>
+        </button>
+        <button class="music-btn" id="music-btn" type="button" aria-pressed="true" aria-label="Música">
+          <svg class="ic music-btn__on" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-volume-on"/></svg>
+          <svg class="ic music-btn__off" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-volume-off"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="stage">
+      <section class="hero" aria-labelledby="hero-title">
+        <span class="kicker">Noche de juegos</span>
+        <h1 class="hero-title" id="hero-title">Bienvenidos<br>a ciudad<br>batallas</h1>
+        <p class="hero-sub">Castiguense solitos...</p>
+      </section>
+
+      <a class="tk salas-tk g-live" href="#salas" aria-label="Ver cartelera: 7 salas abiertas">
+        <span class="tk-band" aria-hidden="true"></span>
+        <span class="tk-main">
+          <span class="s-kicker"><span class="live-dot" aria-hidden="true"></span>Cartelera en vivo</span>
+          <strong class="s-title">Salas abiertas</strong>
+          <span class="s-sub">Toca una sala y entras al instante. Sin códigos.</span>
+        </span>
+        <span class="tk-stub">
+          <span class="s-num">7</span>
+          <span class="s-numlabel">en vivo</span>
+          <span class="tk-cta">Entrar<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-arrow-right"/></svg></span>
+        </span>
+      </a>
+
+      <section class="games" aria-labelledby="juegos-title">
+        <h2 class="section-title" id="juegos-title">Elige un juego</h2>
+        <div class="game-list">
+          <a class="tk g-impostor" href="#impostor">
+            <span class="tk-band" aria-hidden="true"></span>
+            <span class="tk-main">
+              <span class="tk-top">
+                <span class="tk-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-mask"/></svg></span>
+                <span class="tk-name">Impostor</span>
+              </span>
+              <span class="tk-desc">Miente bonito… o delátate solito.</span>
+            </span>
+            <span class="tk-stub">
+              <span class="tk-cta">Jugar<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-arrow-right"/></svg></span>
+            </span>
+          </a>
+
+          <a class="tk g-subasta" href="#subasta">
+            <span class="tk-band" aria-hidden="true"></span>
+            <span class="tk-main">
+              <span class="tk-top">
+                <span class="tk-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-gavel"/></svg></span>
+                <span class="tk-name">Subasta</span>
+              </span>
+              <span class="tk-desc">Cómprate lo mejor… o quédate con lo que nadie quiso.</span>
+            </span>
+            <span class="tk-stub">
+              <span class="tk-cta">Jugar<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-arrow-right"/></svg></span>
+            </span>
+          </a>
+
+          <a class="tk g-basta" href="#basta">
+            <span class="tk-band" aria-hidden="true"></span>
+            <span class="tk-main">
+              <span class="tk-top">
+                <span class="tk-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-pencil"/></svg></span>
+                <span class="tk-name">Basta</span>
+              </span>
+              <span class="tk-desc">Demuéstralo... basta</span>
+            </span>
+            <span class="tk-stub">
+              <span class="tk-cta">Jugar<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-arrow-right"/></svg></span>
+            </span>
+          </a>
+
+          <div class="tk g-soon tk--soon" role="group" aria-label="Coming soon: próximamente" aria-disabled="true">
+            <span class="tk-band" aria-hidden="true"></span>
+            <span class="tk-main">
+              <span class="tk-top">
+                <span class="tk-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-circle-help"/></svg></span>
+                <span class="tk-name">Coming soon</span>
+              </span>
+              <span class="tk-desc">proximamente pa los que no saben ingles...</span>
+              <span class="tk-soon-badge">Próximamente</span>
+            </span>
+            <span class="tk-stub">
+              <span class="tk-lock" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-circle-help"/></svg></span>
+            </span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <p class="sr-only" id="status-msg" role="status" aria-live="polite"></p>
+
+    <div class="sheet-layer" id="install-sheet" hidden>
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="Instalar Migthy Games">
+        <span class="sheet-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-share"/></svg></span>
+        <p class="sheet-text">Toca Compartir y luego "Agregar a inicio"</p>
+        <button class="sheet-close" id="sheet-close" type="button">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-version" aria-hidden="true">v2.3.0</div>
+</main>
+
+<script>
+(function () {
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+  var panel = document.getElementById('panel-hub');
+  var installPill = document.getElementById('install-pill');
+  var sheetLayer = document.getElementById('install-sheet');
+  var sheetClose = document.getElementById('sheet-close');
+  var musicBtn = document.getElementById('music-btn');
+  var statusMsg = document.getElementById('status-msg');
+
+  var STATUS = [
+    'Menú principal. 7 salas abiertas. Elige un juego o entra a la cartelera.',
+    'Instalar Migthy Games. Toca Compartir y luego "Agregar a inicio".',
+    'Menú principal con música apagada.',
+    'Menú principal sin botón de instalar.'
+  ];
+
+  var currentState = 0;
+  var lastFocus = null;
+
+  function updateTabs(index) {
+    tabs.forEach(function (tab, i) {
+      var on = i === index;
+      tab.setAttribute('aria-selected', on ? 'true' : 'false');
+      tab.tabIndex = on ? 0 : -1;
+    });
+    panel.setAttribute('aria-labelledby', tabs[index].id);
+  }
+
+  function setMusic(on) {
+    musicBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+
+  function showSheet(opener) {
+    lastFocus = opener || document.activeElement;
+    sheetLayer.hidden = false;
+    sheetClose.focus();
+  }
+
+  function hideSheet(restoreFocus) {
+    if (sheetLayer.hidden) return;
+    sheetLayer.hidden = true;
+    if (restoreFocus && lastFocus && typeof lastFocus.focus === 'function') lastFocus.focus();
+    lastFocus = null;
+  }
+
+  function applyState(index) {
+    currentState = index;
+    updateTabs(index);
+    installPill.hidden = index === 3;
+    setMusic(index !== 2);
+    statusMsg.textContent = STATUS[index];
+    if (index === 1) {
+      showSheet(tabs[1]);
+    } else {
+      hideSheet(false);
+    }
+  }
+
+  function closeSheet() {
+    if (sheetLayer.hidden) return;
+    var opener = lastFocus;
+    hideSheet(false);
+    if (currentState === 1) {
+      currentState = 0;
+      updateTabs(0);
+      installPill.hidden = false;
+      setMusic(true);
+      statusMsg.textContent = STATUS[0];
+      if (!opener || opener === tabs[1]) opener = tabs[0];
+    }
+    if (opener && typeof opener.focus === 'function') opener.focus();
+  }
+
+  tabs.forEach(function (tab, index) {
+    tab.addEventListener('click', function () { applyState(index); });
+    tab.addEventListener('keydown', function (event) {
+      var next = null;
+      if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+      else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabs.length - 1;
+      if (next !== null) {
+        event.preventDefault();
+        tabs[next].focus();
+        applyState(next);
+      }
+    });
+  });
+
+  installPill.addEventListener('click', function () {
+    currentState = 1;
+    updateTabs(1);
+    setMusic(true);
+    statusMsg.textContent = STATUS[1];
+    showSheet(installPill);
+  });
+
+  sheetClose.addEventListener('click', closeSheet);
+  sheetLayer.addEventListener('click', function (event) {
+    if (event.target === sheetLayer) closeSheet();
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && !sheetLayer.hidden) {
+      event.preventDefault();
+      closeSheet();
+    }
+  });
+
+  musicBtn.addEventListener('click', function () {
+    var on = musicBtn.getAttribute('aria-pressed') === 'true';
+    setMusic(!on);
+  });
+
+  applyState(0);
+})();
+</script>
+</body>
+</html>

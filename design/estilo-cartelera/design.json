@@ -1,0 +1,48 @@
+{
+  "title": "Estilo cartelera — resto de la app",
+  "brief": "Extender el lenguaje visual aprobado de la cartelera de boletos (design/salas/03-cartelera-boletos.html: póster/zine atrevido, tipografía 800-900, boletos con muescas y línea de corte punteada, bandas de color por juego, kicker rotado, glow neón y botones gruesos) al resto de las pantallas de Migthy Games para que toda la app se sienta de la misma familia. Móvil primero, 390x844, conservando la funcionalidad y el contenido reales de cada pantalla fuente y los tokens de design/system.md. Cada artboard usa un switcher de estados (tablist) cuando la pantalla tiene varios estados.",
+  "artboards": [
+    {
+      "file": "01-nombre-y-avatar.html",
+      "title": "Nombre y avatar",
+      "tradeoff": "El paso de nombre y avatar se vuelve un boleto más de la cartelera: campo con contador 4/16, galería de 16 íconos y boleto mini de la sala al unirse; gana jerarquía y familia visual, pero la galería ocupa casi toda la pantalla y obliga a un scroll corto en pantallas bajas",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "02-lobby.html",
+      "title": "Lobby de sala",
+      "tradeoff": "Misma familia visual de la cartelera; ver el artboard",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "03-config-impostor.html",
+      "title": "Configuración de Impostor",
+      "tradeoff": "Misma familia visual de la cartelera; ver el artboard",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "04-subasta-config.html",
+      "title": "Subasta: tema y catálogo",
+      "tradeoff": "Misma familia visual de la cartelera; ver el artboard",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "05-subasta-en-juego.html",
+      "title": "Subasta en juego",
+      "tradeoff": "Misma familia visual de la cartelera; ver el artboard",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "06-menu-principal.html",
+      "title": "Menú principal más bold",
+      "tradeoff": "Misma familia visual de la cartelera; ver el artboard",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

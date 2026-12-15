@@ -1,0 +1,784 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Configuración de Impostor — 03 · Cartelera de boletos</title>
+<style>
+:root {
+  --bg: #0d0b1e; --surface: #16122e; --surface-2: #1f1a45; --surface-3: #2a2358;
+  --accent: #ff4d6d; --accent-deep: #c9184a; --accent-2: #4dc9ff; --gold: #f7c948;
+  --win: #4ade80; --text: #f4f2ff; --text-dim: #9b94c0; --violet: #a855f7; --lilac: #d8b4fe;
+  --magenta: #e879f9;
+  --line: rgb(168 85 247 / 0.5);
+  --line-soft: rgb(168 85 247 / 0.28);
+  --radius: 16px; --radius-sm: 12px; --radius-btn: 10px;
+  --glow-v: 0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3);
+  --glow-r: 0 0 16px rgb(255 77 109 / 0.55), 0 0 36px rgb(255 77 109 / 0.3);
+  --neon-soft: 0 0 10px rgb(216 180 254 / 0.55), 0 0 26px rgb(168 85 247 / 0.55);
+  --panel: linear-gradient(180deg, var(--surface-2), var(--surface));
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; min-height: 100dvh; }
+body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1000px 520px at 50% -12%, rgb(168 85 247 / 0.2), transparent 62%),
+    radial-gradient(800px 400px at 85% 112%, rgb(232 121 249 / 0.08), transparent 55%),
+    linear-gradient(transparent, rgb(0 0 0 / 0.4));
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: system-ui, -apple-system, sans-serif;
+  display: flex; justify-content: center;
+}
+button, input { font-family: inherit; }
+svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+svg.ic { width: 1.15rem; height: 1.15rem; }
+svg.ic-inline { width: 1.05rem; height: 1.05rem; }
+:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+.phone { width: 100%; max-width: 390px; height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+@media (min-width: 480px) {
+  body { align-items: center; padding: 1.5rem 0; }
+  .phone {
+    height: min(844px, calc(100dvh - 3rem));
+    border-radius: 26px; border: 1.5px solid var(--surface-3);
+    box-shadow: 0 18px 40px rgb(0 0 0 / 0.45), 0 0 26px rgb(168 85 247 / 0.2), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  }
+}
+
+/* ---- Switcher de estados ---- */
+.switcher {
+  flex: none; position: relative; z-index: 30; display: flex; gap: 0;
+  padding: calc(.45rem + env(safe-area-inset-top, 0px)) max(.35rem, env(safe-area-inset-right, 0px)) .35rem max(.35rem, env(safe-area-inset-left, 0px));
+  background: rgb(13 11 30 / 0.78); backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgb(244 242 255 / 0.08);
+}
+.switcher [role="tab"] {
+  flex: 1 1 auto; min-width: 0; min-height: 2.75rem; padding: 0 .1rem; background: transparent; border: 0;
+  border-bottom: 2px solid transparent; color: var(--text-dim); cursor: pointer;
+  font-size: clamp(.5rem, 2.05vw, .62rem); font-weight: 800; text-transform: uppercase; letter-spacing: .01em; line-height: 1.1; white-space: nowrap;
+  transition: color .15s ease, border-color .15s ease;
+}
+.switcher [role="tab"]:hover { color: var(--text); }
+.switcher [role="tab"][aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+
+/* ---- Pantalla ---- */
+.screen { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.topbar { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .5rem; padding: .45rem max(.75rem, env(safe-area-inset-right, 0px)) .2rem max(.75rem, env(safe-area-inset-left, 0px)); }
+.btn-back {
+  justify-self: start;
+  display: inline-flex; align-items: center; gap: .35rem; min-height: 2.75rem; padding: 0 .55rem;
+  background: transparent; border: 0; border-radius: var(--radius-btn); color: var(--lilac);
+  font-size: .95rem; font-weight: 700; cursor: pointer;
+}
+.btn-back:hover { color: var(--text); text-shadow: 0 0 12px rgb(168 85 247 / 0.8); }
+.topbar-title { margin: 0; text-align: center; font-size: .9rem; font-weight: 800; text-transform: uppercase; letter-spacing: .12em; text-shadow: var(--neon-soft); }
+.music-btn {
+  justify-self: end; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0;
+  border-radius: 50%; border: 1.5px solid rgb(168 85 247 / 0.4); background: rgb(0 0 0 / 0.35);
+  color: var(--text-dim); cursor: pointer; transition: color .15s ease, border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.music-btn:hover { color: var(--text); border-color: var(--lilac); }
+.music-btn[aria-pressed="true"] { color: var(--lilac); border-color: var(--violet); background: rgb(168 85 247 / 0.18); box-shadow: var(--glow-v); }
+.music-btn__on { display: none; }
+.music-btn[aria-pressed="true"] .music-btn__on { display: block; }
+.music-btn[aria-pressed="true"] .music-btn__off { display: none; }
+
+.stage {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 1.05rem;
+  padding: .35rem max(1rem, env(safe-area-inset-right, 0px)) 1.4rem max(1rem, env(safe-area-inset-left, 0px));
+}
+.stage > * { flex: none; }
+
+/* ---- Cabecera póster ---- */
+.head { display: flex; flex-direction: column; gap: .4rem; }
+.kicker {
+  align-self: flex-start; display: inline-flex; padding: .25rem .65rem; border-radius: 999px;
+  border: 1.5px solid var(--accent); color: var(--accent); background: rgb(255 77 109 / 0.08);
+  font-size: .68rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
+  transform: rotate(-2deg);
+}
+.heading {
+  margin: 0; font-size: clamp(1.65rem, 8.4vw, 2.45rem); line-height: .9; font-weight: 900;
+  letter-spacing: -.025em; text-transform: uppercase;
+  background: linear-gradient(95deg, var(--text) 22%, var(--lilac) 66%, var(--accent) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.live-count {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: .45rem; min-height: 2.75rem;
+  margin: 0; padding: .35rem .85rem; border-radius: var(--radius-sm);
+  border: 2px solid var(--text); background: var(--win); color: var(--bg);
+  box-shadow: 0 0 12px rgb(74 222 128 / 0.45), 0 4px 12px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.35);
+}
+.live-num { font-size: 1.55rem; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+.live-label { display: inline-flex; align-items: center; gap: .28rem; font-size: .66rem; font-weight: 900; text-transform: uppercase; letter-spacing: .06em; }
+.live-dot { width: .45rem; height: .45rem; border-radius: 50%; background: var(--bg); }
+.head-sub { margin: 0; font-size: .9rem; font-weight: 600; line-height: 1.35; color: var(--text-dim); }
+
+/* ---- Boletos de ajuste ---- */
+.ticket {
+  --stub: 5.2rem;
+  --gc: var(--accent); --gc-soft: rgb(255 77 109 / 0.14); --gc-line: rgb(255 77 109 / 0.55); --gc-glow: rgb(255 77 109 / 0.35);
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) var(--stub);
+  width: 100%; overflow: hidden;
+  border: 1.5px solid var(--surface-3); border-radius: var(--radius);
+  background: var(--panel); color: var(--text);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.ticket::before, .ticket::after {
+  content: ""; position: absolute; z-index: 3; width: 18px; height: 18px; border-radius: 50%;
+  left: calc(100% - var(--stub) - 9px); background: var(--bg);
+}
+.ticket::before { top: -9px; }
+.ticket::after { bottom: -9px; }
+.ticket--gold { --gc: var(--gold); --gc-soft: rgb(247 201 72 / 0.14); --gc-line: rgb(247 201 72 / 0.55); --gc-glow: rgb(247 201 72 / 0.35); }
+.ticket--cyan { --gc: var(--accent-2); --gc-soft: rgb(77 201 255 / 0.14); --gc-line: rgb(77 201 255 / 0.55); --gc-glow: rgb(77 201 255 / 0.35); }
+.ticket--win { --gc: var(--win); --gc-soft: rgb(74 222 128 / 0.12); --gc-line: rgb(74 222 128 / 0.55); --gc-glow: rgb(74 222 128 / 0.3); }
+.ticket--players { grid-template-columns: minmax(0, 1fr); }
+.ticket--players::before, .ticket--players::after { display: none; }
+
+.t-band {
+  position: absolute; inset: 0 0 auto 0; height: 7px; z-index: 1;
+  background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 6px, transparent 6px 12px), var(--gc);
+  box-shadow: 0 2px 16px var(--gc);
+}
+.t-main { display: flex; flex-direction: column; gap: .9rem; min-width: 0; padding: 1.35rem 1rem 1.15rem 1.05rem; }
+.t-main--wide { padding: 1.4rem 1.15rem 1.2rem; }
+.t-title-row { display: flex; align-items: center; gap: .5rem; }
+.t-title {
+  display: flex; align-items: center; gap: .45rem; margin: 0;
+  font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .1em;
+  color: var(--text-dim); line-height: 1.2;
+}
+.t-title svg { color: var(--gc); }
+.count-num { margin-left: auto; font-size: 1.35rem; font-weight: 800; color: var(--lilac); font-variant-numeric: tabular-nums; text-shadow: 0 0 12px rgb(168 85 247 / 0.6); }
+.t-note { margin: 0; font-size: .82rem; font-weight: 600; color: var(--text-dim); }
+
+.t-stub {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4rem;
+  padding: 1.15rem .35rem 1rem; border-left: 2px dashed rgb(216 180 254 / 0.3); background: rgb(0 0 0 / 0.18);
+  text-align: center;
+}
+.t-stub-ic {
+  display: grid; place-items: center; width: 2.6rem; height: 2.6rem; flex: none;
+  border-radius: var(--radius-btn); border: 1.5px solid var(--gc-line); background: var(--gc-soft);
+  color: var(--gc); box-shadow: 0 0 14px var(--gc-glow); transform: rotate(3deg);
+}
+.t-stub-ic svg { width: 1.25rem; height: 1.25rem; }
+.t-stub-num { font-size: 1.9rem; font-weight: 900; line-height: .9; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.t-stub-num small { font-size: .8rem; font-weight: 800; color: var(--text-dim); letter-spacing: 0; margin-left: 1px; }
+.t-stub-label { font-size: .52rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--text-dim); line-height: 1.15; white-space: nowrap; }
+.ticket.is-danger .t-stub-num { color: var(--magenta); text-shadow: 0 0 14px rgb(232 121 249 / 0.45); }
+.ticket.is-danger .t-stub-label { color: var(--magenta); }
+
+/* Boleto de tema + control inline de dificultad */
+.ticket--word { --stub: 4.6rem; }
+.ticket--word .t-main { gap: .65rem; padding: 1.15rem 1rem .95rem 1.05rem; }
+.diff-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; width: 100%; min-height: 2.75rem; padding-right: 2px; }
+.diff-label { display: flex; flex-direction: column; gap: .05rem; min-width: 0; }
+.diff-label-text { font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--text-dim); line-height: 1.2; }
+.diff-caption { font-size: .88rem; font-weight: 800; line-height: 1.15; color: var(--lilac); }
+.diff-options { display: flex; align-items: center; gap: .5rem; flex: none; }
+.diff-opt {
+  --lv: var(--win);
+  position: relative; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0;
+  border-radius: 50%; border: 1.5px solid var(--line-soft); background: rgb(0 0 0 / 0.4); color: var(--lv); cursor: pointer;
+  transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+.diff-opt--medium { --lv: #facc15; }
+.diff-opt--hard { --lv: #f87171; }
+.diff-opt:hover { border-color: var(--lilac); box-shadow: 0 0 12px rgb(168 85 247 / 0.35); }
+.diff-opt[aria-checked="true"] {
+  border-color: var(--lv); background: rgb(168 85 247 / 0.22);
+  box-shadow: 0 0 0 2px var(--lilac), 0 0 14px rgb(168 85 247 / 0.45);
+}
+.diff-opt svg { width: 1.3rem; height: 1.3rem; }
+.diff-check {
+  display: none; position: absolute; right: 0; bottom: 0; place-items: center; width: 1.05rem; height: 1.05rem;
+  border-radius: 50%; background: var(--lilac); color: var(--bg); border: 1.5px solid var(--surface);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.55);
+}
+.diff-opt[aria-checked="true"] .diff-check { display: grid; }
+.diff-check svg { width: .65rem; height: .65rem; stroke-width: 3.5; }
+.hint { color: var(--text-dim); margin: 0; font-size: .85rem; }
+.hint.warn { color: var(--gold); font-size: .88rem; line-height: 1.3; display: flex; align-items: center; gap: .35rem; padding-left: .15rem; }
+
+.field {
+  width: 100%; padding: .9rem 1rem; min-height: 3.4rem; border-radius: var(--radius-btn);
+  border: 1.5px solid var(--line-soft); background: rgb(0 0 0 / 0.4);
+  color: var(--text); font-size: 1rem; text-align: center;
+  box-shadow: inset 0 2px 8px rgb(0 0 0 / 0.45);
+}
+.field::placeholder { color: var(--text-dim); }
+.field:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; border-color: var(--lilac); box-shadow: inset 0 2px 8px rgb(0 0 0 / 0.45), var(--glow-v); }
+.field[aria-invalid="true"] { border-color: var(--gold); box-shadow: inset 0 2px 8px rgb(0 0 0 / 0.45), 0 0 14px rgb(247 201 72 / 0.3); }
+.prompt-field { display: flex; flex-direction: column; gap: .45rem; }
+.prompt-label { font-size: 1rem; font-weight: 800; line-height: 1.25; color: var(--text); }
+.prompt-field .field { text-align: left; font-size: 1.02rem; }
+
+/* ---- Impostores (lever) ---- */
+.lever { display: flex; align-items: stretch; gap: .6rem; }
+.lever-btn {
+  flex: 1; min-width: 3.4rem; min-height: 3.6rem; border-radius: var(--radius-btn); display: grid; place-items: center;
+  color: var(--lilac); cursor: pointer; border: 1.5px solid var(--line-soft);
+  background: linear-gradient(rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.12)), var(--surface);
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transition: transform .12s ease, border-color .15s ease, box-shadow .15s ease, color .15s ease;
+}
+.lever-btn:hover { color: var(--text); border-color: var(--lilac); box-shadow: var(--glow-v); }
+.lever-btn:active { transform: scale(0.95); }
+.lever-btn svg { width: 1.25rem; height: 1.25rem; stroke-width: 2.6; }
+.lever-gauge {
+  flex: 2.2; display: grid; place-items: center; min-height: 3.6rem; border-radius: var(--radius-btn);
+  border: 1.5px solid var(--gc-line); background: rgb(0 0 0 / 0.4);
+  box-shadow: inset 0 0 14px rgb(247 201 72 / 0.18);
+  font-size: 1.95rem; font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: .06em;
+  color: var(--gold); text-shadow: 0 0 14px rgb(247 201 72 / 0.4);
+}
+.lever-gauge.danger { color: var(--magenta); border-color: var(--magenta); text-shadow: 0 0 14px rgb(232 121 249 / 0.45); box-shadow: inset 0 0 14px rgb(232 121 249 / 0.2); }
+
+/* ---- Switch (revelar impostor) ---- */
+.switch-row {
+  display: flex; align-items: center; gap: .7rem; width: 100%; min-height: 3.1rem;
+  font-size: .95rem; font-weight: 600; color: var(--text); cursor: pointer; position: relative;
+}
+.switch-row input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switch-row svg { color: var(--lilac); }
+.swx {
+  width: 3.2rem; height: 1.85rem; border-radius: 999px; background: rgb(0 0 0 / 0.4);
+  border: 1px solid var(--line); position: relative; flex: none; transition: background .2s ease, border-color .2s ease;
+}
+.swx::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 1.35rem; height: 1.35rem;
+  border-radius: 50%; background: var(--text-dim); transition: transform .2s ease, background .2s ease;
+}
+.switch-row input:checked + .swx { background: rgb(168 85 247 / 0.35); border-color: var(--lilac); box-shadow: 0 0 14px rgb(168 85 247 / 0.5); }
+.switch-row input:checked + .swx::after { transform: translateX(1.35rem); background: var(--lilac); }
+.switch-row input:focus-visible + .swx { outline: 2px solid var(--lilac); outline-offset: 2px; }
+
+/* ---- Stepper de segundos ---- */
+.stepper { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .6rem; align-items: stretch; }
+.step-btn {
+  display: grid; place-items: center; min-width: 3.5rem; min-height: 3.5rem; padding: 0 .7rem;
+  border-radius: var(--radius-btn); border: 1.5px solid var(--line-soft); color: var(--lilac);
+  background: linear-gradient(rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.12)), var(--surface);
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  cursor: pointer; transition: transform .12s ease, border-color .15s ease, box-shadow .15s ease, color .15s ease;
+}
+.step-btn:hover { color: var(--text); border-color: var(--lilac); box-shadow: var(--glow-v); }
+.step-btn:active { transform: scale(0.95); }
+.step-btn svg { width: 1.25rem; height: 1.25rem; stroke-width: 2.6; }
+.vote-field {
+  width: 100%; min-height: 3.5rem; padding: .2rem .4rem; text-align: center;
+  font-size: 1.65rem; font-weight: 900; color: var(--gold); font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 14px rgb(247 201 72 / 0.4);
+  -webkit-appearance: textfield; appearance: textfield; -moz-appearance: textfield;
+}
+.vote-field::-webkit-inner-spin-button, .vote-field::-webkit-outer-spin-button { -webkit-appearance: none; appearance: none; margin: 0; }
+
+/* ---- Lista de jugadores ---- */
+.players { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .55rem; }
+.players li {
+  display: flex; align-items: center; gap: .6rem; padding: .65rem .8rem;
+  border-radius: var(--radius-btn); border: 1px solid var(--line-soft); background: rgb(0 0 0 / 0.3);
+  font-size: .97rem; font-weight: 600; min-height: 3.1rem;
+  animation: row-in .22s ease both;
+}
+.player-avatar {
+  display: inline-grid; place-items: center; width: 1.55rem; height: 1.55rem; flex: none; border-radius: 50%;
+  background: radial-gradient(circle at 50% 30%, rgb(232 121 249 / 0.32), rgb(168 85 247 / 0.14));
+  border: 1px solid var(--line-soft); box-shadow: 0 0 10px rgb(168 85 247 / 0.4);
+}
+.player-avatar .avatar-ic { width: .95rem; height: .95rem; color: var(--lilac); }
+.crown-gold { color: var(--gold); }
+.dim { opacity: .4; }
+.rail-crew .you { margin-left: auto; font-size: .72rem; font-weight: 700; color: var(--lilac); border: 1px solid var(--line); padding: .1rem .5rem; border-radius: 999px; }
+
+/* ---- Dock con botón gigante ---- */
+.dock {
+  flex: none; width: 100%; display: grid; gap: .7rem; justify-items: center;
+  padding: .95rem max(1rem, env(safe-area-inset-right, 0px)) calc(.85rem + max(.75rem, env(safe-area-inset-bottom, 0px))) max(1rem, env(safe-area-inset-left, 0px));
+  background: var(--panel); border-top: 1.5px solid var(--violet);
+  border-radius: var(--radius) var(--radius) 0 0;
+  box-shadow: 0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35);
+}
+.start-hint {
+  margin: 0; min-height: 1.2em; display: flex; align-items: center; justify-content: center; gap: .4rem;
+  font-size: .88rem; font-weight: 600; line-height: 1.3; color: var(--text-dim); text-align: center; padding: 0 .25rem;
+}
+.start-hint:empty { display: none; }
+.start-btn {
+  width: 100%; display: flex; align-items: center; gap: .7rem; min-height: 3.9rem;
+  padding: .55rem .75rem; border-radius: var(--radius); border: 2px solid var(--accent-deep);
+  background: linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--accent);
+  color: var(--bg); cursor: pointer;
+  box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2);
+  transition: transform .12s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.start-btn:hover:not(:disabled) { border-color: var(--accent); }
+.start-btn:active:not(:disabled) { transform: scale(0.97); }
+.start-btn:disabled { cursor: not-allowed; opacity: .55; box-shadow: none; filter: saturate(.7); }
+.start-ic {
+  display: grid; place-items: center; width: 2.75rem; height: 2.75rem; flex: none;
+  border-radius: var(--radius-sm); background: rgb(13 11 30 / 0.2); border: 1.5px solid rgb(13 11 30 / 0.35);
+  color: var(--bg);
+}
+.start-ic svg { width: 1.45rem; height: 1.45rem; stroke-width: 2.6; }
+.start-copy { font-size: 1.15rem; font-weight: 900; text-transform: uppercase; letter-spacing: .04em; line-height: 1; text-align: left; }
+svg.start-go { margin-left: auto; width: 1.4rem; height: 1.4rem; stroke-width: 3; opacity: .85; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .start-btn:not(:disabled) { animation: start-pulse 2.8s ease-in-out infinite; }
+  .live-dot { animation: pulse-soft 1.6s ease-in-out infinite; }
+  .start-btn:hover:not(:disabled) { box-shadow: 0 0 22px rgb(255 77 109 / 0.75), 0 0 48px rgb(255 77 109 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.2); }
+  @keyframes start-pulse {
+    0%, 100% { box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 0 rgb(255 77 109 / 0.55); }
+    50% { box-shadow: 0 0 26px rgb(255 77 109 / 0.85), 0 0 64px rgb(255 77 109 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 4px rgb(255 77 109 / 0.18); }
+  }
+  @keyframes pulse-soft { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+  @keyframes row-in { from { transform: translateX(-8px); opacity: 0; } to { transform: none; opacity: 1; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="ic-logout" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></symbol>
+    <symbol id="ic-volume-on" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></symbol>
+    <symbol id="ic-volume-off" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/></symbol>
+    <symbol id="ic-tags" viewBox="0 0 24 24"><path d="M13.172 2a2 2 0 0 1 1.414.586l6.71 6.71a2.4 2.4 0 0 1 0 3.408l-4.592 4.592a2.4 2.4 0 0 1-3.408 0l-6.71-6.71A2 2 0 0 1 6 9.172V3a1 1 0 0 1 1-1z"/><path d="M2 7v6.172a2 2 0 0 0 .586 1.414l6.71 6.71a2.4 2.4 0 0 0 3.191.193"/><circle cx="10.5" cy="6.5" r=".5" fill="currentColor"/></symbol>
+    <symbol id="ic-sparkles" viewBox="0 0 24 24"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/></symbol>
+    <symbol id="ic-paw" viewBox="0 0 24 24"><circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z"/></symbol>
+    <symbol id="ic-utensils" viewBox="0 0 24 24"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></symbol>
+    <symbol id="ic-map-pin" viewBox="0 0 24 24"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
+    <symbol id="ic-volleyball" viewBox="0 0 24 24"><path d="M11 7a16 16 20 0 1 10.98 4.362"/><path d="M12 12a13 13 0 0 1-8.66 5"/><path d="M16.83 13.634a16 16 0 0 1-9.267 7.328"/><path d="M20.66 17A13 13 0 0 0 12 12a13 13 0 0 1 0-10"/><path d="M8.17 15.366a16 16 0 0 1-1.713-11.69"/><circle cx="12" cy="12" r="10"/></symbol>
+    <symbol id="ic-film" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></symbol>
+    <symbol id="ic-waves" viewBox="0 0 24 24"><path d="M2 12q2.5 2 5 0t5 0 5 0 5 0"/><path d="M2 19q2.5 2 5 0t5 0 5 0 5 0"/><path d="M2 5q2.5 2 5 0t5 0 5 0 5 0"/></symbol>
+    <symbol id="ic-flame" viewBox="0 0 24 24"><path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"/></symbol>
+    <symbol id="ic-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="ic-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+    <symbol id="ic-eye-off" viewBox="0 0 24 24"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></symbol>
+    <symbol id="ic-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></symbol>
+    <symbol id="ic-crown" viewBox="0 0 24 24"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/></symbol>
+    <symbol id="ic-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="ic-smile" viewBox="0 0 24 24"><path d="M15 10V9"/><path d="M16.472 15a6 6 0 0 1-8.943 0"/><path d="M9 10V9"/><circle cx="12" cy="12" r="10"/></symbol>
+    <symbol id="ic-meh" viewBox="0 0 24 24"><path d="M15 10V9"/><path d="M8 16h8"/><path d="M9 10V9"/><circle cx="12" cy="12" r="10"/></symbol>
+    <symbol id="ic-frown" viewBox="0 0 24 24"><path d="M15 10V9"/><path d="M9 10V9"/><path d="M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="12" r="10"/></symbol>
+    <symbol id="ic-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="ic-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="ic-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+    <symbol id="ic-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="ic-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="ic-cat" viewBox="0 0 24 24"><path d="M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3-9-7.56c0-1.25.5-2.4 1-3.44 0 0-1.89-6.42-.5-7 1.39-.58 4.72.23 6.5 2.23A9.04 9.04 0 0 1 12 5Z"/><path d="M8 14v.5"/><path d="M16 14v.5"/><path d="M11.25 16.25h1.5L12 17l-.75-.75Z"/></symbol>
+    <symbol id="ic-dog" viewBox="0 0 24 24"><path d="M11.25 16.25h1.5L12 17z"/><path d="M16 14v.5"/><path d="M4.42 11.247A13.152 13.152 0 0 0 4 14.556C4 18.728 7.582 21 12 21s8-2.272 8-6.444a11.702 11.702 0 0 0-.493-3.309"/><path d="M8 14v.5"/><path d="M8.5 8.5c-.384 1.05-1.083 2.028-2.344 2.5-1.931.722-3.576-.297-3.656-1-.113-.994 1.177-6.53 4-7 1.923-.321 3.651.845 3.651 2.235A7.497 7.497 0 0 1 14 5.277c0-1.39 1.844-2.598 3.767-2.277 2.823.47 4.113 6.006 4 7-.08.703-1.725 1.722-3.656 1-1.261-.472-1.855-1.45-2.239-2.5"/></symbol>
+    <symbol id="ic-rabbit" viewBox="0 0 24 24"><path d="M13 16a3 3 0 0 1 2.24 5"/><path d="M18 12h.01"/><path d="M18 21h-8a4 4 0 0 1-4-4 7 7 0 0 1 7-7h.2L9.6 6.4a1 1 0 1 1 2.8-2.8L15.8 7h.2c3.3 0 6 2.7 6 6v1a2 2 0 0 1-2 2h-1a3 3 0 0 0-3 3"/><path d="M20 8.54V4a2 2 0 1 0-4 0v3"/><path d="M7.612 12.524a3 3 0 1 0-1.6 4.3"/></symbol>
+    <symbol id="ic-ghost" viewBox="0 0 24 24"><path d="M15 10v1"/><path d="M7.528 20.472a1.6 1.6 0 0 1 2.277 0l1.057 1.056a1.6 1.6 0 0 0 2.276 0l1.057-1.056a1.6 1.6 0 0 1 2.277 0l1.114 1.114a1.4 1.4 0 0 0 2.414-1V10a8 8 0 0 0-16 0v10.586a1.4 1.4 0 0 0 2.414 1z"/><path d="M9 10v1"/></symbol>
+    <symbol id="ic-skull" viewBox="0 0 24 24"><path d="m12.5 17-.5-1-.5 1h1z"/><path d="M15 22a1 1 0 0 0 1-1v-1a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20v1a1 1 0 0 0 1 1z"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="12" r="1"/></symbol>
+    <symbol id="ic-pizza" viewBox="0 0 24 24"><path d="m12 14-1 1"/><path d="m13.75 18.25-1.25 1.42"/><path d="M17.775 5.654a15.68 15.68 0 0 0-12.121 12.12"/><path d="M18.8 9.3a1 1 0 0 0 2.1 7.7"/><path d="M21.964 20.732a1 1 0 0 1-1.232 1.232l-18-5a1 1 0 0 1-.695-1.232A19.68 19.68 0 0 1 15.732 2.037a1 1 0 0 1 1.232.695z"/></symbol>
+    <symbol id="ic-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></symbol>
+  </defs>
+</svg>
+
+<main class="phone">
+  <div class="switcher" role="tablist" aria-label="Estados de la configuración de Impostor">
+    <button role="tab" id="tab-ajustes" type="button" aria-selected="true" aria-controls="panel-config" tabindex="0">Ajustes</button>
+    <button role="tab" id="tab-aviso" type="button" aria-selected="false" aria-controls="panel-config" tabindex="-1">Aviso</button>
+    <button role="tab" id="tab-reparto" type="button" aria-selected="false" aria-controls="panel-config" tabindex="-1">Reparto</button>
+    <button role="tab" id="tab-error" type="button" aria-selected="false" aria-controls="panel-config" tabindex="-1">Error</button>
+  </div>
+
+  <div class="screen" id="panel-config" role="tabpanel" aria-labelledby="tab-ajustes">
+    <header class="topbar">
+      <button class="btn-back" type="button">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-logout"/></svg>
+        <span>Volver</span>
+      </button>
+      <h2 class="topbar-title">Impostor</h2>
+      <button class="music-btn" id="music-btn" type="button" aria-pressed="false" aria-label="Música">
+        <svg class="ic music-btn__on" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-volume-on"/></svg>
+        <svg class="ic music-btn__off" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-volume-off"/></svg>
+      </button>
+    </header>
+
+    <div class="stage">
+      <section class="head" aria-labelledby="titulo-config">
+        <span class="kicker">Ajustes de la partida</span>
+        <h1 class="heading" id="titulo-config">Configuración</h1>
+        <span class="live-count" id="players-stamp" aria-hidden="true">
+          <span class="live-num" id="stamp-num">4</span>
+          <span class="live-label"><span class="live-dot"></span>en sala</span>
+        </span>
+        <p class="head-sub">Elige palabra, impostores y tiempo de voto antes de repartir.</p>
+      </section>
+
+      <!-- Boleto 1 · Tema de las palabras -->
+      <section class="ticket ticket--word" id="word-ticket" aria-labelledby="lbl-word">
+        <span class="t-band" aria-hidden="true"></span>
+        <div class="t-main">
+          <h2 class="t-title" id="lbl-word">
+            <svg class="ic-inline" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-sparkles"/></svg>
+            Palabras de la ronda
+          </h2>
+          <div class="prompt-field">
+            <label class="prompt-label" for="prompt-input">¿De qué quieres las palabras?</label>
+            <input class="field" id="prompt-input" type="text" maxlength="60" placeholder="Personajes de Dragon Ball" autocomplete="off" aria-describedby="prompt-error" value="Personajes de Dragon Ball">
+            <p class="hint warn" id="prompt-error" role="alert" hidden>
+              <svg class="ic-inline" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-alert"/></svg>
+              <span>Escribe al menos 3 letras.</span>
+            </p>
+          </div>
+          <div class="diff-row" id="summary-level">
+            <div class="diff-label">
+              <span class="diff-label-text" id="lbl-diff">Dificultad</span>
+              <span class="diff-caption" id="diff-caption">Fácil</span>
+            </div>
+            <div class="diff-options" role="radiogroup" aria-labelledby="lbl-diff">
+              <button class="diff-opt diff-opt--easy" type="button" role="radio" aria-checked="true" aria-label="Fácil" tabindex="0" data-level="easy">
+                <svg class="ic-inline" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-smile"/></svg>
+                <span class="diff-check" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><use href="#ic-check"/></svg></span>
+              </button>
+              <button class="diff-opt diff-opt--medium" type="button" role="radio" aria-checked="false" aria-label="Medio" tabindex="-1" data-level="medium">
+                <svg class="ic-inline" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-meh"/></svg>
+                <span class="diff-check" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><use href="#ic-check"/></svg></span>
+              </button>
+              <button class="diff-opt diff-opt--hard" type="button" role="radio" aria-checked="false" aria-label="Difícil" tabindex="-1" data-level="hard">
+                <svg class="ic-inline" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-frown"/></svg>
+                <span class="diff-check" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><use href="#ic-check"/></svg></span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="t-stub" aria-hidden="true">
+          <span class="t-stub-ic"><svg viewBox="0 0 24 24" focusable="false"><use href="#ic-sparkles"/></svg></span>
+          <span class="t-stub-label">Tema</span>
+        </div>
+      </section>
+
+      <!-- Boleto 2 · Impostores (con revelar al expulsar cuando hay 2+) -->
+      <section class="ticket ticket--gold" id="imp-ticket" aria-labelledby="lbl-imp">
+        <span class="t-band" aria-hidden="true"></span>
+        <div class="t-main">
+          <h2 class="t-title" id="lbl-imp">
+            <svg class="ic-inline" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-eye-off"/></svg>
+            Impostores
+          </h2>
+          <div class="lever">
+            <button class="lever-btn" type="button" aria-label="Menos impostores">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-minus"/></svg>
+            </button>
+            <span class="lever-gauge" id="imp-gauge">1</span>
+            <button class="lever-btn" type="button" aria-label="Más impostores">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-plus"/></svg>
+            </button>
+          </div>
+          <p class="hint warn" id="imp-warn" role="status" hidden>
+            <svg class="ic-inline" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-alert"/></svg>
+            <span id="imp-warn-text"></span>
+          </p>
+          <label class="switch-row" id="reveal-row" for="cfg-reveal" hidden>
+            <input type="checkbox" id="cfg-reveal">
+            <span class="swx" aria-hidden="true"></span>
+            <svg class="ic-inline" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-eye-off"/></svg>
+            <span>Revelar impostor al expulsar</span>
+          </label>
+        </div>
+        <div class="t-stub" aria-hidden="true">
+          <span class="t-stub-num"><span id="imp-stub-num">1</span><small id="imp-stub-small">/4</small></span>
+          <span class="t-stub-label" id="imp-stub-label">impostor</span>
+        </div>
+      </section>
+
+      <!-- Boleto 3 · Tiempo para votar -->
+      <section class="ticket ticket--cyan" aria-labelledby="lbl-vote">
+        <span class="t-band" aria-hidden="true"></span>
+        <div class="t-main">
+          <h2 class="t-title" id="lbl-vote">
+            <svg class="ic-inline" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-clock"/></svg>
+            Tiempo para votar (seg)
+          </h2>
+          <div class="stepper">
+            <button class="step-btn" type="button" aria-label="Menos segundos">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-minus"/></svg>
+            </button>
+            <input class="field vote-field" id="vote-input" type="number" min="10" max="120" step="1" value="25" inputmode="numeric" aria-label="Tiempo para votar en segundos">
+            <button class="step-btn" type="button" aria-label="Más segundos">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-plus"/></svg>
+            </button>
+          </div>
+          <p class="t-note">De 10 a 120 segundos</p>
+        </div>
+        <div class="t-stub" aria-hidden="true">
+          <span class="t-stub-num"><span id="vote-stub">25</span><small>s</small></span>
+          <span class="t-stub-label">votar</span>
+        </div>
+      </section>
+
+      <!-- Boleto 4 · En la sala -->
+      <section class="ticket ticket--win ticket--players" aria-labelledby="lbl-players">
+        <span class="t-band" aria-hidden="true"></span>
+        <div class="t-main t-main--wide">
+          <div class="t-title-row">
+            <h2 class="t-title" id="lbl-players">
+              <svg class="ic-inline" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-users"/></svg>
+              En la sala
+            </h2>
+            <span class="count-num" id="player-count">4</span>
+          </div>
+          <ul class="players rail-crew" id="player-list"></ul>
+        </div>
+      </section>
+
+      <p class="sr-only" id="status-msg" role="status" aria-live="polite"></p>
+    </div>
+
+    <div class="dock">
+      <p class="start-hint" id="start-hint" role="status"></p>
+      <button class="start-btn" id="start-btn" type="button">
+        <span class="start-ic" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><use href="#ic-crown"/></svg></span>
+        <span class="start-copy" id="start-label">Iniciar partida</span>
+        <svg class="ic start-go" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-arrow-right"/></svg>
+      </button>
+    </div>
+  </div>
+</main>
+
+<script>
+(function () {
+  var AVATAR_BY_NAME = { Mari: 'cat', Pau: 'pizza', Chuy: 'flame', Ale: 'skull', Dany: 'star' };
+
+  var LEVEL_NAMES = { easy: 'Fácil', medium: 'Medio', hard: 'Difícil' };
+
+  var STATES = [
+    {
+      tab: 'ajustes', prompt: 'Personajes de Dragon Ball', level: 'easy',
+      players: ['Mari', 'Pau', 'Chuy', 'Ale'], impostors: 1, reveal: false, vote: 25,
+      danger: false, impWarn: '', startLabel: 'Iniciar partida', startDisabled: false, hint: '', showError: false,
+      status: 'Ajustes listos: tema escrito, 4 jugadores, 1 impostor, 25 segundos para votar.'
+    },
+    {
+      tab: 'aviso', prompt: 'Animales de la selva', level: 'easy',
+      players: ['Mari', 'Pau', 'Chuy'], impostors: 2, reveal: false, vote: 25,
+      danger: true, impWarn: 'Con 3 jugadores caben hasta 1', startLabel: 'Iniciar partida', startDisabled: true,
+      hint: 'Demasiados impostores para la experiencia de juego', hintIcon: 'alert', showError: false,
+      status: 'Aviso: con 3 jugadores caben hasta 1 impostor.'
+    },
+    {
+      tab: 'reparto', prompt: 'Personajes de Dragon Ball', level: 'easy',
+      players: ['Mari', 'Pau', 'Chuy', 'Ale'], impostors: 1, reveal: false, vote: 25,
+      danger: false, impWarn: '', startLabel: 'Repartiendo…', startDisabled: true, hint: '', showError: false,
+      status: 'Repartiendo roles y palabras…'
+    },
+    {
+      tab: 'error', prompt: '', level: 'easy',
+      players: ['Mari', 'Pau', 'Chuy', 'Ale'], impostors: 1, reveal: false, vote: 25,
+      danger: false, impWarn: '', startLabel: 'Iniciar partida', startDisabled: false,
+      hint: 'Escribe de qué quieres las palabras para iniciar', hintIcon: 'alert', showError: true,
+      status: 'Error: escribe de qué quieres las palabras para iniciar.'
+    }
+  ];
+
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+  var panel = document.getElementById('panel-config');
+  var statusMsg = document.getElementById('status-msg');
+  var promptInput = document.getElementById('prompt-input');
+  var promptError = document.getElementById('prompt-error');
+  var diffCaption = document.getElementById('diff-caption');
+  var diffGroup = document.querySelector('.diff-options');
+  var diffOptions = Array.prototype.slice.call(document.querySelectorAll('.diff-opt'));
+  var impTicket = document.getElementById('imp-ticket');
+  var impGauge = document.getElementById('imp-gauge');
+  var impWarn = document.getElementById('imp-warn');
+  var impWarnText = document.getElementById('imp-warn-text');
+  var revealRow = document.getElementById('reveal-row');
+  var revealToggle = document.getElementById('cfg-reveal');
+  var impStubNum = document.getElementById('imp-stub-num');
+  var impStubSmall = document.getElementById('imp-stub-small');
+  var impStubLabel = document.getElementById('imp-stub-label');
+  var voteInput = document.getElementById('vote-input');
+  var voteStub = document.getElementById('vote-stub');
+  var playerList = document.getElementById('player-list');
+  var playerCount = document.getElementById('player-count');
+  var stampNum = document.getElementById('stamp-num');
+  var startHint = document.getElementById('start-hint');
+  var startBtn = document.getElementById('start-btn');
+  var startLabel = document.getElementById('start-label');
+  var musicBtn = document.getElementById('music-btn');
+
+  var config = { prompt: 'Personajes de Dragon Ball', level: 'easy', touched: false };
+  var currentIndex = 0;
+
+  function iconSvg(id, cls) {
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('class', cls || 'ic-inline');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    var use = document.createElementNS(ns, 'use');
+    use.setAttribute('href', '#ic-' + id);
+    svg.appendChild(use);
+    return svg;
+  }
+
+  function renderPlayers(names) {
+    playerList.textContent = '';
+    names.forEach(function (name, i) {
+      var li = document.createElement('li');
+      var host = i === 0;
+      li.appendChild(iconSvg(host ? 'crown' : 'users', 'ic-inline ' + (host ? 'crown-gold' : 'dim')));
+      var av = document.createElement('span');
+      av.className = 'player-avatar';
+      av.setAttribute('aria-hidden', 'true');
+      av.appendChild(iconSvg(AVATAR_BY_NAME[name] || 'cat', 'avatar-ic'));
+      li.appendChild(av);
+      li.appendChild(document.createTextNode(name));
+      if (i === 0) {
+        var you = document.createElement('span');
+        you.className = 'you';
+        you.textContent = 'tú';
+        li.appendChild(you);
+      }
+      playerList.appendChild(li);
+    });
+  }
+
+  function promptValid() {
+    return (config.prompt || '').trim().length >= 3;
+  }
+
+  function renderConfig(st) {
+    diffCaption.textContent = LEVEL_NAMES[config.level] || 'Fácil';
+    diffOptions.forEach(function (opt) {
+      var on = opt.getAttribute('data-level') === config.level;
+      opt.setAttribute('aria-checked', on ? 'true' : 'false');
+      opt.tabIndex = on ? 0 : -1;
+    });
+    if (promptInput.value !== config.prompt) promptInput.value = config.prompt;
+    var valid = promptValid();
+    var showErr = !valid && (config.touched || !!(st && st.showError));
+    promptError.hidden = !showErr;
+    promptInput.setAttribute('aria-invalid', String(showErr));
+  }
+
+  function renderDock(st) {
+    var valid = promptValid();
+    startLabel.textContent = st.startLabel;
+    startBtn.disabled = !!st.startDisabled || !valid;
+    startHint.textContent = '';
+    var hintText = st.hint;
+    var hintIcon = st.hintIcon || 'users';
+    if (!hintText && !valid) {
+      hintText = 'Escribe de qué quieres las palabras para iniciar';
+      hintIcon = 'alert';
+    }
+    if (hintText) {
+      startHint.appendChild(iconSvg(hintIcon, 'ic-inline'));
+      startHint.appendChild(document.createTextNode(hintText));
+    }
+  }
+
+  function applyState(index, keepConfig) {
+    var st = STATES[index];
+    currentIndex = index;
+    if (!keepConfig) {
+      config.prompt = st.prompt;
+      config.level = st.level;
+      config.touched = !!st.showError;
+    }
+    tabs.forEach(function (tab, i) {
+      var on = i === index;
+      tab.setAttribute('aria-selected', on ? 'true' : 'false');
+      tab.tabIndex = on ? 0 : -1;
+    });
+    panel.setAttribute('aria-labelledby', tabs[index].id);
+
+    renderConfig(st);
+
+    impGauge.textContent = String(st.impostors);
+    impGauge.classList.toggle('danger', !!st.danger);
+    impTicket.classList.toggle('is-danger', !!st.danger);
+    impWarn.hidden = !st.impWarn;
+    impWarnText.textContent = st.impWarn;
+    revealRow.hidden = st.impostors < 2;
+    revealToggle.checked = st.impostors >= 2 && !!st.reveal;
+    impStubNum.textContent = String(st.impostors);
+    impStubSmall.textContent = '/' + st.players.length;
+    impStubLabel.textContent = st.impostors === 1 ? 'impostor' : 'impostores';
+
+    voteInput.value = String(st.vote);
+    voteStub.textContent = String(st.vote);
+
+    renderPlayers(st.players);
+    playerCount.textContent = String(st.players.length);
+    stampNum.textContent = String(st.players.length);
+
+    renderDock(st);
+    statusMsg.textContent = st.status;
+  }
+
+  function selectLevel(level) {
+    config.level = level;
+    renderConfig(STATES[currentIndex]);
+    statusMsg.textContent = 'Dificultad seleccionada: ' + (LEVEL_NAMES[level] || 'Fácil') + '.';
+  }
+
+  diffOptions.forEach(function (opt) {
+    opt.addEventListener('click', function () { selectLevel(opt.getAttribute('data-level')); });
+  });
+  diffGroup.addEventListener('keydown', function (event) {
+    var current = diffOptions.indexOf(document.activeElement);
+    if (current === -1) return;
+    var next = null;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (current + 1) % diffOptions.length;
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (current - 1 + diffOptions.length) % diffOptions.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = diffOptions.length - 1;
+    if (next !== null) {
+      event.preventDefault();
+      selectLevel(diffOptions[next].getAttribute('data-level'));
+      diffOptions[next].focus();
+    }
+  });
+  promptInput.addEventListener('input', function () {
+    config.prompt = promptInput.value;
+    config.touched = true;
+    var st = STATES[currentIndex];
+    renderConfig(st);
+    renderDock(st);
+  });
+
+  tabs.forEach(function (tab, index) {
+    tab.addEventListener('click', function () {
+      applyState(index, false);
+    });
+    tab.addEventListener('keydown', function (event) {
+      var next = null;
+      if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+      else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabs.length - 1;
+      if (next !== null) {
+        event.preventDefault();
+        tabs[next].focus();
+        applyState(next, false);
+      }
+    });
+  });
+
+  musicBtn.addEventListener('click', function () {
+    var on = musicBtn.getAttribute('aria-pressed') === 'true';
+    musicBtn.setAttribute('aria-pressed', on ? 'false' : 'true');
+  });
+
+  applyState(0, false);
+})();
+</script>
+</body>
+</html>

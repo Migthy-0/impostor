@@ -1,0 +1,2665 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Subasta en juego — 05 · Estilo cartelera</title>
+<style>
+:root {
+  --bg: #0d0b1e; --surface: #16122e; --surface-2: #1f1a45; --surface-3: #2a2358;
+  --accent: #ff4d6d; --accent-deep: #c9184a; --accent-2: #4dc9ff; --gold: #f7c948;
+  --win: #4ade80; --text: #f4f2ff; --text-dim: #9b94c0; --violet: #a855f7; --lilac: #d8b4fe;
+  --magenta: #e879f9;
+  --radius: 16px; --radius-sm: 12px; --radius-btn: 10px;
+  --line-soft: rgb(168 85 247 / 0.28);
+  --glow-v: 0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3);
+  --glow-r: 0 0 16px rgb(255 77 109 / 0.55), 0 0 36px rgb(255 77 109 / 0.3);
+  --neon-soft: 0 0 10px rgb(216 180 254 / 0.55), 0 0 26px rgb(168 85 247 / 0.55);
+  --panel: linear-gradient(180deg, var(--surface-2), var(--surface));
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; min-height: 100dvh; }
+body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1100px 480px at 50% -12%, rgb(255 77 109 / 0.16), transparent 60%),
+    radial-gradient(800px 420px at 88% 108%, rgb(77 201 255 / 0.1), transparent 55%),
+    linear-gradient(transparent, rgb(0 0 0 / 0.35));
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: system-ui, -apple-system, sans-serif;
+  display: flex; justify-content: center;
+}
+button { font-family: inherit; }
+svg.ic { width: 1.15rem; height: 1.15rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+.phone { width: 100%; max-width: 390px; height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+@media (min-width: 480px) {
+  body { align-items: center; padding: 1.5rem 0; }
+  .phone {
+    height: min(844px, calc(100dvh - 3rem));
+    border-radius: 26px; border: 1.5px solid var(--surface-3);
+    box-shadow: 0 18px 40px rgb(0 0 0 / 0.45), 0 0 26px rgb(168 85 247 / 0.2), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  }
+}
+
+/* ---- Switcher de estados ---- */
+.switcher {
+  flex: none; position: relative; z-index: 30; display: flex; gap: .15rem;
+  padding: calc(.45rem + env(safe-area-inset-top, 0px)) max(.5rem, env(safe-area-inset-right, 0px)) .35rem max(.5rem, env(safe-area-inset-left, 0px));
+  background: rgb(13 11 30 / 0.78); backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgb(244 242 255 / 0.08);
+}
+.switcher [role="tab"] {
+  flex: 1; display: flex; align-items: center; justify-content: center; text-align: center;
+  min-height: 2.75rem; padding: 0 .1rem; background: transparent; border: 0;
+  border-bottom: 2px solid transparent; color: var(--text-dim); cursor: pointer;
+  font-size: .6rem; font-weight: 800; text-transform: uppercase; letter-spacing: .055em; line-height: 1.05;
+  transition: color .15s ease, border-color .15s ease;
+}
+.switcher [role="tab"]:hover { color: var(--text); }
+.switcher [role="tab"][aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+
+/* ---- Pantalla ---- */
+.screen { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.topbar {
+  flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: .4rem;
+  padding: .45rem max(.75rem, env(safe-area-inset-right, 0px)) .2rem max(.75rem, env(safe-area-inset-left, 0px));
+}
+.btn-back {
+  justify-self: start; display: inline-flex; align-items: center; gap: .35rem; min-height: 2.75rem; padding: 0 .55rem;
+  background: transparent; border: 0; border-radius: var(--radius-btn); color: var(--lilac);
+  font-size: .95rem; font-weight: 700; cursor: pointer;
+}
+.btn-back:hover { color: var(--text); text-shadow: 0 0 12px rgb(168 85 247 / 0.8); }
+.topbar-title { margin: 0; text-align: center; font-size: .9rem; font-weight: 800; text-transform: uppercase; letter-spacing: .12em; text-shadow: var(--neon-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.music-btn {
+  justify-self: end; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0;
+  border-radius: 50%; border: 1.5px solid rgb(168 85 247 / 0.4); background: rgb(0 0 0 / 0.35);
+  color: var(--text-dim); cursor: pointer; transition: color .15s ease, border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.music-btn:hover { color: var(--text); border-color: var(--lilac); }
+.music-btn[aria-pressed="true"] { color: var(--lilac); border-color: var(--violet); background: rgb(168 85 247 / 0.18); box-shadow: var(--glow-v); }
+.music-btn__on { display: none; }
+.music-btn[aria-pressed="true"] .music-btn__on { display: block; }
+.music-btn[aria-pressed="true"] .music-btn__off { display: none; }
+
+.stage {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: .85rem;
+  padding: .2rem max(1rem, env(safe-area-inset-right, 0px)) calc(1.4rem + env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
+}
+.stage > * { flex: none; }
+
+/* ---- Cabecera póster ---- */
+.head { display: flex; flex-direction: column; gap: .4rem; }
+.kicker {
+  align-self: flex-start; display: inline-flex; padding: .25rem .65rem; border-radius: 999px;
+  border: 1.5px solid var(--accent); color: var(--accent); background: rgb(255 77 109 / 0.08);
+  font-size: .68rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
+  transform: rotate(-2deg);
+}
+.head-row { display: flex; align-items: flex-end; justify-content: space-between; gap: .6rem; }
+.heading {
+  margin: 0; font-size: clamp(2.1rem, 10.5vw, 2.65rem); line-height: .88; font-weight: 900;
+  letter-spacing: -.025em; text-transform: uppercase;
+  background: linear-gradient(95deg, var(--text) 22%, var(--lilac) 66%, var(--accent) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.stamp {
+  flex: none; display: grid; justify-items: center; gap: .12rem; min-width: 3.5rem;
+  margin-bottom: .2rem; padding: .38rem .55rem .32rem; border-radius: var(--radius-sm);
+  border: 2px solid rgb(247 201 72 / 0.55); background: rgb(247 201 72 / 0.12); color: var(--gold);
+  transform: rotate(4deg);
+  box-shadow: 0 0 18px rgb(247 201 72 / 0.35), 0 8px 18px rgb(0 0 0 / 0.4);
+}
+.stamp--win { border-color: rgb(74 222 128 / 0.5); background: rgb(74 222 128 / 0.12); color: var(--win); box-shadow: 0 0 18px rgb(74 222 128 / 0.25), 0 8px 18px rgb(0 0 0 / 0.4); }
+.stamp-num { font-size: 1.5rem; font-weight: 900; line-height: .9; font-variant-numeric: tabular-nums; }
+.stamp-label { font-size: .58rem; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; }
+
+/* ---- Tema de la partida ---- */
+.theme {
+  display: flex; align-items: center; gap: .65rem; padding: .55rem .8rem .55rem .6rem;
+  border-radius: var(--radius-sm); border: 1.5px solid rgb(77 201 255 / 0.55);
+  background: linear-gradient(90deg, rgb(77 201 255 / 0.14), rgb(77 201 255 / 0.04) 70%), var(--panel);
+  transform: rotate(-0.5deg);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.theme-ic {
+  flex: none; display: grid; place-items: center; width: 2.35rem; height: 2.35rem;
+  border-radius: var(--radius-btn); border: 1.5px solid rgb(77 201 255 / 0.55);
+  background: rgb(77 201 255 / 0.14); color: var(--accent-2);
+}
+.theme-ic .ic { width: 1.25rem; height: 1.25rem; }
+.theme-txt { display: flex; flex-direction: column; gap: .1rem; min-width: 0; }
+.theme-lab {
+  font-size: .6rem; font-weight: 800; text-transform: uppercase; letter-spacing: .16em;
+  color: var(--accent-2);
+}
+.theme-name {
+  font-size: 1.02rem; font-weight: 900; line-height: 1.05; letter-spacing: .005em;
+  color: var(--text); overflow-wrap: anywhere;
+}
+.theme--compact {
+  gap: .5rem; padding: .35rem .65rem .35rem .45rem; transform: rotate(-0.4deg);
+  box-shadow: 0 6px 14px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.theme--compact .theme-ic { width: 1.8rem; height: 1.8rem; }
+.theme--compact .theme-ic .ic { width: 1rem; height: 1rem; }
+.theme--compact .theme-lab { font-size: .55rem; letter-spacing: .14em; }
+.theme--compact .theme-name { font-size: .84rem; line-height: 1.1; }
+
+/* ---- Orden de la puja ---- */
+.order-bar { display: flex; flex-wrap: wrap; gap: .35rem; }
+.order-chip {
+  display: inline-flex; align-items: center; gap: .32rem; padding: .22rem .58rem .22rem .35rem;
+  border-radius: 999px; border: 1.5px solid var(--line-soft); background: rgb(0 0 0 / 0.35);
+  color: var(--text-dim); font-size: .8rem; font-weight: 700; white-space: nowrap;
+}
+.order-chip.starter {
+  color: var(--gold); border-color: rgb(247 201 72 / 0.55); background: rgb(247 201 72 / 0.12);
+  box-shadow: 0 0 14px rgb(247 201 72 / 0.35);
+}
+.order-chip .turn { display: grid; place-items: center; color: var(--gold); }
+.order-chip .turn .ic { width: .62rem; height: .62rem; stroke-width: 3; }
+.av {
+  width: 1.85rem; height: 1.85rem; flex: none; display: grid; place-items: center; border-radius: 50%;
+  background: var(--av); color: #0d0b1e; font-size: .62rem; font-weight: 900; letter-spacing: 0;
+  border: 2px solid var(--surface); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+.av-xs { width: 1.25rem; height: 1.25rem; font-size: .5rem; border-width: 1.5px; }
+
+/* ---- Boleto del lote ---- */
+.lote {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 5.4rem;
+  width: 100%; overflow: hidden; border-radius: var(--radius);
+  border: 1.6px solid rgb(247 201 72 / 0.55); background: var(--panel);
+  transform: rotate(-0.6deg);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.5), 0 0 18px rgb(247 201 72 / 0.18), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.lote::before, .lote::after {
+  content: ""; position: absolute; z-index: 3; width: 18px; height: 18px; border-radius: 50%;
+  left: calc(100% - 5.4rem - 9px); background: var(--bg);
+}
+.lote::before { top: -9px; }
+.lote::after { bottom: -9px; }
+.lote-band {
+  position: absolute; inset: 0 0 auto 0; height: 7px; z-index: 1;
+  background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 6px, transparent 6px 12px), var(--gold);
+  box-shadow: 0 2px 16px var(--gold);
+}
+.lote-main { display: flex; flex-direction: column; gap: .32rem; min-width: 0; padding: 1.1rem .8rem .85rem .95rem; }
+.lote-top { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+.t-badge {
+  display: inline-flex; align-items: center; gap: .3rem; padding: .26rem .5rem; border-radius: 6px;
+  border: 1.5px solid rgb(247 201 72 / 0.55); background: rgb(247 201 72 / 0.12); color: var(--gold);
+  font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em;
+}
+.t-badge .ic { width: .95rem; height: .95rem; }
+.t-state {
+  display: inline-flex; align-items: center; gap: .28rem; padding: .24rem .48rem; border-radius: 999px;
+  font-size: .66rem; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; white-space: nowrap;
+}
+.t-state--open { color: var(--win); border: 1.5px solid rgb(74 222 128 / 0.5); background: rgb(74 222 128 / 0.12); }
+.state-dot { width: .45rem; height: .45rem; border-radius: 50%; background: var(--win); box-shadow: 0 0 10px var(--win); }
+.item-name {
+  margin: .12rem 0 0; font-size: clamp(1.9rem, 9vw, 2.4rem); line-height: .9; font-weight: 900;
+  text-transform: uppercase; letter-spacing: -.01em; text-shadow: var(--neon-soft); overflow-wrap: anywhere;
+}
+.item-note { margin: 0; font-size: .88rem; font-weight: 500; line-height: 1.35; color: var(--text-dim); }
+.lote-stub {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3rem;
+  padding: .95rem .35rem .85rem; text-align: center;
+  border-left: 2px dashed rgb(216 180 254 / 0.3); background: rgb(0 0 0 / 0.18);
+}
+.stub-gavel {
+  display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 50%;
+  border: 1.5px solid rgb(247 201 72 / 0.5); background: rgb(247 201 72 / 0.12); color: var(--gold);
+  box-shadow: 0 0 16px rgb(247 201 72 / 0.35);
+}
+.stub-gavel .ic { width: 1.25rem; height: 1.25rem; }
+.stub-label { font-size: .55rem; font-weight: 800; line-height: 1.15; text-transform: uppercase; letter-spacing: .1em; color: var(--text-dim); }
+.stub-name { font-size: 1.15rem; font-weight: 900; line-height: 1; text-transform: uppercase; color: var(--gold); text-shadow: 0 0 12px rgb(247 201 72 / 0.4); overflow-wrap: anywhere; }
+
+/* ---- Botón gigante Registrar ---- */
+.register-btn {
+  width: 100%; display: flex; align-items: center; justify-content: center; gap: .6rem;
+  min-height: 3.6rem; padding: .65rem .9rem; border-radius: var(--radius);
+  border: 2px solid var(--accent-deep);
+  background: linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--accent);
+  color: var(--bg); cursor: pointer;
+  font-size: clamp(.88rem, 4vw, 1rem); font-weight: 900; text-transform: uppercase; letter-spacing: .03em; line-height: 1.05;
+  box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2);
+  transition: transform .12s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.register-btn:hover { border-color: var(--accent); }
+.register-btn:active { transform: scale(0.97); }
+.register-ic {
+  display: grid; place-items: center; width: 2.2rem; height: 2.2rem; flex: none;
+  border-radius: var(--radius-btn); background: rgb(13 11 30 / 0.2); border: 1.5px solid rgb(13 11 30 / 0.35);
+  color: var(--bg);
+}
+.register-ic .ic { width: 1.15rem; height: 1.15rem; stroke-width: 2.6; }
+
+/* ---- La mesa ---- */
+.lista { display: flex; flex-direction: column; gap: .7rem; }
+.lista-title {
+  display: flex; align-items: center; gap: .5rem; margin: .3rem 0 0;
+  font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .16em; color: var(--text-dim);
+}
+.lista-title::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line-soft), transparent); }
+.mesa { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .7rem; }
+.mesa > li:nth-child(1) { --rot: -0.4deg; }
+.mesa > li:nth-child(2) { --rot: 0.35deg; }
+.mesa > li:nth-child(3) { --rot: -0.3deg; }
+.mesa > li:nth-child(4) { --rot: 0.4deg; }
+.mesa-row {
+  position: relative; display: flex; flex-direction: column; gap: .45rem;
+  padding: .7rem .8rem .65rem; border-radius: var(--radius);
+  border: 1.5px solid var(--line-soft); background: var(--panel);
+  transform: rotate(var(--rot, 0deg));
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.mesa-row.is-starter { border-color: rgb(247 201 72 / 0.55); box-shadow: 0 8px 20px rgb(0 0 0 / 0.45), 0 0 14px rgb(247 201 72 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06); }
+.mr-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .5rem; }
+.mr-id { display: flex; flex-direction: column; gap: .22rem; min-width: 0; }
+.mr-name { font-size: .98rem; font-weight: 900; line-height: 1; text-transform: uppercase; letter-spacing: .01em; overflow-wrap: anywhere; }
+.slots { display: flex; gap: 3px; }
+.slot { width: 13px; height: 13px; border-radius: 4px; background: var(--surface-3); border: 1px solid var(--line-soft); }
+.slot.full { background: var(--violet); border-color: var(--lilac); box-shadow: 0 0 8px var(--violet); }
+.mr-cash {
+  display: flex; flex-direction: column; align-items: flex-end; gap: .12rem;
+  padding-left: .6rem; border-left: 2px dashed rgb(216 180 254 / 0.25);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.mr-lab { font-size: .55rem; font-weight: 800; text-transform: uppercase; letter-spacing: .12em; color: var(--text-dim); }
+.mr-left { display: flex; flex-direction: column; align-items: flex-end; line-height: 1; }
+.mr-left strong { font-size: 1.3rem; font-weight: 900; line-height: 1; color: var(--win); text-shadow: 0 0 14px rgb(74 222 128 / 0.55); }
+.mr-left strong.is-over { color: var(--gold); text-shadow: 0 0 14px rgb(247 201 72 / 0.4); }
+.mr-spent { font-size: .65rem; font-weight: 800; color: var(--magenta); }
+.mr-spent.zero { color: var(--text-dim); }
+.mr-items {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .3rem;
+  padding-top: .42rem; border-top: 1.5px dashed rgb(216 180 254 / 0.22);
+}
+.mini {
+  display: inline-flex; align-items: center; gap: .2rem;
+  font-size: .68rem; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+  background: rgb(168 85 247 / 0.2); border: 1px solid var(--line-soft); color: var(--text);
+}
+.mini--auto { background: rgb(247 201 72 / 0.12); border-color: rgb(247 201 72 / 0.55); color: var(--gold); }
+.mini--auto b { font-weight: 800; opacity: .9; }
+.empty-cell { font-size: .8rem; color: var(--text-dim); }
+
+/* ---- Hoja de auto-asignación (Mi mesa) ---- */
+.auto-card {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; gap: .55rem;
+  padding: .95rem .9rem .85rem; border-radius: var(--radius);
+  border: 2px dashed rgb(247 201 72 / 0.55);
+  background: linear-gradient(180deg, rgb(247 201 72 / 0.12), transparent 70%), var(--panel);
+  transform: rotate(-0.7deg);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.5), 0 0 18px rgb(247 201 72 / 0.18), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.auto-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .55rem; }
+.auto-who { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.auto-who strong { font-size: 1.2rem; font-weight: 900; line-height: 1; text-transform: uppercase; text-shadow: var(--neon-soft); }
+.auto-price { display: flex; flex-direction: column; align-items: flex-end; line-height: 1; }
+.auto-price strong { font-size: 1.5rem; font-weight: 900; color: var(--gold); font-variant-numeric: tabular-nums; text-shadow: 0 0 14px rgb(247 201 72 / 0.4); }
+
+/* ---- Hoja inferior de registro ---- */
+.sheet-layer {
+  position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; justify-content: flex-end;
+  background: rgb(6 4 16 / 0.65);
+}
+.sheet {
+  display: flex; flex-direction: column; width: 100%; max-width: 100%;
+  padding: 1rem 1.1rem calc(1rem + max(0.9rem, env(safe-area-inset-bottom, 0px)));
+  border: 1.5px solid var(--violet); border-bottom: 0; border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--panel);
+  box-shadow: 0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35);
+}
+.sheet-grab { display: block; width: 2.6rem; height: .3rem; margin: 0 auto .8rem; border-radius: 999px; background: var(--surface-3); }
+.sheet-kicker { margin: 0; font-size: .66rem; font-weight: 800; text-transform: uppercase; letter-spacing: .14em; color: var(--lilac); }
+.sheet-title {
+  margin: .25rem 0 .85rem; font-size: 1.55rem; font-weight: 900; line-height: 1.02;
+  text-transform: uppercase; text-shadow: var(--neon-soft); overflow-wrap: anywhere;
+}
+.player-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin-bottom: 1.05rem; }
+.player-chip {
+  display: inline-flex; align-items: center; gap: .4rem;
+  padding: .45rem .85rem; min-height: 2.85rem; border-radius: 999px;
+  border: 1.5px solid var(--line-soft); background: rgb(0 0 0 / 0.35);
+  color: var(--text-dim); font-size: .92rem; font-weight: 700; cursor: pointer;
+  transition: color .15s ease, border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+.player-chip:hover { color: var(--text); border-color: var(--lilac); }
+.player-chip[aria-pressed="true"] {
+  color: var(--text); border-color: var(--lilac); background: rgb(168 85 247 / 0.22);
+  box-shadow: 0 0 14px rgb(168 85 247 / 0.45), inset 0 0 0 1px rgb(216 180 254 / 0.25);
+}
+.player-chip:disabled { opacity: 0.4; cursor: not-allowed; }
+.player-chip:disabled:hover { color: var(--text-dim); border-color: var(--line-soft); }
+.player-chip .av { width: 1.5rem; height: 1.5rem; font-size: .52rem; }
+.player-chip-full { font-size: .7rem; font-weight: 700; opacity: .75; margin-left: .1rem; }
+.register-section { display: flex; flex-direction: column; align-items: center; }
+.register-label {
+  margin: 0 0 .55rem; text-align: center; font-size: .78rem; font-weight: 800;
+  text-transform: uppercase; letter-spacing: .16em; color: var(--lilac);
+}
+.price-stepper { display: flex; align-items: center; justify-content: center; gap: .4rem; }
+.step-btn {
+  min-width: 3.05rem; height: 3.2rem; padding: 0 .5rem; border-radius: var(--radius-btn);
+  border: 1.5px solid var(--line-soft);
+  background: linear-gradient(rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.12)), var(--surface);
+  color: var(--text); font-size: 1.05rem; font-weight: 900; cursor: pointer;
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transition: transform .12s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.step-btn:hover { border-color: var(--lilac); box-shadow: var(--glow-v); }
+.step-btn:active { transform: scale(0.95); }
+.step-btn.minus { color: var(--magenta); }
+.step-btn:disabled { opacity: 0.35; cursor: not-allowed; box-shadow: none; }
+.step-btn:disabled:hover { border-color: var(--line-soft); box-shadow: none; }
+.step-value {
+  min-width: 4.4rem; text-align: center; font-size: 2.15rem; font-weight: 900; line-height: 1;
+  color: var(--gold); font-variant-numeric: tabular-nums; text-shadow: 0 0 14px rgb(247 201 72 / 0.4);
+}
+.step-hint { margin: .55rem 0 0; text-align: center; font-size: .78rem; color: var(--text-dim); }
+.step-hint strong { color: var(--gold); font-weight: 800; }
+.register-actions { display: flex; gap: .65rem; margin-top: 1rem; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+  min-height: 3.2rem; padding: .75rem 1.1rem; border-radius: var(--radius-btn);
+  border: 1.5px solid var(--line-soft);
+  background: linear-gradient(rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.12)), var(--surface);
+  color: var(--text); font-size: 1.02rem; font-weight: 800; cursor: pointer;
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transition: transform .12s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.btn:hover { border-color: var(--lilac); box-shadow: var(--glow-v); }
+.btn:active { transform: scale(0.97); }
+.btn.primary {
+  border-color: var(--accent-deep); color: var(--bg);
+  background: linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--accent);
+  box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2);
+  font-weight: 900; text-transform: uppercase; letter-spacing: .06em;
+}
+.btn.primary:hover { border-color: var(--accent); box-shadow: 0 0 22px rgb(255 77 109 / 0.75), 0 0 48px rgb(255 77 109 / 0.35); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+.btn:disabled:hover { border-color: var(--line-soft); box-shadow: none; }
+.sheet-volver { flex: 1; }
+.sheet-confirm { flex: 1.8; }
+
+/* ---- Variantes de registro rápido (A / B / C) ---- */
+.toques {
+  align-self: flex-start; display: inline-flex; flex-wrap: wrap; align-items: center; gap: .35rem;
+  margin: 0; padding: .35rem .65rem; border-radius: 999px;
+  border: 1.5px solid var(--line-soft); background: rgb(0 0 0 / 0.35);
+  color: var(--text-dim); font-size: .78rem; font-weight: 600; line-height: 1.25;
+}
+.toques strong { color: var(--gold); font-weight: 900; text-transform: uppercase; letter-spacing: .06em; }
+.toques .ic { width: 1rem; height: 1rem; color: var(--gold); }
+
+.stage--toast { padding-bottom: calc(5.6rem + env(safe-area-inset-bottom, 0px)); }
+
+/* A · chips de ganador dentro del boleto y chips de precio */
+.reg-pick {
+  display: flex; flex-direction: column; gap: .4rem; margin-top: .25rem; padding-top: .55rem;
+  border-top: 1.5px dashed rgb(216 180 254 / 0.22);
+}
+.reg-pick-label {
+  margin: 0; font-size: .62rem; font-weight: 800; text-transform: uppercase;
+  letter-spacing: .12em; color: var(--lilac);
+}
+.reg-pick .player-chips { justify-content: flex-start; gap: .4rem; margin-bottom: 0; }
+.reg-pick .player-chip {
+  padding: .35rem .6rem; min-height: 2.75rem; gap: .3rem; font-size: .82rem;
+}
+.reg-pick .player-chip .av { width: 1.35rem; height: 1.35rem; font-size: .5rem; }
+.reg-pick .player-chip:disabled {
+  opacity: 1; color: var(--text-dim); border-style: dashed;
+  background: rgb(0 0 0 / 0.25); cursor: not-allowed;
+}
+.reg-pick .player-chip:disabled .av { opacity: .55; }
+.reg-pick .player-chip-full { color: var(--gold); opacity: 1; font-weight: 800; }
+.reg-price {
+  display: flex; flex-direction: column; gap: .5rem; padding: .85rem .9rem;
+  border-radius: var(--radius); border: 1.5px solid var(--line-soft); background: var(--panel);
+  transform: rotate(0.3deg);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.reg-price-head { display: flex; align-items: baseline; justify-content: space-between; gap: .4rem .6rem; flex-wrap: wrap; }
+.reg-price-title {
+  margin: 0; font-size: .72rem; font-weight: 800; text-transform: uppercase;
+  letter-spacing: .14em; color: var(--lilac);
+}
+.reg-cap { font-size: .76rem; font-weight: 600; color: var(--text-dim); }
+.reg-cap strong { color: var(--gold); font-weight: 800; }
+.reg-cap.is-clamped { color: var(--gold); font-weight: 700; }
+.price-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: .45rem; }
+.price-chip {
+  min-width: 3.35rem; min-height: 3rem; padding: 0 .55rem; border-radius: var(--radius-btn);
+  border: 1.5px solid var(--line-soft);
+  background: linear-gradient(rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.12)), var(--surface);
+  color: var(--text); font-size: 1.05rem; font-weight: 900; font-variant-numeric: tabular-nums; cursor: pointer;
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transition: transform .12s ease, box-shadow .15s ease, border-color .15s ease, background .15s ease, color .15s ease;
+}
+.price-chip:hover { border-color: var(--lilac); box-shadow: var(--glow-v); }
+.price-chip:active { transform: scale(0.95); }
+.price-chip[aria-pressed="true"] {
+  border-color: var(--gold); color: var(--gold); background: rgb(247 201 72 / 0.16);
+  box-shadow: 0 0 16px rgb(247 201 72 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.08);
+}
+.price-chip:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+.price-chip:disabled:hover { border-color: var(--line-soft); box-shadow: none; }
+.price-chip--other { font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--lilac); }
+.custom-price { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .45rem; }
+.custom-price input {
+  width: 5.2rem; min-height: 2.75rem; padding: 0 .4rem; border-radius: var(--radius-btn);
+  border: 1.5px solid var(--line-soft); background: rgb(0 0 0 / 0.4); color: var(--gold);
+  font-family: inherit; font-size: 1.25rem; font-weight: 900; text-align: center; font-variant-numeric: tabular-nums;
+}
+.custom-price input:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; border-color: var(--lilac); }
+.custom-price .btn { min-height: 2.75rem; padding: 0 .9rem; font-size: .9rem; }
+.custom-hint { flex-basis: 100%; margin: 0; text-align: center; font-size: .74rem; font-weight: 700; color: var(--gold); }
+
+/* B · una línea dentro del boleto */
+.inline-reg {
+  display: flex; flex-direction: column; gap: .4rem; margin-top: .2rem; padding-top: .55rem;
+  border-top: 1.5px dashed rgb(216 180 254 / 0.22);
+}
+.inline-label {
+  margin: 0; font-size: .62rem; font-weight: 800; text-transform: uppercase;
+  letter-spacing: .12em; color: var(--lilac);
+}
+.inline-sentence {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .35rem; margin: 0;
+  font-size: .86rem; font-weight: 700; line-height: 1.2; color: var(--text);
+}
+.select-wrap { position: relative; display: inline-flex; align-items: center; }
+.player-select {
+  appearance: none; -webkit-appearance: none; min-height: 2.75rem; padding: 0 1.7rem 0 .6rem; max-width: 7.2rem;
+  border-radius: var(--radius-btn); border: 1.5px solid var(--lilac); background: rgb(168 85 247 / 0.2);
+  color: var(--text); font-family: inherit; font-size: .9rem; font-weight: 800; cursor: pointer;
+}
+.player-select:hover { border-color: var(--text); }
+.player-select:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+.player-select option { background: var(--surface-2); color: var(--text); }
+.select-wrap .ic { position: absolute; right: .45rem; width: 1rem; height: 1rem; color: var(--lilac); pointer-events: none; }
+.inline-por { display: inline-flex; align-items: center; gap: .3rem; }
+.inline-price { display: inline-flex; align-items: center; gap: .25rem; }
+.inline-step {
+  width: 2.75rem; height: 2.75rem; padding: 0; border-radius: var(--radius-btn);
+  border: 1.5px solid var(--line-soft);
+  background: linear-gradient(rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.12)), var(--surface);
+  color: var(--text); font-size: 1.2rem; font-weight: 900; cursor: pointer;
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transition: transform .12s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.inline-step:hover { border-color: var(--lilac); box-shadow: var(--glow-v); }
+.inline-step:active { transform: scale(0.95); }
+.inline-step.minus { color: var(--magenta); }
+.inline-step:disabled { opacity: 0.35; cursor: not-allowed; box-shadow: none; }
+.inline-step:disabled:hover { border-color: var(--line-soft); box-shadow: none; }
+.inline-value {
+  min-width: 3.1rem; text-align: center; font-size: 1.5rem; font-weight: 900; line-height: 1;
+  color: var(--gold); font-variant-numeric: tabular-nums; text-shadow: 0 0 14px rgb(247 201 72 / 0.4);
+}
+.inline-hint { margin: 0; font-size: .74rem; line-height: 1.3; color: var(--text-dim); }
+.inline-hint strong { color: var(--gold); font-weight: 800; }
+.inline-hint.is-clamped { color: var(--gold); font-weight: 700; }
+.save-btn {
+  width: 100%; min-height: 3.6rem; font-size: 1rem; font-weight: 900;
+  text-transform: uppercase; letter-spacing: .06em; border: 2px solid var(--accent-deep);
+}
+
+/* C · teclado rápido sobre la mesa */
+.lote--slim .lote-main { padding: .8rem .8rem .7rem .95rem; gap: .2rem; }
+.lote--slim .item-name { font-size: 1.5rem; }
+.lote--slim .lote-stub { padding: .65rem .35rem .6rem; gap: .2rem; }
+.auto-note {
+  display: flex; align-items: flex-start; gap: .55rem; margin: 0; padding: .65rem .75rem;
+  border-radius: var(--radius-sm); border: 1.5px dashed rgb(247 201 72 / 0.55);
+  background: rgb(247 201 72 / 0.08); color: var(--text-dim);
+  font-size: .8rem; font-weight: 500; line-height: 1.35;
+}
+.auto-note .ic { color: var(--gold); margin-top: .1rem; }
+.auto-note p { margin: 0; }
+.auto-note strong { color: var(--gold); font-weight: 800; }
+.target-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .55rem; }
+.target-list > li:nth-child(1) { --rot: -0.3deg; }
+.target-list > li:nth-child(2) { --rot: 0.25deg; }
+.target-list > li:nth-child(3) { --rot: -0.2deg; }
+.target-list > li:nth-child(4) { --rot: 0.3deg; }
+.target-row {
+  width: 100%; display: flex; flex-direction: column; gap: .35rem; text-align: left;
+  padding: .6rem .75rem .55rem; border-radius: var(--radius); border: 1.5px solid var(--line-soft);
+  background: var(--panel); color: var(--text); font: inherit; cursor: pointer;
+  transform: rotate(var(--rot, 0deg));
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transition: border-color .15s ease, box-shadow .15s ease, transform .12s ease;
+}
+.target-row:hover { border-color: var(--lilac); }
+.target-row:active { transform: rotate(var(--rot, 0deg)) scale(0.985); }
+.target-row[aria-pressed="true"] {
+  border-color: var(--gold);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.45), 0 0 16px rgb(247 201 72 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.target-row .av { width: 2.15rem; height: 2.15rem; font-size: .7rem; }
+.target-row:disabled { cursor: not-allowed; border-style: dashed; background: rgb(0 0 0 / 0.25); }
+.target-row:disabled:hover { border-color: var(--line-soft); }
+.target-row:disabled .av { opacity: .55; }
+.target-row:disabled .mr-name, .target-row:disabled .mr-cash { opacity: .72; }
+.target-state {
+  align-self: flex-start; font-size: .6rem; font-weight: 800; text-transform: uppercase;
+  letter-spacing: .06em; color: var(--gold);
+}
+
+/* Hoja de teclado numérico */
+.keypad-sheet {
+  gap: .35rem;
+  padding: .75rem 1rem calc(.9rem + max(.75rem, env(safe-area-inset-bottom, 0px)));
+}
+.keypad-sheet .sheet-grab { margin-bottom: .45rem; }
+.kp-head { display: flex; align-items: center; gap: .5rem; }
+.kp-who { display: flex; align-items: center; gap: .45rem; flex: 1; min-width: 0; }
+.kp-who .av { width: 1.75rem; height: 1.75rem; font-size: .58rem; }
+.kp-who-txt { display: flex; flex-direction: column; gap: .1rem; min-width: 0; }
+.kp-kicker {
+  margin: 0; font-size: .6rem; font-weight: 800; text-transform: uppercase;
+  letter-spacing: .12em; color: var(--lilac);
+}
+.kp-name { font-size: .95rem; font-weight: 900; line-height: 1; text-transform: uppercase; overflow-wrap: anywhere; }
+.kp-close {
+  flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0;
+  border-radius: 50%; border: 1.5px solid var(--line-soft); background: rgb(0 0 0 / 0.35);
+  color: var(--text-dim); cursor: pointer;
+  transition: color .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.kp-close:hover { color: var(--text); border-color: var(--lilac); }
+.kp-display { display: flex; flex-direction: column; align-items: center; gap: .12rem; padding: .05rem 0 .3rem; }
+.kp-value {
+  font-size: 3rem; font-weight: 900; line-height: .95; color: var(--gold); font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 16px rgb(247 201 72 / 0.45);
+}
+.kp-hint { margin: 0; text-align: center; font-size: .76rem; color: var(--text-dim); }
+.kp-hint strong { color: var(--gold); font-weight: 800; }
+.kp-hint.is-warn { color: var(--gold); font-weight: 700; }
+.keypad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
+.key {
+  min-height: 2.9rem; padding: 0; border-radius: var(--radius-btn); border: 1.5px solid var(--line-soft);
+  background: linear-gradient(rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.12)), var(--surface);
+  color: var(--text); font-family: inherit; font-size: 1.25rem; font-weight: 900; font-variant-numeric: tabular-nums;
+  cursor: pointer; box-shadow: 0 2px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transition: transform .1s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.key:hover { border-color: var(--lilac); box-shadow: var(--glow-v); }
+.key:active { transform: scale(0.95); }
+.key-del {
+  display: inline-flex; align-items: center; justify-content: center; gap: .25rem;
+  font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: var(--magenta);
+}
+.key-del .ic { width: 1rem; height: 1rem; }
+.key-ok {
+  border-color: var(--accent-deep); text-transform: uppercase; letter-spacing: .05em; font-size: .92rem;
+  background: linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--accent); color: var(--bg);
+  box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2);
+}
+.key-ok:hover { border-color: var(--accent); box-shadow: 0 0 22px rgb(255 77 109 / 0.75), 0 0 44px rgb(255 77 109 / 0.35); }
+.key-ok:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+
+/* D · precio vivo + 1 toque (recomendado) */
+.stage--d { gap: .55rem; }
+.toques--rec {
+  border-color: rgb(247 201 72 / 0.55); background: rgb(247 201 72 / 0.1); color: var(--text);
+}
+.head--d { gap: .3rem; }
+.head--d .heading { font-size: clamp(1.6rem, 7.4vw, 1.95rem); line-height: .92; }
+.lote--d { transform: rotate(-0.4deg); }
+.lote--d .lote-main { padding: .8rem .8rem .7rem .95rem; gap: .24rem; }
+.lote--d .item-name { font-size: clamp(1.6rem, 7.6vw, 1.95rem); }
+.lote--d .lote-stub { padding: .7rem .3rem .62rem; gap: .2rem; }
+.lote--d .stub-gavel { width: 2rem; height: 2rem; }
+.lote--d .stub-gavel .ic { width: 1.05rem; height: 1.05rem; }
+.live-price {
+  display: flex; flex-direction: column; gap: .2rem; margin-top: .1rem; padding-top: .3rem;
+  border-top: 1.5px dashed rgb(216 180 254 / 0.22);
+}
+.live-controls { display: flex; align-items: center; justify-content: center; gap: .45rem; }
+.live-value {
+  min-width: 4.6rem; text-align: center; font-size: 2.35rem; font-weight: 900; line-height: .95;
+  color: var(--gold); font-variant-numeric: tabular-nums; text-shadow: 0 0 14px rgb(247 201 72 / 0.4);
+}
+.live-msg { margin: 0; text-align: center; font-size: .7rem; font-weight: 700; line-height: 1.2; color: var(--gold); }
+.live-msg:empty { display: none; }
+.d-pick .lista-title { margin: 0; }
+.d-pick .target-list { gap: .45rem; }
+.d-pick .target-row { padding: .45rem .7rem .42rem; gap: .26rem; }
+.d-pick .target-row .mr-head { gap: .45rem; }
+.d-pick .target-row .av { width: 1.95rem; height: 1.95rem; font-size: .64rem; }
+.d-pick .mr-left strong { font-size: 1.15rem; }
+.d-max { font-size: .62rem; font-weight: 800; letter-spacing: .02em; color: var(--gold); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.d-pick .target-row:disabled .d-max { opacity: .75; }
+.d-pick .target-state { font-size: .58rem; }
+
+/* D · últimos lotes y corrección */
+.d-history { gap: .4rem; }
+.hist-head { display: flex; align-items: center; gap: .5rem; }
+.hist-head .lista-title { margin: 0; flex: 1; }
+.hist-toggle {
+  flex: none; display: inline-flex; align-items: center; gap: .25rem; min-height: 2.75rem; padding: 0 .6rem;
+  border-radius: 999px; border: 1.5px solid var(--line-soft); background: rgb(0 0 0 / 0.35);
+  color: var(--lilac); font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em;
+  cursor: pointer; transition: color .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.hist-toggle:hover { color: var(--text); border-color: var(--lilac); }
+.hist-toggle .ic { width: .9rem; height: .9rem; transition: transform .15s ease; }
+.hist-toggle[aria-expanded="true"] .ic { transform: rotate(180deg); }
+.hist-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .35rem; }
+.hist-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .5rem;
+  padding: .25rem .35rem .25rem .7rem; border-radius: var(--radius-btn);
+  border: 1.5px solid var(--line-soft); background: var(--panel);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.hist-info { display: flex; align-items: center; flex-wrap: wrap; gap: .12rem .3rem; min-width: 0; }
+.hist-item { font-size: .82rem; font-weight: 900; line-height: 1.05; text-transform: uppercase; overflow-wrap: anywhere; }
+.hist-dot { color: var(--text-dim); font-weight: 700; font-size: .78rem; }
+.hist-winner { display: inline-flex; align-items: center; gap: .25rem; font-size: .76rem; font-weight: 700; color: var(--text); white-space: nowrap; }
+.hist-winner .av { width: 1.2rem; height: 1.2rem; font-size: .46rem; border-width: 1.5px; }
+.hist-price { font-size: .82rem; font-weight: 900; color: var(--gold); font-variant-numeric: tabular-nums; }
+.hist-fix {
+  display: inline-flex; align-items: center; justify-content: center; gap: .25rem; min-height: 2.75rem; padding: 0 .55rem;
+  border-radius: var(--radius-btn); border: 1.5px solid var(--line-soft);
+  background: linear-gradient(rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.12)), var(--surface);
+  color: var(--lilac); font-size: .7rem; font-weight: 800; cursor: pointer; white-space: nowrap;
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transition: border-color .15s ease, box-shadow .15s ease, color .15s ease, transform .12s ease;
+}
+.hist-fix:hover { border-color: var(--lilac); color: var(--text); box-shadow: var(--glow-v); }
+.hist-fix:active { transform: scale(0.97); }
+.hist-fix:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; color: var(--text-dim); }
+.hist-fix:disabled:hover { border-color: var(--line-soft); color: var(--text-dim); box-shadow: none; }
+.hist-fix .ic { width: .88rem; height: .88rem; }
+.hist-empty { font-size: .78rem; color: var(--text-dim); }
+.hist-hint { margin: 0; font-size: .68rem; line-height: 1.3; color: var(--text-dim); }
+
+/* Hoja de corrección de lote */
+.fix-sheet { gap: .5rem; }
+.fix-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .6rem; }
+.fix-head-txt { min-width: 0; }
+.fix-head .sheet-kicker { margin: 0; }
+.fix-title { margin: .2rem 0 0; font-size: 1.25rem; line-height: 1.04; }
+.fix-head .kp-close { margin-top: -.15rem; }
+.fix-block { display: flex; flex-direction: column; align-items: center; gap: .3rem; }
+.fix-label { margin: .1rem 0 .1rem; }
+.fix-chips { margin-bottom: .05rem; gap: .4rem; }
+.fix-chips .player-chip { padding: .35rem .7rem; min-height: 2.85rem; gap: .32rem; font-size: .86rem; }
+.fix-chips .player-chip .av { width: 1.4rem; height: 1.4rem; font-size: .5rem; }
+.fix-chips .player-chip:disabled {
+  opacity: 1; border-style: dashed; background: rgb(0 0 0 / 0.25); color: var(--text-dim);
+}
+.fix-chips .player-chip:disabled .av { opacity: .55; }
+.fix-chips .player-chip-full { color: var(--gold); opacity: 1; font-weight: 800; }
+.fix-stepper { gap: .5rem; }
+.fix-value { min-width: 4.6rem; font-size: 2rem; }
+.fix-stats { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .3rem 1.1rem; margin-top: .15rem; }
+.fix-stat { display: inline-flex; align-items: center; gap: .4rem; }
+.fix-money {
+  font-size: 1.25rem; font-weight: 900; line-height: 1; color: var(--win);
+  font-variant-numeric: tabular-nums; text-shadow: 0 0 14px rgb(74 222 128 / 0.55);
+}
+.fix-money.is-over { color: var(--gold); text-shadow: 0 0 14px rgb(247 201 72 / 0.4); }
+.fix-slot-count { font-size: .78rem; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
+.fix-slot-count.is-over { color: var(--gold); }
+.fix-warn {
+  margin: .1rem 0 0; text-align: center; font-size: .78rem; font-weight: 800; line-height: 1.25; color: var(--gold);
+}
+.fix-warn:empty { display: none; }
+.fix-save { width: 100%; margin-top: .3rem; min-height: 3.2rem; }
+.fix-remove {
+  align-self: center; display: inline-flex; align-items: center; justify-content: center; gap: .35rem;
+  min-height: 2.75rem; padding: 0 .8rem; border-radius: 999px;
+  border: 1.5px solid rgb(247 201 72 / 0.55); background: rgb(247 201 72 / 0.08);
+  color: var(--gold); font-size: .82rem; font-weight: 800; cursor: pointer;
+  transition: background .15s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.fix-remove:hover { background: rgb(247 201 72 / 0.16); box-shadow: 0 0 14px rgb(247 201 72 / 0.35); }
+.fix-remove .ic { width: .95rem; height: .95rem; }
+.fix-confirm { display: flex; flex-direction: column; align-items: center; gap: .55rem; }
+.fix-confirm-text { margin: 0; text-align: center; font-size: .82rem; font-weight: 700; line-height: 1.3; color: var(--gold); }
+.fix-confirm-actions { display: flex; gap: .55rem; width: 100%; }
+.fix-confirm-actions .btn { flex: 1; min-height: 2.9rem; padding: .5rem .7rem; font-size: .86rem; }
+.fix-confirm-yes { border-color: rgb(247 201 72 / 0.55); background: rgb(247 201 72 / 0.12); color: var(--gold); }
+.fix-confirm-yes:hover { border-color: var(--gold); box-shadow: 0 0 14px rgb(247 201 72 / 0.35); }
+
+/* Toast con deshacer */
+.toast {
+  position: absolute; left: 1rem; right: 1rem; bottom: calc(.9rem + env(safe-area-inset-bottom, 0px)); z-index: 15;
+  display: flex; align-items: center; justify-content: space-between; gap: .45rem;
+  padding: .45rem .45rem .45rem .8rem; border-radius: var(--radius-sm);
+  border: 1.5px solid var(--violet); background: var(--surface-2); color: var(--text);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.55), 0 0 18px rgb(168 85 247 / 0.35);
+  font-size: .78rem; font-weight: 700; line-height: 1.25;
+}
+.toast-text { min-width: 0; overflow-wrap: anywhere; }
+.toast-undo {
+  flex: none; display: inline-flex; align-items: center; gap: .22rem; min-height: 2.75rem; padding: 0 .55rem;
+  border-radius: var(--radius-btn); border: 1.5px solid var(--gold); background: rgb(247 201 72 / 0.14);
+  color: var(--gold); font-size: .7rem; font-weight: 900; letter-spacing: .02em; cursor: pointer;
+  transition: background .15s ease, box-shadow .15s ease;
+}
+.toast-undo:hover { background: rgb(247 201 72 / 0.24); box-shadow: 0 0 14px rgb(247 201 72 / 0.35); }
+.toast-undo .ic { width: .9rem; height: .9rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .toast { animation: toast-in .18s ease; }
+  @keyframes toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .register-btn { animation: register-pulse 2.8s ease-in-out infinite; }
+  .state-dot { animation: pulse-soft 1.6s ease-in-out infinite; }
+  .register-btn:hover { box-shadow: 0 0 22px rgb(255 77 109 / 0.75), 0 0 48px rgb(255 77 109 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.2); }
+  .sheet-layer { animation: overlay-in .2s ease; }
+  .sheet { animation: sheet-up .25s cubic-bezier(0.2, 0.9, 0.3, 1); }
+  @keyframes register-pulse {
+    0%, 100% { box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 0 rgb(255 77 109 / 0.55); }
+    50% { box-shadow: 0 0 26px rgb(255 77 109 / 0.85), 0 0 64px rgb(255 77 109 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 4px rgb(255 77 109 / 0.18); }
+  }
+  @keyframes pulse-soft { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+  @keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="ic-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+    <symbol id="ic-gavel" viewBox="0 0 24 24"><path d="m14 13-7.5 7.5a2.12 2.12 0 0 1-3-3L11 10"/><path d="m16 16 6-6"/><path d="m8 8 6-6"/><path d="m9 7 8 8"/><path d="m21 11-8-8"/></symbol>
+    <symbol id="ic-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol>
+    <symbol id="ic-pencil" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/><path d="m15 5 3 3"/></symbol>
+    <symbol id="ic-volume-on" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></symbol>
+    <symbol id="ic-volume-off" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/></symbol>
+    <symbol id="ic-zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>
+    <symbol id="ic-undo-2" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></symbol>
+    <symbol id="ic-delete" viewBox="0 0 24 24"><path d="M10 5a2 2 0 0 0-1.344.519l-6.268 5.584a1.5 1.5 0 0 0 0 2.206l6.268 5.584A2 2 0 0 0 10 19h8a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z"/><path d="m12 9 6 6"/><path d="m18 9-6 6"/></symbol>
+    <symbol id="ic-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+    <symbol id="ic-tag" viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></symbol>
+    <symbol id="ic-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="ic-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="ic-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  </defs>
+</svg>
+
+<main class="phone">
+  <div class="switcher" role="tablist" aria-label="Estados de la subasta">
+    <button role="tab" id="tab-lote" type="button" aria-selected="true" aria-controls="panel-lote" tabindex="0">Lote actual</button>
+    <button role="tab" id="tab-reg-a" type="button" aria-selected="false" aria-controls="panel-reg-a" tabindex="-1">Registro A</button>
+    <button role="tab" id="tab-reg-b" type="button" aria-selected="false" aria-controls="panel-reg-b" tabindex="-1">Registro B</button>
+    <button role="tab" id="tab-reg-c" type="button" aria-selected="false" aria-controls="panel-reg-c" tabindex="-1">Registro C</button>
+    <button role="tab" id="tab-reg-d" type="button" aria-selected="false" aria-controls="panel-reg-d" tabindex="-1">Registro D<span class="sr-only">, recomendado</span></button>
+    <button role="tab" id="tab-mesa" type="button" aria-selected="false" aria-controls="panel-mesa" tabindex="-1">Mi mesa</button>
+  </div>
+
+  <!-- ===== Estado 1: Lote actual ===== -->
+  <div class="screen" id="panel-lote" role="tabpanel" aria-labelledby="tab-lote">
+    <header class="topbar">
+      <button class="btn-back" type="button">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-logout"/></svg>
+        <span>Salir</span>
+      </button>
+      <h2 class="topbar-title">Subasta</h2>
+      <button class="music-btn" type="button" aria-pressed="false" aria-label="Música">
+        <svg class="ic music-btn__on" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-volume-on"/></svg>
+        <svg class="ic music-btn__off" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-volume-off"/></svg>
+      </button>
+    </header>
+
+    <div class="stage">
+      <div class="theme" role="group" aria-label="Tema de la subasta">
+        <span class="theme-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-tag"/></svg></span>
+        <span class="theme-txt">
+          <span class="theme-lab">Tema</span>
+          <span class="theme-name">Personajes de Dragon Ball</span>
+        </span>
+      </div>
+
+      <section class="head" aria-labelledby="titulo-lote">
+        <span class="kicker">Lote actual</span>
+        <div class="head-row">
+          <h1 class="heading" id="titulo-lote">¿Quién<br>se lo queda?</h1>
+          <span class="stamp" aria-label="Lote 3 de 12">
+            <span class="stamp-num">3</span>
+            <span class="stamp-label">de 12</span>
+          </span>
+        </div>
+      </section>
+
+      <div class="order-bar" role="list" aria-label="Orden de la oferta">
+        <span class="order-chip starter" role="listitem">
+          <span class="turn" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-play"/></svg></span>
+          <span class="av av-xs" style="--av:#ff5f7e" aria-hidden="true">Al</span>Alex
+        </span>
+        <span class="order-chip" role="listitem">
+          <span class="av av-xs" style="--av:#ffcc66" aria-hidden="true">Ma</span>Mari
+        </span>
+        <span class="order-chip" role="listitem">
+          <span class="av av-xs" style="--av:#ff9f5a" aria-hidden="true">Ch</span>Chuy
+        </span>
+        <span class="order-chip" role="listitem">
+          <span class="av av-xs" style="--av:#c49bff" aria-hidden="true">Pa</span>Pau
+        </span>
+      </div>
+
+      <section class="lote" aria-labelledby="item-name">
+        <span class="lote-band" aria-hidden="true"></span>
+        <div class="lote-main">
+          <div class="lote-top">
+            <span class="t-badge">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-gavel"/></svg>
+              Subasta
+            </span>
+            <span class="t-state t-state--open"><span class="state-dot" aria-hidden="true"></span>En juego</span>
+          </div>
+          <h2 class="item-name" id="item-name">Gohan</h2>
+          <p class="item-note">El hijo de Gokú. Estudioso, pero no se raja cuando toca pelear.</p>
+        </div>
+        <div class="lote-stub">
+          <span class="stub-gavel" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-gavel"/></svg></span>
+          <span class="stub-label">Arranca con</span>
+          <span class="stub-name">Alex</span>
+        </div>
+      </section>
+
+      <button class="register-btn" type="button">
+        <span class="register-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-pencil"/></svg></span>
+        <span>Anotar quién se lo llevó</span>
+      </button>
+
+      <section class="lista" aria-label="Jugadores, lugares y dinero">
+        <h2 class="lista-title">La mesa · 4 jugadores</h2>
+        <ul class="mesa">
+          <li class="mesa-row is-starter">
+            <div class="mr-head">
+              <span class="av" style="--av:#ff5f7e" aria-hidden="true">Al</span>
+              <div class="mr-id">
+                <span class="mr-name">Alex</span>
+                <span class="slots" role="img" aria-label="0 de 4 lugares">
+                  <span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span>
+                </span>
+              </div>
+              <div class="mr-cash">
+                <span class="mr-left"><span class="mr-lab">Le queda</span><strong>$20</strong></span>
+                <span class="mr-spent zero">Gastó $0</span>
+              </div>
+            </div>
+            <div class="mr-items">
+              <span class="mr-lab">Se llevó</span>
+              <span class="empty-cell">—</span>
+            </div>
+          </li>
+          <li class="mesa-row">
+            <div class="mr-head">
+              <span class="av" style="--av:#ffcc66" aria-hidden="true">Ma</span>
+              <div class="mr-id">
+                <span class="mr-name">Mari</span>
+                <span class="slots" role="img" aria-label="2 de 4 lugares">
+                  <span class="slot full"></span><span class="slot full"></span><span class="slot"></span><span class="slot"></span>
+                </span>
+              </div>
+              <div class="mr-cash">
+                <span class="mr-left"><span class="mr-lab">Le queda</span><strong>$10</strong></span>
+                <span class="mr-spent">Gastó $10</span>
+              </div>
+            </div>
+            <div class="mr-items">
+              <span class="mr-lab">Se llevó</span>
+              <span class="mini">Piccoro</span>
+              <span class="mini">Krilin</span>
+            </div>
+          </li>
+          <li class="mesa-row">
+            <div class="mr-head">
+              <span class="av" style="--av:#ff9f5a" aria-hidden="true">Ch</span>
+              <div class="mr-id">
+                <span class="mr-name">Chuy</span>
+                <span class="slots" role="img" aria-label="1 de 4 lugares">
+                  <span class="slot full"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span>
+                </span>
+              </div>
+              <div class="mr-cash">
+                <span class="mr-left"><span class="mr-lab">Le queda</span><strong>$15</strong></span>
+                <span class="mr-spent">Gastó $5</span>
+              </div>
+            </div>
+            <div class="mr-items">
+              <span class="mr-lab">Se llevó</span>
+              <span class="mini">Trunks</span>
+            </div>
+          </li>
+          <li class="mesa-row">
+            <div class="mr-head">
+              <span class="av" style="--av:#c49bff" aria-hidden="true">Pa</span>
+              <div class="mr-id">
+                <span class="mr-name">Pau</span>
+                <span class="slots" role="img" aria-label="4 de 4 lugares, lleno">
+                  <span class="slot full"></span><span class="slot full"></span><span class="slot full"></span><span class="slot full"></span>
+                </span>
+              </div>
+              <div class="mr-cash">
+                <span class="mr-left"><span class="mr-lab">Le queda</span><strong>$0</strong></span>
+                <span class="mr-spent">Gastó $20</span>
+              </div>
+            </div>
+            <div class="mr-items">
+              <span class="mr-lab">Se llevó</span>
+              <span class="mini">Androide 18</span>
+              <span class="mini">Goten</span>
+              <span class="mini">Videl</span>
+              <span class="mini">Mr. Satán</span>
+            </div>
+          </li>
+        </ul>
+      </section>
+    </div>
+  </div>
+
+  <!-- ===== Estado 2: Registro A — dos toques y deshacer ===== -->
+  <div class="screen" id="panel-reg-a" role="tabpanel" aria-labelledby="tab-reg-a" hidden>
+    <header class="topbar">
+      <button class="btn-back" type="button">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-logout"/></svg>
+        <span>Salir</span>
+      </button>
+      <h2 class="topbar-title">Subasta</h2>
+      <button class="music-btn" type="button" aria-pressed="false" aria-label="Música">
+        <svg class="ic music-btn__on" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-volume-on"/></svg>
+        <svg class="ic music-btn__off" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-volume-off"/></svg>
+      </button>
+    </header>
+
+    <div class="stage stage--toast">
+      <p class="toques">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-zap"/></svg>
+        <strong>2 toques</strong> · eliges quién se lo llevó y el precio; ya quedó
+      </p>
+
+      <div class="theme theme--compact" role="group" aria-label="Tema de la subasta">
+        <span class="theme-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-tag"/></svg></span>
+        <span class="theme-txt">
+          <span class="theme-lab">Tema</span>
+          <span class="theme-name">Personajes de Dragon Ball</span>
+        </span>
+      </div>
+
+      <section class="head" aria-labelledby="titulo-reg-a">
+        <span class="kicker">Registro A · en el boleto</span>
+        <div class="head-row">
+          <h1 class="heading" id="titulo-reg-a">¿Quién<br>se lo queda?</h1>
+          <span class="stamp" aria-label="Lote 3 de 12">
+            <span class="stamp-num">3</span>
+            <span class="stamp-label">de 12</span>
+          </span>
+        </div>
+      </section>
+
+      <section class="lote lote--reg-a" aria-labelledby="item-name-a">
+        <span class="lote-band" aria-hidden="true"></span>
+        <div class="lote-main">
+          <div class="lote-top">
+            <span class="t-badge">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-gavel"/></svg>
+              Subasta
+            </span>
+            <span class="t-state t-state--open"><span class="state-dot" aria-hidden="true"></span>En juego</span>
+          </div>
+          <h2 class="item-name" id="item-name-a">Gohan</h2>
+          <p class="item-note">El hijo de Gokú. Estudioso, pero no se raja cuando toca pelear.</p>
+          <div class="reg-pick">
+            <p class="reg-pick-label" id="pick-a-label">Se lo quedó</p>
+            <div class="player-chips" role="group" aria-labelledby="pick-a-label" id="chips-a">
+              <button class="player-chip" type="button" data-player="alex" aria-pressed="false">
+                <span class="av" style="--av:#ff5f7e" aria-hidden="true">Al</span>Alex
+              </button>
+              <button class="player-chip" type="button" data-player="mari" aria-pressed="true">
+                <span class="av" style="--av:#ffcc66" aria-hidden="true">Ma</span>Mari
+              </button>
+              <button class="player-chip" type="button" data-player="chuy" aria-pressed="false">
+                <span class="av" style="--av:#ff9f5a" aria-hidden="true">Ch</span>Chuy
+              </button>
+              <button class="player-chip" type="button" data-player="pau" aria-pressed="false" disabled>
+                <span class="av" style="--av:#c49bff" aria-hidden="true">Pa</span>Pau<span class="player-chip-full">(lleno)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="lote-stub">
+          <span class="stub-gavel" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-gavel"/></svg></span>
+          <span class="stub-label">Arranca con</span>
+          <span class="stub-name">Alex</span>
+        </div>
+      </section>
+
+      <section class="reg-price" aria-labelledby="precio-a-label">
+        <div class="reg-price-head">
+          <h2 class="reg-price-title" id="precio-a-label">¿Por cuánto?</h2>
+          <span class="reg-cap" id="cap-a">Máximo <strong>$10</strong> · es lo que le queda a Mari</span>
+        </div>
+        <div class="price-chips" role="group" aria-labelledby="precio-a-label" id="price-chips-a">
+          <button class="price-chip" type="button" data-price="1" aria-pressed="false">$1</button>
+          <button class="price-chip" type="button" data-price="2" aria-pressed="false">$2</button>
+          <button class="price-chip" type="button" data-price="3" aria-pressed="false">$3</button>
+          <button class="price-chip" type="button" data-price="4" aria-pressed="true">$4</button>
+          <button class="price-chip" type="button" data-price="5" aria-pressed="false">$5</button>
+          <button class="price-chip" type="button" data-price="6" aria-pressed="false">$6</button>
+          <button class="price-chip" type="button" data-price="8" aria-pressed="false">$8</button>
+          <button class="price-chip" type="button" data-price="10" aria-pressed="false">$10</button>
+          <button class="price-chip price-chip--other" type="button" id="other-a" aria-expanded="false" aria-controls="custom-a">Otro</button>
+        </div>
+        <div class="custom-price" id="custom-a" hidden>
+          <label class="sr-only" for="custom-input-a">Otro precio</label>
+          <input id="custom-input-a" type="number" inputmode="numeric" min="1" max="10" step="1" value="4">
+          <button class="btn primary" type="button" id="custom-save-a">Guardar</button>
+          <p class="custom-hint" id="custom-hint-a" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+    </div>
+
+    <div class="toast" id="toast-a" role="status" aria-live="polite" hidden>
+      <span class="toast-text" id="toast-text-a">Gohan se lo llevó Mari por $4 ·</span>
+      <button class="toast-undo" id="toast-undo-a" type="button">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-undo-2"/></svg>
+        Deshacer
+      </button>
+    </div>
+  </div>
+
+  <!-- ===== Estado 3: Registro B — una línea en el lote ===== -->
+  <div class="screen" id="panel-reg-b" role="tabpanel" aria-labelledby="tab-reg-b" hidden>
+    <header class="topbar">
+      <button class="btn-back" type="button">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-logout"/></svg>
+        <span>Salir</span>
+      </button>
+      <h2 class="topbar-title">Subasta</h2>
+      <button class="music-btn" type="button" aria-pressed="false" aria-label="Música">
+        <svg class="ic music-btn__on" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-volume-on"/></svg>
+        <svg class="ic music-btn__off" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-volume-off"/></svg>
+      </button>
+    </header>
+
+    <div class="stage stage--toast">
+      <p class="toques">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-zap"/></svg>
+        <strong>1 toque</strong> · ya viene cargado lo último; solo dale Guardar
+      </p>
+
+      <div class="theme theme--compact" role="group" aria-label="Tema de la subasta">
+        <span class="theme-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-tag"/></svg></span>
+        <span class="theme-txt">
+          <span class="theme-lab">Tema</span>
+          <span class="theme-name">Personajes de Dragon Ball</span>
+        </span>
+      </div>
+
+      <section class="head" aria-labelledby="titulo-reg-b">
+        <span class="kicker">Registro B · una línea</span>
+        <div class="head-row">
+          <h1 class="heading" id="titulo-reg-b">¿Quién<br>se lo queda?</h1>
+          <span class="stamp" aria-label="Lote 3 de 12">
+            <span class="stamp-num">3</span>
+            <span class="stamp-label">de 12</span>
+          </span>
+        </div>
+      </section>
+
+      <section class="lote lote--reg-b" aria-labelledby="item-name-b">
+        <span class="lote-band" aria-hidden="true"></span>
+        <div class="lote-main">
+          <div class="lote-top">
+            <span class="t-badge">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-gavel"/></svg>
+              Subasta
+            </span>
+            <span class="t-state t-state--open"><span class="state-dot" aria-hidden="true"></span>En juego</span>
+          </div>
+          <h2 class="item-name" id="item-name-b">Gohan</h2>
+          <p class="item-note">El hijo de Gokú. Estudioso, pero no se raja cuando toca pelear.</p>
+          <div class="inline-reg">
+            <p class="inline-label">Anotar en el boleto</p>
+            <p class="inline-sentence" id="sentence-b">
+              Se lo quedó
+              <span class="select-wrap">
+                <select class="player-select" id="select-b" aria-label="Jugador que se lo quedó">
+                  <option value="alex">Alex</option>
+                  <option value="mari" selected>Mari</option>
+                  <option value="chuy">Chuy</option>
+                  <option value="pau" disabled>Pau (lleno)</option>
+                </select>
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-chevron-down"/></svg>
+              </span>
+              <span class="inline-por">por
+                <span class="inline-price">
+                  <button class="inline-step minus" type="button" id="minus-b" aria-label="Restar 1">−</button>
+                  <span class="inline-value" id="value-b" aria-live="polite">$4</span>
+                  <button class="inline-step" type="button" id="plus-b" aria-label="Sumar 1">+</button>
+                </span>
+              </span>
+            </p>
+            <p class="inline-hint" id="hint-b">Máximo <strong>$10</strong> · es lo que le queda a Mari</p>
+          </div>
+        </div>
+        <div class="lote-stub">
+          <span class="stub-gavel" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-gavel"/></svg></span>
+          <span class="stub-label">Arranca con</span>
+          <span class="stub-name">Alex</span>
+        </div>
+      </section>
+
+      <button class="btn primary save-btn" type="button" id="save-b">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg>
+        Guardar
+      </button>
+    </div>
+
+    <div class="toast" id="toast-b" role="status" aria-live="polite" hidden>
+      <span class="toast-text" id="toast-text-b">Gohan se lo llevó Mari por $4 ·</span>
+      <button class="toast-undo" id="toast-undo-b" type="button">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-undo-2"/></svg>
+        Deshacer
+      </button>
+    </div>
+  </div>
+
+  <!-- ===== Estado 4: Registro C — teclado rápido ===== -->
+  <div class="screen" id="panel-reg-c" role="tabpanel" aria-labelledby="tab-reg-c" hidden>
+    <header class="topbar">
+      <button class="btn-back" type="button">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-logout"/></svg>
+        <span>Salir</span>
+      </button>
+      <h2 class="topbar-title">Subasta</h2>
+      <button class="music-btn" type="button" aria-pressed="false" aria-label="Música">
+        <svg class="ic music-btn__on" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-volume-on"/></svg>
+        <svg class="ic music-btn__off" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-volume-off"/></svg>
+      </button>
+    </header>
+
+    <div class="stage stage--toast">
+      <p class="toques">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-zap"/></svg>
+        <strong>2 toques</strong> · toca a quién se lo llevó y dale Listo
+      </p>
+
+      <div class="theme theme--compact" role="group" aria-label="Tema de la subasta">
+        <span class="theme-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-tag"/></svg></span>
+        <span class="theme-txt">
+          <span class="theme-lab">Tema</span>
+          <span class="theme-name">Personajes de Dragon Ball</span>
+        </span>
+      </div>
+
+      <section class="lote lote--slim" aria-labelledby="item-name-c">
+        <span class="lote-band" aria-hidden="true"></span>
+        <div class="lote-main">
+          <div class="lote-top">
+            <span class="t-badge">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-gavel"/></svg>
+              Subasta
+            </span>
+            <span class="t-state t-state--open"><span class="state-dot" aria-hidden="true"></span>En juego</span>
+          </div>
+          <h2 class="item-name" id="item-name-c">Gohan</h2>
+        </div>
+        <div class="lote-stub">
+          <span class="stub-label">Lote</span>
+          <span class="stub-name">3/12</span>
+        </div>
+      </section>
+
+      <aside class="auto-note" aria-label="Ítems que sobran">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-info"/></svg>
+        <p><strong>Ojo:</strong> si solo queda un jugador con lugar, lo que falta se va con él a <strong>$0</strong> y se acaba la subasta.</p>
+      </aside>
+
+      <section class="lista" aria-labelledby="mesa-c-title">
+        <h2 class="lista-title" id="mesa-c-title">La mesa · elige a alguien</h2>
+        <ul class="target-list">
+          <li>
+            <button class="target-row" type="button" data-player="alex" aria-pressed="false">
+              <span class="mr-head">
+                <span class="av" style="--av:#ff5f7e" aria-hidden="true">Al</span>
+                <span class="mr-id">
+                  <span class="mr-name">Alex</span>
+                  <span class="slots" role="img" aria-label="0 de 4 lugares">
+                    <span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span>
+                  </span>
+                </span>
+                <span class="mr-cash">
+                  <span class="mr-left"><span class="mr-lab">Le queda</span><strong>$20</strong></span>
+                  <span class="mr-spent zero">Gastó $0</span>
+                </span>
+              </span>
+            </button>
+          </li>
+          <li>
+            <button class="target-row" type="button" data-player="mari" aria-pressed="true">
+              <span class="mr-head">
+                <span class="av" style="--av:#ffcc66" aria-hidden="true">Ma</span>
+                <span class="mr-id">
+                  <span class="mr-name">Mari</span>
+                  <span class="slots" role="img" aria-label="2 de 4 lugares">
+                    <span class="slot full"></span><span class="slot full"></span><span class="slot"></span><span class="slot"></span>
+                  </span>
+                </span>
+                <span class="mr-cash">
+                  <span class="mr-left"><span class="mr-lab">Le queda</span><strong>$10</strong></span>
+                  <span class="mr-spent">Gastó $10</span>
+                </span>
+              </span>
+            </button>
+          </li>
+          <li>
+            <button class="target-row" type="button" data-player="chuy" aria-pressed="false">
+              <span class="mr-head">
+                <span class="av" style="--av:#ff9f5a" aria-hidden="true">Ch</span>
+                <span class="mr-id">
+                  <span class="mr-name">Chuy</span>
+                  <span class="slots" role="img" aria-label="1 de 4 lugares">
+                    <span class="slot full"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span>
+                  </span>
+                </span>
+                <span class="mr-cash">
+                  <span class="mr-left"><span class="mr-lab">Le queda</span><strong>$15</strong></span>
+                  <span class="mr-spent">Gastó $5</span>
+                </span>
+              </span>
+            </button>
+          </li>
+          <li>
+            <button class="target-row" type="button" data-player="pau" aria-pressed="false" disabled>
+              <span class="mr-head">
+                <span class="av" style="--av:#c49bff" aria-hidden="true">Pa</span>
+                <span class="mr-id">
+                  <span class="mr-name">Pau</span>
+                  <span class="slots" role="img" aria-label="4 de 4 lugares, lleno">
+                    <span class="slot full"></span><span class="slot full"></span><span class="slot full"></span><span class="slot full"></span>
+                  </span>
+                  <span class="target-state">Lleno y sin dinero</span>
+                </span>
+                <span class="mr-cash">
+                  <span class="mr-left"><span class="mr-lab">Le queda</span><strong>$0</strong></span>
+                  <span class="mr-spent">Gastó $20</span>
+                </span>
+              </span>
+            </button>
+          </li>
+        </ul>
+      </section>
+    </div>
+
+    <div class="sheet-layer" id="keypad-layer">
+      <div class="sheet keypad-sheet" role="dialog" aria-modal="true" aria-labelledby="kp-title">
+        <span class="sheet-grab" aria-hidden="true"></span>
+        <div class="kp-head">
+          <span class="kp-who">
+            <span class="av" id="kp-av" style="--av:#ffcc66" aria-hidden="true">Ma</span>
+            <span class="kp-who-txt">
+              <p class="kp-kicker" id="kp-title">Registro · Gohan</p>
+              <strong class="kp-name" id="kp-name">Mari</strong>
+            </span>
+          </span>
+          <button class="kp-close" type="button" id="kp-close" aria-label="Cerrar teclado">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-x"/></svg>
+          </button>
+        </div>
+        <div class="kp-display">
+          <span class="kp-value" id="kp-value" aria-live="polite">$4</span>
+          <p class="kp-hint" id="kp-hint">Máximo <strong>$10</strong> · es lo que le queda a Mari</p>
+        </div>
+        <div class="keypad" role="group" aria-label="Teclado numérico del precio">
+          <button class="key" type="button" data-key="1">1</button>
+          <button class="key" type="button" data-key="2">2</button>
+          <button class="key" type="button" data-key="3">3</button>
+          <button class="key" type="button" data-key="4">4</button>
+          <button class="key" type="button" data-key="5">5</button>
+          <button class="key" type="button" data-key="6">6</button>
+          <button class="key" type="button" data-key="7">7</button>
+          <button class="key" type="button" data-key="8">8</button>
+          <button class="key" type="button" data-key="9">9</button>
+          <button class="key key-del" type="button" id="kp-del">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-delete"/></svg>
+            Borrar
+          </button>
+          <button class="key key-0" type="button" data-key="0">0</button>
+          <button class="key key-ok" type="button" id="kp-ok">Listo</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast-c" role="status" aria-live="polite" hidden>
+      <span class="toast-text" id="toast-text-c">Gohan se lo llevó Mari por $4 ·</span>
+      <button class="toast-undo" id="toast-undo-c" type="button">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-undo-2"/></svg>
+        Deshacer
+      </button>
+    </div>
+  </div>
+
+  <!-- ===== Estado 5: Registro D — precio vivo + 1 toque (recomendado) ===== -->
+  <div class="screen" id="panel-reg-d" role="tabpanel" aria-labelledby="tab-reg-d" hidden>
+    <header class="topbar">
+      <button class="btn-back" type="button">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-logout"/></svg>
+        <span>Salir</span>
+      </button>
+      <h2 class="topbar-title">Subasta</h2>
+      <button class="music-btn" type="button" aria-pressed="false" aria-label="Música">
+        <svg class="ic music-btn__on" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-volume-on"/></svg>
+        <svg class="ic music-btn__off" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-volume-off"/></svg>
+      </button>
+    </header>
+
+    <div class="stage stage--toast stage--d">
+      <p class="toques toques--rec">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-zap"/></svg>
+        <strong>1 toque</strong> · recomendado
+      </p>
+
+      <div class="theme theme--compact" role="group" aria-label="Tema de la subasta">
+        <span class="theme-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-tag"/></svg></span>
+        <span class="theme-txt">
+          <span class="theme-lab">Tema</span>
+          <span class="theme-name">Personajes de Dragon Ball</span>
+        </span>
+      </div>
+
+      <section class="head head--d" aria-labelledby="titulo-reg-d">
+        <span class="kicker">Registro D · recomendado</span>
+        <div class="head-row">
+          <h1 class="heading" id="titulo-reg-d">¿Quién<br>se lo queda?</h1>
+          <span class="stamp" id="stamp-d" aria-label="Lote 8 de 12">
+            <span class="stamp-num" id="stamp-d-num">8</span>
+            <span class="stamp-label">de 12</span>
+          </span>
+        </div>
+      </section>
+
+      <section class="lote lote--d" aria-labelledby="item-name-d">
+        <span class="lote-band" aria-hidden="true"></span>
+        <div class="lote-main">
+          <div class="lote-top">
+            <span class="t-badge">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-gavel"/></svg>
+              Subasta
+            </span>
+            <span class="t-state t-state--open"><span class="state-dot" aria-hidden="true"></span>En juego</span>
+          </div>
+          <h2 class="item-name" id="item-name-d">Gohan</h2>
+          <div class="live-price" role="group" aria-label="Precio actual">
+            <div class="live-controls">
+              <button class="inline-step minus" type="button" id="live-minus" aria-label="Restar 1 al precio vivo">−</button>
+              <span class="live-value" id="live-value" aria-live="polite">$4</span>
+              <button class="inline-step" type="button" id="live-plus" aria-label="Sumar 1 al precio vivo">+</button>
+            </div>
+            <p class="live-msg" id="live-msg" role="status" aria-live="polite"></p>
+          </div>
+        </div>
+        <div class="lote-stub">
+          <span class="stub-gavel" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-gavel"/></svg></span>
+          <span class="stub-label">Arranca con</span>
+          <span class="stub-name">Alex</span>
+        </div>
+      </section>
+
+      <section class="lista d-pick" aria-labelledby="mesa-d-title">
+        <h2 class="lista-title" id="mesa-d-title">Toca al ganador</h2>
+        <ul class="target-list">
+          <li>
+            <button class="target-row" type="button" data-player="alex">
+              <span class="mr-head">
+                <span class="av" style="--av:#ff5f7e" aria-hidden="true">Al</span>
+                <span class="mr-id">
+                  <span class="mr-name">Alex</span>
+                  <span class="slots" role="img" aria-label="0 de 4 lugares">
+                    <span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span>
+                  </span>
+                  <span class="target-state" hidden></span>
+                </span>
+                <span class="mr-cash">
+                  <span class="mr-left"><span class="mr-lab">Le queda</span><strong>$20</strong></span>
+                  <span class="d-max">Máx $20</span>
+                </span>
+              </span>
+            </button>
+          </li>
+          <li>
+            <button class="target-row" type="button" data-player="mari">
+              <span class="mr-head">
+                <span class="av" style="--av:#ffcc66" aria-hidden="true">Ma</span>
+                <span class="mr-id">
+                  <span class="mr-name">Mari</span>
+                  <span class="slots" role="img" aria-label="2 de 4 lugares">
+                    <span class="slot full"></span><span class="slot full"></span><span class="slot"></span><span class="slot"></span>
+                  </span>
+                  <span class="target-state" hidden></span>
+                </span>
+                <span class="mr-cash">
+                  <span class="mr-left"><span class="mr-lab">Le queda</span><strong>$10</strong></span>
+                  <span class="d-max">Máx $10</span>
+                </span>
+              </span>
+            </button>
+          </li>
+          <li>
+            <button class="target-row" type="button" data-player="chuy">
+              <span class="mr-head">
+                <span class="av" style="--av:#ff9f5a" aria-hidden="true">Ch</span>
+                <span class="mr-id">
+                  <span class="mr-name">Chuy</span>
+                  <span class="slots" role="img" aria-label="1 de 4 lugares">
+                    <span class="slot full"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span>
+                  </span>
+                  <span class="target-state" hidden></span>
+                </span>
+                <span class="mr-cash">
+                  <span class="mr-left"><span class="mr-lab">Le queda</span><strong>$15</strong></span>
+                  <span class="d-max">Máx $15</span>
+                </span>
+              </span>
+            </button>
+          </li>
+          <li>
+            <button class="target-row" type="button" data-player="pau" disabled>
+              <span class="mr-head">
+                <span class="av" style="--av:#c49bff" aria-hidden="true">Pa</span>
+                <span class="mr-id">
+                  <span class="mr-name">Pau</span>
+                  <span class="slots" role="img" aria-label="4 de 4 lugares, lleno">
+                    <span class="slot full"></span><span class="slot full"></span><span class="slot full"></span><span class="slot full"></span>
+                  </span>
+                  <span class="target-state">Lleno: 4 de 4 lugares</span>
+                </span>
+                <span class="mr-cash">
+                  <span class="mr-left"><span class="mr-lab">Le queda</span><strong>$0</strong></span>
+                  <span class="d-max">Máx $0</span>
+                </span>
+              </span>
+            </button>
+          </li>
+        </ul>
+      </section>
+
+      <section class="lista d-history" aria-labelledby="hist-d-title">
+        <div class="hist-head">
+          <h2 class="lista-title" id="hist-d-title">Últimos lotes</h2>
+          <button class="hist-toggle" id="hist-toggle" type="button" aria-expanded="false" aria-controls="hist-list">
+            <span id="hist-toggle-text">Ver todos (7)</span>
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-chevron-down"/></svg>
+          </button>
+        </div>
+        <ul class="hist-list" id="hist-list"></ul>
+        <p class="hist-hint">Corrige o quita lotes hasta que termine la subasta.</p>
+      </section>
+    </div>
+
+    <div class="sheet-layer" id="fix-layer" hidden>
+      <div class="sheet fix-sheet" role="dialog" aria-modal="true" aria-labelledby="fix-title">
+        <span class="sheet-grab" aria-hidden="true"></span>
+        <div class="fix-head">
+          <div class="fix-head-txt">
+            <p class="sheet-kicker">Registro D · corregir</p>
+            <h2 class="sheet-title fix-title" id="fix-title">Corregir lote: Gohan</h2>
+          </div>
+          <button class="kp-close" id="fix-close" type="button" aria-label="Cerrar corrección">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-x"/></svg>
+          </button>
+        </div>
+        <div class="fix-block">
+          <p class="register-label fix-label" id="fix-chips-label">Se lo quedó</p>
+          <div class="player-chips fix-chips" role="group" aria-labelledby="fix-chips-label" id="fix-chips">
+            <button class="player-chip" type="button" data-player="alex" aria-pressed="false">
+              <span class="av" style="--av:#ff5f7e" aria-hidden="true">Al</span>Alex<span class="player-chip-full" hidden></span>
+            </button>
+            <button class="player-chip" type="button" data-player="mari" aria-pressed="false">
+              <span class="av" style="--av:#ffcc66" aria-hidden="true">Ma</span>Mari<span class="player-chip-full" hidden></span>
+            </button>
+            <button class="player-chip" type="button" data-player="chuy" aria-pressed="false">
+              <span class="av" style="--av:#ff9f5a" aria-hidden="true">Ch</span>Chuy<span class="player-chip-full" hidden></span>
+            </button>
+            <button class="player-chip" type="button" data-player="pau" aria-pressed="false">
+              <span class="av" style="--av:#c49bff" aria-hidden="true">Pa</span>Pau<span class="player-chip-full" hidden></span>
+            </button>
+          </div>
+        </div>
+        <div class="fix-block">
+          <p class="register-label fix-label" id="fix-price-label">Precio</p>
+          <div class="price-stepper fix-stepper" role="group" aria-labelledby="fix-price-label">
+            <button class="step-btn minus" id="fix-minus" type="button" aria-label="Restar 1 al precio">−</button>
+            <span class="step-value fix-value" id="fix-value" aria-live="polite">$5</span>
+            <button class="step-btn" id="fix-plus" type="button" aria-label="Sumar 1 al precio">+</button>
+          </div>
+          <div class="fix-stats" id="fix-stats" aria-live="polite">
+            <span class="fix-stat">
+              <span class="mr-lab">Le queda</span>
+              <strong class="fix-money" id="fix-money">$5</strong>
+            </span>
+            <span class="fix-stat">
+              <span class="mr-lab">Lugares</span>
+              <span class="slots" id="fix-slots" role="img" aria-label="2 de 4 lugares">
+                <span class="slot full"></span><span class="slot full"></span><span class="slot"></span><span class="slot"></span>
+              </span>
+              <span class="fix-slot-count" id="fix-slot-count">2 de 4</span>
+            </span>
+          </div>
+          <p class="fix-warn" id="fix-warn" role="status" aria-live="polite"></p>
+        </div>
+        <button class="btn primary fix-save" id="fix-save" type="button">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg>
+          Guardar cambio
+        </button>
+        <button class="fix-remove" id="fix-remove-btn" type="button">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-undo-2"/></svg>
+          Quitar registro
+        </button>
+        <div class="fix-confirm" id="fix-confirm" hidden>
+          <p class="fix-confirm-text" id="fix-confirm-text">¿Quitar el registro de Gohan? El lote vuelve a pendientes.</p>
+          <div class="fix-confirm-actions">
+            <button class="btn fix-cancel" id="fix-cancel" type="button">Cancelar</button>
+            <button class="btn fix-confirm-yes" id="fix-confirm-yes" type="button">Sí, quitar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast-d" role="status" aria-live="polite" hidden>
+      <span class="toast-text" id="toast-text-d">Gohan → Mari por $4 ·</span>
+      <button class="toast-undo" id="toast-undo-d" type="button">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-undo-2"/></svg>
+        Deshacer
+      </button>
+    </div>
+  </div>
+
+  <!-- ===== Estado 6: Mi mesa (auto-asignación al último con espacios) ===== -->
+  <div class="screen" id="panel-mesa" role="tabpanel" aria-labelledby="tab-mesa" hidden>
+    <header class="topbar">
+      <button class="btn-back" type="button">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-logout"/></svg>
+        <span>Salir</span>
+      </button>
+      <h2 class="topbar-title">Subasta</h2>
+      <button class="music-btn" type="button" aria-pressed="false" aria-label="Música">
+        <svg class="ic music-btn__on" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-volume-on"/></svg>
+        <svg class="ic music-btn__off" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-volume-off"/></svg>
+      </button>
+    </header>
+
+    <div class="stage">
+      <div class="theme theme--compact" role="group" aria-label="Tema de la subasta">
+        <span class="theme-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-tag"/></svg></span>
+        <span class="theme-txt">
+          <span class="theme-lab">Tema</span>
+          <span class="theme-name">Personajes de Dragon Ball</span>
+        </span>
+      </div>
+
+      <section class="head" aria-labelledby="titulo-mesa">
+        <span class="kicker">Mi mesa</span>
+        <div class="head-row">
+          <h1 class="heading" id="titulo-mesa">Sin<br>subasta</h1>
+          <span class="stamp stamp--win" aria-label="4 de 4 mesas llenas">
+            <span class="stamp-num">4/4</span>
+            <span class="stamp-label">llenas</span>
+          </span>
+        </div>
+      </section>
+
+      <section class="auto-card" aria-label="Lo que le tocó a Chuy">
+        <div class="auto-head">
+          <span class="av" style="--av:#ff9f5a" aria-hidden="true">Ch</span>
+          <span class="auto-who"><span class="mr-lab">Le tocó</span><strong>Chuy</strong></span>
+          <span class="auto-price"><span class="mr-lab">Le costó</span><strong>$0</strong></span>
+        </div>
+      </section>
+
+      <section class="lista" aria-label="Jugadores, lugares y dinero">
+        <h2 class="lista-title">La mesa · 4 jugadores</h2>
+        <ul class="mesa">
+          <li class="mesa-row">
+            <div class="mr-head">
+              <span class="av" style="--av:#ff5f7e" aria-hidden="true">Al</span>
+              <div class="mr-id">
+                <span class="mr-name">Alex</span>
+                <span class="slots" role="img" aria-label="4 de 4 lugares, lleno">
+                  <span class="slot full"></span><span class="slot full"></span><span class="slot full"></span><span class="slot full"></span>
+                </span>
+              </div>
+              <div class="mr-cash">
+                <span class="mr-left"><span class="mr-lab">Le queda</span><strong>$4</strong></span>
+                <span class="mr-spent">Gastó $16</span>
+              </div>
+            </div>
+            <div class="mr-items">
+              <span class="mr-lab">Se llevó</span>
+              <span class="mini">Gokú</span>
+              <span class="mini">Vegeta</span>
+              <span class="mini">Bulma</span>
+              <span class="mini">Gohan</span>
+            </div>
+          </li>
+          <li class="mesa-row">
+            <div class="mr-head">
+              <span class="av" style="--av:#ffcc66" aria-hidden="true">Ma</span>
+              <div class="mr-id">
+                <span class="mr-name">Mari</span>
+                <span class="slots" role="img" aria-label="4 de 4 lugares, lleno">
+                  <span class="slot full"></span><span class="slot full"></span><span class="slot full"></span><span class="slot full"></span>
+                </span>
+              </div>
+              <div class="mr-cash">
+                <span class="mr-left"><span class="mr-lab">Le queda</span><strong>$10</strong></span>
+                <span class="mr-spent">Gastó $10</span>
+              </div>
+            </div>
+            <div class="mr-items">
+              <span class="mr-lab">Se llevó</span>
+              <span class="mini">Piccoro</span>
+              <span class="mini">Krilin</span>
+              <span class="mini">Maestro Roshi</span>
+              <span class="mini">Yamcha</span>
+            </div>
+          </li>
+          <li class="mesa-row">
+            <div class="mr-head">
+              <span class="av" style="--av:#ff9f5a" aria-hidden="true">Ch</span>
+              <div class="mr-id">
+                <span class="mr-name">Chuy</span>
+                <span class="slots" role="img" aria-label="4 de 4 lugares, lleno">
+                  <span class="slot full"></span><span class="slot full"></span><span class="slot full"></span><span class="slot full"></span>
+                </span>
+              </div>
+              <div class="mr-cash">
+                <span class="mr-left"><span class="mr-lab">Le queda</span><strong>$15</strong></span>
+                <span class="mr-spent">Gastó $5</span>
+              </div>
+            </div>
+            <div class="mr-items">
+              <span class="mr-lab">Se llevó</span>
+              <span class="mini">Trunks</span>
+              <span class="mini mini--auto">Majin Buu <b>$0</b></span>
+              <span class="mini mini--auto">Cell <b>$0</b></span>
+              <span class="mini mini--auto">Freezer <b>$0</b></span>
+            </div>
+          </li>
+          <li class="mesa-row">
+            <div class="mr-head">
+              <span class="av" style="--av:#c49bff" aria-hidden="true">Pa</span>
+              <div class="mr-id">
+                <span class="mr-name">Pau</span>
+                <span class="slots" role="img" aria-label="4 de 4 lugares, lleno">
+                  <span class="slot full"></span><span class="slot full"></span><span class="slot full"></span><span class="slot full"></span>
+                </span>
+              </div>
+              <div class="mr-cash">
+                <span class="mr-left"><span class="mr-lab">Le queda</span><strong>$0</strong></span>
+                <span class="mr-spent">Gastó $20</span>
+              </div>
+            </div>
+            <div class="mr-items">
+              <span class="mr-lab">Se llevó</span>
+              <span class="mini">Androide 18</span>
+              <span class="mini">Goten</span>
+              <span class="mini">Videl</span>
+              <span class="mini">Mr. Satán</span>
+            </div>
+          </li>
+        </ul>
+      </section>
+    </div>
+
+    <p class="sr-only">Ya se llenaron todos los lugares. Sigue el resumen final.</p>
+  </div>
+
+  <p class="sr-only" id="status-msg" role="status" aria-live="polite"></p>
+</main>
+
+<script>
+(function () {
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+  var panels = tabs.map(function (tab) {
+    return document.getElementById(tab.getAttribute('aria-controls'));
+  });
+  var status = document.getElementById('status-msg');
+  var ITEM_TOAST = 'Gohan';
+
+  var PLAYERS = {
+    alex: { id: 'alex', name: 'Alex', initial: 'Al', color: '#ff5f7e', money: 20, slots: 4, used: 0, full: false },
+    mari: { id: 'mari', name: 'Mari', initial: 'Ma', color: '#ffcc66', money: 10, slots: 4, used: 2, full: false },
+    chuy: { id: 'chuy', name: 'Chuy', initial: 'Ch', color: '#ff9f5a', money: 15, slots: 4, used: 1, full: false },
+    pau: { id: 'pau', name: 'Pau', initial: 'Pa', color: '#c49bff', money: 0, slots: 4, used: 4, full: true }
+  };
+
+  var STATUS = [
+    'Lote actual: Gohan. Arranca la oferta Alex.',
+    'Registro A, dos toques: eliges quién se lo llevó y el precio; se guarda al momento y puedes deshacer.',
+    'Registro B, una línea en el boleto: ya viene cargado quién se lo llevó y el precio; solo dale Guardar.',
+    'Registro C, teclado rápido: toca a quién se lo llevó, escribe el precio y dale Listo.',
+    'Registro D, precio vivo y un toque: el boleto muestra el precio en vivo, tocas al ganador, se guarda y avanza solo. Debajo de la mesa, Últimos lotes deja corregir o quitar cualquier registro mientras siga la subasta.',
+    'Mi mesa: solo Chuy tenía lugares, así que lo que faltaba se fue con él a $0.'
+  ];
+  var current = 0;
+  var toastTimers = {};
+  var stateA = { winner: 'mari', price: 4, saved: { winner: 'mari', price: 4 }, prev: { winner: 'mari', price: 4 } };
+  var stateB = { winner: 'mari', price: 4, saved: { winner: 'mari', price: 4 }, prev: { winner: 'mari', price: 4 }, notice: '' };
+  var stateC = { winner: 'mari', price: 4, saved: { winner: 'mari', price: 4 }, prev: { winner: 'mari', price: 4 }, open: true, fresh: true, clamped: false };
+
+  var D_LOTS = ['Androide 18', 'Goten', 'Videl', 'Mr. Satán', 'Gokú', 'Vegeta', 'Trunks', 'Gohan', 'Piccoro', 'Krilin', 'Yamcha', 'Maestro Roshi'];
+  var D_REGISTERED = [
+    { winner: 'pau', price: 5 },
+    { winner: 'pau', price: 5 },
+    { winner: 'pau', price: 5 },
+    { winner: 'pau', price: 5 },
+    { winner: 'mari', price: 5 },
+    { winner: 'mari', price: 5 },
+    { winner: 'chuy', price: 5 }
+  ];
+  var D_MAX_PRICE = 20;
+  function makeDLots() {
+    return D_LOTS.map(function (item, i) {
+      var seed = D_REGISTERED[i];
+      return { item: item, winner: seed ? seed.winner : null, price: seed ? seed.price : 0 };
+    });
+  }
+  function cloneDLots(lots) {
+    return lots.map(function (lot) { return { item: lot.item, winner: lot.winner, price: lot.price }; });
+  }
+  var stateD = {
+    lots: makeDLots(),
+    price: 4,
+    msg: '',
+    saved: null,
+    prev: null,
+    historyOpen: false
+  };
+  var fix = { index: -1, winner: null, price: 1, confirmOpen: false, trigger: null };
+
+  function $(id) { return document.getElementById(id); }
+  function player(id) { return PLAYERS[id]; }
+  function canWin(p) { return !p.full && p.money >= 1; }
+
+  function showToast(key, winnerId, price, onUndo, itemName, useArrow, overrideText) {
+    var toast = $('toast-' + key);
+    var txt = $('toast-text-' + key);
+    var undo = $('toast-undo-' + key);
+    if (!toast || !txt) return;
+    var item = itemName || ITEM_TOAST;
+    var label = overrideText
+      ? overrideText
+      : (useArrow
+        ? item + ' → ' + player(winnerId).name + ' por $' + price
+        : item + ' se lo llevó ' + player(winnerId).name + ' por $' + price);
+    txt.textContent = label + (onUndo ? ' ·' : '');
+    if (undo) {
+      undo.hidden = !onUndo;
+      undo.onclick = onUndo || null;
+    }
+    toast.hidden = false;
+    if (toastTimers[key]) clearTimeout(toastTimers[key]);
+    toastTimers[key] = setTimeout(function () { toast.hidden = true; }, 5000);
+  }
+
+  function hideToast(key) {
+    var toast = $('toast-' + key);
+    if (toastTimers[key]) { clearTimeout(toastTimers[key]); toastTimers[key] = null; }
+    if (toast) toast.hidden = true;
+  }
+
+  /* ---- A · dos toques y deshacer ---- */
+  function renderA() {
+    var p = player(stateA.winner);
+    var chips = document.querySelectorAll('#chips-a .player-chip');
+    Array.prototype.forEach.call(chips, function (chip) {
+      var id = chip.getAttribute('data-player');
+      var pl = player(id);
+      chip.setAttribute('aria-pressed', id === stateA.winner ? 'true' : 'false');
+      chip.disabled = !canWin(pl);
+      chip.title = canWin(pl) ? '' : (pl.full ? 'Ya está lleno: 4 de 4 lugares' : 'No tiene dinero para ofertar');
+    });
+    var priceChips = document.querySelectorAll('#price-chips-a .price-chip[data-price]');
+    Array.prototype.forEach.call(priceChips, function (chip) {
+      var val = Number(chip.getAttribute('data-price'));
+      chip.disabled = val > p.money;
+      chip.setAttribute('aria-pressed', val === stateA.price ? 'true' : 'false');
+      chip.title = val > p.money ? 'Máximo $' + p.money + ': es lo que le queda a ' + p.name : '';
+    });
+    var cap = $('cap-a');
+    if (cap) {
+      if (p.money >= 1) {
+        cap.innerHTML = 'Máximo <strong>$' + p.money + '</strong> · es lo que le queda a ' + p.name;
+        cap.classList.remove('is-clamped');
+      } else {
+        cap.innerHTML = 'No tiene dinero';
+        cap.classList.add('is-clamped');
+      }
+    }
+    var input = $('custom-input-a');
+    if (input) {
+      input.max = String(Math.max(1, p.money));
+      if (Number(input.value) > p.money) input.value = String(Math.max(1, p.money));
+      if (Number(input.value) < 1) input.value = '1';
+    }
+  }
+
+  function selectA(id) {
+    var p = player(id);
+    if (!canWin(p)) return;
+    stateA.winner = id;
+    if (stateA.price > p.money) stateA.price = p.money;
+    if (stateA.price < 1) stateA.price = 1;
+    var input = $('custom-input-a');
+    if (input) input.value = String(stateA.price);
+    renderA();
+  }
+
+  function saveA(price) {
+    var p = player(stateA.winner);
+    var max = Math.max(1, p.money);
+    var val = Math.max(1, Math.min(max, Number(price) || 1));
+    stateA.prev = { winner: stateA.saved.winner, price: stateA.saved.price };
+    stateA.price = val;
+    stateA.saved = { winner: stateA.winner, price: val };
+    renderA();
+    showToast('a', stateA.saved.winner, stateA.saved.price, undoA);
+    status.textContent = 'Registro A: ' + ITEM_TOAST + ' se lo llevó ' + p.name + ' por $' + val + '.';
+  }
+
+  function undoA() {
+    var prev = stateA.prev;
+    stateA.winner = prev.winner;
+    stateA.price = prev.price;
+    stateA.saved = { winner: prev.winner, price: prev.price };
+    hideToast('a');
+    renderA();
+    status.textContent = 'Se deshizo el registro: ' + player(prev.winner).name + ' por $' + prev.price + '.';
+  }
+
+  var chipsA = $('chips-a');
+  if (chipsA) chipsA.addEventListener('click', function (event) {
+    var btn = event.target.closest ? event.target.closest('.player-chip') : null;
+    if (!btn || btn.disabled) return;
+    selectA(btn.getAttribute('data-player'));
+  });
+
+  var priceChipsA = $('price-chips-a');
+  if (priceChipsA) priceChipsA.addEventListener('click', function (event) {
+    var btn = event.target.closest ? event.target.closest('.price-chip') : null;
+    if (!btn) return;
+    if (btn.id === 'other-a') {
+      var box = $('custom-a');
+      var opening = box.hidden;
+      box.hidden = !opening;
+      btn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+      if (opening) {
+        var input = $('custom-input-a');
+        input.value = String(stateA.price);
+        input.max = String(Math.max(1, player(stateA.winner).money));
+        $('custom-hint-a').textContent = '';
+        input.focus();
+      }
+      return;
+    }
+    if (btn.disabled) return;
+    var box2 = $('custom-a');
+    if (box2) box2.hidden = true;
+    var other = $('other-a');
+    if (other) other.setAttribute('aria-expanded', 'false');
+    saveA(Number(btn.getAttribute('data-price')));
+  });
+
+  var customInputA = $('custom-input-a');
+  if (customInputA) customInputA.addEventListener('input', function () {
+    var p = player(stateA.winner);
+    var hint = $('custom-hint-a');
+    var val = parseInt(customInputA.value, 10);
+    if (isNaN(val)) { hint.textContent = 'Escribe un precio entre $1 y $' + p.money + '.'; return; }
+    if (val > p.money) {
+      customInputA.value = String(Math.max(1, p.money));
+      hint.textContent = 'Máximo $' + p.money + ': es lo que le queda a ' + p.name + '.';
+    } else if (val < 1) {
+      hint.textContent = 'Mínimo $1.';
+    } else {
+      hint.textContent = '';
+    }
+  });
+
+  var customSaveA = $('custom-save-a');
+  if (customSaveA) customSaveA.addEventListener('click', function () {
+    var p = player(stateA.winner);
+    var val = parseInt($('custom-input-a').value, 10);
+    if (isNaN(val) || val < 1) val = 1;
+    if (val > p.money) val = Math.max(1, p.money);
+    saveA(val);
+    var box = $('custom-a');
+    var other = $('other-a');
+    if (box) box.hidden = true;
+    if (other) other.setAttribute('aria-expanded', 'false');
+  });
+
+  /* ---- B · una línea en el lote ---- */
+  function renderB() {
+    var p = player(stateB.winner);
+    var sel = $('select-b');
+    if (sel) sel.value = stateB.winner;
+    var val = $('value-b');
+    if (val) val.textContent = '$' + stateB.price;
+    var minus = $('minus-b');
+    var plus = $('plus-b');
+    if (minus) minus.disabled = stateB.price <= 1;
+    if (plus) plus.disabled = stateB.price >= p.money;
+    var hint = $('hint-b');
+    if (hint) {
+      if (stateB.notice) {
+        hint.innerHTML = stateB.notice;
+        hint.classList.add('is-clamped');
+      } else {
+        hint.innerHTML = 'Máximo <strong>$' + p.money + '</strong> · es lo que le queda a ' + p.name;
+        hint.classList.remove('is-clamped');
+      }
+    }
+  }
+
+  var selectB = $('select-b');
+  if (selectB) selectB.addEventListener('change', function () {
+    var id = selectB.value;
+    var p = player(id);
+    if (!canWin(p)) { selectB.value = stateB.winner; return; }
+    stateB.winner = id;
+    stateB.notice = '';
+    if (stateB.price > p.money) {
+      stateB.price = Math.max(1, p.money);
+      stateB.notice = 'Precio ajustado a $' + stateB.price + ': es lo que le queda a ' + p.name + '.';
+    }
+    if (stateB.price < 1) stateB.price = 1;
+    renderB();
+  });
+
+  var minusB = $('minus-b');
+  if (minusB) minusB.addEventListener('click', function () {
+    if (stateB.price > 1) stateB.price -= 1;
+    stateB.notice = '';
+    renderB();
+  });
+
+  var plusB = $('plus-b');
+  if (plusB) plusB.addEventListener('click', function () {
+    var p = player(stateB.winner);
+    if (stateB.price < p.money) stateB.price += 1;
+    stateB.notice = '';
+    renderB();
+  });
+
+  function undoB() {
+    var prev = stateB.prev;
+    stateB.winner = prev.winner;
+    stateB.price = prev.price;
+    stateB.saved = { winner: prev.winner, price: prev.price };
+    stateB.notice = '';
+    hideToast('b');
+    renderB();
+    status.textContent = 'Se deshizo el registro: ' + player(prev.winner).name + ' por $' + prev.price + '.';
+  }
+
+  var saveB = $('save-b');
+  if (saveB) saveB.addEventListener('click', function () {
+    var p = player(stateB.winner);
+    stateB.prev = { winner: stateB.saved.winner, price: stateB.saved.price };
+    stateB.saved = { winner: stateB.winner, price: stateB.price };
+    showToast('b', stateB.saved.winner, stateB.saved.price, undoB);
+    status.textContent = 'Registro B: ' + ITEM_TOAST + ' se lo llevó ' + p.name + ' por $' + stateB.price + '.';
+  });
+
+  /* ---- C · teclado rápido ---- */
+  function renderC() {
+    var p = player(stateC.winner);
+    var rows = document.querySelectorAll('#panel-reg-c .target-row');
+    Array.prototype.forEach.call(rows, function (row) {
+      var id = row.getAttribute('data-player');
+      var pl = player(id);
+      row.disabled = !canWin(pl);
+      row.setAttribute('aria-pressed', id === stateC.winner ? 'true' : 'false');
+    });
+    var layer = $('keypad-layer');
+    if (layer) layer.hidden = !stateC.open;
+    var av = $('kp-av');
+    var name = $('kp-name');
+    var value = $('kp-value');
+    var hint = $('kp-hint');
+    var ok = $('kp-ok');
+    if (av) { av.style.setProperty('--av', p.color); av.textContent = p.initial; }
+    if (name) name.textContent = p.name;
+    if (value) value.textContent = '$' + stateC.price;
+    if (ok) ok.disabled = stateC.price < 1;
+    if (hint) {
+      if (stateC.price < 1) {
+        hint.innerHTML = 'Mínimo <strong>$1</strong> · escribe un precio';
+        hint.classList.add('is-warn');
+      } else if (stateC.clamped) {
+        hint.innerHTML = 'Máximo <strong>$' + p.money + '</strong> · es lo que le queda a ' + p.name;
+        hint.classList.add('is-warn');
+      } else {
+        hint.innerHTML = 'Máximo <strong>$' + p.money + '</strong> · es lo que le queda a ' + p.name;
+        hint.classList.remove('is-warn');
+      }
+    }
+  }
+
+  function openKeypad(id) {
+    var p = player(id);
+    if (!canWin(p)) return;
+    stateC.winner = id;
+    stateC.open = true;
+    stateC.fresh = true;
+    stateC.clamped = false;
+    stateC.price = stateC.saved.price;
+    if (stateC.price < 1) stateC.price = 1;
+    if (stateC.price > p.money) {
+      stateC.price = Math.max(1, p.money);
+      stateC.clamped = true;
+    }
+    renderC();
+    var firstKey = document.querySelector('#panel-reg-c .key[data-key="1"]');
+    if (firstKey) firstKey.focus();
+  }
+
+  function closeKeypad() {
+    stateC.open = false;
+    renderC();
+    var row = document.querySelector('#panel-reg-c .target-row[data-player="' + stateC.winner + '"]');
+    if (row && !row.disabled) row.focus();
+  }
+
+  function saveC() {
+    var p = player(stateC.winner);
+    if (stateC.price < 1 || !stateC.open) return;
+    stateC.prev = { winner: stateC.saved.winner, price: stateC.saved.price };
+    stateC.saved = { winner: stateC.winner, price: stateC.price };
+    stateC.open = false;
+    stateC.fresh = true;
+    stateC.clamped = false;
+    renderC();
+    showToast('c', stateC.saved.winner, stateC.saved.price, undoC);
+    status.textContent = 'Registro C: ' + ITEM_TOAST + ' se lo llevó ' + p.name + ' por $' + stateC.price + '.';
+    var row = document.querySelector('#panel-reg-c .target-row[data-player="' + stateC.winner + '"]');
+    if (row) row.focus();
+  }
+
+  function undoC() {
+    var prev = stateC.prev;
+    stateC.winner = prev.winner;
+    stateC.price = prev.price;
+    stateC.saved = { winner: prev.winner, price: prev.price };
+    stateC.open = false;
+    stateC.fresh = true;
+    stateC.clamped = false;
+    hideToast('c');
+    renderC();
+    status.textContent = 'Se deshizo el registro: ' + player(prev.winner).name + ' por $' + prev.price + '.';
+  }
+
+  var rowsC = document.querySelectorAll('#panel-reg-c .target-row');
+  Array.prototype.forEach.call(rowsC, function (row) {
+    row.addEventListener('click', function () {
+      if (row.disabled) return;
+      openKeypad(row.getAttribute('data-player'));
+    });
+  });
+
+  var keypad = document.querySelector('#panel-reg-c .keypad');
+  if (keypad) keypad.addEventListener('click', function (event) {
+    var btn = event.target.closest ? event.target.closest('button') : null;
+    if (!btn) return;
+    if (btn.id === 'kp-ok') { saveC(); return; }
+    var p = player(stateC.winner);
+    if (btn.id === 'kp-del') {
+      if (stateC.fresh) { stateC.price = 0; stateC.fresh = false; }
+      else { stateC.price = Math.floor(stateC.price / 10); }
+      stateC.clamped = false;
+      renderC();
+      return;
+    }
+    var digit = Number(btn.getAttribute('data-key'));
+    if (isNaN(digit)) return;
+    if (stateC.fresh) {
+      stateC.price = digit;
+      stateC.fresh = false;
+    } else {
+      stateC.price = stateC.price === 0 ? digit : Number(String(stateC.price) + String(digit));
+    }
+    if (stateC.price > p.money) {
+      stateC.price = Math.max(1, p.money);
+      stateC.clamped = true;
+    } else {
+      stateC.clamped = false;
+    }
+    renderC();
+  });
+
+  var kpClose = $('kp-close');
+  if (kpClose) kpClose.addEventListener('click', closeKeypad);
+  var kpLayer = $('keypad-layer');
+  if (kpLayer) kpLayer.addEventListener('click', function (event) {
+    if (event.target === kpLayer) closeKeypad();
+  });
+
+  /* ---- D · precio vivo + 1 toque, con Últimos lotes y corrección ---- */
+  function dCurrentIndex(lots) {
+    var list = lots || stateD.lots;
+    for (var i = 0; i < list.length; i++) {
+      if (!list[i].winner) return i;
+    }
+    return -1;
+  }
+
+  function dStatsFrom(lots) {
+    var stats = {
+      alex: { money: 20, used: 0 },
+      mari: { money: 20, used: 0 },
+      chuy: { money: 20, used: 0 },
+      pau: { money: 20, used: 0 }
+    };
+    lots.forEach(function (lot) {
+      if (lot.winner && stats[lot.winner]) {
+        stats[lot.winner].money -= lot.price;
+        stats[lot.winner].used += 1;
+      }
+    });
+    return stats;
+  }
+
+  function dLotsWith(index, winner, price) {
+    return stateD.lots.map(function (lot, i) {
+      return i === index ? { item: lot.item, winner: winner, price: price } : lot;
+    });
+  }
+
+  function dLotsWithout(index) {
+    return stateD.lots.map(function (lot, i) {
+      return i === index ? { item: lot.item, winner: null, price: 0 } : lot;
+    });
+  }
+
+  function dDisplayStats() {
+    if (fix.index >= 0) return dStatsFrom(dLotsWith(fix.index, fix.winner, fix.price));
+    return dStatsFrom(stateD.lots);
+  }
+
+  function maxLivePrice() {
+    var actual = dStatsFrom(stateD.lots);
+    var max = 0;
+    Object.keys(actual).forEach(function (id) {
+      var p = actual[id];
+      if (p.used < 4 && p.money > 0 && p.money > max) max = p.money;
+    });
+    return Math.max(1, max);
+  }
+
+  function renderDHistory() {
+    var list = $('hist-list');
+    if (!list) return;
+    var toggle = $('hist-toggle');
+    var toggleText = $('hist-toggle-text');
+    var registered = [];
+    stateD.lots.forEach(function (lot, i) {
+      if (lot.winner) registered.push({ lot: lot, index: i });
+    });
+    registered.reverse();
+    var finished = dCurrentIndex() === -1;
+    var visible = stateD.historyOpen ? registered : registered.slice(0, 3);
+    if (toggle) {
+      if (registered.length <= 3) {
+        toggle.hidden = true;
+      } else {
+        toggle.hidden = false;
+        toggle.setAttribute('aria-expanded', stateD.historyOpen ? 'true' : 'false');
+        if (toggleText) toggleText.textContent = stateD.historyOpen ? 'Ver menos' : 'Ver todos (' + registered.length + ')';
+      }
+    }
+    if (!visible.length) {
+      list.innerHTML = '<li class="hist-empty">Todavía no hay lotes anotados.</li>';
+      return;
+    }
+    list.innerHTML = visible.map(function (entry) {
+      var lot = entry.lot;
+      var pl = player(lot.winner);
+      return '<li class="hist-row">' +
+        '<span class="hist-info">' +
+          '<span class="hist-item">' + lot.item + '</span>' +
+          '<span class="hist-dot" aria-hidden="true">·</span>' +
+          '<span class="hist-winner"><span class="av av-xs" style="--av:' + pl.color + '" aria-hidden="true">' + pl.initial + '</span>' + pl.name + '</span>' +
+          '<span class="hist-dot" aria-hidden="true">·</span>' +
+          '<span class="hist-price">$' + lot.price + '</span>' +
+        '</span>' +
+        '<button class="hist-fix" type="button" data-lot="' + entry.index + '" aria-label="Corregir lote ' + lot.item + '"' +
+          (finished ? ' disabled title="La subasta ya terminó"' : '') + '>' +
+          '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-pencil"/></svg>Corregir' +
+        '</button>' +
+      '</li>';
+    }).join('');
+  }
+
+  function renderD() {
+    var current = dCurrentIndex();
+    var finished = current === -1;
+    var item = finished ? 'Fin' : stateD.lots[current].item;
+    var nameEl = $('item-name-d');
+    if (nameEl) nameEl.textContent = item;
+    var lotNum = finished ? stateD.lots.length : current + 1;
+    var numEl = $('stamp-d-num');
+    if (numEl) numEl.textContent = String(lotNum);
+    var stamp = $('stamp-d');
+    if (stamp) stamp.setAttribute('aria-label', 'Lote ' + lotNum + ' de ' + stateD.lots.length);
+    var val = $('live-value');
+    if (val) val.textContent = '$' + stateD.price;
+    var minus = $('live-minus');
+    var plus = $('live-plus');
+    if (minus) minus.disabled = finished || stateD.price <= 1;
+    if (plus) plus.disabled = finished || stateD.price >= maxLivePrice();
+    var msg = $('live-msg');
+    if (msg) msg.textContent = stateD.msg;
+    var stats = dDisplayStats();
+    var rows = document.querySelectorAll('#panel-reg-d .target-row');
+    Array.prototype.forEach.call(rows, function (row) {
+      var id = row.getAttribute('data-player');
+      var p = stats[id];
+      var full = p.used >= 4;
+      var broke = p.money < 1;
+      var disabled = finished || full || broke;
+      row.disabled = disabled;
+      row.setAttribute('aria-pressed', 'false');
+      var slots = row.querySelector('.slots');
+      if (slots) {
+        slots.setAttribute('aria-label', p.used + ' de 4 lugares' + (full ? ', lleno' : ''));
+        Array.prototype.forEach.call(slots.querySelectorAll('.slot'), function (slotEl, i) {
+          slotEl.classList.toggle('full', i < Math.min(4, p.used));
+        });
+      }
+      var cash = row.querySelector('.mr-left strong');
+      if (cash) {
+        cash.textContent = p.money < 0 ? '-$' + Math.abs(p.money) : '$' + p.money;
+        cash.classList.toggle('is-over', p.money < 0);
+      }
+      var maxEl = row.querySelector('.d-max');
+      if (maxEl) maxEl.textContent = 'Máx $' + Math.max(0, p.money);
+      var reason = row.querySelector('.target-state');
+      if (reason) {
+        var text = full ? 'Lleno: 4 de 4 lugares' : (broke ? 'Sin dinero' : '');
+        reason.textContent = text;
+        reason.hidden = !text;
+      }
+    });
+    renderDHistory();
+  }
+
+  function saveD(id) {
+    var current = dCurrentIndex();
+    if (current === -1) return;
+    var stats = dStatsFrom(stateD.lots);
+    var p = stats[id];
+    var base = player(id);
+    if (!p || p.used >= 4 || p.money < 1) return;
+    if (stateD.price > p.money) {
+      stateD.msg = base.name + ' tiene máximo $' + p.money + '. Baja el precio para dárselo.';
+      renderD();
+      status.textContent = stateD.msg;
+      return;
+    }
+    stateD.prev = {
+      lots: cloneDLots(stateD.lots),
+      price: stateD.price,
+      msg: stateD.msg,
+      saved: stateD.saved ? { item: stateD.saved.item, winner: stateD.saved.winner, price: stateD.saved.price } : null
+    };
+    var itemName = stateD.lots[current].item;
+    var paid = stateD.price;
+    stateD.lots[current].winner = id;
+    stateD.lots[current].price = paid;
+    stateD.saved = { item: itemName, winner: id, price: paid };
+    stateD.price = 1;
+    stateD.msg = '';
+    var after = dStatsFrom(stateD.lots);
+    var freeIds = Object.keys(after).filter(function (pid) { return after[pid].used < 4; });
+    var pendingCount = stateD.lots.filter(function (lot) { return !lot.winner; }).length;
+    if (pendingCount > 0 && freeIds.length === 1) {
+      var lastId = freeIds[0];
+      var slotsLeft = 4 - after[lastId].used;
+      var assign = Math.min(slotsLeft, pendingCount);
+      var done = 0;
+      stateD.lots.forEach(function (lot) {
+        if (!lot.winner && done < assign) {
+          lot.winner = lastId;
+          lot.price = 0;
+          done += 1;
+        }
+      });
+      if (done === pendingCount) {
+        stateD.msg = 'Solo queda ' + player(lastId).name + ': los lotes que faltan van con ' + player(lastId).name + ' a $0.';
+      }
+    }
+    renderD();
+    showToast('d', id, paid, undoD, itemName, true);
+    status.textContent = 'Registro D: ' + itemName + ' → ' + base.name + ' por $' + paid + '. Se avanzó de lote.';
+  }
+
+  function undoD() {
+    var prev = stateD.prev;
+    if (!prev) return;
+    stateD.lots = cloneDLots(prev.lots);
+    stateD.price = prev.price;
+    stateD.msg = prev.msg;
+    stateD.saved = prev.saved;
+    hideToast('d');
+    renderD();
+    status.textContent = prev.saved
+      ? 'Se deshizo el registro: ' + prev.saved.item + ' → ' + player(prev.saved.winner).name + ' por $' + prev.saved.price + '.'
+      : 'Se deshizo el registro del lote.';
+  }
+
+  var liveMinus = $('live-minus');
+  if (liveMinus) liveMinus.addEventListener('click', function () {
+    if (dCurrentIndex() === -1 || stateD.price <= 1) return;
+    stateD.price -= 1;
+    stateD.msg = '';
+    renderD();
+  });
+
+  var livePlus = $('live-plus');
+  if (livePlus) livePlus.addEventListener('click', function () {
+    if (dCurrentIndex() === -1 || stateD.price >= maxLivePrice()) return;
+    stateD.price += 1;
+    stateD.msg = '';
+    renderD();
+  });
+
+  var rowsD = document.querySelectorAll('#panel-reg-d .target-row');
+  Array.prototype.forEach.call(rowsD, function (row) {
+    row.addEventListener('click', function () {
+      if (row.disabled) return;
+      saveD(row.getAttribute('data-player'));
+    });
+  });
+
+  /* ---- D · hoja de corrección ---- */
+  function openFix(index) {
+    var lot = stateD.lots[index];
+    if (!lot || !lot.winner) return;
+    if (dCurrentIndex() === -1) return;
+    fix.index = index;
+    fix.winner = lot.winner;
+    fix.price = lot.price;
+    fix.confirmOpen = false;
+    fix.trigger = document.activeElement;
+    var layer = $('fix-layer');
+    if (layer) layer.hidden = false;
+    renderFix();
+    renderD();
+    var selected = document.querySelector('#fix-chips .player-chip[aria-pressed="true"]');
+    if (selected && !selected.disabled) selected.focus();
+  }
+
+  function closeFix(restoreFocus) {
+    var idx = fix.index;
+    fix.index = -1;
+    fix.confirmOpen = false;
+    var layer = $('fix-layer');
+    if (layer) layer.hidden = true;
+    renderD();
+    if (restoreFocus !== false) {
+      var btn = document.querySelector('#hist-list .hist-fix[data-lot="' + idx + '"]');
+      if (btn && !btn.disabled) btn.focus();
+      else if (fix.trigger && document.body.contains(fix.trigger)) fix.trigger.focus();
+    }
+    fix.trigger = null;
+  }
+
+  function renderFix() {
+    if (fix.index < 0) return;
+    var lot = stateD.lots[fix.index];
+    var title = $('fix-title');
+    if (title) title.textContent = 'Corregir lote: ' + lot.item;
+    var excl = dStatsFrom(dLotsWithout(fix.index));
+    var chips = document.querySelectorAll('#fix-chips .player-chip');
+    Array.prototype.forEach.call(chips, function (chip) {
+      var id = chip.getAttribute('data-player');
+      var e = excl[id];
+      var full = e.used >= 4;
+      var broke = e.money < 1;
+      chip.disabled = full || broke;
+      chip.setAttribute('aria-pressed', id === fix.winner ? 'true' : 'false');
+      var reason = chip.querySelector('.player-chip-full');
+      var text = full ? '(lleno)' : (broke ? '(sin dinero)' : '');
+      if (reason) { reason.textContent = text; reason.hidden = !text; }
+      chip.title = full ? 'Lleno: 4 de 4 lugares' : (broke ? 'Sin dinero' : '');
+    });
+    var value = $('fix-value');
+    if (value) value.textContent = '$' + fix.price;
+    var minus = $('fix-minus');
+    var plus = $('fix-plus');
+    if (minus) minus.disabled = fix.price <= 1;
+    if (plus) plus.disabled = fix.price >= D_MAX_PRICE;
+    var after = dStatsFrom(dLotsWith(fix.index, fix.winner, fix.price));
+    var winner = player(fix.winner);
+    var candidate = after[fix.winner];
+    var slotOver = candidate.used > 4;
+    var moneyOver = candidate.money < 0;
+    var moneyEl = $('fix-money');
+    if (moneyEl) {
+      moneyEl.textContent = candidate.money < 0 ? '-$' + Math.abs(candidate.money) : '$' + candidate.money;
+      moneyEl.classList.toggle('is-over', moneyOver);
+    }
+    var countEl = $('fix-slot-count');
+    if (countEl) {
+      countEl.textContent = candidate.used + ' de 4';
+      countEl.classList.toggle('is-over', slotOver);
+    }
+    var slotsEl = $('fix-slots');
+    if (slotsEl) {
+      slotsEl.setAttribute('aria-label', candidate.used + ' de 4 lugares' + (slotOver ? ', excede el límite' : (candidate.used === 4 ? ', lleno' : '')));
+      Array.prototype.forEach.call(slotsEl.querySelectorAll('.slot'), function (slotEl, i) {
+        slotEl.classList.toggle('full', i < Math.min(4, candidate.used));
+      });
+    }
+    var statsBox = $('fix-stats');
+    if (statsBox) statsBox.classList.toggle('is-invalid', slotOver || moneyOver);
+    var warnEl = $('fix-warn');
+    var warn = '';
+    if (slotOver) warn = winner.name + ' ya tiene 4 de 4 lugares.';
+    else if (moneyOver) warn = winner.name + ' tiene máximo $' + (candidate.money + fix.price) + ': baja el precio.';
+    if (warnEl) warnEl.textContent = warn;
+    var save = $('fix-save');
+    if (save) save.disabled = slotOver || moneyOver;
+    var confirm = $('fix-confirm');
+    var removeBtn = $('fix-remove-btn');
+    if (confirm) confirm.hidden = !fix.confirmOpen;
+    if (removeBtn) removeBtn.hidden = fix.confirmOpen;
+    var confirmText = $('fix-confirm-text');
+    if (confirmText) confirmText.textContent = '¿Quitar el registro de ' + lot.item + '? El lote vuelve a pendientes.';
+  }
+
+  function saveFix() {
+    if (fix.index < 0) return;
+    var excl = dStatsFrom(dLotsWithout(fix.index));
+    var w = excl[fix.winner];
+    if (!w || w.used >= 4 || fix.price > w.money) { renderFix(); return; }
+    var idx = fix.index;
+    var lot = stateD.lots[idx];
+    var item = lot.item;
+    var winnerId = fix.winner;
+    var price = fix.price;
+    lot.winner = winnerId;
+    lot.price = price;
+    stateD.msg = '';
+    closeFix(false);
+    var winnerName = player(winnerId).name;
+    showToast('d', winnerId, price, null, item, true, 'Lote corregido: ' + item + ' → ' + winnerName + ' por $' + price);
+    status.textContent = 'Lote corregido: ' + item + ' → ' + winnerName + ' por $' + price + '.';
+    var btn = document.querySelector('#hist-list .hist-fix[data-lot="' + idx + '"]');
+    if (btn && !btn.disabled) btn.focus();
+  }
+
+  function quitFix() {
+    if (fix.index < 0) return;
+    var idx = fix.index;
+    var lot = stateD.lots[idx];
+    var item = lot.item;
+    var prevCurrent = dCurrentIndex();
+    lot.winner = null;
+    lot.price = 0;
+    stateD.msg = '';
+    if (dCurrentIndex() !== prevCurrent) stateD.price = 1;
+    closeFix(false);
+    showToast('d', null, 0, null, null, false, 'Registro quitado: ' + item + ' vuelve a pendientes');
+    status.textContent = 'Registro quitado: ' + item + ' vuelve a pendientes.';
+    var focusTarget = $('hist-toggle');
+    if (!focusTarget || focusTarget.hidden) focusTarget = document.querySelector('#panel-reg-d .target-row:not([disabled])');
+    if (focusTarget) focusTarget.focus();
+  }
+
+  var fixChips = $('fix-chips');
+  if (fixChips) fixChips.addEventListener('click', function (event) {
+    var btn = event.target.closest ? event.target.closest('.player-chip') : null;
+    if (!btn || btn.disabled || fix.index < 0) return;
+    fix.winner = btn.getAttribute('data-player');
+    fix.confirmOpen = false;
+    renderFix();
+    renderD();
+  });
+
+  var fixMinus = $('fix-minus');
+  if (fixMinus) fixMinus.addEventListener('click', function () {
+    if (fix.index < 0 || fix.price <= 1) return;
+    fix.price -= 1;
+    fix.confirmOpen = false;
+    renderFix();
+    renderD();
+  });
+
+  var fixPlus = $('fix-plus');
+  if (fixPlus) fixPlus.addEventListener('click', function () {
+    if (fix.index < 0 || fix.price >= D_MAX_PRICE) return;
+    fix.price += 1;
+    fix.confirmOpen = false;
+    renderFix();
+    renderD();
+  });
+
+  var fixSave = $('fix-save');
+  if (fixSave) fixSave.addEventListener('click', saveFix);
+
+  var fixClose = $('fix-close');
+  if (fixClose) fixClose.addEventListener('click', function () { closeFix(); });
+
+  var fixRemove = $('fix-remove-btn');
+  if (fixRemove) fixRemove.addEventListener('click', function () {
+    if (fix.index < 0) return;
+    fix.confirmOpen = true;
+    renderFix();
+    var cancel = $('fix-cancel');
+    if (cancel) cancel.focus();
+  });
+
+  var fixCancel = $('fix-cancel');
+  if (fixCancel) fixCancel.addEventListener('click', function () {
+    fix.confirmOpen = false;
+    renderFix();
+    var removeBtn = $('fix-remove-btn');
+    if (removeBtn) removeBtn.focus();
+  });
+
+  var fixConfirmYes = $('fix-confirm-yes');
+  if (fixConfirmYes) fixConfirmYes.addEventListener('click', quitFix);
+
+  var fixLayer = $('fix-layer');
+  if (fixLayer) fixLayer.addEventListener('click', function (event) {
+    if (event.target === fixLayer) closeFix();
+  });
+
+  var histList = $('hist-list');
+  if (histList) histList.addEventListener('click', function (event) {
+    var btn = event.target.closest ? event.target.closest('.hist-fix') : null;
+    if (!btn || btn.disabled) return;
+    openFix(Number(btn.getAttribute('data-lot')));
+  });
+
+  var histToggle = $('hist-toggle');
+  if (histToggle) histToggle.addEventListener('click', function () {
+    stateD.historyOpen = !stateD.historyOpen;
+    renderD();
+  });
+
+  function activate(index, moveFocus) {
+    if (index !== 4 && fix.index >= 0) closeFix(false);
+    current = index;
+    tabs.forEach(function (tab, i) {
+      var on = i === index;
+      tab.setAttribute('aria-selected', on ? 'true' : 'false');
+      tab.tabIndex = on ? 0 : -1;
+    });
+    panels.forEach(function (panel, i) {
+      if (panel) panel.hidden = i !== index;
+    });
+    if (status) status.textContent = STATUS[index];
+    if (index === 1) {
+      showToast('a', stateA.saved.winner, stateA.saved.price, undoA);
+    }
+    if (moveFocus && tabs[index]) tabs[index].focus();
+  }
+
+  tabs.forEach(function (tab, index) {
+    tab.addEventListener('click', function () { activate(index, false); });
+    tab.addEventListener('keydown', function (event) {
+      var next = null;
+      if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+      else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabs.length - 1;
+      if (next !== null) {
+        event.preventDefault();
+        activate(next, true);
+      }
+    });
+  });
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && current === 3 && stateC.open) {
+      event.preventDefault();
+      closeKeypad();
+    }
+    if (event.key === 'Escape' && current === 4 && fix.index >= 0) {
+      event.preventDefault();
+      if (fix.confirmOpen) {
+        fix.confirmOpen = false;
+        renderFix();
+        var removeBtn = $('fix-remove-btn');
+        if (removeBtn) removeBtn.focus();
+      } else {
+        closeFix();
+      }
+    }
+  });
+
+  renderA();
+  renderB();
+  renderC();
+  renderD();
+  activate(0, false);
+})();
+</script>
+</body>
+</html>
