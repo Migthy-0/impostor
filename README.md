@@ -1,16 +1,33 @@
 # Migthy Games
 
 Family game hub built with Astro: a landing page with a menu that links to the
-games. The first game is **Impostor**: crewmates share a secret word, impostors
-get nothing. Find the impostor.
+games, and one route per game. The first game is **Impostor**: crewmates share a
+secret word, impostors get nothing. Find the impostor.
+
+Routes: `/` (hub), `/impostor/`, `/subasta/` and `/basta/`.
 
 ## Stack
 
-- Astro (static site) for the hub shell; the game itself stays vanilla JS
-  (no framework, keeps the bundle tiny for a party game)
+- Astro (static site) with its **ClientRouter** (`astro:transitions`): the first
+  load is a normal page load, and navigations between the hub and the games swap
+  `<body>` in place without reloading the document.
+- **Tailwind CSS 4** (`@tailwindcss/vite`) + **tailwind-animations** for the hub
+  (`src/styles/tailwind.css` + `src/styles/global.css`).
+- Games stay vanilla JS (no framework; keeps the bundle tiny for a party game),
+  mounted into `#app` by their boot module.
 - Supabase: Postgres + Realtime (lobby presence/state) + Edge Function for the
   server-side deal (a client can never read another player's word — RLS)
-- PWA via `vite-plugin-pwa`
+- PWA via `vite-plugin-pwa` (`@vite-pwa/astro`)
+
+### Tailwind preflight is hub-only
+
+`src/styles/tailwind.css` is imported **only** by `src/layouts/Layout.astro`
+(the hub). Tailwind's preflight reset would restyle the unmigrated game pages,
+so it must never be imported from `GameLayout.astro` or a game page. Impostor
+and Subasta keep `src/shared/styles/game-shell.css` (the old `src/style.css`);
+Basta layers `src/games/basta/basta.css` on top of the same shared tokens. A
+game moves to Tailwind only when that game itself is migrated, one at a time,
+and only then drops its `game-shell.css` dependency.
 
 ## Setup
 
@@ -42,7 +59,8 @@ get nothing. Find the impostor.
 
 hub (`/`) → choose a game → **Impostor** (`/impostor/`): home (Host/Join) →
 name → lobby (realtime) → host config → countdown 3-0 → card reveal (own card
-only) → vote → result.
+only) → vote → result. **Subasta** (`/subasta/`) follows the same room flow
+with an auction screen and an end screen.
 
 ## Basta (local)
 
@@ -58,6 +76,7 @@ scope: the other players are static UI state, and `?demo=1` shows the 10 s
 «¡Alguien gritó BASTA! Te quedan 10 s» banner.
 
 - `src/pages/basta.astro` — `/basta/` page shell (no Supabase).
+- `src/games/basta/boot.js` — mount guard; boots the screen once per `#app[data-game="basta"]` on `astro:page-load`.
 - `src/games/basta/screen.js` — vanilla JS screen mounted into `#app`.
 - `src/games/basta/basta.js` — pure round logic (categories, letter pick, validation, banner countdown).
 - `src/games/basta/basta.css` — answer-sheet styles imported by the page (shared tokens/components come from `src/shared/styles/game-shell.css`).
@@ -65,14 +84,52 @@ scope: the other players are static UI state, and `?demo=1` shows the 10 s
 
 ## Layout
 
-- `src/pages/` — Astro routes: `index.astro` (hub), `impostor.astro` (`/impostor/`), `subasta.astro` (`/subasta/`) and `basta.astro` (`/basta/`).
-- `src/layouts/Layout.astro` — hub shell (header + global styles).
-- `src/shared/` — shared game infrastructure (`ui.js`, `state.js`, `supabase.js`, room-flow screens, components and `styles/game-shell.css`).
-- `src/games/impostor/` — Impostor game source (vanilla JS, unchanged); `main.js` is the
-  game entry, mounted by `impostor.astro`.
-- `src/games/subasta/` — Subasta screens and components.
-- `src/games/basta/` — Basta logic, screen and styles.
-- `src/styles/global.css` — hub styles; `src/shared/styles/game-shell.css` — shared game styles.
+- `src/pages/` — Astro routes: `index.astro` (`/`), `impostor.astro` (`/impostor/`), `subasta.astro` (`/subasta/`) and `basta.astro` (`/basta/`).
+- `src/layouts/Layout.astro` — hub shell: imports `src/styles/tailwind.css` + `src/styles/global.css`, renders `<ClientRouter />`, and boots the hub widgets (music, version badge, install prompt) on first load and on `astro:page-load`.
+- `src/layouts/GameLayout.astro` — game shell: imports `src/shared/styles/game-shell.css`, renders `<ClientRouter />` and the empty `<div id="app" data-game="…">` that each game mounts into.
+- `src/shared/` — shared game infrastructure: `ui.js` (screen registry, `go()`, `el()`), `state.js`, `supabase.js`, `lifecycle.js`, room-flow screens (`screens/`), components and `styles/game-shell.css`.
+- `src/games/<game>/` — one folder per game:
+  - `src/games/impostor/` — Impostor (`main.js` boot + `screens/`, word packs, wiki/description helpers).
+  - `src/games/subasta/` — Subasta (`boot.js` + `screens/` and `components/`).
+  - `src/games/basta/` — Basta (`boot.js`, `screen.js`, `basta.js`, `basta.css`).
+- `src/styles/tailwind.css` — Tailwind 4 entry and `@theme` tokens (hub-only); `src/styles/global.css` — hub component styles Tailwind utilities do not express; `src/shared/styles/game-shell.css` — shared game tokens/components.
+- `src/shared/lifecycle.js` — ClientRouter lifecycle owner: `pageInterval`/`pageTimeout` track timers, `onPageLeave` registers cleanup, and `runPageLeave()` (wired to `astro:before-swap`) clears those timers, drops every realtime channel (`removeAllChannels`) and runs the leave callbacks.
+
+### Why game bootstraps run on `astro:page-load`
+
+ClientRouter swaps `<body>` without re-running the page's module scripts, and
+module state survives navigations. A game that only mounted at module top level
+would leave the new, empty `#app` blank when the player returns to it from
+another route, while timers and realtime channels from the page being left would
+keep running. Every game therefore has a small boot module
+(`src/games/<game>/boot.js`, or `main.js` for Impostor) that:
+
+1. registers `document.addEventListener('astro:page-load', () => start())` so
+   it runs on the initial load and on every ClientRouter arrival;
+2. looks up `#app[data-game="<game>"]` and returns early when it is missing or
+   is the same root already started (`startedRoot`), so the boot runs **once per
+   root**;
+3. relies on `src/shared/lifecycle.js` (`astro:before-swap`) for timers,
+   callbacks and realtime channel teardown when leaving the page.
+
+## Adding a new game (5 steps)
+
+1. Create `src/games/<game>/` with the game logic and screens, plus a `boot.js`
+   that mounts into `#app[data-game="<game>"]` on `astro:page-load` and guards
+   with `startedRoot` so it boots once per root (copy the shape of
+   `src/games/basta/boot.js`).
+2. Add the route `src/pages/<game>.astro` using `GameLayout.astro` with
+   `game="<game>"`, importing the game's CSS and its boot module in a
+   `<script>`; add the game name to the `Props['game']` union in
+   `GameLayout.astro`.
+3. For Supabase rooms, use `freshChannel`/`removeAllChannels` from
+   `src/shared/supabase.js` and `pageInterval`/`pageTimeout`/`onPageLeave` from
+   `src/shared/lifecycle.js`; register screens with `registerScreen` and
+   navigate via `go()`/`navigateTo()` so nothing survives a ClientRouter swap.
+4. Add a card linking to `/<game>/` in `src/pages/index.astro`.
+5. Add deterministic tests under `tests/` (pure rules plus boot/sync behavior),
+   run `pnpm test` and `pnpm build`, and update this README and
+   `design/system.md`.
 
 ## Deploy
 
@@ -89,7 +146,7 @@ so no `.env` file is committed. `dist/` is generated, never committed.
 
 ### Version
 
-The discreet footer version (`v2.2.0` on the hub and every game screen) is
+The discreet footer version (`v2.3.3` on the hub and every game screen) is
 read at build time from `package.json` (`"version"`): that file is the single
 source of truth, so there is nothing else to edit. The number changes only when
 asked; there is no automatic bump. To release a new version:

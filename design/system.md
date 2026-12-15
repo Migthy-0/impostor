@@ -3,9 +3,11 @@
 Synced from the current CSS and markup. Only values present in the sources are recorded; nothing is invented.
 
 Sources (READ-ONLY):
-- `src/style.css` — Impostor/Subasta game SPA tokens, components, entry screen, motion.
-- `src/styles/global.css` — Migthy Games hub shell, install invitation/sheet, version badge, music button.
-- Markup and runtime behavior: `src/pages/index.astro`, `src/layouts/Layout.astro`, `src/screens/*.js`, `src/components/*.js`, `src/install-prompt.js`, `src/icons.js`, `src/avatars.js`, `src/avatar.js`, `src/app-version.js`, `src/ui.js`.
+- `src/shared/styles/game-shell.css` — Impostor/Subasta game SPA tokens, components, entry screen, motion (formerly `src/style.css`).
+- `src/games/basta/basta.css` — Basta answer-sheet styles layered on the game-shell tokens.
+- `src/styles/tailwind.css` — hub Tailwind 4 entry and `@theme` tokens (imported only by `src/layouts/Layout.astro`).
+- `src/styles/global.css` — Migthy Games hub shell components that Tailwind utilities do not express: install invitation/sheet, version badge, music button.
+- Markup and runtime behavior: `src/pages/index.astro`, `src/pages/impostor.astro`, `src/pages/subasta.astro`, `src/pages/basta.astro`, `src/layouts/Layout.astro`, `src/layouts/GameLayout.astro`, `src/shared/screens/*.js`, `src/games/*/screens/*.js`, `src/shared/components/*.js`, `src/games/subasta/components/*.js`, `src/shared/install-prompt.js`, `src/shared/icons.js`, `src/shared/avatars.js`, `src/shared/avatar.js`, `src/shared/app-version.js`, `src/shared/ui.js`, `src/shared/lifecycle.js`.
 
 Scope notes:
 - No `[data-theme]` or `@theme` blocks exist — only `:root` blocks.
