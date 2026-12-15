@@ -169,11 +169,37 @@ test('the button is hidden by default and in a plain browser without a prompt', 
   assert.equal(button.hidden, true, 'no prompt available: never invite to install');
 
   const hub = read('src/pages/index.astro');
-  assert.match(hub, /data-install-app/, 'hub renders the install button');
-  assert.match(hub, /<button[^>]*data-install-app[^>]*\bhidden\b|<button[^>]*\bhidden\b[^>]*data-install-app/, 'markup starts hidden');
-  assert.match(hub, />\s*Instalar app\s*</, 'button copy is the approved Spanish label');
-  assert.match(hub, /lucide-static\/icons\/download\.svg\?raw/, 'uses the lucide download icon');
-  assert.doesNotMatch(read('src/layouts/Layout.astro'), /data-install-app/, 'games do not get the hub button');
+  const layout = read('src/layouts/Layout.astro');
+  assert.match(layout, /data-install-app/, 'hub topbar renders the install button');
+  assert.match(layout, /<button[^>]*data-install-app[^>]*\bhidden\b|<button[^>]*\bhidden\b[^>]*data-install-app/, 'markup starts hidden');
+  assert.match(layout, />\s*Instalar\s*</, 'button copy is the approved short Spanish label');
+  assert.match(layout, /aria-label="Instalar app"/, 'full label stays available to assistive tech');
+  assert.match(layout, /lucide-static\/icons\/download\.svg\?raw/, 'uses the lucide download icon');
+  assert.match(
+    layout,
+    /<header class="hub-header">[\s\S]*data-install-app[\s\S]*class="music-btn"[\s\S]*<\/header>/,
+    'install pill sits in the hub topbar to the left of the speaker button',
+  );
+  assert.doesNotMatch(hub, /data-install-app/, 'install button left the hero');
+  assert.doesNotMatch(hub, /lucide-static\/icons\/download\.svg\?raw/, 'download icon left the hero');
+  for (const page of ['src/pages/impostor.astro', 'src/pages/subasta.astro']) {
+    assert.doesNotMatch(read(page), /data-install-app/, 'games do not get the hub button');
+  }
+});
+
+test('the install pill is compact in the topbar and collapses to icon-only on very narrow phones', () => {
+  const css = read('src/styles/global.css');
+  const start = css.indexOf('.install-btn {');
+  assert.ok(start >= 0, 'global.css styles .install-btn');
+  const rule = css.slice(start, css.indexOf('}', start));
+  assert.match(rule, /(?:min-)?height:\s*2\.75rem/, 'matches the 44px speaker target');
+  assert.doesNotMatch(rule, /margin-top:\s*1\.1rem/, 'no leftover hero offset');
+  assert.match(
+    css,
+    /@media\s*\(max-width:\s*360px\)[\s\S]*?\.install-btn__label\s*\{\s*display:\s*none/,
+    'icon-only pill below 360px keeps the aria-label',
+  );
+  assert.match(css, /\.hub-actions\s*\{[^}]*display:\s*flex/, 'topbar actions share a row container');
 });
 
 test('beforeinstallprompt is prevented and kept, and only then is the button shown', () => {

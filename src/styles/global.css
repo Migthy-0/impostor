@@ -42,11 +42,22 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: nowrap;
   gap: 1rem;
   padding: 0.9rem 1.25rem;
   background: rgb(13 11 30 / 0.72);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid rgb(244 242 255 / 0.08);
+}
+
+/* Hub topbar controls: install pill to the left of the speaker, both on the
+   brand's row at every phone width. */
+.hub-actions {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 0.5rem;
+  margin-left: auto;
 }
 
 /* Speaker toggle: round, violet glow when the music is on. Same button as the
@@ -89,6 +100,7 @@ body {
 .hub-brand {
   display: inline-flex;
   align-items: center;
+  min-width: 0;
   gap: 0.6rem;
   color: var(--text);
   text-decoration: none;
@@ -96,6 +108,12 @@ body {
   text-transform: uppercase;
   letter-spacing: 0.1em;
   font-size: 0.8rem;
+}
+
+.hub-brand__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .hub-brand__mark {
@@ -151,17 +169,17 @@ body {
   transform: rotate(-0.6deg);
 }
 
-/* Hub-only install invitation: discreet violet ghost button under the hero,
-   in normal flow so it never competes with the cards, the dock, the music
-   button or the fixed version badge. Hidden until the browser offers the
-   prompt (or iOS Safari's share flow). */
+/* Hub-only install invitation: compact violet ghost pill in the hub topbar,
+   matching the speaker button's 44px height. Hidden until the browser offers
+   the prompt (or iOS Safari's share flow). */
 .install-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  min-height: 2.75rem;
-  margin-top: 1.1rem;
-  padding: 0.55rem 0.95rem;
+  justify-content: center;
+  flex: none;
+  gap: 0.4rem;
+  height: 2.75rem;
+  padding: 0 0.9rem;
   border-radius: 999px;
   border: 1.5px solid rgb(168 85 247 / 0.5);
   background: rgb(168 85 247 / 0.1);
@@ -170,8 +188,18 @@ body {
   font-size: 0.82rem;
   font-weight: 700;
   letter-spacing: 0.04em;
+  white-space: nowrap;
   cursor: pointer;
   transition: color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+@media (max-width: 360px) {
+  .install-btn {
+    width: 2.75rem;
+    padding: 0;
+  }
+  .install-btn__label {
+    display: none;
+  }
 }
 .install-btn[hidden] { display: none; }
 .install-btn__icon {

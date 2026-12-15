@@ -726,9 +726,13 @@
     backdrop-filter: blur(12px);
     border-bottom: 1px solid rgb(244 242 255 / 0.08);
   }
+  .hub-actions {
+    display: flex; align-items: center; flex: none; gap: 0.5rem; margin-left: auto;
+  }
   .hub-brand {
     display: inline-flex;
     align-items: center;
+    min-width: 0;
     gap: 0.6rem;
     color: var(--text);
     text-decoration: none;
@@ -737,6 +741,7 @@
     letter-spacing: 0.1em;
     font-size: 0.8rem;
   }
+  .hub-brand__name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .hub-brand__mark { display: inline-flex; color: var(--accent); }
   .hub-brand__mark svg { width: 1.4em; height: 1.4em; }
 
@@ -759,12 +764,17 @@
     font-size: 1rem; line-height: 1.4; transform: rotate(-0.6deg);
   }
   .install-btn {
-    display: inline-flex; align-items: center; gap: 0.45rem;
-    min-height: 2.75rem; margin-top: 1.1rem; padding: 0.55rem 0.95rem;
+    display: inline-flex; align-items: center; justify-content: center; flex: none;
+    gap: 0.4rem; height: 2.75rem; padding: 0 0.9rem;
     border-radius: 999px; border: 1.5px solid rgb(168 85 247 / 0.5);
     background: rgb(168 85 247 / 0.1); color: var(--lilac);
-    font: inherit; font-size: 0.82rem; font-weight: 700; letter-spacing: 0.04em; cursor: pointer;
+    font: inherit; font-size: 0.82rem; font-weight: 700; letter-spacing: 0.04em;
+    white-space: nowrap; cursor: pointer;
     transition: color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  @media (max-width: 360px) {
+    .install-btn { width: 2.75rem; padding: 0; }
+    .install-btn__label { display: none; }
   }
   .install-btn[hidden] { display: none; }
   .install-btn__icon { display: inline-flex; color: currentColor; }
@@ -1294,7 +1304,7 @@
     <h2 class="ds-h2">Hub — Instalar app, game cards &amp; iOS install sheet</h2>
     <div class="ds-grid">
       <div class="col-7 ds-panel ds-hub-scope">
-        <h3 class="ds-subhead">Hub shell (global.css) · .hub-header + .hero + .install-btn + .game-card</h3>
+        <h3 class="ds-subhead">Hub shell (global.css) · .hub-header + .hub-actions + .install-btn + .hero + .game-card</h3>
         <div class="ds-frame ds-hub-frame ds-hub-bg">
           <header class="hub-header">
             <a class="hub-brand" href="#hub" onclick="return false">
@@ -1303,26 +1313,28 @@
               </span>
               <span class="hub-brand__name">Mesa de Juegos</span>
             </a>
-            <button class="music-btn" type="button" aria-label="Música" aria-pressed="true">
-              <span class="music-btn__ic music-btn__on">
-                <svg class="lucide lucide-volume-2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></svg>
-              </span>
-              <span class="music-btn__ic music-btn__off">
-                <svg class="lucide lucide-volume-x" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z"/><path d="m16.5 14.5 5-5"/><path d="m16.5 9.5 5 5"/></svg>
-              </span>
-            </button>
+            <div class="hub-actions">
+              <button class="install-btn" type="button" aria-label="Instalar app">
+                <span class="install-btn__icon">
+                  <svg class="lucide lucide-download" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>
+                </span>
+                <span class="install-btn__label">Instalar</span>
+              </button>
+              <button class="music-btn" type="button" aria-label="Música" aria-pressed="true">
+                <span class="music-btn__ic music-btn__on">
+                  <svg class="lucide lucide-volume-2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></svg>
+                </span>
+                <span class="music-btn__ic music-btn__off">
+                  <svg class="lucide lucide-volume-x" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z"/><path d="m16.5 14.5 5-5"/><path d="m16.5 9.5 5 5"/></svg>
+                </span>
+              </button>
+            </div>
           </header>
           <main class="hub">
             <section class="hero">
               <span class="kicker">Noche de juegos</span>
               <h1 class="hero__title">Bienvenidos a ciudad batallas</h1>
               <p class="hero__sub">Castiguense solitos... pero disfruten</p>
-              <button class="install-btn" type="button">
-                <span class="install-btn__icon">
-                  <svg class="lucide lucide-download" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>
-                </span>
-                <span>Instalar app</span>
-              </button>
             </section>
             <section class="games" aria-label="Juegos">
               <h2 class="games__title">Elige un juego</h2>
@@ -1361,7 +1373,7 @@
             </section>
           </main>
         </div>
-        <p class="ds-note">The new <code>.install-btn</code> renders the Lucide <code>download</code> icon inside <code>.install-btn__icon</code> plus the verbatim label «Instalar app». It stays <code>hidden</code> until <code>beforeinstallprompt</code> (or iOS Safari) — shown here visible so the board documents it. Game cards keep their sticker rotations (-1.3° / 1.2° / -0.7°), <code>4px</code> CTA chips, and the <code>--soon</code> badge.</p>
+        <p class="ds-note"><code>.install-btn</code> is a compact topbar pill inside <code>.hub-actions</code>, immediately left of the <code>.music-btn</code> speaker: Lucide <code>download</code> icon inside <code>.install-btn__icon</code> plus the label «Instalar» and <code>aria-label="Instalar app"</code>; it matches the speaker's 44px height and collapses to icon-only below 360px. It stays <code>hidden</code> until <code>beforeinstallprompt</code> (or iOS Safari) — shown here visible so the board documents it. Game cards keep their sticker rotations (-1.3° / 1.2° / -0.7°), <code>4px</code> CTA chips, and the <code>--soon</code> badge.</p>
       </div>
 
       <div class="col-5 ds-panel ds-hub-scope">

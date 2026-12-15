@@ -378,18 +378,18 @@ test.describe('screen diagnostics', () => {
 });
 
 // Hub install invitation: in a normal browser tab it stays hidden until the
-// browser offers beforeinstallprompt, then appears without touching the
-// version badge or any game card on the narrowest phones.
+// browser offers beforeinstallprompt, then appears in the hub topbar to the
+// left of the speaker button, on one row with the brand at 390 and 320.
 for (const width of [390, 320]) {
   test.describe(`install button ${width}px`, () => {
     test.use({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
 
-    test('hidden until beforeinstallprompt, then visible and clear of the badge and cards', async ({ page }) => {
+    test('hidden until beforeinstallprompt, then visible in the topbar beside the speaker', async ({ page }) => {
       const hub = new URL('/', BASE).href;
       await page.goto(hub, { waitUntil: 'networkidle' });
       await page.addStyleTag({ content: 'astro-dev-toolbar { display: none !important; }' });
 
-      const button = page.locator('[data-install-app]');
+      const button = page.locator('.hub-header [data-install-app]');
       await expect(button, 'hidden before the browser offers the prompt').toBeHidden();
 
       await page.evaluate(() => {
@@ -402,13 +402,40 @@ for (const width of [390, 320]) {
         window.dispatchEvent(event);
       });
       await expect(button, 'shown after beforeinstallprompt').toBeVisible();
-      await expect(button).toContainText('Instalar app');
+      await expect(button, 'accessible name is the full label').toHaveAttribute('aria-label', 'Instalar app');
+      const label = button.locator('.install-btn__label');
+      if (width <= 360) await expect(label, 'narrow phones collapse the pill to its icon').toBeHidden();
+      else await expect(label).toBeVisible();
+      if (width > 360) await expect(button).toContainText('Instalar');
 
+      const header = page.locator('.hub-header');
+      const headerBox = await header.boundingBox();
       const box = await button.boundingBox();
+      const speakerBox = await header.locator('.music-btn').boundingBox();
+      const brandBox = await header.locator('.hub-brand').boundingBox();
       expect(box, 'the install button has a box').not.toBeNull();
+      expect(speakerBox, 'the speaker button has a box').not.toBeNull();
+      expect(brandBox, 'the brand has a box').not.toBeNull();
       expect(box.height, 'install button tap target').toBeGreaterThanOrEqual(44);
+      expect(Math.abs(box.height - speakerBox.height), 'pill matches the speaker height').toBeLessThanOrEqual(1);
       const intersects = (a, b) =>
         a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+      // Topbar row order: brand, install pill, then the speaker to its right.
+      expect(intersects(box, speakerBox), 'install pill overlaps the speaker').toBe(false);
+      expect(intersects(box, brandBox), 'install pill overlaps the brand').toBe(false);
+      expect(box.x + box.width, 'pill sits to the left of the speaker').toBeLessThanOrEqual(speakerBox.x + 0.5);
+      expect(speakerBox.x - (box.x + box.width), 'pill is right beside the speaker').toBeLessThanOrEqual(16);
+      expect(brandBox.x + brandBox.width, 'brand stays left of the pill').toBeLessThanOrEqual(box.x + 0.5);
+      const centerY = (b) => b.y + b.height / 2;
+      expect(Math.abs(centerY(box) - centerY(speakerBox)), 'pill and speaker share a row').toBeLessThanOrEqual(1.5);
+      expect(Math.abs(centerY(box) - centerY(brandBox)), 'brand shares the same row').toBeLessThanOrEqual(1.5);
+      expect(headerBox.height, 'topbar never wraps to a second row').toBeLessThanOrEqual(80);
+      for (const child of [brandBox, box, speakerBox]) {
+        expect(child.y).toBeGreaterThanOrEqual(headerBox.y - 0.5);
+        expect(child.x).toBeGreaterThanOrEqual(headerBox.x - 0.5);
+        expect(child.x + child.width).toBeLessThanOrEqual(headerBox.x + headerBox.width + 0.5);
+      }
 
       const badge = await page.locator('[data-app-version]').boundingBox();
       expect(intersects(box, badge), 'install button overlaps the version badge').toBe(false);

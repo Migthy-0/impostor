@@ -131,7 +131,7 @@ Font stacks:
 | Hub header padding | `0.9rem 1.25rem` | `src/styles/global.css` `.hub-header` |
 | Hub section gap | `games` margin-top `1.4rem`; grid gap `1.1rem` | `src/styles/global.css` `.games`, `.games__grid` |
 | Hero padding | `1.2rem 0.2rem 1rem` | `src/styles/global.css` `.hero` |
-| Install button spacing | `gap: 0.45rem`, `margin-top: 1.1rem`, `padding: 0.55rem 0.95rem` | `src/styles/global.css` `.install-btn` |
+| Install button spacing | `gap: 0.4rem`, `height: 2.75rem`, `padding: 0 0.9rem` (icon-only `2.75rem` ≤360px) | `src/styles/global.css` `.install-btn` |
 | Install sheet padding | `1rem 1rem calc(var(--sab) + 1rem)`; card `1.35rem 1.25rem 1.2rem`, gap `0.85rem` | `src/styles/global.css` `.install-sheet`, `.install-sheet__card` |
 | Button padding | `0.8rem 1.25rem`; min-height `3.1rem`; gap `0.55rem` | `src/style.css` `.btn` |
 | Back button padding | `0.55rem 0.85rem`; min-height `2.8rem` | `src/style.css` `.btn.ghost.back` |
@@ -271,10 +271,10 @@ Reduced motion:
 - `.btn > .ic:first-child` is `1.3em`.
 - `.btn.vote-btn`: left-justified, padding-inline `1.2rem`; `.chosen` gets `--lilac` border, violet gradient background, `--glow-v`. `.btn.ghost.vote-btn.skip-btn` is the ghost skip action.
 
-### Hub «Instalar app» button `.install-btn`
-- Inline-flex, align center, gap `0.45rem`, min-height `2.75rem`, margin-top `1.1rem`, padding `0.55rem 0.95rem`, radius `999px`, border `1.5px solid rgb(168 85 247 / 0.5)`, background `rgb(168 85 247 / 0.1)`, color `--lilac`, font inherit `0.82rem` weight 700, `letter-spacing: 0.04em`, cursor pointer; transition color/border-color/box-shadow `0.15s ease`.
-- Hover: `--text`, border `--lilac`, `--glow-v`. Focus-visible: `2px solid var(--lilac)` offset 2px. `[hidden] { display: none }`.
-- Markup renders the Lucide `download` icon inside `.install-btn__icon` (`inline-flex; color: currentColor;`; svg `1.05rem`) followed by the exact label «Instalar app». It stays hidden until Chrome fires `beforeinstallprompt` (deferred prompt captured) or on iOS Safari (share-sheet hint); installed/standalone hides it.
+### Hub «Instalar» button `.install-btn`
+- Topbar pill inside `.hub-actions`, immediately left of the round `.music-btn` speaker. Inline-flex centered, `flex: none`, gap `0.4rem`, height `2.75rem` (matching the 44px speaker), padding `0 0.9rem`, radius `999px`, border `1.5px solid rgb(168 85 247 / 0.5)`, background `rgb(168 85 247 / 0.1)`, color `--lilac`, font inherit `0.82rem` weight 700, `letter-spacing: 0.04em`, nowrap, cursor pointer; transition color/border-color/box-shadow `0.15s ease`.
+- Hover: `--text`, border `--lilac`, `--glow-v`. Focus-visible: `2px solid var(--lilac)` offset 2px. `[hidden] { display: none }`. At `≤360px` the pill becomes icon-only (width `2.75rem`, padding 0, `.install-btn__label { display: none }`) while keeping its `aria-label`.
+- Markup renders the Lucide `download` icon inside `.install-btn__icon` (`inline-flex; color: currentColor;`; svg `1.05rem`) followed by the label «Instalar» and `aria-label="Instalar app"`. It stays hidden until Chrome fires `beforeinstallprompt` (deferred prompt captured) or on iOS Safari (share-sheet hint); installed/standalone hides it.
 
 ### iOS install sheet `.install-sheet`
 - Fixed overlay `inset: 0`, `z-index: 40`, grid `place-items: end center`, padding `1rem 1rem calc(var(--sab) + 1rem)`, background `rgb(13 11 30 / 0.72)`, `backdrop-filter: blur(6px)`.
@@ -297,8 +297,9 @@ Reduced motion:
 - `.home .actions`: row flex with wrap, gap `0.65rem`; primary button `flex-grow: 1.35`, buttons min-height `3.25rem`, violet border; labels never wrap (`span { white-space: nowrap }`).
 
 ### Hub header `.hub-header`
-- Sticky top 0, `z-index: 10`, flex space-between, gap `1rem`, padding `0.9rem 1.25rem`, background `rgb(13 11 30 / 0.72)`, `backdrop-filter: blur(12px)`, border-bottom `1px solid rgb(244 242 255 / 0.08)`.
-- `.hub-brand`: inline-flex, gap `0.6rem`, `--text`, weight 800, uppercase, `letter-spacing: 0.1em`, `0.8rem`; `.hub-brand__mark` color `--accent`, svg `1.4em`. Hub header carries the music button on the right.
+- Sticky top 0, `z-index: 10`, flex space-between, `flex-wrap: nowrap`, gap `1rem`, padding `0.9rem 1.25rem`, background `rgb(13 11 30 / 0.72)`, `backdrop-filter: blur(12px)`, border-bottom `1px solid rgb(244 242 255 / 0.08)`.
+- `.hub-brand`: inline-flex, `min-width: 0`, gap `0.6rem`, `--text`, weight 800, uppercase, `letter-spacing: 0.1em`, `0.8rem`; `.hub-brand__name` truncates with ellipsis if ever needed; `.hub-brand__mark` color `--accent`, svg `1.4em`.
+- `.hub-actions`: flex row, `flex: none`, gap `0.5rem`, `margin-left: auto`; holds the install pill immediately left of the music button. Brand + pill + speaker stay on one row at 320 and 390 wide.
 
 ### Hub hero `.hero`
 - Left-aligned editorial block: padding `1.2rem 0.2rem 1rem`; `.kicker` rotated pill (accent); `.hero__title` gradient text from `--text` to `--accent`; `.hero__sub` dim, max-width `34rem`, slight `-0.6deg` tilt.
@@ -419,7 +420,7 @@ Changes vs. the previous capture (values that were stale, added, or corrected):
 - Buttons: border now `1.5px solid var(--line)`, radius `var(--radius-btn)` (10px), hover `--lilac` + `--glow-v`, primary uses `--glow-r` + inset and stronger red hover glow; `.btn.ghost.back` uses lilac text and violet text-shadow. Previous border/radius/hover values were stale.
 - Topbar: previous capture said solid `var(--bg)` with `--surface-2` border; current `.topbar` is `rgb(13 11 30 / 0.88)` with `blur(8px)`, `--line-soft` border, and violet shadow. Hub header keeps `rgb(13 11 30 / 0.72)` + `blur(12px)`.
 - Hub: hero title is now `clamp(2.2rem, 10vw, 3.4rem)` with `linear-gradient(90deg, var(--text), var(--accent))`; `.hub` padding is `2rem 1.25rem 4rem`; game card is `12px` radius, `linear-gradient(160deg, ...)`, `1.5px solid var(--surface-3)`, rotated sticker transforms, `gap .85rem`, `padding 1.1rem 1.2rem`, CTA `4px` radius with `--accent-2` and `#0d0b1e` text; new `.game-card--soon` opacity `.55` and `.game-card__badge` dashed.
-- Install invitation and iOS sheet added: `.install-btn` / `.install-btn__icon` (Lucide download, exact «Instalar app») and `.install-sheet` / `.install-sheet__card` / `__icon` (Lucide share) / `__text` (exact IOS hint) / `__close` («Cerrar»), plus `.music-btn` and `.app-version`.
+- Install invitation and iOS sheet added: `.install-btn` / `.install-btn__icon` (Lucide download) moved into the hub topbar `.hub-actions` beside the speaker, label «Instalar» with `aria-label="Instalar app"`, 44px pill collapsing to icon-only ≤360px; `.install-sheet` / `.install-sheet__card` / `__icon` (Lucide share) / `__text` (exact IOS hint) / `__close` («Cerrar»), plus `.music-btn` and `.app-version`.
 - Version badge recorded: `.app-version` mono `0.625rem` (`0.5rem` ≤700h), fixed bottom center, `--text-dim`.
 - Avatars recorded: `.player-avatar` gradient violet circle, `.player-avatar .avatar-ic`, `.avatar-grid`/`.avatar-opt` gallery and states, `.player-dot` fallback palette, `.mesa-head` avatar sizing.
 - Word card: background now `var(--panel)`, border `1.5px solid var(--violet)`, shadow `--halo` + inset, face-down violet diagonal stripes, revealed white diagonal stripes; `.word` `1.9rem` 900, `.card-sub` `rgb(255 255 255 / 0.75)`.
