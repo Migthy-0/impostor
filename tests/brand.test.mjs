@@ -24,7 +24,7 @@ test('the hub topbar brand and default page title say Migthy Games', () => {
   const layout = read('src/layouts/Layout.astro');
   assert.match(
     layout,
-    /<span class="hub-brand__name">Migthy Games<\/span>/,
+    /<span class="hub-brand__name[^"]*">Migthy Games<\/span>/,
     'visible brand text in the hub topbar',
   );
   assert.match(

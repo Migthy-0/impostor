@@ -1,4 +1,5 @@
 ---
+import '../styles/tailwind.css';
 import '../styles/global.css';
 import sparkles from 'lucide-static/icons/sparkles.svg?raw';
 import volume2 from 'lucide-static/icons/volume-2.svg?raw';
@@ -25,16 +26,32 @@ const { title = 'Migthy Games' } = Astro.props;
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>{title}</title>
   </head>
-  <body>
-    <header class="hub-header">
-      <a class="hub-brand" href="/">
-        <span class="hub-brand__mark" set:html={sparkles} />
-        <span class="hub-brand__name">Migthy Games</span>
+  <body
+    class="min-h-[var(--app-h,100dvh)] bg-bg bg-hub bg-fixed font-sans leading-[normal] text-text"
+  >
+    <header
+      class="hub-header sticky top-0 z-10 flex flex-nowrap items-center justify-between gap-4 border-b border-[rgb(244_242_255_/_0.08)] bg-[rgb(13_11_30_/_0.72)] px-5 py-[0.9rem] backdrop-blur-[12px]"
+    >
+      <a
+        class="hub-brand inline-flex min-w-0 items-center gap-[0.6rem] text-[0.8rem] font-extrabold tracking-[0.1em] text-text uppercase"
+        href="/"
+      >
+        <span class="hub-brand__mark inline-flex text-accent [&_svg]:size-[1.4em]" set:html={sparkles} />
+        <span class="hub-brand__name truncate">Migthy Games</span>
       </a>
-      <div class="hub-actions">
-        <button class="install-btn" type="button" data-install-app aria-label="Instalar app" hidden>
-          <span class="install-btn__icon" set:html={download} />
-          <span class="install-btn__label">Instalar</span>
+      <div class="hub-actions ml-auto flex flex-none items-center gap-2">
+        <button
+          class="install-btn inline-flex h-11 flex-none items-center justify-center gap-[0.4rem] rounded-full border-[1.5px] border-[rgb(168_85_247_/_0.5)] bg-[rgb(168_85_247_/_0.1)] px-[0.9rem] text-[0.82rem] font-bold tracking-[0.04em] whitespace-nowrap text-lilac transition-[color,border-color,box-shadow] duration-150 hover:border-lilac hover:text-text hover:shadow-glow-v focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lilac max-[360px]:w-11 max-[360px]:px-0"
+          type="button"
+          data-install-app
+          aria-label="Instalar app"
+          hidden
+        >
+          <span
+            class="install-btn__icon inline-flex text-current [&_svg]:size-[1.05rem]"
+            set:html={download}
+          />
+          <span class="install-btn__label max-[360px]:hidden">Instalar</span>
         </button>
         <button class="music-btn" type="button" aria-label="Música" aria-pressed="true" data-music>
           <span class="music-btn__ic music-btn__on" set:html={volume2} />

@@ -1,0 +1,43 @@
+/* Migthy Games — Tailwind CSS 4 entry for the hub.
+   Imported ONLY by src/layouts/Layout.astro (the hub), so Tailwind's preflight
+   never reaches the game pages: they keep src/shared/styles/game-shell.css. */
+@import 'tailwindcss';
+@import 'tailwind-animations';
+
+@theme {
+  /* Colors — design/system.md. The hub's old :root tokens become Tailwind
+     theme variables (--color-<name>), usable as bg-*, text-*, border-*, … */
+  --color-bg: #0d0b1e;
+  --color-surface: #16122e;
+  --color-surface-2: #1f1a45;
+  --color-surface-3: #2a2358;
+  --color-accent: #ff4d6d;
+  --color-accent-deep: #c9184a;
+  --color-accent-2: #4dc9ff;
+  --color-gold: #f7c948;
+  --color-win: #4ade80;
+  --color-text: #f4f2ff;
+  --color-text-dim: #9b94c0;
+  --color-violet: #a855f7;
+  --color-lilac: #d8b4fe;
+  --color-magenta: #e879f9;
+
+  /* Radius — design/system.md */
+  --radius-hub: 18px;
+  --radius-sticker: 12px;
+  --radius-btn: 10px;
+
+  /* Fonts — system-ui stack (design/system.md) */
+  --font-sans: system-ui, -apple-system, sans-serif;
+
+  /* Shadows — design/system.md */
+  --shadow-hub: 0 18px 40px rgb(0 0 0 / 0.45);
+  --shadow-card: 0 12px 28px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --shadow-glow-v: 0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3);
+
+  /* Hub ambient background — design/system.md «Background depth» (hub) */
+  --background-image-hub:
+    radial-gradient(1100px 480px at 50% -12%, rgb(255 77 109 / 0.16), transparent 60%),
+    radial-gradient(800px 420px at 88% 108%, rgb(77 201 255 / 0.1), transparent 55%),
+    linear-gradient(transparent, rgb(0 0 0 / 0.35));
+}

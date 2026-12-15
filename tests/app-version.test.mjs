@@ -79,13 +79,18 @@ test('hub and game shells both install the shared badge', () => {
 });
 
 test('the badge styles exist on both stylesheets and stay out of the way', () => {
-  for (const file of ['src/shared/styles/game-shell.css', 'src/styles/global.css']) {
+  // The game shell keeps its :root tokens (`--text-dim`); the hub's tokens are
+  // Tailwind theme variables (`--color-*`, src/styles/tailwind.css).
+  for (const { file, dim } of [
+    { file: 'src/shared/styles/game-shell.css', dim: '--text-dim' },
+    { file: 'src/styles/global.css', dim: '--color-text-dim' },
+  ]) {
     const css = read(file);
     assert.match(css, /\.app-version\s*\{/, `${file} styles the badge`);
     const rule = css.slice(css.indexOf('.app-version {'), css.indexOf('}', css.indexOf('.app-version {')));
     assert.match(rule, /position:\s*fixed/);
     assert.match(rule, /pointer-events:\s*none/);
-    assert.match(rule, /color:\s*var\(--text-dim\)/);
+    assert.match(rule, new RegExp(`color:\\s*var\\(${dim}\\)`));
     assert.match(rule, /var\(--sab\)/, 'respects the bottom safe area');
   }
 });

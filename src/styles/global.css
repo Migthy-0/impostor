@@ -1,63 +1,11 @@
-/* Migthy Games — hub shell. Dark table, same tokens as the game. */
+/* Migthy Games — hub shell components that Tailwind utilities do not express
+   cleanly: the JS-built install sheet, the speaker button's aria-pressed icon
+   swap, the version badge and the viewport diagnostics panel. The hub's layout
+   and look live in Tailwind utilities (src/styles/tailwind.css,
+   src/layouts/Layout.astro, src/pages/index.astro). */
 :root {
-  --bg: #0d0b1e;
-  --surface: #16122e;
-  --surface-2: #1f1a45;
-  --surface-3: #2a2358;
-  --accent-deep: #c9184a;
-  --gold: #f7c948;
-  --accent: #ff4d6d;
-  --accent-2: #4dc9ff;
-  --violet: #a855f7;
-  --lilac: #d8b4fe;
-  --glow-v: 0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3);
-  --text: #f4f2ff;
-  --text-dim: #9b94c0;
-  --radius: 18px;
-  --shadow: 0 18px 40px rgb(0 0 0 / 0.45);
-}
-
-* { box-sizing: border-box; }
-
-html,
-body {
-  margin: 0;
-  color: var(--text);
-  font-family: system-ui, -apple-system, sans-serif;
-  /* --app-h is the measured visual viewport (src/shared/viewport.js); 100dvh stays as
-     the fallback for the first paint and for browsers without the module. */
-  min-height: var(--app-h, 100dvh);
-  background-color: var(--bg);
-  background-image:
-    radial-gradient(1100px 480px at 50% -12%, rgb(255 77 109 / 0.16), transparent 60%),
-    radial-gradient(800px 420px at 88% 108%, rgb(77 201 255 / 0.1), transparent 55%),
-    linear-gradient(transparent, rgb(0 0 0 / 0.35));
-  background-attachment: fixed;
-}
-
-.hub-header {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: nowrap;
-  gap: 1rem;
-  padding: 0.9rem 1.25rem;
-  background: rgb(13 11 30 / 0.72);
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid rgb(244 242 255 / 0.08);
-}
-
-/* Hub topbar controls: install pill to the left of the speaker, both on the
-   brand's row at every phone width. */
-.hub-actions {
-  display: flex;
-  align-items: center;
-  flex: none;
-  gap: 0.5rem;
-  margin-left: auto;
+  /* Safe-area inset (design/system.md); viewport.js publishes --app-h. */
+  --sab: env(safe-area-inset-bottom, 0px);
 }
 
 /* Speaker toggle: round, violet glow when the music is on. Same button as the
@@ -72,7 +20,7 @@ body {
   border-radius: 50%;
   border: 1.5px solid rgb(168 85 247 / 0.4);
   background: rgb(0 0 0 / 0.35);
-  color: var(--text-dim);
+  color: var(--color-text-dim);
   cursor: pointer;
   transition: color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
@@ -86,278 +34,28 @@ body {
 }
 .music-btn .music-btn__on { display: none; }
 .music-btn .music-btn__off { display: grid; }
-.music-btn:hover { color: var(--text); border-color: var(--lilac); }
+.music-btn:hover { color: var(--color-text); border-color: var(--color-lilac); }
 .music-btn[aria-pressed="true"] {
-  color: var(--lilac);
-  border-color: var(--violet);
+  color: var(--color-lilac);
+  border-color: var(--color-violet);
   background: rgb(168 85 247 / 0.18);
-  box-shadow: var(--glow-v);
+  box-shadow: var(--shadow-glow-v);
 }
 .music-btn[aria-pressed="true"] .music-btn__on { display: grid; }
 .music-btn[aria-pressed="true"] .music-btn__off { display: none; }
-.music-btn:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
-
-.hub-brand {
-  display: inline-flex;
-  align-items: center;
-  min-width: 0;
-  gap: 0.6rem;
-  color: var(--text);
-  text-decoration: none;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  font-size: 0.8rem;
-}
-
-.hub-brand__name {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.hub-brand__mark {
-  display: inline-flex;
-  color: var(--accent);
-}
-.hub-brand__mark svg {
-  width: 1.4em;
-  height: 1.4em;
-}
-
-.hub {
-  max-width: 720px;
-  margin: 0 auto;
-  padding: 2rem 1.25rem 4rem;
-}
-
-/* Poster zine: left-aligned editorial hero with a tilted kicker. */
-.hero {
-  text-align: left;
-  padding: 1.2rem 0.2rem 1rem;
-}
-.kicker {
-  display: inline-block;
-  padding: 0.25rem 0.6rem;
-  border-radius: 999px;
-  border: 1.5px solid var(--accent);
-  color: var(--accent);
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  transform: rotate(-2deg);
-}
-.hero__title {
-  margin: 0.8rem 0 0;
-  font-size: clamp(2.2rem, 10vw, 3.4rem);
-  line-height: 0.98;
-  font-weight: 900;
-  letter-spacing: -0.02em;
-  background: linear-gradient(90deg, var(--text), var(--accent));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.hero__sub {
-  margin: 0.8rem 0 0;
-  color: var(--text-dim);
-  max-width: 34rem;
-  font-size: 1rem;
-  line-height: 1.4;
-  transform: rotate(-0.6deg);
-}
-
-/* Hub-only install invitation: compact violet ghost pill in the hub topbar,
-   matching the speaker button's 44px height. Hidden until the browser offers
-   the prompt (or iOS Safari's share flow). */
-.install-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  gap: 0.4rem;
-  height: 2.75rem;
-  padding: 0 0.9rem;
-  border-radius: 999px;
-  border: 1.5px solid rgb(168 85 247 / 0.5);
-  background: rgb(168 85 247 / 0.1);
-  color: var(--lilac);
-  font: inherit;
-  font-size: 0.82rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
-}
-@media (max-width: 360px) {
-  .install-btn {
-    width: 2.75rem;
-    padding: 0;
-  }
-  .install-btn__label {
-    display: none;
-  }
-}
-.install-btn[hidden] { display: none; }
-.install-btn__icon {
-  display: inline-flex;
-  color: currentColor;
-}
-.install-btn__icon svg {
-  width: 1.05rem;
-  height: 1.05rem;
-}
-.install-btn:hover {
-  color: var(--text);
-  border-color: var(--lilac);
-  box-shadow: var(--glow-v);
-}
-.install-btn:focus-visible {
-  outline: 2px solid var(--lilac);
-  outline-offset: 2px;
-}
-
-.games {
-  margin-top: 1.4rem;
-}
-.games__title {
-  margin: 0 0 0.9rem;
-  font-size: 0.72rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.16em;
-  color: var(--text-dim);
-}
-
-.games__grid {
-  display: grid;
-  gap: 1.1rem;
-}
-
-/* Sticker surface: each card is a slightly rotated sticker. */
-.game-card {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  gap: 0.85rem;
-  padding: 1.1rem 1.2rem;
-  border-radius: 12px;
-  background: linear-gradient(160deg, var(--surface-2), var(--surface));
-  border: 1.5px solid var(--surface-3);
-  box-shadow: 0 12px 28px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06);
-  text-decoration: none;
-  color: var(--text);
-  transition: transform 0.15s ease;
-}
-.game-card:nth-child(1) { transform: rotate(-1.3deg); }
-.game-card:nth-child(2) { transform: rotate(1.2deg); }
-.game-card:nth-child(3) { transform: rotate(-0.7deg); }
-.game-card:nth-child(4) { transform: rotate(0.9deg); }
-a.game-card:nth-child(1):hover { transform: rotate(-1.3deg) translateY(-3px); }
-a.game-card:nth-child(2):hover { transform: rotate(1.2deg) translateY(-3px); }
-a.game-card:nth-child(3):hover { transform: rotate(-0.7deg) translateY(-3px); }
-a.game-card:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 3px; }
-
-.game-card__icon {
-  display: grid;
-  place-items: center;
-  width: 3rem;
-  height: 3rem;
-  flex: none;
-  border-radius: 10px;
-  color: var(--accent);
-  background: rgb(255 77 109 / 0.12);
-}
-.game-card__icon svg {
-  width: 1.5rem;
-  height: 1.5rem;
-}
-.game-card__icon--gold {
-  color: var(--gold);
-  background: rgb(247 201 72 / 0.12);
-}
-
-.game-card__body {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-  min-width: 0;
-}
-.game-card__name {
-  font-weight: 900;
-  font-size: 1.05rem;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-}
-.game-card__desc {
-  color: var(--text-dim);
-  font-size: 0.83rem;
-  line-height: 1.3;
-}
-
-.game-card__cta {
-  margin-left: auto;
-  flex: none;
-  padding: 0.5rem 0.8rem;
-  border-radius: 4px;
-  font-weight: 800;
-  font-size: 0.78rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #0d0b1e;
-  background: var(--accent-2);
-}
-
-.game-card--soon {
-  opacity: 0.55;
-  pointer-events: none;
-}
-.game-card--soon .game-card__icon {
-  color: var(--text-dim);
-  background: rgb(244 242 255 / 0.06);
-}
-.game-card__badge {
-  margin-left: auto;
-  flex: none;
-  padding: 0.45rem 0.8rem;
-  border-radius: 4px;
-  font-size: 0.72rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-dim);
-  border: 1.5px dashed rgb(244 242 255 / 0.14);
-}
-
-@media (min-width: 640px) {
-  .games__grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .game-card,
-  .game-card:nth-child(n),
-  a.game-card:hover {
-    transition: none;
-  }
-  a.game-card:hover { transform: none; }
-}
+.music-btn:focus-visible { outline: 2px solid var(--color-lilac); outline-offset: 2px; }
 
 /* App version footer: tiny, discreet, non-interactive. Sits fixed at the
    bottom centre, inside the strip the docks already leave above the safe area
    (so it never overlaps or shifts a .dock button, the topbar or the music
-   button) and uses --text-dim, AA on both the page and the dock surfaces. */
+   button) and uses --color-text-dim, AA on both the page and the dock surfaces. */
 .app-version {
   position: fixed; left: 50%; bottom: calc(var(--sab) + 0.0625rem);
   transform: translateX(-50%); z-index: 3;
   pointer-events: none; user-select: none;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.625rem; line-height: 1; letter-spacing: 0.04em;
-  color: var(--text-dim); white-space: nowrap;
+  color: var(--color-text-dim); white-space: nowrap;
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
 }
 @media (max-height: 700px) {
@@ -381,10 +79,10 @@ a.game-card:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 
   justify-items: center;
   gap: 0.85rem;
   padding: 1.35rem 1.25rem 1.2rem;
-  border-radius: var(--radius);
-  border: 1.5px solid var(--violet);
-  background: linear-gradient(160deg, var(--surface-2), var(--surface));
-  box-shadow: var(--shadow), var(--glow-v);
+  border-radius: var(--radius-hub);
+  border: 1.5px solid var(--color-violet);
+  background: linear-gradient(160deg, var(--color-surface-2), var(--color-surface));
+  box-shadow: var(--shadow-hub), var(--shadow-glow-v);
   text-align: center;
 }
 .install-sheet__icon {
@@ -393,7 +91,7 @@ a.game-card:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 
   width: 3rem;
   height: 3rem;
   border-radius: 50%;
-  color: var(--lilac);
+  color: var(--color-lilac);
   background: rgb(168 85 247 / 0.16);
 }
 .install-sheet__icon svg {
@@ -411,14 +109,14 @@ a.game-card:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 
   border-radius: 999px;
   border: 1.5px solid rgb(168 85 247 / 0.5);
   background: transparent;
-  color: var(--lilac);
+  color: var(--color-lilac);
   font: inherit;
   font-size: 0.85rem;
   font-weight: 700;
   cursor: pointer;
 }
-.install-sheet__close:hover { color: var(--text); border-color: var(--lilac); }
-.install-sheet__close:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+.install-sheet__close:hover { color: var(--color-text); border-color: var(--color-lilac); }
+.install-sheet__close:focus-visible { outline: 2px solid var(--color-lilac); outline-offset: 2px; }
 
 /* Screen diagnostics: the long press on the music button opens this panel on
    any page (hub included). Tiny, monospace, high contrast, dismissed by a tap
@@ -427,10 +125,10 @@ a.game-card:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 
   position: fixed; inset: 0.5rem 0.5rem auto 0.5rem; z-index: 9999;
   max-height: 80vh; overflow: auto; margin: 0;
   font-family: ui-monospace, SFMono-Regular, monospace; font-size: 11px; line-height: 1.4;
-  color: #0d0b1e; background: #f4f2ff;
-  border: 2px solid var(--violet); border-radius: 8px;
+  color: var(--color-bg); background: var(--color-text);
+  border: 2px solid var(--color-violet); border-radius: 8px;
   padding: 0.55rem 0.65rem;
-  box-shadow: 0 0 0 2px #0d0b1e, 0 12px 40px rgb(0 0 0 / 0.6);
+  box-shadow: 0 0 0 2px var(--color-bg), 0 12px 40px rgb(0 0 0 / 0.6);
   cursor: pointer; overflow-wrap: anywhere;
 }
 .vp-diag div { white-space: pre-wrap; }

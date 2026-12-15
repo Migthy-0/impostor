@@ -177,7 +177,7 @@ test('the button is hidden by default and in a plain browser without a prompt', 
   assert.match(layout, /lucide-static\/icons\/download\.svg\?raw/, 'uses the lucide download icon');
   assert.match(
     layout,
-    /<header class="hub-header">[\s\S]*data-install-app[\s\S]*class="music-btn"[\s\S]*<\/header>/,
+    /<header\b[^>]*\bhub-header\b[^>]*>[\s\S]*data-install-app[\s\S]*class="music-btn"[\s\S]*<\/header>/,
     'install pill sits in the hub topbar to the left of the speaker button',
   );
   assert.doesNotMatch(hub, /data-install-app/, 'install button left the hero');
@@ -188,18 +188,21 @@ test('the button is hidden by default and in a plain browser without a prompt', 
 });
 
 test('the install pill is compact in the topbar and collapses to icon-only on very narrow phones', () => {
-  const css = read('src/styles/global.css');
-  const start = css.indexOf('.install-btn {');
-  assert.ok(start >= 0, 'global.css styles .install-btn');
-  const rule = css.slice(start, css.indexOf('}', start));
-  assert.match(rule, /(?:min-)?height:\s*2\.75rem/, 'matches the 44px speaker target');
-  assert.doesNotMatch(rule, /margin-top:\s*1\.1rem/, 'no leftover hero offset');
+  // The pill is Tailwind utilities in the hub layout (src/layouts/Layout.astro).
+  const layout = read('src/layouts/Layout.astro');
+  const start = layout.indexOf('data-install-app');
+  assert.ok(start >= 0, 'Layout.astro renders the install pill');
+  const button = layout.slice(layout.lastIndexOf('<button', start), layout.indexOf('</button>', start));
+  assert.match(button, /\bh-11\b/, 'h-11 = 2.75rem matches the 44px speaker target');
+  assert.doesNotMatch(button, /\bmt-(?:\[?1\.1rem\]?)\b/, 'no leftover hero offset');
+  const label = layout.match(/<span class="[^"]*install-btn__label[^"]*">Instalar<\/span>/)?.[0] ?? '';
   assert.match(
-    css,
-    /@media\s*\(max-width:\s*360px\)[\s\S]*?\.install-btn__label\s*\{\s*display:\s*none/,
+    label,
+    /\bmax-\[360px\]:hidden\b/,
     'icon-only pill below 360px keeps the aria-label',
   );
-  assert.match(css, /\.hub-actions\s*\{[^}]*display:\s*flex/, 'topbar actions share a row container');
+  const actions = layout.match(/class="[^"]*\bhub-actions\b[^"]*"/)?.[0] ?? '';
+  assert.match(actions, /\bflex\b/, 'topbar actions share a row container');
 });
 
 test('beforeinstallprompt is prevented and kept, and only then is the button shown', () => {
