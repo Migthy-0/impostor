@@ -3,9 +3,9 @@
  * who won an auction item and at what price.
  */
 
-import { el } from '../ui.js';
-import { icons } from '../icons.js';
-import { avatarBadge } from '../avatars.js';
+import { el } from '../../../shared/ui.js';
+import { icons } from '../../../shared/icons.js';
+import { avatarBadge } from '../../../shared/avatars.js';
 import { PriceStepper } from './price-stepper.js';
 
 /**

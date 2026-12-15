@@ -1,11 +1,11 @@
 import { test, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
-import { titleMatches } from '../src/wiki-info.js';
-import { describeWord } from '../src/descriptions.js';
+import { titleMatches } from '../src/games/impostor/wiki-info.js';
+import { describeWord } from '../src/games/impostor/descriptions.js';
 
 /**
- * Mounts the real src/screens/card.js in Node by mocking its DOM/supabase/UI
+ * Mounts the real src/games/impostor/screens/card.js in Node by mocking its DOM/supabase/UI
  * dependencies with a module load hook, exactly like tests/lobby-sync.test.mjs.
  * `globalThis.fetch` is mocked per test; no real network happens. The info
  * sheet is exercised through the public UI (reveal card -> eye button), not
@@ -191,11 +191,11 @@ export const CATEGORIES = [
 `;
 
 function pickMock(url) {
-  if (url.endsWith('/src/supabase.js')) return SUPABASE_SRC;
-  if (url.endsWith('/src/ui.js')) return UI_SRC;
-  if (url.endsWith('/src/icons.js')) return ICONS_SRC;
-  if (url.endsWith('/src/version.js')) return VERSION_SRC;
-  if (url.endsWith('/src/wordpacks.js')) return WORDPACKS_SRC;
+  if (url.endsWith('/src/shared/supabase.js')) return SUPABASE_SRC;
+  if (url.endsWith('/src/shared/ui.js')) return UI_SRC;
+  if (url.endsWith('/src/shared/icons.js')) return ICONS_SRC;
+  if (url.endsWith('/src/shared/version.js')) return VERSION_SRC;
+  if (url.endsWith('/src/games/impostor/wordpacks.js')) return WORDPACKS_SRC;
   return null;
 }
 
@@ -238,8 +238,8 @@ registerHooks({
   },
 });
 
-const { state } = await import('../src/state.js');
-await import('../src/screens/card.js');
+const { state } = await import('../src/shared/state.js');
+await import('../src/games/impostor/screens/card.js');
 
 // ---- test helpers ----------------------------------------------------------
 

@@ -11,7 +11,7 @@ import {
   SHARE_ICON_SVG,
   isIOS,
   initInstallPrompt,
-} from '../src/install-prompt.js';
+} from '../src/shared/install-prompt.js';
 
 const root = new URL('../', import.meta.url);
 const read = (rel) => readFileSync(new URL(rel, root), 'utf8');
@@ -347,7 +347,7 @@ test('iPadOS desktop UA with touch counts as iOS; a Mac without touch does not',
 
 test('new copy never uses the forbidden word and the hub keeps its verbatim lines', () => {
   const hub = read('src/pages/index.astro');
-  const module = read('src/install-prompt.js');
+  const module = read('src/shared/install-prompt.js');
   assert.doesNotMatch(hub, /puja/i);
   assert.doesNotMatch(module, /puja/i);
   assert.match(hub, /Castiguense solitos\.\.\. pero disfruten/);

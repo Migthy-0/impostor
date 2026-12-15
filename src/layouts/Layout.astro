@@ -44,9 +44,9 @@ const { title = 'Migthy Games' } = Astro.props;
     </header>
     <slot />
     <script>
-      import '../viewport.js';
-      import { mountMusicButton } from '../music.js';
-      import { mountVersionBadge } from '../app-version.js';
+      import '../shared/viewport.js';
+      import { mountMusicButton } from '../shared/music.js';
+      import { mountVersionBadge } from '../shared/app-version.js';
       mountMusicButton(document.querySelector('.hub-header .music-btn'));
       mountVersionBadge();
     </script>

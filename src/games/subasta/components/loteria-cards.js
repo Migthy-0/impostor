@@ -9,9 +9,9 @@
  * AI left out) is a «—», never an error.
  */
 
-import { el } from '../ui.js';
-import { icons } from '../icons.js';
-import { avatarBadge } from '../avatars.js';
+import { el } from '../../../shared/ui.js';
+import { icons } from '../../../shared/icons.js';
+import { avatarBadge } from '../../../shared/avatars.js';
 
 /** Ale's skill criteria, in the order the columns and the key card use. */
 export const CRITERIA = [

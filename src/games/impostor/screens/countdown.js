@@ -1,5 +1,5 @@
-import { registerScreen, go, el, musicButton } from '../ui.js';
-import { state } from '../state.js';
+import { registerScreen, go, el, musicButton } from '../../../shared/ui.js';
+import { state } from '../../../shared/state.js';
 
 /**
  * Countdown 3→0, synced to the server's started_at timestamp so every device

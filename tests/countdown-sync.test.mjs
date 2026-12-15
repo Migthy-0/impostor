@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 
 /**
- * Mounts the real src/screens/countdown.js in Node, mirroring the fake-DOM /
+ * Mounts the real src/games/impostor/screens/countdown.js in Node, mirroring the fake-DOM /
  * module-mock harness in tests/lobby-sync.test.mjs (see there for the full
  * lobby/supabase pattern). This file only needs the countdown screen, `go`/`el`
  * from ui.js, and the real shared `state` — enough to prove the round-start
@@ -78,9 +78,9 @@ export const createPresenceTracker = () => ({ observe: () => 'alive' });
 `;
 
 function pickMock(url) {
-  if (url.endsWith('/src/ui.js')) return UI_SRC;
-  if (url.endsWith('/src/supabase.js')) return SUPABASE_SRC;
-  if (url.endsWith('/src/presence.js')) return PRESENCE_SRC;
+  if (url.endsWith('/src/shared/ui.js')) return UI_SRC;
+  if (url.endsWith('/src/shared/supabase.js')) return SUPABASE_SRC;
+  if (url.endsWith('/src/shared/presence.js')) return PRESENCE_SRC;
   return null;
 }
 
@@ -104,8 +104,8 @@ registerHooks({
   },
 });
 
-const { state } = await import('../src/state.js');
-await import('../src/screens/countdown.js');
+const { state } = await import('../src/shared/state.js');
+await import('../src/games/impostor/screens/countdown.js');
 
 const renderCountdown = m.screens['countdown'];
 

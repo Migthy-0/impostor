@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FANDOM_HOSTS, englishName, fandomUrl, parseFandomImage } from '../src/fandom-image.js';
+import { FANDOM_HOSTS, englishName, fandomUrl, parseFandomImage } from '../src/games/impostor/fandom-image.js';
 
 test('englishName reverses NAMES_ES and keeps unknown names', () => {
   assert.equal(englishName('Capitán Garfio'), 'Captain Hook');

@@ -8,7 +8,7 @@ import { registerHooks } from 'node:module';
  * back to the room with the same players).
  *
  * Everything here goes through the public interface, exactly like
- * tests/subasta-sync.test.mjs: the real src/screens/subasta.js is mounted in
+ * tests/subasta-sync.test.mjs: the real src/games/subasta/screens/subasta.js is mounted in
  * Node with its DOM/supabase/UI dependencies mocked, realtime rooms payloads
  * are fired by hand and the rooms UPDATE the host writes is captured verbatim.
  * The decision helpers the screen uses are also imported and asserted
@@ -207,12 +207,12 @@ export const loteriaCards = (teams, scores) => g().loteriaCards(teams, scores);
 `;
 
 function pickMock(url) {
-  if (url.endsWith('/src/supabase.js')) return SUPABASE_SRC;
-  if (url.endsWith('/src/ui.js')) return UI_SRC;
-  if (url.endsWith('/src/icons.js')) return ICONS_SRC;
-  if (url.endsWith('/src/avatar.js')) return AVATAR_SRC;
-  if (url.endsWith('/src/components/register-sheet.js')) return REGISTER_SHEET_SRC;
-  if (url.endsWith('/src/components/loteria-cards.js')) return LOTERIA_SRC;
+  if (url.endsWith('/src/shared/supabase.js')) return SUPABASE_SRC;
+  if (url.endsWith('/src/shared/ui.js')) return UI_SRC;
+  if (url.endsWith('/src/shared/icons.js')) return ICONS_SRC;
+  if (url.endsWith('/src/shared/avatar.js')) return AVATAR_SRC;
+  if (url.endsWith('/src/games/subasta/components/register-sheet.js')) return REGISTER_SHEET_SRC;
+  if (url.endsWith('/src/games/subasta/components/loteria-cards.js')) return LOTERIA_SRC;
   return null;
 }
 
@@ -272,8 +272,8 @@ registerHooks({
   },
 });
 
-const { state } = await import('../src/state.js');
-const { endAction, endRoute, resetRoomConfig } = await import('../src/screens/subasta.js');
+const { state } = await import('../src/shared/state.js');
+const { endAction, endRoute, resetRoomConfig } = await import('../src/games/subasta/screens/subasta.js');
 
 // ---- helpers ---------------------------------------------------------------
 

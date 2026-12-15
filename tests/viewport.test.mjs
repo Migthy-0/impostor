@@ -1,4 +1,4 @@
-// The pure half of src/viewport.js: turn raw browser numbers into the CSS
+// The pure half of src/shared/viewport.js: turn raw browser numbers into the CSS
 // variables the layout uses. The DOM half (listeners, ResizeObserver, the
 // diagnostics panel) is exercised by e2e/mobile.spec.mjs.
 //
@@ -15,7 +15,7 @@ import {
   isStandalone,
   layoutVars,
   readViewport,
-} from '../src/viewport.js';
+} from '../src/shared/viewport.js';
 
 const ANDROID_15 = 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36';
 

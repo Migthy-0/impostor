@@ -98,14 +98,14 @@ const AVATAR_SRC = `export const avatarBadge = (p, deps) => globalThis.__loteria
 
 registerHooks({
   load(url, context, nextLoad) {
-    if (url.endsWith('/src/ui.js')) return { format: 'module', shortCircuit: true, source: UI_SRC };
-    if (url.endsWith('/src/icons.js')) return { format: 'module', shortCircuit: true, source: ICONS_SRC };
-    if (url.endsWith('/src/avatars.js')) return { format: 'module', shortCircuit: true, source: AVATAR_SRC };
+    if (url.endsWith('/src/shared/ui.js')) return { format: 'module', shortCircuit: true, source: UI_SRC };
+    if (url.endsWith('/src/shared/icons.js')) return { format: 'module', shortCircuit: true, source: ICONS_SRC };
+    if (url.endsWith('/src/shared/avatars.js')) return { format: 'module', shortCircuit: true, source: AVATAR_SRC };
     return nextLoad(url, context);
   },
 });
 
-const { loteriaCards } = await import('../src/components/loteria-cards.js');
+const { loteriaCards } = await import('../src/games/subasta/components/loteria-cards.js');
 
 // ---- fixtures -------------------------------------------------------------
 
@@ -197,7 +197,7 @@ test('one table per player: avatar, name, character count and their characters',
   assert.deepEqual(
     mesas.map((m) => text(findByClass(m, 'player-avatar'))),
     ['crown', 'dot'],
-    'the avatar picked on the name screen comes from src/avatars.js',
+    'the avatar picked on the name screen comes from src/shared/avatars.js',
   );
 
   const rows = findAllByTag(findByTag(mesas[0], 'tbody'), 'tr');

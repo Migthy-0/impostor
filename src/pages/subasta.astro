@@ -16,20 +16,20 @@
 <body>
   <div id="app"></div>
   <script type="module">
-    import '../style.css';
-    import '../ui.js';
-    import '../state.js';
+    import '../shared/styles/game-shell.css';
+    import '../shared/ui.js';
+    import '../shared/state.js';
     // Real room flow needs these screens mounted on this page too.
-    import '../screens/home.js';
-    import '../screens/name.js';
-    import '../screens/join.js';
-    import '../screens/lobby.js';
-    import '../screens/subasta.js';
-    import '../screens/subasta-config.js';
-    import { state } from '../state.js';
-    import { loadSession } from '../state.js';
-    import { supabase } from '../supabase.js';
-    import { go } from '../ui.js';
+    import '../shared/screens/home.js';
+    import '../shared/screens/name.js';
+    import '../shared/screens/join.js';
+    import '../shared/screens/lobby.js';
+    import '../games/subasta/screens/subasta.js';
+    import '../games/subasta/screens/subasta-config.js';
+    import { state } from '../shared/state.js';
+    import { loadSession } from '../shared/state.js';
+    import { supabase } from '../shared/supabase.js';
+    import { go } from '../shared/ui.js';
 
     state.game = 'subasta';
 

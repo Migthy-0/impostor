@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 
 /**
- * Mounts the real src/screens/lobby.js and src/screens/countdown.js in Node by
+ * Mounts the real src/shared/screens/lobby.js and src/games/impostor/screens/countdown.js in Node by
  * mocking their DOM/supabase dependencies with a module load hook. `go()` calls
  * are recorded so the tests assert on the public routing behavior (which screen
  * is navigated to and how many times), not on internals.
@@ -173,11 +173,11 @@ export const generatingOverlay = (text) => g().generatingOverlay(text);
 `;
 
 function pickMock(url) {
-  if (url.endsWith('/src/supabase.js')) return SUPABASE_SRC;
-  if (url.endsWith('/src/ui.js')) return UI_SRC;
-  if (url.endsWith('/src/icons.js')) return ICONS_SRC;
-  if (url.endsWith('/src/avatar.js')) return AVATAR_SRC;
-  if (url.endsWith('/src/components/generating-overlay.js')) return OVERLAY_SRC;
+  if (url.endsWith('/src/shared/supabase.js')) return SUPABASE_SRC;
+  if (url.endsWith('/src/shared/ui.js')) return UI_SRC;
+  if (url.endsWith('/src/shared/icons.js')) return ICONS_SRC;
+  if (url.endsWith('/src/shared/avatar.js')) return AVATAR_SRC;
+  if (url.endsWith('/src/shared/components/generating-overlay.js')) return OVERLAY_SRC;
   return null;
 }
 
@@ -228,9 +228,9 @@ registerHooks({
   },
 });
 
-const { state } = await import('../src/state.js');
-await import('../src/screens/lobby.js');
-await import('../src/screens/countdown.js');
+const { state } = await import('../src/shared/state.js');
+await import('../src/shared/screens/lobby.js');
+await import('../src/games/impostor/screens/countdown.js');
 
 // ---- test helpers ----------------------------------------------------------
 

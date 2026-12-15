@@ -3,7 +3,7 @@
  * Clamps value between min (default 1) and max (player's available money).
  */
 
-import { el } from '../ui.js';
+import { el } from '../../../shared/ui.js';
 
 /**
  * @param {object} opts

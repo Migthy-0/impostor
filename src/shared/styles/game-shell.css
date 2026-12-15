@@ -39,7 +39,7 @@
      page and env(safe-area-inset-bottom) reports 0 (see .edge-nav). */
   --edge-nav: 0px;
   /* Height of the fixed topbar. The fallback is a close guess for the first
-     paint; src/viewport.js replaces it with the measured height of the bar (the
+     paint; src/shared/viewport.js replaces it with the measured height of the bar (the
      old guess, 4.25rem + the status bar inset, was taller than the bar and
      pushed every screen down). */
   --topbar-h: calc(3.3rem + var(--sat));
@@ -65,7 +65,7 @@ html, body {
   overflow-x: clip;
   color: var(--text);
   font-family: system-ui, -apple-system, sans-serif;
-  /* --app-h is the measured visual viewport (src/viewport.js); 100dvh stays as
+  /* --app-h is the measured visual viewport (src/shared/viewport.js); 100dvh stays as
      the fallback for the first paint and for browsers without the module. */
   min-height: var(--app-h, 100dvh);
   background-color: var(--bg);
@@ -1003,7 +1003,7 @@ html, body {
    already takes and made the topbar twice its height.
 
    When the system paints its navigation band over the page, env() reports 0 for
-   the bottom inset; src/viewport.js detects that case (the layout already
+   the bottom inset; src/shared/viewport.js detects that case (the layout already
    reaches the bottom of the physical screen) and adds .edge-nav to <html>, so
    the dock keeps a reserved strip instead of hiding its buttons under the
    gesture pill (Ale's Pixel 9 screenshots). */

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createPresenceTracker } from '../src/presence.js';
+import { createPresenceTracker } from '../src/shared/presence.js';
 
 const mk = () => createPresenceTracker({ staleAfterMs: 120000 });
 

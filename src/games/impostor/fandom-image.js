@@ -1,5 +1,5 @@
 /** Pure helpers to get the official character picture from a Fandom wiki. */
-import { NAMES_ES } from '../scripts/names-es.mjs';
+import { NAMES_ES } from '../../../scripts/names-es.mjs';
 
 export const FANDOM_HOSTS = {
   disney: 'disney.fandom.com',

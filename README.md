@@ -58,18 +58,21 @@ scope: the other players are static UI state, and `?demo=1` shows the 10 s
 «¡Alguien gritó BASTA! Te quedan 10 s» banner.
 
 - `src/pages/basta.astro` — `/basta/` page shell (no Supabase).
-- `src/screens/basta.js` — vanilla JS screen mounted into `#app`.
-- `src/basta.js` — pure round logic (categories, letter pick, validation, banner countdown).
-- `src/styles/basta.css` — answer-sheet styles imported by the page (shared tokens/components come from `src/style.css`).
+- `src/games/basta/screen.js` — vanilla JS screen mounted into `#app`.
+- `src/games/basta/basta.js` — pure round logic (categories, letter pick, validation, banner countdown).
+- `src/games/basta/basta.css` — answer-sheet styles imported by the page (shared tokens/components come from `src/shared/styles/game-shell.css`).
 - `tests/basta.test.mjs` — unit tests for the pure rules.
 
 ## Layout
 
-- `src/pages/` — Astro routes: `index.astro` (hub) and `impostor.astro` (game).
+- `src/pages/` — Astro routes: `index.astro` (hub), `impostor.astro` (`/impostor/`), `subasta.astro` (`/subasta/`) and `basta.astro` (`/basta/`).
 - `src/layouts/Layout.astro` — hub shell (header + global styles).
-- `src/` — the Impostor game source (vanilla JS, unchanged); `main.js` is the
+- `src/shared/` — shared game infrastructure (`ui.js`, `state.js`, `supabase.js`, room-flow screens, components and `styles/game-shell.css`).
+- `src/games/impostor/` — Impostor game source (vanilla JS, unchanged); `main.js` is the
   game entry, mounted by `impostor.astro`.
-- `src/styles/global.css` — hub styles; `src/style.css` — game styles.
+- `src/games/subasta/` — Subasta screens and components.
+- `src/games/basta/` — Basta logic, screen and styles.
+- `src/styles/global.css` — hub styles; `src/shared/styles/game-shell.css` — shared game styles.
 
 ## Deploy
 
@@ -102,7 +105,7 @@ badge. Commit the `package.json` change with the rest of the release.
 
 `scripts/sync-character-packs.mjs` refreshes the Disney, Pixar, Dragon Ball
 and SpongeBob packs from public APIs and writes
-both `src/wordpacks.characters.js` and the edge function's
+both `src/games/impostor/wordpacks.characters.js` and the edge function's
 `supabase/functions/start-round/characters.ts` from the same run. The generated
 files are committed, so a round never calls a third-party API: a dead upstream
 cannot break a game. Re-run it and commit when packs should be refreshed:

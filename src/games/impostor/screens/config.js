@@ -1,9 +1,9 @@
-import { registerScreen, go, el, topbar } from '../ui.js';
-import { supabase, freshChannel } from '../supabase.js';
-import { state, leaveRoom, startRoomHeartbeat } from '../state.js';
-import { icons, CATEGORY_ICONS } from '../icons.js';
+import { registerScreen, go, el, topbar } from '../../../shared/ui.js';
+import { supabase, freshChannel } from '../../../shared/supabase.js';
+import { state, leaveRoom, startRoomHeartbeat } from '../../../shared/state.js';
+import { icons, CATEGORY_ICONS } from '../../../shared/icons.js';
 import { CATEGORIES } from '../wordpacks.js';
-import { avatarBadge } from '../avatars.js';
+import { avatarBadge } from '../../../shared/avatars.js';
 
 registerScreen('config', () => {
   let category = CATEGORIES[0].id;

@@ -1,8 +1,8 @@
-import { registerScreen, go, el, topbar, musicButton } from '../ui.js';
-import { icons } from '../icons.js';
-import { supabase, freshChannel } from '../supabase.js';
-import { state, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch } from '../state.js';
-import { avatarBadge } from '../avatars.js';
+import { registerScreen, go, el, topbar, musicButton } from '../../../shared/ui.js';
+import { icons } from '../../../shared/icons.js';
+import { supabase, freshChannel } from '../../../shared/supabase.js';
+import { state, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch } from '../../../shared/state.js';
+import { avatarBadge } from '../../../shared/avatars.js';
 import { showRegisterSheet } from '../components/register-sheet.js';
 import { loteriaCards } from '../components/loteria-cards.js';
 

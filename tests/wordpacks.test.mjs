@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CHARACTER_CATEGORIES } from '../src/wordpacks.characters.js';
+import { CHARACTER_CATEGORIES } from '../src/games/impostor/wordpacks.characters.js';
 import { CHARACTER_WORDS } from '../supabase/functions/start-round/characters.ts';
 
 const wordsOf = (id) => CHARACTER_CATEGORIES.find((c) => c.id === id)?.words ?? [];

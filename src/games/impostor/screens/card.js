@@ -1,9 +1,9 @@
-import { registerScreen, go, el, topbar } from '../ui.js';
-import { supabase, freshChannel } from '../supabase.js';
-import { state, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch, ensureRoundStartedAt } from '../state.js';
+import { registerScreen, go, el, topbar } from '../../../shared/ui.js';
+import { supabase, freshChannel } from '../../../shared/supabase.js';
+import { state, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch, ensureRoundStartedAt } from '../../../shared/state.js';
 import { isNewRound } from '../redeal.js';
-import { isOutdated, OUTDATED_MSG } from '../version.js';
-import { icons, CATEGORY_ICONS } from '../icons.js';
+import { isOutdated, OUTDATED_MSG } from '../../../shared/version.js';
+import { icons, CATEGORY_ICONS } from '../../../shared/icons.js';
 import { CATEGORIES } from '../wordpacks.js';
 import { buildQuery, buildUrl, buildExactUrl, parseInfo, titleMatches, firstSentence } from '../wiki-info.js';
 import { describeWord } from '../descriptions.js';

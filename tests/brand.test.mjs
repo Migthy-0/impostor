@@ -44,7 +44,7 @@ test('every page title uses Migthy Games and keeps the existing title pattern', 
 });
 
 test('the iOS install sheet announces «Instalar Migthy Games»', () => {
-  const js = read('src/install-prompt.js');
+  const js = read('src/shared/install-prompt.js');
   assert.match(js, /aria-label'\s*,\s*'Instalar Migthy Games'\)/, 'sheet dialog label');
 });
 

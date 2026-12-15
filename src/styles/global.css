@@ -24,7 +24,7 @@ body {
   margin: 0;
   color: var(--text);
   font-family: system-ui, -apple-system, sans-serif;
-  /* --app-h is the measured visual viewport (src/viewport.js); 100dvh stays as
+  /* --app-h is the measured visual viewport (src/shared/viewport.js); 100dvh stays as
      the fallback for the first paint and for browsers without the module. */
   min-height: var(--app-h, 100dvh);
   background-color: var(--bg);

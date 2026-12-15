@@ -1,10 +1,10 @@
-import { registerScreen, go, el, topbar } from '../ui.js';
-import { supabase, freshChannel } from '../supabase.js';
-import { state, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch, ensureRoundStartedAt } from '../state.js';
-import { icons } from '../icons.js';
-import { avatarBadge } from '../avatars.js';
+import { registerScreen, go, el, topbar } from '../../../shared/ui.js';
+import { supabase, freshChannel } from '../../../shared/supabase.js';
+import { state, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch, ensureRoundStartedAt } from '../../../shared/state.js';
+import { icons } from '../../../shared/icons.js';
+import { avatarBadge } from '../../../shared/avatars.js';
 import { isNewRound } from '../redeal.js';
-import { isOutdated, OUTDATED_MSG } from '../version.js';
+import { isOutdated, OUTDATED_MSG } from '../../../shared/version.js';
 
 /**
  * Room UPDATE shared by the vote and result watchers. Returns true when the

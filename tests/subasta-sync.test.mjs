@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 
 /**
- * Mounts the real src/screens/subasta.js in Node by mocking its
+ * Mounts the real src/games/subasta/screens/subasta.js in Node by mocking its
  * DOM/supabase/UI dependencies with a module load hook, exactly like
  * tests/lobby-sync.test.mjs and tests/card-info.test.mjs. The sync bug is
  * reproduced through the public interface only: mounting the screen with a
@@ -185,12 +185,12 @@ export const loteriaCards = (teams) => g().loteriaCards(teams);
 `;
 
 function pickMock(url) {
-  if (url.endsWith('/src/supabase.js')) return SUPABASE_SRC;
-  if (url.endsWith('/src/ui.js')) return UI_SRC;
-  if (url.endsWith('/src/icons.js')) return ICONS_SRC;
-  if (url.endsWith('/src/avatar.js')) return AVATAR_SRC;
-  if (url.endsWith('/src/components/register-sheet.js')) return REGISTER_SHEET_SRC;
-  if (url.endsWith('/src/components/loteria-cards.js')) return LOTERIA_SRC;
+  if (url.endsWith('/src/shared/supabase.js')) return SUPABASE_SRC;
+  if (url.endsWith('/src/shared/ui.js')) return UI_SRC;
+  if (url.endsWith('/src/shared/icons.js')) return ICONS_SRC;
+  if (url.endsWith('/src/shared/avatar.js')) return AVATAR_SRC;
+  if (url.endsWith('/src/games/subasta/components/register-sheet.js')) return REGISTER_SHEET_SRC;
+  if (url.endsWith('/src/games/subasta/components/loteria-cards.js')) return LOTERIA_SRC;
   return null;
 }
 
@@ -243,8 +243,8 @@ registerHooks({
   },
 });
 
-const { state } = await import('../src/state.js');
-await import('../src/screens/subasta.js');
+const { state } = await import('../src/shared/state.js');
+await import('../src/games/subasta/screens/subasta.js');
 
 // ---- test helpers ----------------------------------------------------------
 

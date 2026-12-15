@@ -1,15 +1,16 @@
-import { go } from './ui.js';
-import { state, loadSession } from './state.js';
-import { supabase } from './supabase.js';
-import './screens/home.js';
-import './screens/name.js';
-import './screens/join.js';
-import './screens/lobby.js';
+import { go } from '../../shared/ui.js';
+import { state, loadSession } from '../../shared/state.js';
+import { supabase } from '../../shared/supabase.js';
+import '../../shared/screens/home.js';
+import '../../shared/screens/name.js';
+import '../../shared/screens/join.js';
+import '../../shared/screens/lobby.js';
 import './screens/config.js';
 import './screens/countdown.js';
 import './screens/card.js';
 import './screens/vote.js';
-import './screens/subasta.js';
+// Loaded here because the shared lobby routes subasta rooms to subasta-game/subasta-end.
+import '../subasta/screens/subasta.js';
 
 /**
  * Resume a saved session (same browser reload): re-join idempotently and go

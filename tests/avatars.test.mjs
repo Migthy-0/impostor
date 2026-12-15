@@ -7,15 +7,15 @@ import {
   isAvatarId,
   normalizeAvatar,
   avatarBadge,
-} from '../src/avatars.js';
-import { colorFor } from '../src/avatar.js';
+} from '../src/shared/avatars.js';
+import { colorFor } from '../src/shared/avatar.js';
 
 // Stubs for the DOM helpers the badge receives from the calling screen: the
 // module stays DOM-free so these tests run in plain node.
 const el = (tag, attrs = {}, ...children) => ({ tag, attrs, children });
 const icons = { avatar: (id) => ({ svg: id }) };
 
-const ICONS_SRC = readFileSync(new URL('../src/icons.js', import.meta.url), 'utf8');
+const ICONS_SRC = readFileSync(new URL('../src/shared/icons.js', import.meta.url), 'utf8');
 
 test('the gallery offers 12 to 16 icons with unique, db-safe ids', () => {
   assert.ok(AVATAR_IDS.length >= 12, `too few icons: ${AVATAR_IDS.length}`);

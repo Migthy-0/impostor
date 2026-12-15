@@ -1,6 +1,6 @@
 /* Basta — answer sheet screen (design/basta-ronda/01-hoja-de-papel.html).
    Tokens and shared .screen/.stage/.topbar/.btn/.dock rules come from
-   src/style.css; this file only adds the Basta sheet pieces. The notebook
+   src/shared/styles/game-shell.css; this file only adds the Basta sheet pieces. The notebook
    margin line was removed from the artboard on purpose: do not add it. */
 
 [hidden] { display: none !important; }

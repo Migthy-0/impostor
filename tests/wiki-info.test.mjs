@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildQuery, buildUrl, buildExactUrl, parseInfo, titleMatches, firstSentence } from '../src/wiki-info.js';
+import { buildQuery, buildUrl, buildExactUrl, parseInfo, titleMatches, firstSentence } from '../src/games/impostor/wiki-info.js';
 
 test('buildQuery appends the franchise for franchise packs', () => {
   assert.equal(buildQuery('Mate', 'pixar'), 'Mate Pixar');

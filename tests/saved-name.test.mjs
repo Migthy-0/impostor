@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadName, saveName, loadAvatar, saveAvatar } from '../src/saved-name.js';
+import { loadName, saveName, loadAvatar, saveAvatar } from '../src/shared/saved-name.js';
 
 const memory = () => {
   const data = new Map();

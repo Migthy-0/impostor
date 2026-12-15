@@ -7,7 +7,7 @@
 // node: screens pass their own `el`/`icons` helpers in.
 import { colorFor } from './avatar.js';
 
-/** Hero icon ids; they are also the lucide file names imported by src/icons.js
+/** Hero icon ids; they are also the lucide file names imported by src/shared/icons.js
  *  and the values allowed by the `players.avatar` check constraint. */
 export const AVATAR_IDS = [
   'cat',

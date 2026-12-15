@@ -1,6 +1,6 @@
-import '../viewport.js';
-import { mountVersionBadge } from '../app-version.js';
-import { icons } from '../icons.js';
+import '../../shared/viewport.js';
+import { mountVersionBadge } from '../../shared/app-version.js';
+import { icons } from '../../shared/icons.js';
 import {
   CATEGORIES,
   BANNER_SECONDS,
@@ -10,7 +10,7 @@ import {
   canCallBasta,
   bannerRemaining,
   formatClock,
-} from '../basta.js';
+} from './basta.js';
 import userSvg from 'lucide-static/icons/user.svg?raw';
 import usersSvg from 'lucide-static/icons/users.svg?raw';
 import mapPinSvg from 'lucide-static/icons/map-pin.svg?raw';

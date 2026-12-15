@@ -1,8 +1,8 @@
-import { registerScreen, go, el, topbar } from '../ui.js';
-import { supabase } from '../supabase.js';
-import { icons } from '../icons.js';
-import { state, isRoomDeleted } from '../state.js';
-import { generatingOverlay } from '../components/generating-overlay.js';
+import { registerScreen, go, el, topbar } from '../../../shared/ui.js';
+import { supabase } from '../../../shared/supabase.js';
+import { icons } from '../../../shared/icons.js';
+import { state, isRoomDeleted } from '../../../shared/state.js';
+import { generatingOverlay } from '../../../shared/components/generating-overlay.js';
 
 /**
  * Subasta config (host): theme for the AI, generate the catalog server-side,

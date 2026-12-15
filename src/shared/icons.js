@@ -37,7 +37,7 @@ import gavel from 'lucide-static/icons/gavel.svg?raw';
 // Music on/off toggle (topbar speaker button).
 import volume2 from 'lucide-static/icons/volume-2.svg?raw';
 import volumeX from 'lucide-static/icons/volume-x.svg?raw';
-// Player avatar gallery (src/avatars.js names them): playful, neon-friendly.
+// Player avatar gallery (src/shared/avatars.js names them): playful, neon-friendly.
 import cat from 'lucide-static/icons/cat.svg?raw';
 import dog from 'lucide-static/icons/dog.svg?raw';
 import rabbit from 'lucide-static/icons/rabbit.svg?raw';
@@ -66,7 +66,7 @@ const icon = (svg, cls = 'ic') => {
 };
 
 // Gallery id → raw SVG. The ids are the lucide file names on purpose: the
-// gallery in src/avatars.js, this map and the SQL check constraint on
+// gallery in src/shared/avatars.js, this map and the SQL check constraint on
 // players.avatar must name the same icons.
 export const AVATAR_SVGS = {
   cat,

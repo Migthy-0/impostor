@@ -1,6 +1,6 @@
 /**
  * Basta — pure round rules. No DOM, no network, no timers: the local slice
- * (src/screens/basta.js) and the unit tests drive the same functions.
+ * (src/games/basta/screen.js) and the unit tests drive the same functions.
  */
 
 /** The six classic categories, fixed order and words (S1). */

@@ -13,7 +13,7 @@ import {
   canCallBasta,
   bannerRemaining,
   formatClock,
-} from '../src/basta.js';
+} from '../src/games/basta/basta.js';
 
 const M_ANSWERS = {
   nombre: 'Mariana',

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { colorFor, PLAYER_COLORS } from '../src/avatar.js';
+import { colorFor, PLAYER_COLORS } from '../src/shared/avatar.js';
 
 const ids = [
   '11111111-1111-4111-8111-111111111111',

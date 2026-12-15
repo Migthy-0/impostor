@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isNewRound } from '../src/redeal.js';
+import { isNewRound } from '../src/games/impostor/redeal.js';
 
 const A = '2026-01-01T10:00:00.000Z';
 const B = '2026-01-01T10:05:00.000Z';

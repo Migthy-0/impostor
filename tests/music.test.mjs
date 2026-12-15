@@ -30,7 +30,7 @@ import {
   attemptAutoplay,
   startMusic,
   AUTOPLAY_WAIT_MS,
-} from '../src/music.js';
+} from '../src/shared/music.js';
 
 const memory = () => {
   const data = new Map();

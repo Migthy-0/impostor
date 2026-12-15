@@ -43,10 +43,10 @@ test('astro.config.mjs injects __APP_VERSION__ from package.json, not a hardcode
 });
 
 test('the shared helper renders v<package version> and never hardcodes the number', async () => {
-  const source = read('src/app-version.js');
+  const source = read('src/shared/app-version.js');
   assert.doesNotMatch(source, new RegExp(pkg.version.replace(/\./g, '\\.')), 'no hardcoded version copy in the module');
 
-  const { createVersionBadge, versionLabel, mountVersionBadge } = await import('../src/app-version.js');
+  const { createVersionBadge, versionLabel, mountVersionBadge } = await import('../src/shared/app-version.js');
   assert.equal(versionLabel(pkg.version), `v${pkg.version}`);
 
   const { doc, nodes } = fakeDoc();
@@ -68,18 +68,18 @@ test('hub and game shells both install the shared badge', () => {
   assert.match(layout, /app-version\.js/, 'hub imports the shared helper');
   assert.match(layout, /mountVersionBadge\(/, 'hub mounts the badge');
 
-  const ui = read('src/ui.js');
+  const ui = read('src/shared/ui.js');
   assert.match(ui, /app-version\.js/, 'game UI imports the shared helper');
   assert.match(ui, /mountVersionBadge\(/, 'game UI mounts the badge');
 
   // Both game pages load ui.js (directly or through main.js).
   assert.match(read('src/pages/subasta.astro'), /ui\.js/);
-  assert.match(read('src/main.js'), /ui\.js/);
+  assert.match(read('src/games/impostor/main.js'), /ui\.js/);
   assert.match(read('src/pages/impostor.astro'), /main\.js/);
 });
 
 test('the badge styles exist on both stylesheets and stay out of the way', () => {
-  for (const file of ['src/style.css', 'src/styles/global.css']) {
+  for (const file of ['src/shared/styles/game-shell.css', 'src/styles/global.css']) {
     const css = read(file);
     assert.match(css, /\.app-version\s*\{/, `${file} styles the badge`);
     const rule = css.slice(css.indexOf('.app-version {'), css.indexOf('}', css.indexOf('.app-version {')));

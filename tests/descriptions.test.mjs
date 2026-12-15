@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CATEGORIES } from '../src/wordpacks.js';
-import { DESCRIPTIONS, describeWord } from '../src/descriptions.js';
+import { CATEGORIES } from '../src/games/impostor/wordpacks.js';
+import { DESCRIPTIONS, describeWord } from '../src/games/impostor/descriptions.js';
 
 test('every word of every pack has a short description', () => {
   for (const c of CATEGORIES) {
