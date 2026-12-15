@@ -68,6 +68,30 @@ test('buildCatalogPrompt quotes the theme and asks for JSON with the five criter
   assert.ok(!/Nombre \| nota/.test(p), 'el formato `Nombre | nota` ya no debe pedirse');
 });
 
+test('buildCatalogPrompt demands real, recognizable items with a popular plus less-common mix', () => {
+  const p = buildCatalogPrompt({ theme: 'comida', size: { items: 14 }, avoid: [] });
+  // Every item must be a real thing of the theme, never invented or absurd.
+  assert.match(p, /REAL y reconocible/);
+  assert.match(p, /nunca inventes/i);
+  assert.match(p, /absurd/i);
+  assert.match(p, /asqueros/i);
+  assert.match(p, /bromas/i);
+  // Deliberately bad versions of a real item are forbidden.
+  assert.match(p, /versiones deliberadamente malas/i);
+  assert.match(p, /«X frío»/);
+  assert.match(p, /«X mojado»/);
+  assert.match(p, /«X rancio»/);
+  assert.match(p, /«X de ayer»/);
+  // Roughly half iconic, the rest genuine but lesser-known.
+  assert.match(p, /aproximadamente la mitad/);
+  assert.match(p, /populares o icónicos/);
+  assert.match(p, /menos comunes o menos populares/);
+  assert.match(p, /regionales|menos conocidos/i);
+  assert.match(p, /nunca por ridículos/i);
+  // The note still sells every item.
+  assert.match(p, /deseables/);
+});
+
 test('parseCatalog reads the JSON array with the five scores', () => {
   const answer = JSON.stringify([
     {
