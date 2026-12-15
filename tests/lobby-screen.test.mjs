@@ -1,0 +1,512 @@
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+
+/**
+ * Mounts the real src/shared/screens/lobby.js in Node with a minimal fake DOM
+ * and a fake supabase (realtime payloads fired by hand). Asserts the cartelera
+ * lobby: game banner, player ticket rows, free slots, dock states, closed
+ * notice and code-free copy.
+ */
+
+function flatten(kids) {
+  return kids.flat(Infinity).filter((k) => k !== null && k !== undefined && k !== false);
+}
+
+function textOf(node) {
+  if (node === null || node === undefined) return '';
+  if (typeof node !== 'object') return String(node);
+  return (node.children ?? []).map(textOf).join(' ');
+}
+
+function makeNode(tag, attrs = {}) {
+  const node = {
+    tag,
+    parentNode: null,
+    children: [],
+    _attrs: new Map(),
+    _listeners: new Map(),
+    _className: '',
+    hidden: false,
+    disabled: false,
+  };
+  const classes = new Set();
+  Object.defineProperty(node, 'className', {
+    get() { return node._className; },
+    set(v) {
+      node._className = String(v ?? '');
+      classes.clear();
+      for (const t of node._className.split(/\s+/).filter(Boolean)) classes.add(t);
+    },
+  });
+  node.classList = {
+    add(...ts) { for (const t of ts) classes.add(t); node._className = [...classes].join(' '); },
+    remove(...ts) { for (const t of ts) classes.delete(t); node._className = [...classes].join(' '); },
+    toggle(t, force) {
+      const on = force === undefined ? !classes.has(t) : Boolean(force);
+      if (on) classes.add(t); else classes.delete(t);
+      node._className = [...classes].join(' ');
+      return on;
+    },
+    contains(t) { return classes.has(t); },
+  };
+  Object.defineProperty(node, 'textContent', {
+    get() { return textOf(node); },
+    set(v) {
+      node.children = v === '' || v === null || v === undefined ? [] : [String(v)];
+    },
+  });
+  node.setAttribute = (k, v) => {
+    if (k === 'hidden') node.hidden = true;
+    node._attrs.set(k, String(v));
+    if (k === 'class') node.className = v;
+  };
+  node.getAttribute = (k) => (node._attrs.has(k) ? node._attrs.get(k) : null);
+  node.hasAttribute = (k) => node._attrs.has(k);
+  node.removeAttribute = (k) => {
+    if (k === 'hidden') node.hidden = false;
+    node._attrs.delete(k);
+  };
+  node.addEventListener = (type, fn) => {
+    const arr = node._listeners.get(type) ?? [];
+    arr.push(fn);
+    node._listeners.set(type, arr);
+  };
+  node.removeEventListener = () => {};
+  node.dispatchEvent = (event) => {
+    const ev = { type: event.type ?? 'click', preventDefault() {}, ...event };
+    for (const fn of node._listeners.get(ev.type) ?? []) fn(ev);
+  };
+  node.append = (...kids) => {
+    for (const k of kids.flat(Infinity)) {
+      if (k === null || k === undefined || k === false) continue;
+      if (typeof k === 'object') {
+        k.parentNode = node;
+        node.children.push(k);
+      } else node.children.push(String(k));
+    }
+  };
+  node.replaceChildren = (...kids) => {
+    node.children = [];
+    node.append(...kids);
+  };
+  node.focus = () => { globalThis.document.activeElement = node; };
+  if (attrs.class) node.className = attrs.class;
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') continue;
+    node.setAttribute(k, v);
+  }
+  return node;
+}
+
+function makeEl(tag, attrs = {}, ...children) {
+  const node = makeNode(tag, attrs);
+  for (const [k, v] of Object.entries(attrs ?? {})) {
+    if (k === 'class') continue;
+    if (k.startsWith('on') && typeof v === 'function') {
+      node.addEventListener(k.slice(2), v);
+      node[k] = v;
+    } else if (typeof v === 'boolean') {
+      if (v) node.setAttribute(k, '');
+    }
+  }
+  node.append(...flatten(children));
+  return node;
+}
+
+function findAll(node, match, out = []) {
+  if (!node || typeof node !== 'object') return out;
+  if (match(node)) out.push(node);
+  for (const child of node.children ?? []) findAll(child, match, out);
+  return out;
+}
+
+const hasClass = (node, name) => Boolean(node.classList?.contains(name));
+const buttonWithText = (tree, label) =>
+  findAll(tree, (n) => n.tag === 'button' && textOf(n).includes(label));
+
+const doc = {
+  activeElement: null,
+  _listeners: new Map(),
+  createElement(tag) { return makeNode(tag); },
+  querySelector() { return null; },
+  addEventListener(type, fn) {
+    const arr = this._listeners.get(type) ?? [];
+    arr.push(fn);
+    this._listeners.set(type, arr);
+  },
+  removeEventListener(type, fn) {
+    const arr = this._listeners.get(type) ?? [];
+    this._listeners.set(type, arr.filter((f) => f !== fn));
+  },
+  dispatchEvent(event) {
+    const ev = { type: event.type, key: event.key, preventDefault() {} };
+    for (const fn of [...(this._listeners.get(ev.type) ?? [])]) fn(ev);
+  },
+  body: { append() {} },
+};
+Object.defineProperty(globalThis, 'document', { value: doc, configurable: true });
+Object.defineProperty(globalThis, 'localStorage', {
+  value: {
+    _store: {},
+    getItem(k) { return this._store[k] ?? null; },
+    setItem(k, v) { this._store[k] = String(v); },
+    removeItem(k) { delete this._store[k]; },
+  },
+  configurable: true,
+});
+
+function makeSupabase() {
+  const client = {
+    channels: [],
+    pollRooms: () => null,
+    initialRoom: null,
+    initialPlayers: [],
+    from(table) {
+      const q = { table, select: null };
+      const resolveQuery = async () => {
+        if (table === 'rooms') {
+          if (q.select === 'state, config' || q.select === 'state, config, started_at') {
+            return { data: client.pollRooms(), error: null };
+          }
+          return { data: client.initialRoom, error: null };
+        }
+        if (table === 'players') return { data: client.initialPlayers, error: null };
+        return { data: null, error: null };
+      };
+      const builder = {
+        select(cols) { q.select = cols; return builder; },
+        eq() { return builder; },
+        order() { return builder; },
+        maybeSingle() { return resolveQuery(); },
+        single() { return resolveQuery(); },
+        then(onFulfilled, onRejected) {
+          return resolveQuery().then(onFulfilled, onRejected);
+        },
+        update() { return { eq: () => Promise.resolve({ data: null, error: null }) }; },
+        delete() { return { eq: () => Promise.resolve({ data: null, error: null }) }; },
+      };
+      return builder;
+    },
+    channel(name) {
+      const ch = {
+        name,
+        handlers: [],
+        unsubscribed: false,
+        on(type, filter, cb) { ch.handlers.push({ type, filter, cb }); return ch; },
+        subscribe() { return ch; },
+        unsubscribe() { ch.unsubscribed = true; return ch; },
+      };
+      client.channels.push(ch);
+      return ch;
+    },
+    auth: { getUser: async () => ({ data: { user: null } }) },
+  };
+  return client;
+}
+
+const m = {
+  screens: {},
+  goCalls: [],
+  leaveCalls: 0,
+  hostWatch: null,
+  intervals: [],
+  cleared: [],
+  pageLeave: [],
+  state: {
+    playerId: 'p2',
+    playerName: 'Alex',
+    playerAvatar: null,
+    roomCode: 'CODE',
+    isHost: false,
+    game: 'impostor',
+    room: null,
+    roomPlayers: [],
+    channel: null,
+  },
+  supabase: makeSupabase(),
+  registerScreen(name, render) { m.screens[name] = render; },
+  go(name, params = {}) { m.goCalls.push({ name, params }); },
+  el: makeEl,
+  musicButton: () => makeNode('button', { class: 'music-btn', 'aria-label': 'Música' }),
+  makeIcon: (name) => makeNode('svg', { class: 'ic', 'data-icon': name }),
+  colorFor: () => '#ff5f7e',
+  generatingOverlay: (text) => makeNode('div', { class: 'gen-overlay' }, text),
+};
+globalThis.__lobbyScreenMocks = m;
+
+const SUPABASE_SRC = `
+const g = () => globalThis.__lobbyScreenMocks;
+export const supabase = new Proxy({}, {
+  get(_t, prop) { return g().supabase[prop]; },
+  set(_t, prop, v) { g().supabase[prop] = v; return true; },
+});
+export const freshChannel = (name) => g().supabase.channel(name + ':' + Math.random().toString(36).slice(2, 8));
+export const ensurePlayerIdentity = async () => 'pid';
+`;
+const UI_SRC = `
+const g = () => globalThis.__lobbyScreenMocks;
+export function registerScreen(name, render) { g().registerScreen(name, render); }
+export function go(name, params) { g().go(name, params); }
+export function el(tag, attrs, ...children) { return g().el(tag, attrs, ...children); }
+export function musicButton() { return g().musicButton(); }
+export function topbar() { return g().el('nav', { class: 'topbar' }); }
+`;
+const STATE_SRC = `
+const g = () => globalThis.__lobbyScreenMocks;
+export const state = g().state;
+export function saveSession() {}
+export async function leaveRoom() { g().leaveCalls += 1; }
+export function isRoomDeleted(payload) {
+  return payload?.eventType === 'DELETE' || (!!payload?.old && !payload?.new);
+}
+export function startRoomHeartbeat() {}
+export function startHostWatch(code, onGone) { g().hostWatch = onGone; }
+`;
+const ICONS_SRC = `
+const g = () => globalThis.__lobbyScreenMocks;
+export const icons = new Proxy({}, { get(_t, prop) { return () => g().makeIcon(prop); } });
+export const CATEGORY_ICONS = {};
+`;
+const AVATAR_SRC = `
+const g = () => globalThis.__lobbyScreenMocks;
+export const colorFor = (id) => g().colorFor(id);
+export const PLAYER_COLORS = [];
+`;
+const OVERLAY_SRC = `
+const g = () => globalThis.__lobbyScreenMocks;
+export const generatingOverlay = (text) => g().generatingOverlay(text);
+`;
+const LIFECYCLE_SRC = `
+const g = () => globalThis.__lobbyScreenMocks;
+export function pageInterval(fn, ms) { g().intervals.push({ fn, ms }); return g().intervals.length; }
+export function clearPageInterval(id) { g().cleared.push(id); }
+export function pageTimeout(fn, ms) { return 0; }
+export function clearPageTimeout() {}
+export function onPageLeave(fn) { g().pageLeave.push(fn); return () => {}; }
+`;
+
+function pickMock(url) {
+  if (url.endsWith('/src/shared/supabase.js')) return SUPABASE_SRC;
+  if (url.endsWith('/src/shared/ui.js')) return UI_SRC;
+  if (url.endsWith('/src/shared/state.js')) return STATE_SRC;
+  if (url.endsWith('/src/shared/icons.js')) return ICONS_SRC;
+  if (url.endsWith('/src/shared/avatar.js')) return AVATAR_SRC;
+  if (url.endsWith('/src/shared/components/generating-overlay.js')) return OVERLAY_SRC;
+  if (url.endsWith('/src/shared/lifecycle.js')) return LIFECYCLE_SRC;
+  return null;
+}
+registerHooks({
+  load(url, context, nextLoad) {
+    const source = pickMock(url);
+    if (source != null) return { format: 'module', shortCircuit: true, source };
+    return nextLoad(url, context);
+  },
+});
+
+await import('../src/shared/screens/lobby.js');
+
+async function settle() {
+  for (let i = 0; i < 12; i += 1) await Promise.resolve();
+  await new Promise((resolve) => setImmediate(resolve));
+}
+
+const ROOM = (overrides = {}) => ({
+  id: 'CODE',
+  state: 'lobby',
+  config: { game: 'impostor' },
+  started_at: '2026-01-01T10:00:00.000Z',
+  host_id: 'p1',
+  ...overrides,
+});
+
+function roomsHandler() {
+  const channel = m.supabase.channels[0];
+  return channel.handlers.find((h) => h.filter?.table === 'rooms').cb;
+}
+
+function mountLobby() {
+  return m.screens['lobby']();
+}
+
+beforeEach(() => {
+  m.goCalls.length = 0;
+  m.leaveCalls = 0;
+  m.hostWatch = null;
+  m.intervals.length = 0;
+  m.cleared.length = 0;
+  m.pageLeave.length = 0;
+  m.supabase = makeSupabase();
+  m.state.playerId = 'p2';
+  m.state.roomCode = 'CODE';
+  m.state.isHost = false;
+  m.state.game = 'impostor';
+  m.state.room = null;
+  m.state.roomPlayers = [];
+  m.state.channel = null;
+  doc.activeElement = null;
+  doc._listeners.clear();
+  globalThis.localStorage._store = {};
+});
+
+test('host lobby has the game banner, tiquet rows with crown, dashed free slots and the real Configurar partida action', async () => {
+  m.state.isHost = true;
+  m.state.playerId = 'p1';
+  m.supabase.initialRoom = ROOM();
+  m.supabase.initialPlayers = [
+    { id: 'p1', name: 'Mari', avatar: 'star' },
+    { id: 'p2', name: 'Alex', avatar: null },
+  ];
+  const tree = mountLobby();
+  await settle();
+
+  const text = textOf(tree);
+  assert.match(text, /Sala de/);
+  assert.match(text, /Impostor/);
+  assert.match(text, /Eres el host/);
+  assert.match(text, /Jugadores/);
+  assert.match(text, /Mari/);
+  assert.match(text, /Alex/);
+  assert.doesNotMatch(text, /código|comparte/i, 'lobby must not show room-code UI');
+  assert.doesNotMatch(text, /\bIA\b|inteligencia artificial/i);
+  assert.doesNotMatch(text, /CODE/, 'internal room id must not be visible');
+
+  const banner = findAll(tree, (n) => hasClass(n, 'game-banner'))[0];
+  assert.ok(banner, 'game banner missing');
+  assert.match(textOf(banner), /Sala de\s+Impostor/);
+
+  const count = findAll(tree, (n) => hasClass(n, 'count-sticker'))[0];
+  assert.ok(count);
+  assert.match(textOf(count), /2/);
+  assert.match(textOf(count), /en sala/);
+
+  const hostRow = findAll(tree, (n) =>
+    n.tag === 'li' && hasClass(n, 'player-ticket') && hasClass(n, 'player-ticket--host'),
+  )[0];
+  assert.ok(hostRow, 'host ticket row missing');
+  assert.match(textOf(hostRow), /Mari/);
+  assert.match(textOf(hostRow), /Host/);
+  assert.ok(findAll(hostRow, (n) => hasClass(n, 'player-avatar'))[0], 'host picked icon missing');
+  assert.ok(findAll(hostRow, (n) => n.getAttribute('data-icon') === 'crown')[0], 'host crown missing');
+
+  const dotRow = findAll(tree, (n) => n.tag === 'li' && hasClass(n, 'player-ticket') && textOf(n).includes('Alex'))[0];
+  assert.ok(findAll(dotRow, (n) => hasClass(n, 'player-dot'))[0], 'fallback dot missing');
+  assert.ok(findAll(dotRow, (n) => hasClass(n, 'dot-core'))[0], 'dot core missing');
+
+  const freeRows = findAll(tree, (n) =>
+    n.tag === 'li' && hasClass(n, 'player-ticket') && hasClass(n, 'player-ticket--empty'),
+  );
+  assert.equal(freeRows.length, 2, 'two free slots complete the 4-row preview');
+  assert.ok(freeRows.every((r) => r.getAttribute('aria-hidden') === 'true'));
+  assert.ok(freeRows.every((r) => /Lugar libre/.test(textOf(r))));
+
+  const config = buttonWithText(tree, 'Configurar partida');
+  assert.equal(config.length, 1, 'host action keeps its real label');
+  assert.equal(buttonWithText(tree, 'Empezar').length, 0, 'artboard label must not replace the real action');
+
+  const hint = findAll(tree, (n) => hasClass(n, 'start-hint'))[0];
+  assert.ok(hint);
+  assert.match(textOf(hint), /Falta 1 jugador para empezar/);
+  assert.equal(hasClass(hint, 'start-hint--ready'), false);
+
+  config[0].dispatchEvent({ type: 'click' });
+  assert.deepEqual(m.goCalls, [{ name: 'config', params: {} }]);
+});
+
+test('host lobby ready state shows the ready hint and no free slots; subasta banner and route', async () => {
+  m.state.isHost = true;
+  m.state.playerId = 'p1';
+  m.state.game = 'subasta';
+  m.supabase.initialRoom = ROOM({ config: { game: 'subasta' } });
+  m.supabase.initialPlayers = [
+    { id: 'p1', name: 'Mari', avatar: 'star' },
+    { id: 'p2', name: 'Chuy', avatar: 'pizza' },
+    { id: 'p3', name: 'Pau', avatar: 'ghost' },
+    { id: 'p4', name: 'Alex', avatar: null },
+  ];
+  const tree = mountLobby();
+  await settle();
+
+  const text = textOf(tree);
+  assert.match(text, /Sala de\s+Subasta/);
+  assert.equal(findAll(tree, (n) => hasClass(n, 'player-ticket--empty')).length, 0);
+
+  const hint = findAll(tree, (n) => hasClass(n, 'start-hint'))[0];
+  assert.match(textOf(hint), /4 en sala · mínimo 3/);
+  assert.equal(hasClass(hint, 'start-hint--ready'), true);
+
+  const config = buttonWithText(tree, 'Configurar partida')[0];
+  config.dispatchEvent({ type: 'click' });
+  assert.deepEqual(m.goCalls, [{ name: 'subasta-config', params: {} }]);
+});
+
+test('guest lobby waits for the host with the waiting chip and no host action', async () => {
+  m.state.isHost = false;
+  m.supabase.initialRoom = ROOM();
+  m.supabase.initialPlayers = [
+    { id: 'p1', name: 'Mari', avatar: 'star' },
+    { id: 'p2', name: 'Alex', avatar: null },
+    { id: 'p3', name: 'Pau', avatar: 'ghost' },
+    { id: 'p4', name: 'Chuy', avatar: 'pizza' },
+  ];
+  const tree = mountLobby();
+  await settle();
+
+  const text = textOf(tree);
+  assert.match(text, /En espera/);
+  assert.match(text, /Esperando al host…/);
+  assert.equal(buttonWithText(tree, 'Configurar partida').length, 0);
+  assert.equal(buttonWithText(tree, 'Empezar').length, 0);
+  const chip = findAll(tree, (n) => hasClass(n, 'waiting-chip'))[0];
+  assert.ok(chip, 'waiting chip missing');
+});
+
+test('room closed keeps the player in the lobby with the Sala cerrada notice until Volver al inicio', async () => {
+  m.state.isHost = false;
+  m.supabase.initialRoom = ROOM();
+  m.supabase.initialPlayers = [
+    { id: 'p1', name: 'Mari', avatar: 'star' },
+    { id: 'p2', name: 'Alex', avatar: null },
+    { id: 'p3', name: 'Pau', avatar: 'ghost' },
+    { id: 'p4', name: 'Chuy', avatar: 'pizza' },
+  ];
+  localStorage.setItem('impostor:session', '{}');
+  const tree = mountLobby();
+  await settle();
+
+  roomsHandler()({ eventType: 'DELETE', old: { id: 'CODE' }, new: null });
+  assert.equal(m.goCalls.length, 0, 'room closed must show the notice before leaving');
+
+  const dialog = findAll(tree, (n) => n.getAttribute('role') === 'dialog')[0];
+  assert.ok(dialog, 'closed notice sheet missing');
+  assert.equal(dialog.getAttribute('aria-modal'), 'true');
+  const dialogText = textOf(dialog);
+  assert.match(dialogText, /Sala cerrada/);
+  assert.match(dialogText, /El host salió de la sala\./);
+  const homeBtn = buttonWithText(dialog, 'Volver al inicio')[0];
+  assert.ok(homeBtn);
+  assert.equal(localStorage.getItem('impostor:session'), null);
+
+  homeBtn.dispatchEvent({ type: 'click' });
+  await settle();
+  assert.deepEqual(m.goCalls, [{ name: 'home', params: {} }]);
+});
+
+test('host watch shows the Sala cerrada sheet instead of dropping the player home', async () => {
+  m.state.isHost = false;
+  m.supabase.initialRoom = ROOM();
+  m.supabase.initialPlayers = [{ id: 'p1', name: 'Mari', avatar: 'star' }];
+  const tree = mountLobby();
+  await settle();
+
+  assert.equal(typeof m.hostWatch, 'function', 'guest lobby must watch the host');
+  m.hostWatch();
+  assert.equal(m.goCalls.length, 0, 'host watch must not navigate home before the notice is dismissed');
+  const dialog = findAll(tree, (n) => n.getAttribute('role') === 'dialog')[0];
+  assert.ok(dialog && /Sala cerrada/.test(textOf(dialog)));
+
+  buttonWithText(dialog, 'Volver al inicio')[0].dispatchEvent({ type: 'click' });
+  await settle();
+  assert.equal(m.leaveCalls, 1, 'dismissing leaves the room on the server');
+  assert.deepEqual(m.goCalls, [{ name: 'home', params: {} }]);
+});

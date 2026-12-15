@@ -1,24 +1,196 @@
-import { registerScreen, go, el, topbar } from '../ui.js';
+import { registerScreen, go, el, musicButton } from '../ui.js';
 import { supabase, freshChannel } from '../supabase.js';
 import { state, saveSession, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch } from '../state.js';
 import { icons } from '../icons.js';
-import { avatarBadge } from '../avatars.js';
+import { colorFor } from '../avatar.js';
+import { gameIcon } from '../components/room-ticket.js';
 import { generatingOverlay } from '../components/generating-overlay.js';
-import { pageInterval, clearPageInterval, pageTimeout } from '../lifecycle.js';
+import { pageInterval, clearPageInterval, pageTimeout, onPageLeave } from '../lifecycle.js';
+
+const GAME_LABELS = { impostor: 'Impostor', subasta: 'Subasta' };
+const MIN_TO_START = 3;
+const PREVIEW_SLOTS = 4;
+
+function resolveGame(row) {
+  const game = row?.config?.game ?? state.game;
+  return game === 'subasta' ? 'subasta' : 'impostor';
+}
+
+/** Dev-only (?demo=rooms&lobby=blocked|ready|waiting|closed) preview states so
+ *  the cartelera lobby can be checked in the browser without touching Supabase. */
+function readDevDemo() {
+  if (!import.meta.env?.DEV) return null;
+  if (typeof location === 'undefined') return null;
+  const params = new URLSearchParams(location.search);
+  if (params.get('demo') !== 'rooms') return null;
+  const game = state.game === 'subasta' ? 'subasta' : 'impostor';
+  const modeName = params.get('lobby') || 'blocked';
+  const full = [
+    { id: 'demo-mari', name: 'Mari', avatar: 'star' },
+    { id: 'demo-chuy', name: 'Chuy', avatar: 'pizza' },
+    { id: 'demo-pau', name: 'Pau', avatar: 'ghost' },
+    { id: 'demo-alex', name: 'Alex', avatar: null },
+  ];
+  const few = [full[0], full[3]];
+  const closed = modeName === 'closed';
+  const waiting = modeName === 'waiting' || closed;
+  return {
+    game,
+    host: !waiting,
+    closed,
+    players: modeName === 'blocked' ? few : full,
+  };
+}
 
 /** Live lobby: realtime subscriptions on the room row and the players table. */
 registerScreen('lobby', () => {
+  const devDemo = readDevDemo();
+  if (devDemo) {
+    state.game = devDemo.game;
+    state.isHost = devDemo.host;
+    state.roomCode = 'D3MO';
+  }
+
   const code = state.roomCode;
-  const codeCopied = el('span', { class: 'copied-flag' });
-  const playerCount = el('span', { class: 'player-count-badge' });
-  const list = el('ul', { class: 'players' });
+  const initialGame = resolveGame(null);
+
+  const topbarTitle = el('span', { class: 'topbar-title' }, GAME_LABELS[initialGame]);
+  const gameName = el('h1', { class: 'game-banner__name' }, GAME_LABELS[initialGame]);
+  const gameIconSlot = el(
+    'span',
+    { class: 'game-banner__icon', 'aria-hidden': 'true' },
+    gameIcon(initialGame, 'ic'),
+  );
+  const kicker = el('span', { class: 'lobby-kicker' }, state.isHost ? 'Eres el host' : 'En espera');
+  const countNum = el('span', { class: 'count-sticker__num' }, '0');
+  const list = el('ul', { class: 'ticket-rows', 'aria-label': 'Jugadores en la sala' });
+  const statusMsg = el('p', { class: 'sr-only', role: 'status', 'aria-live': 'polite' });
+  const startHint = state.isHost ? el('p', { class: 'start-hint' }) : null;
+
+  const configBtn = state.isHost
+    ? el(
+        'button',
+        {
+          class: 'btn primary',
+          type: 'button',
+          onclick: () => {
+            const game = resolveGame(roomRow);
+            go(game === 'subasta' ? 'subasta-config' : 'config');
+          },
+        },
+        icons.crown('ic'),
+        el('span', {}, 'Configurar partida'),
+      )
+    : null;
+
+  const waitingChip = state.isHost
+    ? null
+    : el(
+        'p',
+        { class: 'waiting-chip' },
+        icons.timer('ic'),
+        el('span', {}, 'Esperando al host…'),
+      );
+
+  const dock = el(
+    'div',
+    { class: 'dock', 'data-state': state.isHost ? 'blocked' : 'waiting' },
+    ...(state.isHost ? [configBtn, startHint] : [waitingChip]),
+  );
+
+  const closedBtn = el(
+    'button',
+    { class: 'btn primary', type: 'button', onclick: () => closeToHome() },
+    el('span', {}, 'Volver al inicio'),
+  );
+  const closedLayer = el(
+    'div',
+    { class: 'sheet-layer', hidden: true },
+    el(
+      'div',
+      {
+        class: 'sheet',
+        role: 'dialog',
+        'aria-modal': 'true',
+        'aria-labelledby': 'closed-title',
+        'aria-describedby': 'closed-desc',
+      },
+      el('span', { class: 'sheet-grab', 'aria-hidden': 'true' }),
+      el('p', { class: 'sheet-kicker' }, icons.alert('ic'), el('span', {}, 'Aviso')),
+      el('h2', { class: 'sheet-title', id: 'closed-title' }, 'Sala cerrada'),
+      el('p', { class: 'sheet-desc', id: 'closed-desc' }, 'El host salió de la sala.'),
+      el('div', { class: 'sheet-actions' }, closedBtn),
+    ),
+  );
+
   let roomRow = null;
   let playerRows = [];
   let gone = false;
+  let channel = null;
+  let pollTimer = null;
+  let closedNeedsLeave = false;
+
+  const main = el(
+    'main',
+    { class: 'screen lobby has-dock lobby-screen', 'data-game': initialGame },
+    el(
+      'nav',
+      { class: 'topbar' },
+      el(
+        'button',
+        { class: 'btn ghost back', type: 'button', onclick: () => leave() },
+        icons.leave(),
+        el('span', {}, 'Salir'),
+      ),
+      topbarTitle,
+      musicButton(),
+    ),
+    el(
+      'div',
+      { class: 'stage' },
+      el(
+        'section',
+        { class: 'game-banner', 'aria-label': 'Juego de la sala' },
+        el('span', { class: 'game-banner__band', 'aria-hidden': 'true' }),
+        gameIconSlot,
+        el(
+          'span',
+          { class: 'game-banner__copy' },
+          el('span', { class: 'game-banner__label' }, 'Sala de'),
+          gameName,
+        ),
+      ),
+      el(
+        'section',
+        { class: 'lobby-head', 'aria-label': 'Estado de la sala' },
+        kicker,
+        el(
+          'span',
+          { class: 'count-sticker' },
+          countNum,
+          el(
+            'span',
+            { class: 'count-sticker__label' },
+            el('span', { class: 'count-sticker__dot', 'aria-hidden': 'true' }),
+            el('span', {}, 'en sala'),
+          ),
+        ),
+      ),
+      el(
+        'section',
+        { class: 'players-section', 'aria-labelledby': 'players-title' },
+        el('h2', { class: 'lista-title', id: 'players-title' }, 'Jugadores'),
+        list,
+      ),
+    ),
+    statusMsg,
+    dock,
+    closedLayer,
+  );
 
   /** Joiners must see the same "creating" animation as the host: while the
-   *  room sits in lobby with an auction theme but no catalog yet, the AI is
-   *  working — cover the lobby with the blocking overlay for EVERYONE. */
+   *  room sits in lobby with an auction theme but no catalog yet, the catalog
+   *  is being built — cover the lobby with the blocking overlay for EVERYONE. */
   const syncGenOverlay = (row) => {
     const generating =
       row &&
@@ -26,11 +198,106 @@ registerScreen('lobby', () => {
       (row.config?.game ?? 'impostor') === 'subasta' &&
       row.config?.auction_theme &&
       !row.config?.catalog;
-    const existing = document.querySelector('.gen-overlay');
+    const existing = document.querySelector?.('.gen-overlay');
     if (generating && !existing) {
       document.body.append(generatingOverlay('Creando el catálogo…'));
     } else if (!generating && existing) {
-      existing.remove();
+      existing.remove?.();
+    }
+  };
+
+  const applyGame = (row) => {
+    const game = resolveGame(row);
+    main.setAttribute('data-game', game);
+    topbarTitle.textContent = GAME_LABELS[game];
+    gameName.textContent = GAME_LABELS[game];
+    gameIconSlot.replaceChildren(gameIcon(game, 'ic'));
+    return game;
+  };
+
+  const playerBadge = (p) => {
+    const avatarId = typeof p.avatar === 'string' && p.avatar ? p.avatar : null;
+    const svg = avatarId ? icons.avatar(avatarId) : null;
+    if (svg) return el('span', { class: 'player-avatar', 'aria-hidden': 'true' }, svg);
+    return el(
+      'span',
+      { class: 'player-dot', 'aria-hidden': 'true' },
+      el('span', { class: 'dot-core', style: `--av:${colorFor(p.id)}` }),
+    );
+  };
+
+  const playerRow = (p, hostId) => {
+    const isHost = p.id === hostId;
+    return el(
+      'li',
+      {
+        class: `player-ticket${isHost ? ' player-ticket--host' : ''}`,
+        style: `--av:${colorFor(p.id)}`,
+      },
+      el('span', { class: 'player-ticket__band', 'aria-hidden': 'true' }),
+      el(
+        'span',
+        { class: 'player-ticket__main' },
+        playerBadge(p),
+        el('span', { class: 'player-ticket__name' }, p.name),
+      ),
+      isHost
+        ? el(
+            'span',
+            { class: 'player-ticket__stub player-ticket__stub--host' },
+            icons.crown('ic'),
+            el('span', { class: 'player-ticket__tag' }, 'Host'),
+          )
+        : el(
+            'span',
+            { class: 'player-ticket__stub' },
+            icons.users('ic'),
+            el('span', { class: 'sr-only' }, 'Jugador'),
+          ),
+    );
+  };
+
+  const freeSlotRow = () =>
+    el(
+      'li',
+      { class: 'player-ticket player-ticket--empty', 'aria-hidden': 'true' },
+      el('span', { class: 'player-ticket__band', 'aria-hidden': 'true' }),
+      el(
+        'span',
+        { class: 'player-ticket__main' },
+        el(
+          'span',
+          { class: 'player-empty', 'aria-hidden': 'true' },
+          icons.users('ic'),
+        ),
+        el('span', { class: 'player-ticket__name' }, 'Lugar libre'),
+      ),
+      el('span', { class: 'player-ticket__stub' }, icons.users('ic')),
+    );
+
+  const updateDock = (count) => {
+    const missing = Math.max(0, MIN_TO_START - count);
+    if (state.isHost && startHint) {
+      if (missing > 0) {
+        const label = missing === 1 ? 'Falta 1 jugador' : `Faltan ${missing} jugadores`;
+        startHint.className = 'start-hint';
+        startHint.replaceChildren(icons.users('ic'), el('span', {}, `${label} para empezar`));
+      } else {
+        startHint.className = 'start-hint start-hint--ready';
+        startHint.replaceChildren(
+          icons.check('ic'),
+          el('span', {}, `${count} en sala · mínimo ${MIN_TO_START}`),
+        );
+      }
+      dock.setAttribute?.('data-state', missing > 0 ? 'blocked' : 'ready');
+    }
+    const game = GAME_LABELS[resolveGame(roomRow)];
+    if (!state.isHost) {
+      statusMsg.textContent = `Lobby de ${game}. Ya estás dentro. Esperando al host.`;
+    } else if (missing > 0) {
+      statusMsg.textContent = `Lobby de ${game}. ${count} en sala. Eres el host y faltan ${missing} para empezar.`;
+    } else {
+      statusMsg.textContent = `Lobby de ${game}. ${count} en sala. Listo para empezar.`;
     }
   };
 
@@ -38,21 +305,101 @@ registerScreen('lobby', () => {
     if (gone) return;
     state.room = roomRow;
     state.roomPlayers = playerRows;
-    playerCount.replaceChildren(icons.users('ic-inline'), ` ${playerRows.length} en sala`);
-    list.replaceChildren(
-      ...playerRows.map((p) =>
-        el(
-          'li',
-          {},
-          p.id === roomRow?.host_id ? icons.crown('ic-inline crown-gold') : icons.users('ic-inline dim'),
-          avatarBadge(p, { el, icons }),
-          p.name,
-        ),
-      ),
-    );
+    applyGame(roomRow);
+    const count = playerRows.length;
+    countNum.textContent = String(count);
+    const hostId = roomRow?.host_id;
+    const rows = playerRows.map((p) => playerRow(p, hostId));
+    const free = Math.max(0, PREVIEW_SLOTS - count);
+    for (let i = 0; i < free; i += 1) rows.push(freeSlotRow());
+    list.replaceChildren(...rows);
+    updateDock(count);
   };
 
-  const channel = freshChannel(`room:${code}`)
+  const closeClosed = () => {
+    closedLayer.hidden = true;
+    closedLayer.setAttribute?.('hidden', '');
+    document.removeEventListener?.('keydown', onClosedKeydown);
+  };
+
+  const closeToHome = () => {
+    if (closedLayer.hidden) return;
+    closeClosed();
+    const finish = () => go('home');
+    if (closedNeedsLeave) {
+      closedNeedsLeave = false;
+      leaveRoom().finally(finish);
+    } else {
+      finish();
+    }
+  };
+
+  const onClosedKeydown = (event) => {
+    if (event.key !== 'Escape' || closedLayer.hidden) return;
+    event.preventDefault?.();
+    closeToHome();
+  };
+
+  const showClosed = ({ needsLeave = false } = {}) => {
+    gone = true;
+    if (pollTimer !== null) {
+      clearPageInterval(pollTimer);
+      pollTimer = null;
+    }
+    channel?.unsubscribe?.();
+    state.channel = null;
+    document.querySelector?.('.gen-overlay')?.remove?.();
+    closedNeedsLeave = needsLeave;
+    closedLayer.hidden = false;
+    closedLayer.removeAttribute?.('hidden');
+    statusMsg.textContent = 'Sala cerrada. El host salió de la sala.';
+    document.addEventListener?.('keydown', onClosedKeydown);
+    closedBtn.focus?.();
+  };
+
+  closedLayer.addEventListener('click', (event) => {
+    if (event.target === closedLayer) closeToHome();
+  });
+
+  const resetSessionSoft = () => {
+    state.playerId = null;
+    state.playerName = state.playerName; // keep the name for the next game
+    state.roomCode = null;
+    state.isHost = false;
+    state.room = null;
+    state.roomPlayers = [];
+  };
+
+  const leave = () => {
+    gone = true;
+    clearPageInterval(pollTimer);
+    pollTimer = null;
+    document.removeEventListener?.('keydown', onClosedKeydown);
+    document.querySelector?.('.gen-overlay')?.remove?.();
+    leaveRoom().finally(() => go('home'));
+  };
+
+  onPageLeave(() => {
+    if (pollTimer !== null) clearPageInterval(pollTimer);
+    pollTimer = null;
+    document.removeEventListener?.('keydown', onClosedKeydown);
+  });
+
+  if (devDemo) {
+    roomRow = {
+      id: 'D3MO',
+      state: 'lobby',
+      config: { game: devDemo.game },
+      host_id: devDemo.players[0].id,
+      started_at: null,
+    };
+    playerRows = devDemo.players;
+    render();
+    if (devDemo.closed) showClosed({ needsLeave: false });
+    return main;
+  }
+
+  channel = freshChannel(`room:${code}`)
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${code}` },
@@ -61,14 +408,11 @@ registerScreen('lobby', () => {
         // routed away from the lobby: ignore any stale realtime event so it can
         // never re-launch the countdown on a later screen.
         if (gone) return;
-        // Host destroyed the room (or it vanished): everyone goes home.
+        // Host destroyed the room (or it vanished): show the closed notice.
         if (isRoomDeleted(payload)) {
-          gone = true;
-          channel.unsubscribe();
           localStorage.removeItem('impostor:session');
           resetSessionSoft();
-          document.querySelector('.gen-overlay')?.remove();
-          go('home');
+          showClosed({ needsLeave: false });
           return;
         }
         const prevRoom = roomRow;
@@ -80,6 +424,7 @@ registerScreen('lobby', () => {
         if (roomRow.state === 'playing') {
           gone = true;
           clearPageInterval(pollTimer);
+          pollTimer = null;
           channel.unsubscribe();
           state.channel = null;
           if ((roomRow.config?.game ?? 'impostor') === 'subasta') go('subasta-game');
@@ -89,6 +434,7 @@ registerScreen('lobby', () => {
         if (roomRow.state === 'result') {
           gone = true;
           clearPageInterval(pollTimer);
+          pollTimer = null;
           channel.unsubscribe();
           state.channel = null;
           if ((roomRow.config?.game ?? 'impostor') === 'subasta') go('subasta-end');
@@ -121,11 +467,8 @@ registerScreen('lobby', () => {
   if (state.isHost) startRoomHeartbeat(code);
   else {
     startHostWatch(code, () => {
-      gone = true;
-      channel.unsubscribe();
-      state.notice = 'El host salió de la sala.';
-      document.querySelector('.gen-overlay')?.remove();
-      leaveRoom().finally(() => go('home'));
+      if (gone) return;
+      showClosed({ needsLeave: true });
     });
   }
 
@@ -144,18 +487,16 @@ registerScreen('lobby', () => {
       .eq('id', code)
       .maybeSingle();
     if (!row) {
-      gone = true;
-      clearPageInterval(pollTimer);
       localStorage.removeItem('impostor:session');
       resetSessionSoft();
-      document.querySelector('.gen-overlay')?.remove();
-      go('home');
+      showClosed({ needsLeave: false });
       return;
     }
     syncGenOverlay(row);
     if (row.state === 'playing') {
       gone = true;
       clearPageInterval(pollTimer);
+      pollTimer = null;
       channel.unsubscribe();
       state.channel = null;
       if ((row.config?.game ?? 'impostor') === 'subasta') go('subasta-game');
@@ -165,54 +506,14 @@ registerScreen('lobby', () => {
     if (row.state === 'result') {
       gone = true;
       clearPageInterval(pollTimer);
+      pollTimer = null;
       channel.unsubscribe();
       state.channel = null;
       if ((row.config?.game ?? 'impostor') === 'subasta') go('subasta-end');
       else go('result');
     }
   };
-  const pollTimer = pageInterval(pollRoom, 8000);
-
-  function resetSessionSoft() {
-    state.playerId = null;
-    state.playerName = state.playerName; // keep the name for the next game
-    state.roomCode = null;
-    state.isHost = false;
-    state.room = null;
-    state.roomPlayers = [];
-  }
-
-  const copyCode = async () => {
-    await navigator.clipboard?.writeText(code).catch(() => {});
-    codeCopied.replaceChildren(icons.check('ic-inline check-green'), ' Copiado');
-    pageTimeout(() => codeCopied.replaceChildren(), 1600);
-  };
-
-  const isSubasta = (state.room?.config?.game ?? state.game) === 'subasta';
-
-  const startBtn = state.isHost
-    ? el(
-        'button',
-        { class: 'btn primary', onclick: () => go(isSubasta ? 'subasta-config' : 'config') },
-        icons.users('ic-inline'),
-        el('span', {}, 'Configurar partida'),
-      )
-    : el(
-        'p',
-        { class: 'waiting-chip' },
-        icons.timer('ic-inline'),
-        'Esperando al host…',
-      );
-
-  const shareButtons = state.isHost
-    ? el(
-        'button',
-        { class: 'btn code-chip', onclick: copyCode, 'aria-label': `Copiar código ${code}` },
-        el('span', { class: 'room-code' }, code.split('').join(' ')),
-        icons.copy('ic-inline'),
-        codeCopied,
-      )
-    : el('h1', { class: 'room-code plain' }, code.split('').join(' '));
+  pollTimer = pageInterval(pollRoom, 8000);
 
   (async () => {
     const [{ data: room }, { data: players }] = await Promise.all([
@@ -224,11 +525,9 @@ registerScreen('lobby', () => {
     if (gone) return;
     if (!room) {
       // Room already gone (host destroyed it before we fetched).
-      gone = true;
-      channel.unsubscribe();
       localStorage.removeItem('impostor:session');
       resetSessionSoft();
-      go('home');
+      showClosed({ needsLeave: false });
       return;
     }
     roomRow = room;
@@ -238,6 +537,7 @@ registerScreen('lobby', () => {
     if (room.state === 'playing') {
       gone = true;
       clearPageInterval(pollTimer);
+      pollTimer = null;
       channel.unsubscribe();
       state.channel = null;
       if ((room.config?.game ?? 'impostor') === 'subasta') go('subasta-game');
@@ -245,6 +545,7 @@ registerScreen('lobby', () => {
     } else if (room.state === 'result') {
       gone = true;
       clearPageInterval(pollTimer);
+      pollTimer = null;
       channel.unsubscribe();
       state.channel = null;
       if ((room.config?.game ?? 'impostor') === 'subasta') go('subasta-end');
@@ -252,22 +553,5 @@ registerScreen('lobby', () => {
     }
   })();
 
-  const leave = () => {
-    gone = true;
-    document.querySelector('.gen-overlay')?.remove();
-    leaveRoom().finally(() => go('home'));
-  };
-
-  return el(
-    'main',
-    { class: 'screen lobby has-dock' },
-    topbar(leave, 'Salir'),
-    el('div', { class: 'stage' },
-      el('p', { class: 'hint' }, state.isHost ? 'Comparte este código con tus amigos' : 'Ya estás dentro'),
-      shareButtons,
-      playerCount,
-      list,
-    ),
-    el('div', { class: 'dock' }, startBtn),
-  );
+  return main;
 });

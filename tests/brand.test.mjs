@@ -84,7 +84,7 @@ test('hub game cards keep their tilt, stagger, hover lift and reduced-motion con
   const index = read('src/pages/index.astro');
   const cards = [...index.matchAll(/class="(game-card[^"]*)"/g)].map((match) => match[1]);
   assert.equal(cards.length, 4, 'three playable cards and the coming-soon card');
-  const tilts = ['rotate-[-1.3deg]', 'rotate-[1.2deg]', 'rotate-[-0.7deg]', 'rotate-[0.9deg]'];
+  const tilts = ['rotate-[-0.8deg]', 'rotate-[0.6deg]', 'rotate-[-0.5deg]', 'rotate-[0.8deg]'];
   const delays = ['motion-safe:animate-delay-200', 'motion-safe:animate-delay-300', 'motion-safe:animate-delay-400', 'motion-safe:animate-delay-500'];
   cards.forEach((cls, i) => {
     const tokens = cls.split(/\s+/);
@@ -101,7 +101,7 @@ test('hub game cards keep their tilt, stagger, hover lift and reduced-motion con
     const tokens = cls.split(/\s+/);
     assert.ok(tokens.includes('relative'), 'playable cards are positioned so top offsets apply');
     assert.ok(tokens.includes('motion-safe:hover:-top-[3px]'), 'playable cards lift on hover');
-    assert.ok(tokens.includes('motion-safe:transition-[top]'), 'hover lift transitions');
+    assert.ok(tokens.includes('motion-safe:transition-[top,box-shadow,border-color]'), 'hover lift transitions');
     assert.ok(tokens.includes('motion-safe:duration-150'), 'hover transition lasts 150ms');
     for (const token of tokens) {
       if (/translate|transition-transform/.test(token)) {
@@ -110,6 +110,58 @@ test('hub game cards keep their tilt, stagger, hover lift and reduced-motion con
     }
   }
   assert.ok(!cards[3].includes('hover:-top-') && !cards[3].includes('hover:-translate-y'), 'coming-soon card stays non-interactive');
+});
+
+test('hub hero and game cards carry the cartelera copy verbatim', () => {
+  const index = read('src/pages/index.astro');
+  assert.match(index, /Noche de juegos/, 'hero kicker');
+  assert.match(
+    index,
+    /Bienvenidos\s*<br\s*\/?>\s*a ciudad\s*<br\s*\/?>\s*batallas/,
+    'poster hero title keeps its three lines',
+  );
+  assert.match(index, /Castiguense solitos\.\.\./, 'subtitle keeps the approved line');
+  assert.doesNotMatch(index, /pero disfruten/, 'removed tail copy stays gone');
+  assert.match(index, /Elige un juego/, 'games section title');
+  assert.match(index, /Miente bonito… o delátate solito\./);
+  assert.match(index, /Cómprate lo mejor… o quédate con lo que nadie quiso\./);
+  assert.match(index, /Demuéstralo\.\.\. basta/);
+  assert.match(index, /proximamente pa los que no saben ingles\.\.\./);
+  assert.match(index, />Próximamente</, 'coming-soon badge');
+  assert.match(index, /aria-label="Coming soon: próximamente"/, 'coming-soon group label');
+  assert.match(index, /aria-disabled="true"/, 'coming-soon ticket is announced as disabled');
+});
+
+test('hub game tickets show the Jugar CTA with the arrow and keep the cartelera structure', () => {
+  const index = read('src/pages/index.astro');
+  assert.match(index, /lucide-static\/icons\/arrow-right\.svg\?raw/, 'imports the lucide arrow');
+  const ctas = [...index.matchAll(/>\s*Jugar\s*</g)];
+  assert.equal(ctas.length, 3, 'each playable ticket carries the Jugar CTA');
+  const arrows = [...index.matchAll(/set:html=\{arrowRight\}/g)];
+  assert.equal(arrows.length, 3, 'each Jugar CTA ends with the arrow icon');
+  const cards = [...index.matchAll(/class="(game-card[^"]*)"/g)].map((match) => match[1]);
+  assert.equal(cards.length, 4, 'three playable tickets and the coming-soon ticket');
+  for (const [i, card] of cards.slice(0, 3).entries()) {
+    assert.match(card, /grid-cols-\[minmax\(0,1fr\)_5\.2rem\]/, `ticket ${i + 1} splits main + stub`);
+    assert.match(card, /overflow-hidden/, `ticket ${i + 1} clips the notches`);
+  }
+  const stubs = [...index.matchAll(/border-l-2 border-dashed border-\[rgb\(216_180_254_\/_0\.3\)\]/g)];
+  assert.equal(stubs.length, 3, 'three playable stubs share the cartelera perf line');
+  assert.equal(
+    [...index.matchAll(/border-l-2 border-dashed/g)].length,
+    4,
+    'every ticket (coming-soon included) carries a perforated stub divider',
+  );
+  assert.match(cards[3], /pointer-events-none/, 'coming-soon ticket stays non-interactive');
+});
+
+test('the hub keeps room codes, the paused salas entry and AI mentions out of the interface', () => {
+  for (const file of ['src/pages/index.astro', 'src/layouts/Layout.astro']) {
+    const text = read(file);
+    assert.doesNotMatch(text, /\bIA\b|\bAI\b|inteligencia artificial/i, `${file} mentions AI`);
+    assert.doesNotMatch(text, /c[oó]digo|comparte|copiar/i, `${file} shows room-code copy`);
+    assert.doesNotMatch(text, /salas abiertas|href="\/salas\/?"/i, `${file} links to the paused salas list`);
+  }
 });
 
 test('README and design system title/intro use Migthy Games', () => {

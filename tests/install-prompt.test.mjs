@@ -376,7 +376,8 @@ test('new copy never uses the forbidden word and the hub keeps its verbatim line
   const module = read('src/shared/install-prompt.js');
   assert.doesNotMatch(hub, /puja/i);
   assert.doesNotMatch(module, /puja/i);
-  assert.match(hub, /Castiguense solitos\.\.\. pero disfruten/);
+  assert.match(hub, /Castiguense solitos\.\.\./);
+  assert.doesNotMatch(hub, /pero disfruten/);
   assert.match(hub, /Miente bonito… o delátate solito\./);
   assert.match(hub, /Cómprate lo mejor… o quédate con lo que nadie quiso\./);
 });

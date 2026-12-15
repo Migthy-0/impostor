@@ -4,109 +4,190 @@ import mask from 'lucide-static/icons/venetian-mask.svg?raw';
 import gavel from 'lucide-static/icons/gavel.svg?raw';
 import pencilLine from 'lucide-static/icons/pencil-line.svg?raw';
 import circleHelp from 'lucide-static/icons/circle-help.svg?raw';
+import arrowRight from 'lucide-static/icons/arrow-right.svg?raw';
 ---
 
 <Layout>
-  <main class="mx-auto max-w-[720px] px-5 pt-8 pb-16">
-    <section class="px-[0.2rem] pt-[1.2rem] pb-4 text-left">
+  <main
+    class="mx-auto flex max-w-[720px] flex-col gap-[0.85rem] px-4 pt-[0.15rem] pb-[calc(2rem+var(--sab))]"
+  >
+    <section class="flex flex-col gap-[0.4rem] px-[0.1rem] pt-[0.2rem]" aria-labelledby="hero-title">
       <span
-        class="inline-block rotate-[-2deg] rounded-full border-[1.5px] border-accent px-[0.6rem] py-1 text-[0.68rem] font-extrabold tracking-[0.14em] text-accent uppercase motion-safe:animate-fade-in-up"
+        class="inline-flex self-start rotate-[-2deg] rounded-full border-[1.5px] border-accent bg-[rgb(255_77_109_/_0.08)] px-[0.65rem] py-[0.25rem] text-[0.68rem] font-extrabold tracking-[0.14em] text-accent uppercase motion-safe:animate-fade-in-up"
         >Noche de juegos</span
       >
       <h1
-        class="mt-[0.8rem] bg-linear-to-r from-text to-accent bg-clip-text text-[clamp(2.2rem,10vw,3.4rem)] leading-[0.98] font-black tracking-[-0.02em] text-transparent motion-safe:animate-fade-in-up motion-safe:animate-delay-100"
+        id="hero-title"
+        class="bg-linear-[95deg] from-text from-22% via-lilac via-66% to-accent bg-clip-text text-[clamp(2.25rem,11.8vw,3rem)] leading-[0.86] font-black tracking-[-0.03em] text-transparent uppercase motion-safe:animate-fade-in-up motion-safe:animate-delay-100"
       >
-        Bienvenidos a ciudad batallas
+        Bienvenidos
+        <br />a ciudad
+        <br />batallas
       </h1>
       <p
-        class="mt-[0.8rem] max-w-[34rem] rotate-[-0.6deg] text-base leading-[1.4] text-text-dim motion-safe:animate-fade-in-up motion-safe:animate-delay-200"
+        class="mt-[0.15rem] max-w-[34rem] rotate-[-0.6deg] text-[0.95rem] leading-[1.35] font-semibold text-text-dim motion-safe:animate-fade-in-up motion-safe:animate-delay-200"
       >
-        Castiguense solitos... pero disfruten
+        Castiguense solitos...
       </p>
     </section>
 
-    <section class="mt-[1.4rem]" aria-label="Juegos">
-      <h2 class="mb-[0.9rem] text-[0.72rem] font-extrabold tracking-[0.16em] text-text-dim uppercase">
+    <section class="mt-[0.15rem] flex flex-col gap-[0.75rem]" aria-labelledby="juegos-title">
+      <h2
+        id="juegos-title"
+        class="mt-[0.25rem] flex items-center gap-2 text-[0.72rem] font-extrabold tracking-[0.16em] text-text-dim uppercase after:h-px after:flex-1 after:bg-linear-to-r after:from-[rgb(168_85_247_/_0.28)] after:to-transparent"
+      >
         Elige un juego
       </h2>
-      <div class="grid gap-[1.1rem] sm:grid-cols-2">
+      <div class="flex flex-col gap-[0.85rem]">
         <a
-          class="game-card relative flex min-w-0 rotate-[-1.3deg] items-center gap-[0.85rem] rounded-sticker border-[1.5px] border-surface-3 bg-linear-[160deg] from-surface-2 to-surface px-[1.2rem] py-[1.1rem] text-text shadow-card motion-safe:animate-fade-in-up motion-safe:animate-delay-200 motion-safe:transition-[top] motion-safe:duration-150 motion-safe:hover:-top-[3px] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-accent-2"
+          class="game-card relative grid min-w-0 rotate-[-0.8deg] grid-cols-[minmax(0,1fr)_5.2rem] overflow-hidden rounded-ticket border-[1.5px] border-surface-3 bg-linear-to-b from-surface-2 to-surface text-text shadow-[0_10px_26px_rgb(0_0_0_/_0.5),inset_0_1px_0_rgb(255_255_255_/_0.06)] before:absolute before:top-[-9px] before:left-[calc(100%_-_5.2rem_-_9px)] before:z-[3] before:size-[18px] before:rounded-full before:bg-bg after:absolute after:bottom-[-9px] after:left-[calc(100%_-_5.2rem_-_9px)] after:z-[3] after:size-[18px] after:rounded-full after:bg-bg focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-accent-2 motion-safe:animate-fade-in-up motion-safe:animate-delay-200 motion-safe:transition-[top,box-shadow,border-color] motion-safe:duration-150 motion-safe:hover:-top-[3px] motion-safe:hover:border-[rgb(255_77_109_/_0.55)] motion-safe:hover:shadow-[0_0_18px_rgb(255_77_109_/_0.35),0_14px_30px_rgb(0_0_0_/_0.5),inset_0_1px_0_rgb(255_255_255_/_0.08)]"
           href="/impostor/"
         >
           <span
-            class="grid size-12 flex-none place-items-center rounded-btn bg-[rgb(255_77_109_/_0.12)] text-accent [&_svg]:size-6"
-            set:html={mask}
-          />
-          <span class="flex min-w-0 flex-col gap-[0.1rem]">
-            <span class="text-[1.05rem] font-black tracking-[0.02em] uppercase">Impostor</span>
-            <span class="text-[0.83rem] leading-[1.3] text-text-dim"
+            class="absolute inset-x-0 top-0 z-[1] h-[7px] bg-accent bg-[repeating-linear-gradient(135deg,rgb(0_0_0_/_0.16)_0_6px,transparent_6px_12px)] shadow-[0_2px_16px_#ff4d6d]"
+            aria-hidden="true"></span>
+          <span
+            class="flex min-w-0 flex-col gap-[0.3rem] pt-[1.05rem] pr-[0.75rem] pb-[0.8rem] pl-[0.85rem]"
+          >
+            <span class="flex min-w-0 items-center gap-[0.55rem]">
+              <span
+                class="grid size-[2.35rem] flex-none place-items-center rounded-btn border-[1.5px] border-[rgb(255_77_109_/_0.55)] bg-[rgb(255_77_109_/_0.14)] text-accent [&_svg]:size-[1.3rem]"
+                aria-hidden="true"
+                set:html={mask}
+              />
+              <span
+                class="text-[1.4rem] leading-[0.95] font-black tracking-[-0.01em] text-shadow-neon-soft uppercase wrap-anywhere"
+                >Impostor</span
+              >
+            </span>
+            <span class="text-[0.8rem] leading-[1.3] text-text-dim"
               >Miente bonito… o delátate solito.</span
             >
           </span>
           <span
-            class="ml-auto flex-none rounded-[4px] bg-accent-2 px-[0.8rem] py-2 text-[0.78rem] font-extrabold tracking-[0.06em] text-bg uppercase"
-            >Jugar</span
+            class="relative flex flex-col items-center justify-center gap-[0.28rem] border-l-2 border-dashed border-[rgb(216_180_254_/_0.3)] bg-[rgb(0_0_0_/_0.18)] px-[0.3rem] pt-[0.85rem] pb-[0.75rem]"
           >
+            <span
+              class="mt-[0.1rem] inline-flex w-full items-center justify-center gap-[0.1rem] rounded-[8px] bg-accent px-[0.15rem] py-[0.42rem] text-[0.64rem] font-black tracking-[0.04em] whitespace-nowrap text-bg uppercase shadow-[0_0_14px_rgb(255_77_109_/_0.55),inset_0_1px_0_rgb(255_255_255_/_0.35)] [&_svg]:size-[0.72rem] [&_svg]:[stroke-width:3]"
+            >
+              Jugar
+              <span class="inline-flex" set:html={arrowRight} />
+            </span>
+          </span>
         </a>
 
         <a
-          class="game-card relative flex min-w-0 rotate-[1.2deg] items-center gap-[0.85rem] rounded-sticker border-[1.5px] border-surface-3 bg-linear-[160deg] from-surface-2 to-surface px-[1.2rem] py-[1.1rem] text-text shadow-card motion-safe:animate-fade-in-up motion-safe:animate-delay-300 motion-safe:transition-[top] motion-safe:duration-150 motion-safe:hover:-top-[3px] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-accent-2"
+          class="game-card relative grid min-w-0 rotate-[0.6deg] grid-cols-[minmax(0,1fr)_5.2rem] overflow-hidden rounded-ticket border-[1.5px] border-surface-3 bg-linear-to-b from-surface-2 to-surface text-text shadow-[0_10px_26px_rgb(0_0_0_/_0.5),inset_0_1px_0_rgb(255_255_255_/_0.06)] before:absolute before:top-[-9px] before:left-[calc(100%_-_5.2rem_-_9px)] before:z-[3] before:size-[18px] before:rounded-full before:bg-bg after:absolute after:bottom-[-9px] after:left-[calc(100%_-_5.2rem_-_9px)] after:z-[3] after:size-[18px] after:rounded-full after:bg-bg focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-accent-2 motion-safe:animate-fade-in-up motion-safe:animate-delay-300 motion-safe:transition-[top,box-shadow,border-color] motion-safe:duration-150 motion-safe:hover:-top-[3px] motion-safe:hover:border-[rgb(247_201_72_/_0.55)] motion-safe:hover:shadow-[0_0_18px_rgb(247_201_72_/_0.35),0_14px_30px_rgb(0_0_0_/_0.5),inset_0_1px_0_rgb(255_255_255_/_0.08)]"
           href="/subasta/"
         >
           <span
-            class="grid size-12 flex-none place-items-center rounded-btn bg-[rgb(247_201_72_/_0.12)] text-gold [&_svg]:size-6"
-            set:html={gavel}
-          />
-          <span class="flex min-w-0 flex-col gap-[0.1rem]">
-            <span class="text-[1.05rem] font-black tracking-[0.02em] uppercase">Subasta</span>
-            <span class="text-[0.83rem] leading-[1.3] text-text-dim"
+            class="absolute inset-x-0 top-0 z-[1] h-[7px] bg-gold bg-[repeating-linear-gradient(135deg,rgb(0_0_0_/_0.16)_0_6px,transparent_6px_12px)] shadow-[0_2px_16px_#f7c948]"
+            aria-hidden="true"></span>
+          <span
+            class="flex min-w-0 flex-col gap-[0.3rem] pt-[1.05rem] pr-[0.75rem] pb-[0.8rem] pl-[0.85rem]"
+          >
+            <span class="flex min-w-0 items-center gap-[0.55rem]">
+              <span
+                class="grid size-[2.35rem] flex-none place-items-center rounded-btn border-[1.5px] border-[rgb(247_201_72_/_0.55)] bg-[rgb(247_201_72_/_0.14)] text-gold [&_svg]:size-[1.3rem]"
+                aria-hidden="true"
+                set:html={gavel}
+              />
+              <span
+                class="text-[1.4rem] leading-[0.95] font-black tracking-[-0.01em] text-shadow-neon-soft uppercase wrap-anywhere"
+                >Subasta</span
+              >
+            </span>
+            <span class="text-[0.8rem] leading-[1.3] text-text-dim"
               >Cómprate lo mejor… o quédate con lo que nadie quiso.</span
             >
           </span>
           <span
-            class="ml-auto flex-none rounded-[4px] bg-accent-2 px-[0.8rem] py-2 text-[0.78rem] font-extrabold tracking-[0.06em] text-bg uppercase"
-            >Jugar</span
+            class="relative flex flex-col items-center justify-center gap-[0.28rem] border-l-2 border-dashed border-[rgb(216_180_254_/_0.3)] bg-[rgb(0_0_0_/_0.18)] px-[0.3rem] pt-[0.85rem] pb-[0.75rem]"
           >
+            <span
+              class="mt-[0.1rem] inline-flex w-full items-center justify-center gap-[0.1rem] rounded-[8px] bg-gold px-[0.15rem] py-[0.42rem] text-[0.64rem] font-black tracking-[0.04em] whitespace-nowrap text-bg uppercase shadow-[0_0_14px_rgb(247_201_72_/_0.55),inset_0_1px_0_rgb(255_255_255_/_0.35)] [&_svg]:size-[0.72rem] [&_svg]:[stroke-width:3]"
+            >
+              Jugar
+              <span class="inline-flex" set:html={arrowRight} />
+            </span>
+          </span>
         </a>
 
         <a
-          class="game-card relative flex min-w-0 rotate-[-0.7deg] items-center gap-[0.85rem] rounded-sticker border-[1.5px] border-surface-3 bg-linear-[160deg] from-surface-2 to-surface px-[1.2rem] py-[1.1rem] text-text shadow-card motion-safe:animate-fade-in-up motion-safe:animate-delay-400 motion-safe:transition-[top] motion-safe:duration-150 motion-safe:hover:-top-[3px] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-accent-2"
+          class="game-card relative grid min-w-0 rotate-[-0.5deg] grid-cols-[minmax(0,1fr)_5.2rem] overflow-hidden rounded-ticket border-[1.5px] border-surface-3 bg-linear-to-b from-surface-2 to-surface text-text shadow-[0_10px_26px_rgb(0_0_0_/_0.5),inset_0_1px_0_rgb(255_255_255_/_0.06)] before:absolute before:top-[-9px] before:left-[calc(100%_-_5.2rem_-_9px)] before:z-[3] before:size-[18px] before:rounded-full before:bg-bg after:absolute after:bottom-[-9px] after:left-[calc(100%_-_5.2rem_-_9px)] after:z-[3] after:size-[18px] after:rounded-full after:bg-bg focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-accent-2 motion-safe:animate-fade-in-up motion-safe:animate-delay-400 motion-safe:transition-[top,box-shadow,border-color] motion-safe:duration-150 motion-safe:hover:-top-[3px] motion-safe:hover:border-[rgb(77_201_255_/_0.55)] motion-safe:hover:shadow-[0_0_18px_rgb(77_201_255_/_0.35),0_14px_30px_rgb(0_0_0_/_0.5),inset_0_1px_0_rgb(255_255_255_/_0.08)]"
           href="/basta/"
         >
           <span
-            class="grid size-12 flex-none place-items-center rounded-btn bg-[rgb(255_77_109_/_0.12)] text-accent [&_svg]:size-6"
-            set:html={pencilLine}
-          />
-          <span class="flex min-w-0 flex-col gap-[0.1rem]">
-            <span class="text-[1.05rem] font-black tracking-[0.02em] uppercase">Basta</span>
-            <span class="text-[0.83rem] leading-[1.3] text-text-dim"
-              >Nombre, apellido, lugar… ¡el primero que grite BASTA gana!</span
-            >
+            class="absolute inset-x-0 top-0 z-[1] h-[7px] bg-accent-2 bg-[repeating-linear-gradient(135deg,rgb(0_0_0_/_0.16)_0_6px,transparent_6px_12px)] shadow-[0_2px_16px_#4dc9ff]"
+            aria-hidden="true"></span>
+          <span
+            class="flex min-w-0 flex-col gap-[0.3rem] pt-[1.05rem] pr-[0.75rem] pb-[0.8rem] pl-[0.85rem]"
+          >
+            <span class="flex min-w-0 items-center gap-[0.55rem]">
+              <span
+                class="grid size-[2.35rem] flex-none place-items-center rounded-btn border-[1.5px] border-[rgb(77_201_255_/_0.55)] bg-[rgb(77_201_255_/_0.14)] text-accent-2 [&_svg]:size-[1.3rem]"
+                aria-hidden="true"
+                set:html={pencilLine}
+              />
+              <span
+                class="text-[1.4rem] leading-[0.95] font-black tracking-[-0.01em] text-shadow-neon-soft uppercase wrap-anywhere"
+                >Basta</span
+              >
+            </span>
+            <span class="text-[0.8rem] leading-[1.3] text-text-dim">Demuéstralo... basta</span>
           </span>
           <span
-            class="ml-auto flex-none rounded-[4px] bg-accent-2 px-[0.8rem] py-2 text-[0.78rem] font-extrabold tracking-[0.06em] text-bg uppercase"
-            >Jugar</span
+            class="relative flex flex-col items-center justify-center gap-[0.28rem] border-l-2 border-dashed border-[rgb(216_180_254_/_0.3)] bg-[rgb(0_0_0_/_0.18)] px-[0.3rem] pt-[0.85rem] pb-[0.75rem]"
           >
+            <span
+              class="mt-[0.1rem] inline-flex w-full items-center justify-center gap-[0.1rem] rounded-[8px] bg-accent-2 px-[0.15rem] py-[0.42rem] text-[0.64rem] font-black tracking-[0.04em] whitespace-nowrap text-bg uppercase shadow-[0_0_14px_rgb(77_201_255_/_0.55),inset_0_1px_0_rgb(255_255_255_/_0.35)] [&_svg]:size-[0.72rem] [&_svg]:[stroke-width:3]"
+            >
+              Jugar
+              <span class="inline-flex" set:html={arrowRight} />
+            </span>
+          </span>
         </a>
 
         <div
-          class="game-card pointer-events-none flex min-w-0 rotate-[0.9deg] items-center gap-[0.85rem] rounded-sticker border-[1.5px] border-surface-3 bg-linear-[160deg] from-surface-2 to-surface px-[1.2rem] py-[1.1rem] text-text opacity-55 shadow-card motion-safe:animate-fade-in-up motion-safe:animate-delay-500"
+          class="game-card pointer-events-none relative grid min-w-0 rotate-[0.8deg] grid-cols-[minmax(0,1fr)_5.2rem] overflow-hidden rounded-ticket border-[1.5px] border-surface-3 bg-surface text-text opacity-[0.62] shadow-[0_10px_26px_rgb(0_0_0_/_0.4)] before:absolute before:top-[-9px] before:left-[calc(100%_-_5.2rem_-_9px)] before:z-[3] before:size-[18px] before:rounded-full before:bg-bg after:absolute after:bottom-[-9px] after:left-[calc(100%_-_5.2rem_-_9px)] after:z-[3] after:size-[18px] after:rounded-full after:bg-bg motion-safe:animate-fade-in-up motion-safe:animate-delay-500"
+          role="group"
+          aria-label="Coming soon: próximamente"
+          aria-disabled="true"
         >
           <span
-            class="grid size-12 flex-none place-items-center rounded-btn bg-[rgb(244_242_255_/_0.06)] text-text-dim [&_svg]:size-6"
-            set:html={circleHelp}
-          />
-          <span class="flex min-w-0 flex-col gap-[0.1rem]">
-            <span class="text-[1.05rem] font-black tracking-[0.02em] uppercase">Coming soon</span>
-            <span class="text-[0.83rem] leading-[1.3] text-text-dim"
+            class="absolute inset-x-0 top-0 z-[1] h-[7px] bg-surface-3 bg-[repeating-linear-gradient(135deg,rgb(0_0_0_/_0.16)_0_6px,transparent_6px_12px)]"
+            aria-hidden="true"></span>
+          <span
+            class="flex min-w-0 flex-col gap-[0.3rem] pt-[1.05rem] pr-[0.75rem] pb-[0.8rem] pl-[0.85rem]"
+          >
+            <span class="flex min-w-0 items-center gap-[0.55rem]">
+              <span
+                class="grid size-[2.35rem] flex-none place-items-center rounded-btn border-[1.5px] border-[rgb(155_148_192_/_0.45)] bg-[rgb(244_242_255_/_0.06)] text-text-dim [&_svg]:size-[1.3rem]"
+                aria-hidden="true"
+                set:html={circleHelp}
+              />
+              <span
+                class="text-[1.4rem] leading-[0.95] font-black tracking-[-0.01em] uppercase wrap-anywhere"
+                >Coming soon</span
+              >
+            </span>
+            <span class="text-[0.8rem] leading-[1.3] text-text-dim"
               >proximamente pa los que no saben ingles...</span
+            >
+            <span
+              class="mt-[0.1rem] inline-flex items-center self-start rounded-[6px] border-[1.5px] border-dashed border-[rgb(244_242_255_/_0.14)] px-[0.6rem] py-[0.32rem] text-[0.64rem] font-extrabold tracking-[0.06em] text-text-dim uppercase"
+              >Próximamente</span
             >
           </span>
           <span
-            class="ml-auto flex-none rounded-[4px] border-[1.5px] border-dashed border-[rgb(244_242_255_/_0.14)] px-[0.8rem] py-[0.45rem] text-[0.72rem] font-extrabold tracking-[0.06em] text-text-dim uppercase"
-            >Próximamente</span
+            class="relative flex flex-col items-center justify-center gap-[0.28rem] border-l-2 border-dashed border-[rgb(155_148_192_/_0.3)] bg-[rgb(0_0_0_/_0.28)] px-[0.3rem] pt-[0.85rem] pb-[0.75rem]"
           >
+            <span
+              class="grid size-[2.1rem] place-items-center rounded-[8px] border-[1.5px] border-dashed border-[rgb(155_148_192_/_0.5)] bg-[rgb(0_0_0_/_0.3)] text-text-dim [&_svg]:size-4"
+              aria-hidden="true"
+              set:html={circleHelp}
+            />
+          </span>
         </div>
       </div>
     </section>

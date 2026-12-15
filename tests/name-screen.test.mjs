@@ -1,0 +1,391 @@
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+
+/**
+ * Mounts the real src/shared/screens/name.js (with the real avatar-picker and
+ * avatars modules) in Node with mocked UI/supabase/saved-name dependencies.
+ * Asserts on the public screen tree: cartelera copy (code-free, no AI mention),
+ * name ticket counter, avatar gallery, error state and routing.
+ */
+
+function flatten(kids) {
+  return kids.flat(Infinity).filter((k) => k !== null && k !== undefined && k !== false);
+}
+
+function textOf(node) {
+  if (node === null || node === undefined) return '';
+  if (typeof node !== 'object') return String(node);
+  return (node.children ?? []).map(textOf).join(' ');
+}
+
+function makeNode(tag, attrs = {}) {
+  const node = {
+    tag,
+    parentNode: null,
+    children: [],
+    _attrs: new Map(),
+    _listeners: new Map(),
+    _className: '',
+    value: '',
+    disabled: false,
+    hidden: false,
+  };
+  const classes = new Set();
+  Object.defineProperty(node, 'className', {
+    get() { return node._className; },
+    set(v) {
+      node._className = String(v ?? '');
+      classes.clear();
+      for (const t of node._className.split(/\s+/).filter(Boolean)) classes.add(t);
+    },
+  });
+  node.classList = {
+    add(...ts) { for (const t of ts) classes.add(t); node._className = [...classes].join(' '); },
+    remove(...ts) { for (const t of ts) classes.delete(t); node._className = [...classes].join(' '); },
+    toggle(t, force) {
+      const on = force === undefined ? !classes.has(t) : Boolean(force);
+      if (on) classes.add(t); else classes.delete(t);
+      node._className = [...classes].join(' ');
+      return on;
+    },
+    contains(t) { return classes.has(t); },
+  };
+  Object.defineProperty(node, 'textContent', {
+    get() { return textOf(node); },
+    set(v) {
+      node.children = v === '' || v === null || v === undefined ? [] : [String(v)];
+    },
+  });
+  node.setAttribute = (k, v) => {
+    if (k === 'hidden') node.hidden = true;
+    node._attrs.set(k, String(v));
+    if (k === 'class') node.className = v;
+  };
+  node.getAttribute = (k) => (node._attrs.has(k) ? node._attrs.get(k) : null);
+  node.hasAttribute = (k) => node._attrs.has(k);
+  node.removeAttribute = (k) => node._attrs.delete(k);
+  node.addEventListener = (type, fn) => {
+    const arr = node._listeners.get(type) ?? [];
+    arr.push(fn);
+    node._listeners.set(type, arr);
+  };
+  node.removeEventListener = () => {};
+  node.dispatchEvent = (event) => {
+    const ev = { type: event.type ?? 'click', preventDefault() {}, ...event };
+    for (const fn of node._listeners.get(ev.type) ?? []) fn(ev);
+  };
+  node.append = (...kids) => {
+    for (const k of kids.flat(Infinity)) {
+      if (k === null || k === undefined || k === false) continue;
+      if (typeof k === 'object') {
+        k.parentNode = node;
+        node.children.push(k);
+      } else node.children.push(String(k));
+    }
+  };
+  node.replaceChildren = (...kids) => {
+    node.children = [];
+    node.append(...kids);
+  };
+  node.focus = () => { globalThis.document.activeElement = node; };
+  if (attrs.class) node.className = attrs.class;
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') continue;
+    node.setAttribute(k, v);
+  }
+  return node;
+}
+
+function makeEl(tag, attrs = {}, ...children) {
+  const node = makeNode(tag, attrs);
+  for (const [k, v] of Object.entries(attrs ?? {})) {
+    if (k === 'class') continue;
+    if (k.startsWith('on') && typeof v === 'function') {
+      node.addEventListener(k.slice(2), v);
+      node[k] = v;
+    } else if (typeof v === 'boolean') {
+      if (v) node.setAttribute(k, '');
+    }
+  }
+  node.append(...flatten(children));
+  return node;
+}
+
+function findAll(node, match, out = []) {
+  if (!node || typeof node !== 'object') return out;
+  if (match(node)) out.push(node);
+  for (const child of node.children ?? []) findAll(child, match, out);
+  return out;
+}
+
+const hasClass = (node, name) => Boolean(node.classList?.contains(name));
+const byTag = (tree, tag) => findAll(tree, (n) => n.tag === tag);
+
+const doc = {
+  activeElement: null,
+  createElement(tag) { return makeNode(tag); },
+  querySelector() { return null; },
+  addEventListener() {},
+  removeEventListener() {},
+};
+Object.defineProperty(globalThis, 'document', { value: doc, configurable: true });
+Object.defineProperty(globalThis, 'localStorage', {
+  value: {
+    _store: {},
+    getItem(k) { return this._store[k] ?? null; },
+    setItem(k, v) { this._store[k] = String(v); },
+    removeItem(k) { delete this._store[k]; },
+  },
+  configurable: true,
+});
+
+const m = {
+  screens: {},
+  goCalls: [],
+  identityCalls: 0,
+  saveSessionCalls: 0,
+  savedNames: [],
+  savedAvatars: [],
+  storedName: '',
+  storedAvatar: null,
+  state: {
+    playerId: null,
+    playerName: null,
+    playerAvatar: null,
+    roomCode: null,
+    isHost: false,
+    game: 'impostor',
+  },
+  supabase: {
+    rooms: { data: null, error: null, insertError: null, inserts: [] },
+    players: { data: [], error: null, insertError: null, inserts: [] },
+    from(table) {
+      const bucket = () => m.supabase[table];
+      return {
+        select() { return this; },
+        eq() { return this; },
+        order() { return this; },
+        maybeSingle: async () => ({ data: bucket().data, error: bucket().error }),
+        single: async () => ({ data: bucket().data, error: bucket().error }),
+        insert: async (row) => {
+          bucket().inserts.push(row);
+          if (bucket().insertError) return { error: bucket().insertError };
+          return { data: row, error: null };
+        },
+        then(onFulfilled, onRejected) {
+          return Promise.resolve({ data: bucket().data, error: bucket().error }).then(onFulfilled, onRejected);
+        },
+      };
+    },
+  },
+  registerScreen(name, render) { m.screens[name] = render; },
+  go(name, params = {}) { m.goCalls.push({ name, params }); },
+  el: makeEl,
+  musicButton: () => makeNode('button', { class: 'music-btn', 'aria-label': 'Música' }),
+  makeIcon: (name) => makeNode('svg', { class: 'ic', 'data-icon': name }),
+};
+globalThis.__nameMocks = m;
+
+const SUPABASE_SRC = `
+const g = () => globalThis.__nameMocks;
+export const describe = () => 'ok';
+export const supabase = { from: (t) => g().supabase.from(t) };
+export const ensurePlayerIdentity = async () => { g().identityCalls += 1; return 'pid'; };
+`;
+const UI_SRC = `
+const g = () => globalThis.__nameMocks;
+export function registerScreen(name, render) { g().registerScreen(name, render); }
+export function go(name, params) { g().go(name, params); }
+export function el(tag, attrs, ...children) { return g().el(tag, attrs, ...children); }
+export function musicButton() { return g().musicButton(); }
+export function topbar() { return g().el('nav', { class: 'topbar' }); }
+`;
+const STATE_SRC = `
+const g = () => globalThis.__nameMocks;
+export const state = g().state;
+export function saveSession() { g().saveSessionCalls += 1; }
+`;
+const ICONS_SRC = `
+const g = () => globalThis.__nameMocks;
+export const icons = new Proxy({}, { get(_t, prop) { return () => g().makeIcon(prop); } });
+export const CATEGORY_ICONS = {};
+`;
+const SAVED_SRC = `
+const g = () => globalThis.__nameMocks;
+export const loadName = () => g().storedName;
+export const saveName = (name) => { g().savedNames.push(name); g().storedName = name; };
+export const loadAvatar = () => g().storedAvatar;
+export const saveAvatar = (id) => { g().savedAvatars.push(id); g().storedAvatar = id; };
+`;
+const VERSION_SRC = `export const isOutdated = async () => false; export const OUTDATED_MSG = 'old';`;
+
+function pickMock(url) {
+  if (url.endsWith('/src/shared/supabase.js')) return SUPABASE_SRC;
+  if (url.endsWith('/src/shared/ui.js')) return UI_SRC;
+  if (url.endsWith('/src/shared/state.js')) return STATE_SRC;
+  if (url.endsWith('/src/shared/icons.js')) return ICONS_SRC;
+  if (url.endsWith('/src/shared/saved-name.js')) return SAVED_SRC;
+  if (url.endsWith('/src/shared/version.js')) return VERSION_SRC;
+  return null;
+}
+registerHooks({
+  load(url, context, nextLoad) {
+    const source = pickMock(url);
+    if (source != null) return { format: 'module', shortCircuit: true, source };
+    return nextLoad(url, context);
+  },
+});
+
+await import('../src/shared/screens/name.js');
+
+const settle = async () => {
+  for (let i = 0; i < 12; i += 1) await Promise.resolve();
+  await new Promise((resolve) => setImmediate(resolve));
+};
+
+beforeEach(() => {
+  m.goCalls.length = 0;
+  m.identityCalls = 0;
+  m.saveSessionCalls = 0;
+  m.savedNames.length = 0;
+  m.savedAvatars.length = 0;
+  m.storedName = '';
+  m.storedAvatar = null;
+  m.state.playerId = null;
+  m.state.playerName = null;
+  m.state.playerAvatar = null;
+  m.state.roomCode = null;
+  m.state.isHost = false;
+  m.state.game = 'impostor';
+  m.supabase.rooms = { data: null, error: null, insertError: null, inserts: [] };
+  m.supabase.players = { data: [], error: null, insertError: null, inserts: [] };
+  doc.activeElement = null;
+});
+
+test('host name screen is the cartelera poster: PONTE UN NOMBRE, code-free copy, counter, avatar gallery', () => {
+  const tree = m.screens['name']({ mode: 'host' });
+  const text = textOf(tree);
+  assert.match(text, /Ponte un/);
+  assert.match(text, /nombre/);
+  assert.match(text, /Vas a crear una sala/);
+  assert.match(text, /Crea tu sala\./);
+  assert.doesNotMatch(text, /código/i, 'create mode must not mention the room code');
+  assert.doesNotMatch(text, /\bIA\b|inteligencia artificial/i);
+
+  const title = findAll(tree, (n) => hasClass(n, 'topbar-title'))[0];
+  assert.ok(title, 'topbar title missing');
+  assert.equal(title.textContent.trim(), 'Migthy Games');
+  const back = findAll(tree, (n) => n.tag === 'button' && hasClass(n, 'back'))[0];
+  assert.ok(back);
+  assert.match(textOf(back), /Volver/);
+
+  const input = findAll(tree, (n) => n.tag === 'input' && n.getAttribute('placeholder') === 'Tu nombre')[0];
+  assert.ok(input, 'name input missing');
+  assert.equal(input.getAttribute('maxlength'), '16');
+  input.value = 'Mari';
+  input.dispatchEvent({ type: 'input' });
+  const count = findAll(tree, (n) => hasClass(n, 'name-count'))[0];
+  assert.equal(count.textContent, '4/16', 'counter must track the 16-char limit');
+
+  const options = findAll(tree, (n) => n.tag === 'button' && n.getAttribute('role') === 'radio');
+  assert.equal(options.length, 16, 'gallery must render 16 avatar options');
+  const crown = options.find((b) => b.getAttribute('data-avatar') === 'crown');
+  assert.ok(crown);
+  crown.dispatchEvent({ type: 'click' });
+  assert.equal(crown.getAttribute('aria-checked'), 'true');
+  assert.deepEqual(m.savedAvatars, ['crown']);
+  assert.equal(m.state.playerAvatar, 'crown');
+  assert.ok(findAll(tree, (n) => hasClass(n, 'name-av-sticker'))[0], 'avatar sticker missing');
+});
+
+test('empty name shows the artboard error state and does not navigate or create anything', async () => {
+  const tree = m.screens['name']({ mode: 'host' });
+  const input = findAll(tree, (n) => n.tag === 'input')[0];
+  input.value = '   ';
+  const submit = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Continuar'))[0];
+  submit.dispatchEvent({ type: 'click' });
+  await settle();
+
+  const status = findAll(tree, (n) => hasClass(n, 'status-line'))[0];
+  assert.match(textOf(status), /Escribe tu nombre para continuar/);
+  const ticket = findAll(tree, (n) => hasClass(n, 'name-ticket'))[0];
+  assert.equal(ticket.getAttribute('data-state'), 'error');
+  assert.equal(input.getAttribute('aria-invalid'), 'true');
+  assert.equal(m.identityCalls, 0);
+  assert.equal(m.goCalls.length, 0);
+  assert.equal(m.supabase.rooms.inserts.length, 0);
+});
+
+test('valid host name saves the player and creates the room without user-facing code copy', async () => {
+  const tree = m.screens['name']({ mode: 'host' });
+  const input = findAll(tree, (n) => n.tag === 'input')[0];
+  input.value = 'Mari';
+  input.dispatchEvent({ type: 'input' });
+  const submit = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Continuar'))[0];
+  submit.dispatchEvent({ type: 'click' });
+  await settle();
+
+  assert.equal(m.identityCalls, 1);
+  assert.deepEqual(m.savedNames, ['Mari']);
+  assert.equal(m.state.playerName, 'Mari');
+  assert.equal(m.state.isHost, true);
+  assert.equal(m.supabase.rooms.inserts.length, 1);
+  assert.equal(m.supabase.players.inserts[0].name, 'Mari');
+  assert.equal(m.supabase.players.inserts[0].avatar, null);
+  assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }]);
+});
+
+test('join name screen shows the host and free slots, refuses a taken name, then goes to join', async () => {
+  m.supabase.rooms.data = { host_id: 'p-host' };
+  m.supabase.players.data = [
+    { id: 'p-host', name: 'Mari' },
+    { id: 'p2', name: 'Ana' },
+    { id: 'p3', name: 'Luis' },
+    { id: 'p4', name: 'Chuy' },
+  ];
+  const tree = m.screens['name']({ mode: 'join', roomCode: 'D3MO' });
+  await settle();
+
+  const text = textOf(tree);
+  assert.match(text, /Entras a la sala de Mari/);
+  assert.match(text, /Vas a entrar a la sala de Mari\. Quedan 6 lugares libres\./);
+  assert.doesNotMatch(text, /D3MO/, 'room code must not be shown to the player');
+
+  const input = findAll(tree, (n) => n.tag === 'input')[0];
+  input.value = '  mari ';
+  input.dispatchEvent({ type: 'input' });
+  const submit = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Continuar'))[0];
+  submit.dispatchEvent({ type: 'click' });
+  await settle();
+
+  assert.equal(m.goCalls.length, 0, 'a taken name must not enter the join screen');
+  const status = findAll(tree, (n) => hasClass(n, 'status-line'))[0];
+  assert.match(textOf(status), /Ese nombre ya está en la sala\. Elige otro\./);
+  assert.equal(findAll(tree, (n) => hasClass(n, 'name-ticket'))[0].getAttribute('data-state'), 'error');
+
+  input.value = 'Alex';
+  input.dispatchEvent({ type: 'input' });
+  submit.dispatchEvent({ type: 'click' });
+  await settle();
+
+  assert.deepEqual(m.goCalls, [{ name: 'join', params: { roomCode: 'D3MO' } }]);
+  assert.deepEqual(m.savedNames, ['Alex']);
+});
+
+test('a repeated room-creation failure is shown without mentioning a room code', async () => {
+  m.supabase.rooms.insertError = { code: 'XX000', message: 'boom' };
+  const tree = m.screens['name']({ mode: 'host' });
+  const input = findAll(tree, (n) => n.tag === 'input')[0];
+  input.value = 'Mari';
+  const submit = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Continuar'))[0];
+  submit.dispatchEvent({ type: 'click' });
+  await settle();
+
+  const status = findAll(tree, (n) => hasClass(n, 'status-line'))[0];
+  assert.match(textOf(status), /No se pudo/);
+  assert.doesNotMatch(textOf(tree), /código/i, 'failure copy must stay code-free');
+  assert.equal(m.goCalls.length, 0);
+  assert.equal(submit.disabled, false);
+  assert.match(textOf(submit), /Continuar/);
+});

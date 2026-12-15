@@ -1,4 +1,4 @@
-import { registerScreen, go, el, topbar } from '../ui.js';
+import { registerScreen, go, el, musicButton } from '../ui.js';
 import { supabase, ensurePlayerIdentity } from '../supabase.js';
 import { state, saveSession } from '../state.js';
 import { icons } from '../icons.js';
@@ -6,10 +6,23 @@ import { loadName, saveName, loadAvatar, saveAvatar } from '../saved-name.js';
 import { normalizeAvatar } from '../avatars.js';
 import { avatarPicker } from '../components/avatar-picker.js';
 import { isOutdated, OUTDATED_MSG } from '../version.js';
+import { MAX_PLAYERS, demoTickets } from '../rooms-list.js';
+
+/** Dev-only (?demo=rooms): lets the cartelera demo walk into the name screen
+ *  without ever calling Supabase. Stripped from production builds. */
+function isDevDemo() {
+  if (!import.meta.env?.DEV) return false;
+  if (typeof location === 'undefined') return false;
+  return new URLSearchParams(location.search).get('demo') === 'rooms';
+}
 
 registerScreen('name', ({ mode, roomCode } = {}) => {
+  const isJoin = mode === 'join';
+  const game = state.game === 'subasta' ? 'subasta' : 'impostor';
+
   const input = el('input', {
-    class: 'field',
+    class: 'name-input',
+    id: 'name-input',
     type: 'text',
     maxlength: 16,
     placeholder: 'Tu nombre',
@@ -18,34 +31,150 @@ registerScreen('name', ({ mode, roomCode } = {}) => {
     value: state.playerName || loadName(),
   });
 
+  const count = el('span', { class: 'name-count' }, '');
+  const updateCount = () => {
+    count.textContent = `${input.value.length}/16`;
+  };
+
+  const ticket = el(
+    'div',
+    { class: 'name-ticket', 'data-state': 'ok' },
+    el('span', { class: 'name-ticket__band', 'aria-hidden': 'true' }),
+    el(
+      'div',
+      { class: 'name-main' },
+      el('label', { class: 'name-label', id: 'nombre-label', for: 'name-input' }, 'Tu nombre'),
+      input,
+    ),
+    el(
+      'div',
+      { class: 'name-stub', 'aria-hidden': 'true' },
+      count,
+      el('span', { class: 'name-stub__label' }, 'letras'),
+    ),
+  );
+
   // The icon is optional: picking none keeps the classic colored dot in the
   // rooms. The choice is remembered on this phone, like the name.
   const remembered = normalizeAvatar(state.playerAvatar ?? loadAvatar());
+  const sticker = el('span', { class: 'name-av-sticker', 'aria-hidden': 'true' });
+  const paintSticker = (id) => {
+    const svg = id ? icons.avatar(id, 'ic name-av-sticker__ic') : null;
+    sticker.replaceChildren(svg || icons.crown('ic name-av-sticker__ic'));
+  };
+  paintSticker(remembered);
+  state.playerAvatar = remembered;
+
   const gallery = avatarPicker({
     value: remembered,
     onChange: (id) => {
       state.playerAvatar = id;
       saveAvatar(id);
+      paintSticker(id);
     },
   });
-  state.playerAvatar = remembered;
+
+  const kicker = el(
+    'span',
+    { class: 'name-kicker' },
+    isJoin ? (roomCode ? 'Entras a la sala' : 'Vas a entrar a una sala') : 'Vas a crear una sala',
+  );
+  const sub = el(
+    'p',
+    { class: 'name-sub' },
+    isJoin ? 'Vas a entrar a la sala.' : 'Crea tu sala.',
+  );
+
+  // Joiners see who they are joining and how many spots are left (artboard
+  // join state). The query is read-only and its failure keeps the generic copy.
+  const roomInfo = { hostName: null, free: null, players: [] };
+  const paintRoomCopy = () => {
+    if (!isJoin || !roomCode) return;
+    if (!roomInfo.hostName) {
+      kicker.textContent = 'Entras a la sala';
+      sub.textContent = 'Vas a entrar a la sala.';
+      return;
+    }
+    kicker.textContent = `Entras a la sala de ${roomInfo.hostName}`;
+    const free = roomInfo.free;
+    const freeText =
+      free === 0
+        ? 'No quedan lugares libres.'
+        : free === 1
+          ? 'Queda 1 lugar libre.'
+          : `Quedan ${free} lugares libres.`;
+    sub.textContent = `Vas a entrar a la sala de ${roomInfo.hostName}. ${freeText}`;
+  };
+
+  const loadRoomInfo = async (code) => {
+    if (isDevDemo()) {
+      const ticketDemo = demoTickets(game)
+        .find((t) => t.id === code) ?? demoTickets(game).find((t) => t.state === 'open');
+      if (ticketDemo) {
+        roomInfo.hostName = ticketDemo.host?.name ?? null;
+        roomInfo.free = Math.max(0, ticketDemo.max - ticketDemo.count);
+        roomInfo.players = (ticketDemo.players ?? []).map((p) => ({ id: p.id, name: p.name }));
+        paintRoomCopy();
+      }
+      return;
+    }
+    try {
+      const [{ data: room }, { data: players }] = await Promise.all([
+        supabase.from('rooms').select('host_id').eq('id', code).maybeSingle(),
+        supabase.from('players').select('id, name').eq('room_code', code).order('joined_at'),
+      ]);
+      const list = players ?? [];
+      roomInfo.players = list;
+      const host = list.find((p) => p.id === room?.host_id) ?? list[0];
+      if (host?.name) {
+        roomInfo.hostName = host.name;
+        roomInfo.free = Math.max(0, MAX_PLAYERS - list.length);
+      }
+      paintRoomCopy();
+    } catch {
+      // Offline or missing room: keep the generic "Vas a entrar a la sala." copy.
+    }
+  };
 
   // Errors used to be written into the input's placeholder, which is invisible
   // once the field has text — so a failure looked like the button doing nothing.
-  const status = el('p', { class: 'hint status-line', role: 'status' }, '');
-  const submit = el('button', { class: 'btn primary', onclick: () => next() }, 'Continuar');
+  const status = el('p', { class: 'status-line', role: 'status', 'aria-live': 'polite' });
+  const submit = el('button', { class: 'btn primary', type: 'button', onclick: () => next() }, 'Continuar');
   let busy = false;
 
-  const fail = (message) => {
-    status.replaceChildren(icons.alert('ic-inline'), ` ${message}`);
+  const clearError = () => {
+    ticket.setAttribute('data-state', 'ok');
+    input.removeAttribute?.('aria-invalid');
+    status.replaceChildren();
+  };
+
+  const fail = (message, fieldError = false) => {
+    status.replaceChildren(icons.alert('ic'), el('span', {}, message));
+    if (fieldError) {
+      ticket.setAttribute('data-state', 'error');
+      input.setAttribute('aria-invalid', 'true');
+    }
   };
 
   const next = async () => {
     if (busy) return;
     const name = input.value.trim();
     if (!name) {
-      fail('Escribe tu nombre para continuar');
+      fail('Escribe tu nombre para continuar', true);
       input.focus();
+      return;
+    }
+
+    // Dev-only demo path (?demo=rooms): walk into the demo lobby without
+    // touching Supabase (auth, rooms or players). Stripped from production.
+    if (isDevDemo()) {
+      state.playerId = 'demo';
+      state.playerName = name;
+      saveName(name);
+      state.roomCode = isJoin ? roomCode || 'D3MO' : 'D3MO';
+      state.isHost = !isJoin;
+      saveSession();
+      go('lobby');
       return;
     }
 
@@ -56,16 +185,30 @@ registerScreen('name', ({ mode, roomCode } = {}) => {
     submit.disabled = true;
     const label = submit.textContent;
     submit.textContent = 'Entrando…';
-    status.replaceChildren();
+    clearError();
 
     try {
       // Reuse this device's existing anonymous identity: signing in again would
       // mint a brand-new user on every visit and burn the per-IP signup limit.
       state.playerId = await ensurePlayerIdentity();
+
+      if (isJoin && roomCode && roomInfo.players.length) {
+        const norm = (value) => String(value ?? '').trim().toLocaleLowerCase('es');
+        const taken = roomInfo.players.some(
+          (p) => p.id !== state.playerId && norm(p.name) === norm(name),
+        );
+        if (taken) {
+          fail('Ese nombre ya está en la sala. Elige otro.', true);
+          submit.disabled = false;
+          submit.textContent = label;
+          return;
+        }
+      }
+
       state.playerName = name;
       saveName(name);
 
-      if (mode === 'join') {
+      if (isJoin) {
         go('join', roomCode ? { roomCode } : {});
         return;
       }
@@ -107,7 +250,7 @@ registerScreen('name', ({ mode, roomCode } = {}) => {
         state.roomCode = code;
         created = true;
       }
-      if (!created) throw new Error('No se pudo reservar un código de sala');
+      if (!created) throw new Error('No se pudo crear la sala. Intenta de nuevo.');
 
       state.isHost = true;
       saveSession();
@@ -115,8 +258,8 @@ registerScreen('name', ({ mode, roomCode } = {}) => {
     } catch (error) {
       // Any failure is shown to the player instead of dying in a promise.
       // 42501 = the database refused a page that predates the protocol header (migration 0014).
-      if (error?.code === '42501') return fail(OUTDATED_MSG);
-      fail(`No se pudo entrar: ${error?.message ?? error}`);
+      if (error?.code === '42501') fail(OUTDATED_MSG);
+      else fail(`No se pudo entrar: ${error?.message ?? error}`);
       submit.disabled = false;
       submit.textContent = label;
     } finally {
@@ -124,6 +267,10 @@ registerScreen('name', ({ mode, roomCode } = {}) => {
     }
   };
 
+  input.addEventListener('input', () => {
+    updateCount();
+    if (ticket.getAttribute('data-state') === 'error') clearError();
+  });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -131,16 +278,50 @@ registerScreen('name', ({ mode, roomCode } = {}) => {
     }
   });
 
+  updateCount();
+  if (isJoin && roomCode) loadRoomInfo(roomCode);
+
   return el(
     'main',
-    { class: 'screen name has-dock' },
-    topbar(() => go('home')),
-    el('div', { class: 'stage' },
-      el('h2', {}, mode === 'host' ? 'Crear sala' : 'Unirme'),
-      el('p', { class: 'hint' }, '¿Cómo te llamamos?'),
-      input,
-      el('p', { class: 'hint avatar-hint' }, 'Elige tu ícono'),
-      gallery,
+    { class: 'screen name has-dock name-screen' },
+    el(
+      'nav',
+      { class: 'topbar' },
+      el(
+        'button',
+        { class: 'btn ghost back', type: 'button', onclick: () => go('home') },
+        icons.leave(),
+        el('span', {}, 'Volver'),
+      ),
+      el('span', { class: 'topbar-title' }, 'Migthy Games'),
+      musicButton(),
+    ),
+    el(
+      'div',
+      { class: 'stage' },
+      el(
+        'section',
+        { class: 'name-head', 'aria-labelledby': 'name-heading' },
+        kicker,
+        el(
+          'div',
+          { class: 'name-head__row' },
+          el('h1', { class: 'name-heading', id: 'name-heading' }, 'Ponte un', el('br'), 'nombre'),
+          sticker,
+        ),
+        sub,
+      ),
+      el(
+        'section',
+        { 'aria-labelledby': 'nombre-label' },
+        ticket,
+      ),
+      el(
+        'section',
+        { class: 'name-gallery', 'aria-labelledby': 'avatar-title' },
+        el('h2', { class: 'lista-title', id: 'avatar-title' }, 'Elige tu ícono'),
+        gallery,
+      ),
     ),
     el('div', { class: 'dock' }, submit, status),
   );

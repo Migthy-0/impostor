@@ -52,6 +52,7 @@ export function avatarPicker({ value = null, onChange = () => {} } = {}) {
         onclick: () => pick(id),
       },
       icons.avatar(id),
+      icons.check('ic avatar-opt__tick'),
     );
     options.set(id, btn);
     grid.append(btn);

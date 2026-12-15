@@ -1,0 +1,573 @@
+/* Impostor config — cartelera de boletos (design/estilo-cartelera/03-config-impostor.html).
+   Scoped to .config-screen; tokens come from src/shared/styles/game-shell.css and
+   design/system.md. Every selector is prefixed so the Basta/Subasta screens stay untouched. */
+
+.config-screen [hidden] { display: none !important; }
+
+.screen.config-screen {
+  height: var(--app-h, 100dvh);
+  min-height: 0;
+  justify-content: flex-start;
+  gap: 0;
+  padding: var(--topbar-h) 0 0;
+  overflow: hidden;
+}
+
+/* ---- Topbar: back · title · music ---- */
+.screen.config-screen .topbar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.5rem;
+  padding: calc(0.45rem + var(--sat)) max(0.75rem, env(safe-area-inset-right, 0px)) 0.2rem max(0.75rem, env(safe-area-inset-left, 0px));
+}
+.screen.config-screen .topbar .btn.back {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.75rem;
+  padding: 0 0.55rem;
+  border: 0;
+  border-radius: var(--radius-btn);
+  background: transparent;
+  color: var(--lilac);
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.screen.config-screen .topbar .btn.back:hover { color: var(--text); text-shadow: 0 0 12px rgb(168 85 247 / 0.8); }
+.screen.config-screen .topbar .topbar-title {
+  margin: 0;
+  justify-self: center;
+  text-align: center;
+  font-size: 0.9rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  text-shadow: var(--neon-soft);
+}
+.screen.config-screen .topbar > .music-btn {
+  justify-self: end;
+  margin-left: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1.5px solid rgb(168 85 247 / 0.4);
+  background: rgb(0 0 0 / 0.35);
+}
+
+/* ---- Stage ---- */
+.screen.config-screen .stage {
+  align-items: stretch;
+  gap: 1.05rem;
+  padding: 0.35rem max(1rem, env(safe-area-inset-right, 0px)) 1.4rem max(1rem, env(safe-area-inset-left, 0px));
+}
+.screen.config-screen .stage > :first-child { margin-top: 0; }
+.screen.config-screen .stage > :last-child { margin-bottom: 0; }
+
+/* ---- Cabecera póster ---- */
+.config-screen .head { display: flex; flex-direction: column; gap: 0.4rem; }
+.config-screen .kicker {
+  align-self: flex-start;
+  display: inline-flex;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--accent);
+  color: var(--accent);
+  background: rgb(255 77 109 / 0.08);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  transform: rotate(-2deg);
+}
+.screen.config-screen .heading {
+  margin: 0;
+  font-size: clamp(1.65rem, 8.4vw, 2.45rem);
+  line-height: 0.9;
+  font-weight: 900;
+  letter-spacing: -0.025em;
+  text-transform: uppercase;
+  background: linear-gradient(95deg, var(--text) 22%, var(--lilac) 66%, var(--accent) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.config-screen .live-count {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: 0.35rem 0.85rem;
+  border-radius: var(--radius-sticker);
+  border: 2px solid var(--text);
+  background: var(--win);
+  color: var(--bg);
+  box-shadow: 0 0 12px rgb(74 222 128 / 0.45), 0 4px 12px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.35);
+}
+.config-screen .live-num { font-size: 1.55rem; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+.config-screen .live-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  font-size: 0.66rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.config-screen .live-dot { width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--bg); }
+.config-screen .head-sub { margin: 0; font-size: 0.9rem; font-weight: 600; line-height: 1.35; color: var(--text-dim); }
+
+/* ---- Boletos de ajuste ---- */
+.config-screen .ticket {
+  --stub: 5.2rem;
+  --gc: var(--accent);
+  --gc-soft: rgb(255 77 109 / 0.14);
+  --gc-line: rgb(255 77 109 / 0.55);
+  --gc-glow: rgb(255 77 109 / 0.35);
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--stub);
+  width: 100%;
+  overflow: hidden;
+  border: 1.5px solid var(--surface-3);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.config-screen .ticket::before,
+.config-screen .ticket::after {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  left: calc(100% - var(--stub) - 9px);
+  background: var(--bg);
+}
+.config-screen .ticket::before { top: -9px; }
+.config-screen .ticket::after { bottom: -9px; }
+.config-screen .ticket--gold { --gc: var(--gold); --gc-soft: rgb(247 201 72 / 0.14); --gc-line: rgb(247 201 72 / 0.55); --gc-glow: rgb(247 201 72 / 0.35); }
+.config-screen .ticket--cyan { --gc: var(--accent-2); --gc-soft: rgb(77 201 255 / 0.14); --gc-line: rgb(77 201 255 / 0.55); --gc-glow: rgb(77 201 255 / 0.35); }
+.config-screen .ticket--win { --gc: var(--win); --gc-soft: rgb(74 222 128 / 0.12); --gc-line: rgb(74 222 128 / 0.55); --gc-glow: rgb(74 222 128 / 0.3); }
+.config-screen .ticket--players { grid-template-columns: minmax(0, 1fr); }
+.config-screen .ticket--players::before,
+.config-screen .ticket--players::after { display: none; }
+
+.config-screen .t-band {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 7px;
+  z-index: 1;
+  background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 6px, transparent 6px 12px), var(--gc);
+  box-shadow: 0 2px 16px var(--gc);
+}
+.config-screen .t-main { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; padding: 1.35rem 1rem 1.15rem 1.05rem; }
+.config-screen .t-main--wide { padding: 1.4rem 1.15rem 1.2rem; }
+.config-screen .t-title-row { display: flex; align-items: center; gap: 0.5rem; }
+.screen.config-screen .t-title {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-dim);
+  line-height: 1.2;
+  text-align: left;
+  text-shadow: none;
+}
+.screen.config-screen .t-title svg { width: 1.05rem; height: 1.05rem; color: var(--gc); }
+.config-screen .count-num {
+  margin-left: auto;
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--lilac);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 12px rgb(168 85 247 / 0.6);
+}
+.config-screen .t-note { margin: 0; font-size: 0.82rem; font-weight: 600; color: var(--text-dim); }
+
+.config-screen .t-stub {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 1.15rem 0.35rem 1rem;
+  border-left: 2px dashed rgb(216 180 254 / 0.3);
+  background: rgb(0 0 0 / 0.18);
+  text-align: center;
+}
+.config-screen .t-stub-ic {
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  flex: none;
+  border-radius: var(--radius-btn);
+  border: 1.5px solid var(--gc-line);
+  background: var(--gc-soft);
+  color: var(--gc);
+  box-shadow: 0 0 14px var(--gc-glow);
+  transform: rotate(3deg);
+}
+.config-screen .t-stub-ic svg { width: 1.25rem; height: 1.25rem; }
+.config-screen .t-stub-num { font-size: 1.9rem; font-weight: 900; line-height: 0.9; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; text-shadow: var(--neon-soft); }
+.config-screen .t-stub-num small { font-size: 0.8rem; font-weight: 800; color: var(--text-dim); letter-spacing: 0; margin-left: 1px; }
+.config-screen .t-stub-label { font-size: 0.52rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-dim); line-height: 1.15; white-space: nowrap; }
+.config-screen .ticket.is-danger .t-stub-num { color: var(--magenta); text-shadow: 0 0 14px rgb(232 121 249 / 0.45); }
+.config-screen .ticket.is-danger .t-stub-label { color: var(--magenta); }
+
+/* ---- Boleto de tema + dificultad inline ---- */
+.config-screen .ticket--word { --stub: 4.6rem; }
+.config-screen .ticket--word .t-main { gap: 0.65rem; padding: 1.15rem 1rem 0.95rem 1.05rem; }
+.config-screen .diff-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding-right: 2px;
+}
+.config-screen .diff-label { display: flex; flex-direction: column; gap: 0.05rem; min-width: 0; }
+.config-screen .diff-label-text {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+  line-height: 1.2;
+}
+.config-screen .diff-caption { font-size: 0.88rem; font-weight: 800; line-height: 1.15; color: var(--lilac); }
+.config-screen .diff-options { display: flex; align-items: center; gap: 0.5rem; flex: none; }
+.config-screen .diff-opt {
+  --lv: var(--win);
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-soft);
+  background: rgb(0 0 0 / 0.4);
+  color: var(--lv);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.config-screen .diff-opt--medium { --lv: #facc15; }
+.config-screen .diff-opt--hard { --lv: #f87171; }
+.config-screen .diff-opt:hover { border-color: var(--lilac); box-shadow: 0 0 12px rgb(168 85 247 / 0.35); }
+.config-screen .diff-opt[aria-checked="true"] {
+  border-color: var(--lv);
+  background: rgb(168 85 247 / 0.22);
+  box-shadow: 0 0 0 2px var(--lilac), 0 0 14px rgb(168 85 247 / 0.45);
+}
+.config-screen .diff-opt svg { width: 1.3rem; height: 1.3rem; }
+.config-screen .diff-check {
+  display: none;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  place-items: center;
+  width: 1.05rem;
+  height: 1.05rem;
+  border-radius: 50%;
+  background: var(--lilac);
+  color: var(--bg);
+  border: 1.5px solid var(--surface);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.55);
+}
+.config-screen .diff-opt[aria-checked="true"] .diff-check { display: grid; }
+.config-screen .diff-check svg { width: 0.65rem; height: 0.65rem; stroke-width: 3.5; }
+
+.config-screen .prompt-field { display: flex; flex-direction: column; gap: 0.45rem; }
+.config-screen .prompt-label { font-size: 1rem; font-weight: 800; line-height: 1.25; color: var(--text); }
+.config-screen .prompt-field .field {
+  width: 100%;
+  padding: 0.9rem 1rem;
+  min-height: 3.4rem;
+  border-radius: var(--radius-btn);
+  border: 1.5px solid var(--line-soft);
+  background: rgb(0 0 0 / 0.4);
+  color: var(--text);
+  font-size: 1.02rem;
+  text-align: left;
+  box-shadow: inset 0 2px 8px rgb(0 0 0 / 0.45);
+}
+.config-screen .prompt-field .field:focus-visible {
+  outline: 2px solid var(--lilac);
+  outline-offset: 2px;
+  border-color: var(--lilac);
+  box-shadow: inset 0 2px 8px rgb(0 0 0 / 0.45), var(--glow-v);
+}
+.config-screen .prompt-field .field[aria-invalid="true"] {
+  border-color: var(--gold);
+  box-shadow: inset 0 2px 8px rgb(0 0 0 / 0.45), 0 0 14px rgb(247 201 72 / 0.3);
+}
+.config-screen .hint.warn {
+  color: var(--gold);
+  font-size: 0.88rem;
+  line-height: 1.3;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  padding-left: 0.15rem;
+}
+.config-screen .hint.warn svg { width: 1.05rem; height: 1.05rem; flex: none; }
+
+/* ---- Impostores (lever) ---- */
+.config-screen .lever { display: flex; align-items: stretch; gap: 0.6rem; }
+.config-screen .lever-btn {
+  flex: 1;
+  min-width: 3.4rem;
+  min-height: 3.6rem;
+  border-radius: var(--radius-btn);
+  display: grid;
+  place-items: center;
+  color: var(--lilac);
+  cursor: pointer;
+  border: 1.5px solid var(--line-soft);
+  background: linear-gradient(rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.12)), var(--surface);
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
+}
+.config-screen .lever-btn:hover { color: var(--text); border-color: var(--lilac); box-shadow: var(--glow-v); }
+.config-screen .lever-btn:active { transform: scale(0.95); }
+.config-screen .lever-btn svg { width: 1.25rem; height: 1.25rem; stroke-width: 2.6; }
+.config-screen .lever-gauge {
+  flex: 2.2;
+  display: grid;
+  place-items: center;
+  min-height: 3.6rem;
+  border-radius: var(--radius-btn);
+  border: 1.5px solid var(--gc-line);
+  background: rgb(0 0 0 / 0.4);
+  box-shadow: inset 0 0 14px rgb(247 201 72 / 0.18);
+  font-size: 1.95rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  color: var(--gold);
+  text-shadow: 0 0 14px rgb(247 201 72 / 0.4);
+}
+.config-screen .lever-gauge.danger {
+  color: var(--magenta);
+  border-color: var(--magenta);
+  text-shadow: 0 0 14px rgb(232 121 249 / 0.45);
+  box-shadow: inset 0 0 14px rgb(232 121 249 / 0.2);
+}
+
+/* ---- Switch (revelar impostor) ---- */
+.config-screen .switch-row {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  min-height: 3.1rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  position: relative;
+}
+.config-screen .switch-row input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.config-screen .switch-row svg { color: var(--lilac); width: 1.05rem; height: 1.05rem; flex: none; }
+.config-screen .swx {
+  width: 3.2rem;
+  height: 1.85rem;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.4);
+  border: 1px solid var(--line);
+  position: relative;
+  flex: none;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+.config-screen .swx::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 50%;
+  background: var(--text-dim);
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+.config-screen .switch-row input:checked + .swx {
+  background: rgb(168 85 247 / 0.35);
+  border-color: var(--lilac);
+  box-shadow: 0 0 14px rgb(168 85 247 / 0.5);
+}
+.config-screen .switch-row input:checked + .swx::after { transform: translateX(1.35rem); background: var(--lilac); }
+.config-screen .switch-row input:focus-visible + .swx { outline: 2px solid var(--lilac); outline-offset: 2px; }
+
+/* ---- Stepper de segundos ---- */
+.config-screen .stepper { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.6rem; align-items: stretch; }
+.config-screen .step-btn {
+  display: grid;
+  place-items: center;
+  min-width: 3.5rem;
+  min-height: 3.5rem;
+  padding: 0 0.7rem;
+  border-radius: var(--radius-btn);
+  border: 1.5px solid var(--line-soft);
+  color: var(--lilac);
+  background: linear-gradient(rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.12)), var(--surface);
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
+}
+.config-screen .step-btn:hover { color: var(--text); border-color: var(--lilac); box-shadow: var(--glow-v); }
+.config-screen .step-btn:active { transform: scale(0.95); }
+.config-screen .step-btn svg { width: 1.25rem; height: 1.25rem; stroke-width: 2.6; }
+.config-screen .vote-field {
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.2rem 0.4rem;
+  margin: 0;
+  text-align: center;
+  border-radius: var(--radius-btn);
+  border: 1.5px solid var(--line-soft);
+  background: rgb(0 0 0 / 0.4);
+  font-size: 1.65rem;
+  font-weight: 900;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 14px rgb(247 201 72 / 0.4);
+  -webkit-appearance: textfield;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.config-screen .vote-field::-webkit-inner-spin-button,
+.config-screen .vote-field::-webkit-outer-spin-button { -webkit-appearance: none; appearance: none; margin: 0; }
+
+/* ---- Lista de jugadores ---- */
+.config-screen .players { width: 100%; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.55rem; }
+.config-screen .players li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: var(--radius-btn);
+  border: 1px solid var(--line-soft);
+  background: rgb(0 0 0 / 0.3);
+  font-size: 0.97rem;
+  font-weight: 600;
+  min-height: 3.1rem;
+  animation: row-in 0.22s ease both;
+}
+.config-screen .player-avatar { width: 1.55rem; height: 1.55rem; }
+.config-screen .player-avatar .avatar-ic { width: 0.95rem; height: 0.95rem; }
+.config-screen .crown-gold { color: var(--gold); }
+.config-screen .dim { opacity: 0.4; }
+.config-screen .rail-crew .you {
+  margin-left: auto;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--lilac);
+  border: 1px solid var(--line);
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+}
+
+/* ---- Dock con botón gigante ---- */
+.screen.config-screen .dock {
+  width: 100%;
+  max-width: 520px;
+  display: grid;
+  gap: 0.7rem;
+  justify-items: center;
+  padding: 0.95rem max(1rem, env(safe-area-inset-right, 0px)) calc(0.85rem + max(0.75rem, env(safe-area-inset-bottom, 0px))) max(1rem, env(safe-area-inset-left, 0px));
+  background: var(--panel);
+  border-top: 1.5px solid var(--violet);
+  border-radius: var(--radius) var(--radius) 0 0;
+  box-shadow: 0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35);
+}
+.config-screen .start-hint {
+  margin: 0;
+  min-height: 1.2em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-dim);
+  text-align: center;
+  padding: 0 0.25rem;
+}
+.config-screen .start-hint:empty { display: none; }
+.config-screen .start-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 3.9rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius);
+  border: 2px solid var(--accent-deep);
+  background: linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--accent);
+  color: var(--bg);
+  cursor: pointer;
+  box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2);
+  transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.config-screen .start-btn:hover:not(:disabled) { border-color: var(--accent); }
+.config-screen .start-btn:active:not(:disabled) { transform: scale(0.97); }
+.config-screen .start-btn:disabled { cursor: not-allowed; opacity: 0.55; box-shadow: none; filter: saturate(0.7); }
+.config-screen .start-ic {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  border-radius: var(--radius-sticker);
+  background: rgb(13 11 30 / 0.2);
+  border: 1.5px solid rgb(13 11 30 / 0.35);
+  color: var(--bg);
+}
+.config-screen .start-ic svg { width: 1.45rem; height: 1.45rem; stroke-width: 2.6; }
+.config-screen .start-copy { font-size: 1.15rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.04em; line-height: 1; text-align: left; }
+.config-screen svg.start-go { margin-left: auto; width: 1.4rem; height: 1.4rem; stroke-width: 3; opacity: 0.85; }
+
+/* ---- Foco visible ---- */
+.config-screen .diff-opt:focus-visible,
+.config-screen .lever-btn:focus-visible,
+.config-screen .step-btn:focus-visible,
+.config-screen .start-btn:focus-visible,
+.config-screen .prompt-field .field:focus-visible,
+.config-screen .switch-row input:focus-visible + .swx {
+  outline: 2px solid var(--lilac);
+  outline-offset: 2px;
+}
+
+/* ---- Movimiento ---- */
+@media (prefers-reduced-motion: no-preference) {
+  .config-screen .start-btn:not(:disabled) { animation: config-start-pulse 2.8s ease-in-out infinite; }
+  .config-screen .live-dot { animation: config-pulse-soft 1.6s ease-in-out infinite; }
+  .config-screen .start-btn:hover:not(:disabled) {
+    box-shadow: 0 0 22px rgb(255 77 109 / 0.75), 0 0 48px rgb(255 77 109 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.2);
+  }
+  @keyframes config-start-pulse {
+    0%, 100% { box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 0 rgb(255 77 109 / 0.55); }
+    50% { box-shadow: 0 0 26px rgb(255 77 109 / 0.85), 0 0 64px rgb(255 77 109 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 4px rgb(255 77 109 / 0.18); }
+  }
+  @keyframes config-pulse-soft { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .config-screen *,
+  .config-screen *::before,
+  .config-screen *::after { animation: none !important; transition: none !important; }
+}

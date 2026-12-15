@@ -24,6 +24,7 @@
 
   /* Radius — design/system.md */
   --radius-hub: 18px;
+  --radius-ticket: 16px; /* cartelera ticket card (design/system.md --radius) */
   --radius-sticker: 12px;
   --radius-btn: 10px;
 
@@ -34,6 +35,9 @@
   --shadow-hub: 0 18px 40px rgb(0 0 0 / 0.45);
   --shadow-card: 0 12px 28px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06);
   --shadow-glow-v: 0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3);
+
+  /* Text shadow — design/system.md --neon-soft (headings, ticket names) */
+  --text-shadow-neon-soft: 0 0 10px rgb(216 180 254 / 0.55), 0 0 26px rgb(168 85 247 / 0.55);
 
   /* Hub ambient background — design/system.md «Background depth» (hub) */
   --background-image-hub:

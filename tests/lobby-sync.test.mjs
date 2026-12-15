@@ -462,13 +462,18 @@ test('the lobby row shows the picked icon, and the classic dot when none was pic
   const tree = mountLobby();
   await flush();
 
-  const rows = findAll(tree, (n) => n.tag === 'li');
-  assert.equal(rows.length, 2, 'expected one row per player');
+  // Ticket rows carry the player (the dashed free-slot rows are aria-hidden
+  // placeholders, not players).
+  const rows = findAll(
+    tree,
+    (n) => n.tag === 'li' && n.className.includes('player-ticket') && !n.className.includes('player-ticket--empty'),
+  );
+  assert.equal(rows.length, 2, 'expected one player ticket per player');
 
-  const icon = rows[0].children.find((c) => c.className === 'player-avatar');
+  const icon = findAll(rows[0], (c) => c.className === 'player-avatar')[0];
   assert.ok(icon, 'Ana row lost her picked icon');
   assert.equal(icon.children[0]?.tag, 'svg', 'the icon row has no svg');
 
-  const dot = rows[1].children.find((c) => c.className === 'player-dot');
+  const dot = findAll(rows[1], (c) => c.className === 'player-dot')[0];
   assert.ok(dot, 'Beto row lost the colored dot fallback');
 });

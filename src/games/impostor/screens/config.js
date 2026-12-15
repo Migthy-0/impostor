@@ -1,332 +1,390 @@
 import { registerScreen, go, el, topbar } from '../../../shared/ui.js';
 import { supabase, freshChannel } from '../../../shared/supabase.js';
 import { state, leaveRoom, startRoomHeartbeat } from '../../../shared/state.js';
-import { icons, CATEGORY_ICONS } from '../../../shared/icons.js';
-import { CATEGORIES } from '../wordpacks.js';
+import { icons } from '../../../shared/icons.js';
 import { avatarBadge } from '../../../shared/avatars.js';
-import { onPageLeave } from '../../../shared/lifecycle.js';
+import { diffIcon } from '../config-icons.js';
+import {
+  promptValid,
+  impostorWarning,
+  tooManyImpostors,
+  clampVote,
+  normalizeLevel,
+  levelLabel,
+  buildConfig,
+  friendlyRoundError,
+} from '../config-rules.js';
+import '../config.css';
 
+/**
+ * Impostor configuration (design/estilo-cartelera/03-config-impostor.html):
+ * one prompt ticket, inline difficulty radiogroup, impostor lever, vote
+ * seconds stepper and the room crew. The prompt travels through the edge
+ * function's existing custom-category path (category='custom').
+ */
 registerScreen('config', () => {
-  let category = CATEGORIES[0].id;
+  let customLevel = 'easy';
   let impostors = 1;
   let revealOnEliminate = false;
   // Seconds each vote lasts once everybody is ready; a player who does not vote in time is skipped.
   let voteSeconds = 25;
-  const voteSecondsInput = el('input', {
+  let promptTouched = false;
+  let starting = false;
+
+  const LEVEL_OPTIONS = [
+    { id: 'easy', label: 'Fácil' },
+    { id: 'medium', label: 'Medio' },
+    { id: 'hard', label: 'Difícil' },
+  ];
+
+  // ---- Ticket de palabras -------------------------------------------------
+
+  const promptInput = el('input', {
     class: 'field',
+    id: 'prompt-input',
+    type: 'text',
+    maxlength: '40',
+    placeholder: 'Personajes de Dragon Ball',
+    autocomplete: 'off',
+    'aria-describedby': 'prompt-error',
+  });
+  const promptLabel = el('label', { class: 'prompt-label' }, '¿De qué quieres las palabras?');
+  promptLabel.setAttribute('for', 'prompt-input');
+  const promptError = el(
+    'p',
+    { class: 'hint warn', id: 'prompt-error', role: 'alert', hidden: true },
+    icons.alert('ic-inline'),
+    el('span', {}, 'Escribe al menos 3 letras.'),
+  );
+
+  const diffCaption = el('span', { class: 'diff-caption', id: 'diff-caption' }, 'Fácil');
+  const diffBtns = LEVEL_OPTIONS.map((o) =>
+    el(
+      'button',
+      {
+        class: `diff-opt diff-opt--${o.id}`,
+        type: 'button',
+        role: 'radio',
+        'aria-checked': o.id === customLevel ? 'true' : 'false',
+        'aria-label': o.label,
+        tabindex: o.id === customLevel ? '0' : '-1',
+        'data-level': o.id,
+        onclick: () => selectLevel(o.id),
+      },
+      diffIcon(o.id, 'ic-inline'),
+      el('span', { class: 'diff-check', 'aria-hidden': 'true' }, icons.check('ic-inline')),
+    ),
+  );
+  const diffGroup = el(
+    'div',
+    { class: 'diff-options', role: 'radiogroup', 'aria-labelledby': 'lbl-diff' },
+    ...diffBtns,
+  );
+
+  // ---- Impostores ---------------------------------------------------------
+
+  const impValue = el('span', { class: 'lever-gauge', id: 'imp-gauge' }, '1');
+  const impWarnText = el('span', { id: 'imp-warn-text' }, '');
+  const impWarn = el(
+    'p',
+    { class: 'hint warn', id: 'imp-warn', role: 'status', hidden: true },
+    icons.alert('ic-inline'),
+    impWarnText,
+  );
+  const impStubNum = el('span', { id: 'imp-stub-num' }, '1');
+  const impStubSmall = el('small', { id: 'imp-stub-small' }, '/0');
+  const impStubLabel = el('span', { class: 't-stub-label', id: 'imp-stub-label' }, 'impostor');
+
+  const revealToggle = el('input', { type: 'checkbox', id: 'cfg-reveal' });
+  const revealRow = el(
+    'label',
+    { class: 'switch-row', id: 'reveal-row', hidden: true },
+    revealToggle,
+    el('span', { class: 'swx', 'aria-hidden': 'true' }),
+    icons.eyeOff('ic-inline'),
+    el('span', {}, 'Revelar impostor al expulsar'),
+  );
+  revealRow.setAttribute('for', 'cfg-reveal');
+
+  // ---- Tiempo para votar --------------------------------------------------
+
+  const voteInput = el('input', {
+    class: 'field vote-field',
+    id: 'vote-input',
     type: 'number',
     min: '10',
     max: '120',
     step: '1',
     value: '25',
+    inputmode: 'numeric',
     'aria-label': 'Tiempo para votar en segundos',
   });
-  voteSecondsInput.addEventListener('change', () => {
-    const n = Math.round(Number(voteSecondsInput.value));
-    voteSeconds = Number.isFinite(n) ? Math.min(120, Math.max(10, n)) : 25;
-    voteSecondsInput.value = String(voteSeconds);
-  });
-  const voteRow = el('div', { class: 'cfg-row' }, el('span', {}, 'Tiempo para votar (seg)'), voteSecondsInput);
-  // 'custom' = the host writes the category and the AI picks the word.
-  const CUSTOM = 'custom';
+  const voteStub = el('span', { id: 'vote-stub' }, '25');
 
-  const impValue = el('span', { class: 'lever-gauge' }, '1');
-  const impWarn = el('p', { class: 'hint warn', role: 'status' }, '');
-  const playerCountEl = el('span', { class: 'count-num' }, '0');
+  // ---- En la sala ---------------------------------------------------------
 
-  /** Server rule: reject when impostors * 2 >= players. */
-  const maxImpostors = (n) => Math.max(1, Math.floor((n - 1) / 2));
+  const playersCount = el('span', { class: 'count-num', id: 'player-count' }, '0');
+  const stampNum = el('span', { class: 'live-num', id: 'stamp-num' }, '0');
+  const playerList = el('ul', { class: 'players rail-crew', id: 'player-list' });
 
-  function impValid() {
-    const n = state.roomPlayers?.length ?? 0;
-    return !(n > 2 && impostors * 2 >= n);
-  }
-  function validate() {
-    const n = state.roomPlayers?.length ?? 0;
-    if (n > 2 && impostors * 2 >= n) {
-      impWarn.replaceChildren(
-        icons.alert('ic-inline'),
-        ` Con ${n} jugadores caben hasta ${maxImpostors(n)}`,
-      );
-      impValue.classList.add('danger');
-    } else {
-      impWarn.replaceChildren('');
-      impValue.classList.remove('danger');
-    }
-  }
-  function step(d) {
-    impostors = Math.max(1, impostors + d);
-    impValue.textContent = String(impostors);
-    syncRevealRow();
-    validate();
-    refreshStartState();
-  }
+  // ---- Cabecera, boletos y dock ------------------------------------------
 
-  // Two ways to get the word: pick a category from a list, or ask the AI.
-  // The list is a custom dropdown (button + menu): the native <select> popup is
-  // OS-drawn and cannot be styled to match the theme.
-  const catIconSlot = el('span', { class: 'lbl-ic' }, icons[CATEGORY_ICONS[CATEGORIES[0].id]]?.('ic') ?? icons.tags('ic'));
-  let mode = 'list';
-  let listCategory = CATEGORIES[0].id;
-  const iconFor = (id, cls) => icons[CATEGORY_ICONS[id]]?.(cls) ?? icons.tags(cls);
-
-  const selectLabel = el('span', { class: 'cat-select-label' });
-  const selectIcon = el('span', { class: 'cat-select-icon' });
-  const menu = el('div', { class: 'cat-menu', role: 'listbox', 'aria-label': 'Categorías' });
-  menu.style.display = 'none';
-  const trigger = el(
-    'button',
-    { class: 'cat-select', type: 'button', 'aria-haspopup': 'listbox', 'aria-expanded': 'false' },
-    selectIcon,
-    selectLabel,
-    el('span', { class: 'caret', 'aria-hidden': 'true' }),
-  );
-  const setMenu = (open) => {
-    menu.style.display = open ? '' : 'none';
-    trigger.setAttribute('aria-expanded', String(open));
-  };
-  trigger.addEventListener('click', () => setMenu(menu.style.display === 'none'));
-  const outside = (e) => {
-    if (!trigger.isConnected) return document.removeEventListener('click', outside);
-    if (!listRow.contains(e.target)) setMenu(false);
-  };
-  const onConfigKeydown = (e) => e.key === 'Escape' && setMenu(false);
-  document.addEventListener('click', outside);
-  document.addEventListener('keydown', onConfigKeydown);
-  onPageLeave(() => {
-    document.removeEventListener('click', outside);
-    document.removeEventListener('keydown', onConfigKeydown);
-  });
-  for (const c of CATEGORIES) {
-    menu.append(
+  const head = el(
+    'section',
+    { class: 'head', 'aria-labelledby': 'titulo-config' },
+    el('span', { class: 'kicker' }, 'Ajustes de la partida'),
+    el('h1', { class: 'heading', id: 'titulo-config' }, 'Configuración'),
+    el(
+      'span',
+      { class: 'live-count', id: 'players-stamp', 'aria-hidden': 'true' },
+      stampNum,
+      ' ',
       el(
-        'button',
-        {
-          class: 'cat-option',
-          type: 'button',
-          role: 'option',
-          'data-cat': c.id,
-          onclick: () => {
-            listCategory = c.id;
-            paintCategory();
-            refreshStartState();
-          },
-        },
-        iconFor(c.id, 'ic-inline'),
-        c.name,
+        'span',
+        { class: 'live-label' },
+        el('span', { class: 'live-dot', 'aria-hidden': 'true' }),
+        'en sala',
       ),
-    );
-  }
-  const listRow = el('div', { class: 'cat-list' }, trigger, menu);
+    ),
+    el('p', { class: 'head-sub' }, 'Elige palabra, impostores y tiempo de voto antes de repartir.'),
+  );
 
-  const MODES = [
-    { id: 'list', label: 'Elegir de la lista', icon: 'tags' },
-    { id: 'ai', label: 'Preguntar a la IA', icon: 'sparkles' },
-  ];
-  const modeBtns = MODES.map((m) =>
+  const wordTicket = el(
+    'section',
+    { class: 'ticket ticket--word', id: 'word-ticket', 'aria-labelledby': 'lbl-word' },
+    el('span', { class: 't-band', 'aria-hidden': 'true' }),
     el(
-      'button',
-      {
-        class: 'cat-chip',
-        type: 'button',
-        onclick: () => {
-          mode = m.id;
-          paintCategory();
-          refreshStartState();
-          if (mode === 'ai') customInput.focus();
-        },
-      },
-      icons[m.icon]('ic-inline'),
-      m.label,
+      'div',
+      { class: 't-main' },
+      el('h2', { class: 't-title', id: 'lbl-word' }, icons.sparkles('ic-inline'), 'Palabras de la ronda'),
+      el('div', { class: 'prompt-field' }, promptLabel, promptInput, promptError),
+      el(
+        'div',
+        { class: 'diff-row', id: 'summary-level' },
+        el(
+          'div',
+          { class: 'diff-label' },
+          el('span', { class: 'diff-label-text', id: 'lbl-diff' }, 'Dificultad'),
+          diffCaption,
+        ),
+        diffGroup,
+      ),
     ),
-  );
-  const modeRow = el('div', { class: 'cat-chips', role: 'group', 'aria-label': 'Cómo elegir la palabra' }, modeBtns);
-
-  function paintCategory() {
-    category = mode === 'ai' ? CUSTOM : listCategory;
-    MODES.forEach((m, i) => modeBtns[i].setAttribute('aria-pressed', String(m.id === mode)));
-    const current = CATEGORIES.find((c) => c.id === listCategory);
-    selectLabel.textContent = current.name;
-    selectIcon.replaceChildren(iconFor(listCategory, 'ic-inline'));
-    for (const opt of menu.children) opt.setAttribute('aria-selected', String(opt.dataset.cat === listCategory));
-    catIconSlot.replaceChildren(mode === 'ai' ? icons.sparkles('ic') : iconFor(listCategory, 'ic'));
-    listRow.style.display = mode === 'list' ? '' : 'none';
-    customRow.style.display = mode === 'ai' ? '' : 'none';
-    setMenu(false);
-  }
-  const customInput = el('input', {
-    class: 'field',
-    type: 'text',
-    maxlength: 40,
-    placeholder: 'Ej. cosas de cocina',
-    autocomplete: 'off',
-    'aria-label': 'Escribe tu propia categoría',
-  });
-  // Traffic light: how far from the obvious the AI may go. Green by default.
-  let customLevel = 'easy';
-  const LEVEL_OPTIONS = [
-    { id: 'easy', label: 'Fácil', hint: 'La más típica' },
-    { id: 'medium', label: 'Medio', hint: 'Conocida, menos obvia' },
-    { id: 'hard', label: 'Difícil', hint: 'Rebuscada' },
-  ];
-  const levelHint = el('p', { class: 'hint level-hint' });
-  const levelBtns = LEVEL_OPTIONS.map((o) =>
     el(
-      'button',
-      {
-        class: `cat-chip level-chip level-${o.id}`,
-        type: 'button',
-        onclick: () => {
-          customLevel = o.id;
-          paintLevels();
-        },
-      },
-      el('span', { class: 'level-dot', 'aria-hidden': 'true' }),
-      o.label,
+      'div',
+      { class: 't-stub', 'aria-hidden': 'true' },
+      el('span', { class: 't-stub-ic' }, icons.sparkles('ic')),
+      el('span', { class: 't-stub-label' }, 'Tema'),
     ),
   );
-  function paintLevels() {
-    LEVEL_OPTIONS.forEach((o, i) => levelBtns[i].setAttribute('aria-pressed', String(o.id === customLevel)));
-    levelHint.textContent = LEVEL_OPTIONS.find((o) => o.id === customLevel).hint;
-  }
-  paintLevels();
-  const customRow = el(
-    'div',
-    { class: 'custom-cat' },
-    customInput,
-    el('div', { class: 'cat-chips', role: 'group', 'aria-label': 'Dificultad de la palabra' }, levelBtns),
-    levelHint,
-  );
-  customRow.style.display = 'none';
-  customInput.addEventListener('input', refreshStartState);
-  paintCategory();
-  const catRow = el(
-    'div',
-    { class: 'fld' },
-    el('p', { class: 'rlabel' }, catIconSlot, 'Categoría de la palabra'),
-    modeRow,
-    listRow,
-    customRow,
-  );
 
-  // Impostors: a lever whose gauge blushes to warning pink as the danger edge
-  // (impostors*2 >= players) gets near.
-  const impRow = el(
-    'div',
-    { class: 'fld' },
-    el('label', { class: 'rlabel' }, icons.secret('ic'), 'Impostores'),
-    el('div', { class: 'lever' },
-      el('button', { class: 'lever-btn', 'aria-label': 'Menos impostores', onclick: () => step(-1) }, icons.minus()),
-      impValue,
-      el('button', { class: 'lever-btn danger-hint', 'aria-label': 'Más impostores', onclick: () => step(1) }, icons.plus()),
+  const impTicket = el(
+    'section',
+    { class: 'ticket ticket--gold', id: 'imp-ticket', 'aria-labelledby': 'lbl-imp' },
+    el('span', { class: 't-band', 'aria-hidden': 'true' }),
+    el(
+      'div',
+      { class: 't-main' },
+      el('h2', { class: 't-title', id: 'lbl-imp' }, icons.eyeOff('ic-inline'), 'Impostores'),
+      el(
+        'div',
+        { class: 'lever' },
+        el(
+          'button',
+          { class: 'lever-btn', type: 'button', 'aria-label': 'Menos impostores', onclick: () => stepImpostors(-1) },
+          icons.minus('ic'),
+        ),
+        impValue,
+        el(
+          'button',
+          { class: 'lever-btn', type: 'button', 'aria-label': 'Más impostores', onclick: () => stepImpostors(1) },
+          icons.plus('ic'),
+        ),
+      ),
+      impWarn,
+      revealRow,
     ),
-    impWarn,
+    el(
+      'div',
+      { class: 't-stub', 'aria-hidden': 'true' },
+      el('span', { class: 't-stub-num' }, impStubNum, impStubSmall),
+      impStubLabel,
+    ),
   );
 
-  const playerList = el('ul', { class: 'players compact rail-crew' });
-  const startHint = el('p', { class: 'hint start-hint', role: 'status' }, '');
+  const voteTicket = el(
+    'section',
+    { class: 'ticket ticket--cyan', id: 'vote-ticket', 'aria-labelledby': 'lbl-vote' },
+    el('span', { class: 't-band', 'aria-hidden': 'true' }),
+    el(
+      'div',
+      { class: 't-main' },
+      el('h2', { class: 't-title', id: 'lbl-vote' }, icons.timer('ic-inline'), 'Tiempo para votar (seg)'),
+      el(
+        'div',
+        { class: 'stepper' },
+        el(
+          'button',
+          { class: 'step-btn', type: 'button', 'aria-label': 'Menos segundos', onclick: () => stepVote(-1) },
+          icons.minus('ic'),
+        ),
+        voteInput,
+        el(
+          'button',
+          { class: 'step-btn', type: 'button', 'aria-label': 'Más segundos', onclick: () => stepVote(1) },
+          icons.plus('ic'),
+        ),
+      ),
+      el('p', { class: 't-note' }, 'De 10 a 120 segundos'),
+    ),
+    el(
+      'div',
+      { class: 't-stub', 'aria-hidden': 'true' },
+      el('span', { class: 't-stub-num' }, voteStub, el('small', {}, 's')),
+      el('span', { class: 't-stub-label' }, 'votar'),
+    ),
+  );
+
+  const playersTicket = el(
+    'section',
+    { class: 'ticket ticket--win ticket--players', id: 'players-ticket', 'aria-labelledby': 'lbl-players' },
+    el('span', { class: 't-band', 'aria-hidden': 'true' }),
+    el(
+      'div',
+      { class: 't-main t-main--wide' },
+      el(
+        'div',
+        { class: 't-title-row' },
+        el('h2', { class: 't-title', id: 'lbl-players' }, icons.users('ic-inline'), 'En la sala'),
+        playersCount,
+      ),
+      playerList,
+    ),
+  );
+
+  const statusMsg = el('p', { class: 'sr-only', id: 'status-msg', role: 'status', 'aria-live': 'polite' }, '');
+  const startHint = el('p', { class: 'start-hint', id: 'start-hint', role: 'status' });
+  const startLabel = el('span', { class: 'start-copy', id: 'start-label' }, 'Iniciar partida');
   const startBtn = el(
     'button',
-    // Deferred: `start` is declared below this button (const, so reading it
-    // here would hit the temporal dead zone).
-    { class: 'btn primary', onclick: () => start() },
-    icons.crown('ic-inline'),
-    ' Iniciar partida',
+    { class: 'start-btn', id: 'start-btn', type: 'button', onclick: () => start() },
+    el('span', { class: 'start-ic', 'aria-hidden': 'true' }, icons.crown('ic')),
+    startLabel,
+    icons.arrowRight('ic start-go'),
   );
+  const dock = el('div', { class: 'dock' }, startHint, startBtn);
 
-  /** Server rules said out loud, so the button never fails silently. */
-  function refreshStartState() {
-    const n = state.roomPlayers?.length ?? 0;
-    if (startBtn.textContent !== 'Repartiendo…') {
-      const missing = 3 - n;
-      if (missing > 0) {
-        startHint.replaceChildren(
-          icons.users('ic-inline'),
-          ` Faltan ${missing} ${missing === 1 ? 'jugador' : 'jugadores'} para empezar`,
-        );
-        startBtn.disabled = true;
-        return;
-      }
-      if (impostors * 2 >= n) {
-        startHint.replaceChildren(
-          icons.alert('ic-inline'),
-          ' Baja los impostores para poder repartir',
-        );
-        startBtn.disabled = true;
-        return;
-      }
-      if (category === CUSTOM && customInput.value.trim().length < 2) {
-        startHint.replaceChildren(icons.sparkles('ic-inline'), ' Escribe tu categoría para empezar');
-        startBtn.disabled = true;
-        return;
-      }
+  // ---- Comportamiento -----------------------------------------------------
+
+  function paintLevels() {
+    diffCaption.textContent = levelLabel(customLevel);
+    for (const btn of diffBtns) {
+      const on = btn.getAttribute('data-level') === customLevel;
+      btn.setAttribute('aria-checked', on ? 'true' : 'false');
+      btn.tabIndex = on ? 0 : -1;
     }
-    startHint.replaceChildren('');
-    startBtn.disabled = false;
   }
 
-  // Only meaningful with 2+ impostors: a single elimination ends the round anyway.
-  const revealToggle = el('input', { type: 'checkbox', id: 'cfg-reveal' });
-  revealToggle.addEventListener('change', () => {
-    revealOnEliminate = revealToggle.checked;
+  function selectLevel(level) {
+    customLevel = normalizeLevel(level);
+    paintLevels();
+    statusMsg.textContent = `Dificultad seleccionada: ${levelLabel(customLevel)}.`;
+  }
+
+  diffGroup.addEventListener('keydown', (event) => {
+    const current = diffBtns.indexOf(document.activeElement);
+    if (current === -1) return;
+    let next = null;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (current + 1) % diffBtns.length;
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (current - 1 + diffBtns.length) % diffBtns.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = diffBtns.length - 1;
+    if (next === null) return;
+    event.preventDefault();
+    selectLevel(diffBtns[next].getAttribute('data-level'));
+    diffBtns[next].focus();
   });
-  const revealRow = el(
-    'label',
-    { class: 'public', for: 'cfg-reveal' },
-    revealToggle,
-    el('span', { class: 'swx', 'aria-hidden': 'true' }),
-    icons.secret('ic'),
-    'Revelar impostor al expulsar',
-  );
-  // style.display, not the hidden attribute: the .public class sets its own
-  // display and would win over [hidden].
+
+  function syncPrompt() {
+    const showErr = !promptValid(promptInput.value) && promptTouched;
+    promptError.hidden = !showErr;
+    if (promptTouched) promptInput.setAttribute('aria-invalid', String(showErr));
+  }
+
+  promptInput.addEventListener('input', () => {
+    promptTouched = true;
+    syncPrompt();
+    refreshStartState();
+  });
+  promptInput.addEventListener('blur', () => {
+    promptTouched = true;
+    syncPrompt();
+  });
+
+  function validateImpostors() {
+    const n = state.roomPlayers?.length ?? 0;
+    const warning = impostorWarning(n, impostors);
+    impWarnText.textContent = warning;
+    impWarn.hidden = !warning;
+    const danger = warning !== '';
+    impValue.classList.toggle('danger', danger);
+    impTicket.classList.toggle('is-danger', danger);
+    impStubNum.textContent = String(impostors);
+    impStubSmall.textContent = `/${n}`;
+    impStubLabel.textContent = impostors === 1 ? 'impostor' : 'impostores';
+  }
+
   function syncRevealRow() {
-    revealRow.style.display = impostors < 2 ? 'none' : '';
-    if (impostors < 2) {
+    const show = impostors >= 2;
+    revealRow.hidden = !show;
+    if (!show) {
       revealToggle.checked = false;
       revealOnEliminate = false;
     }
   }
-  syncRevealRow();
 
-  const playersCard = el(
-    'div',
-    { class: 'fld' },
-    el('label', { class: 'rlabel' }, icons.users('ic'), 'En la sala', playerCountEl),
-    playerList,
-  );
+  revealToggle.addEventListener('change', () => {
+    revealOnEliminate = revealToggle.checked;
+  });
 
-  // Live public toggle: animated switch, flips rooms.is_public so joiners
-  // see this room in their public list within one poll (~5s).
-  const pubToggle = el('input', { type: 'checkbox', id: 'cfg-public' });
-  const pubLabel = el(
-    'label',
-    { class: 'public', for: 'cfg-public' },
-    pubToggle,
-    el('span', { class: 'swx', 'aria-hidden': 'true' }),
-    icons.megaphone('ic'),
-    'Sala pública',
-  );
-  pubToggle.addEventListener('change', async () => {
-    const want = pubToggle.checked;
-    pubToggle.disabled = true;
-    const { error } = await supabase
-      .from('rooms')
-      .update({ is_public: want })
-      .eq('id', state.roomCode);
-    pubToggle.disabled = false;
-    if (error) pubToggle.checked = !want;
-    if (state.room) state.room.is_public = want;
+  function stepImpostors(delta) {
+    impostors = Math.max(1, impostors + delta);
+    impValue.textContent = String(impostors);
+    syncRevealRow();
+    validateImpostors();
+    refreshStartState();
+  }
+
+  function setVote(value) {
+    voteSeconds = clampVote(value);
+    voteInput.value = String(voteSeconds);
+    voteStub.textContent = String(voteSeconds);
+  }
+  function stepVote(delta) {
+    setVote(voteSeconds + delta);
+  }
+  voteInput.addEventListener('change', () => setVote(voteInput.value));
+  voteInput.addEventListener('input', () => {
+    if (voteInput.value === '') return;
+    const n = Math.round(Number(voteInput.value));
+    if (Number.isFinite(n) && n >= 10 && n <= 120) {
+      voteSeconds = n;
+      voteStub.textContent = String(n);
+    }
   });
 
   function renderPlayers() {
-    playerCountEl.textContent = String(state.roomPlayers?.length ?? 0);
+    const players = state.roomPlayers ?? [];
+    playersCount.textContent = String(players.length);
+    stampNum.textContent = String(players.length);
     playerList.replaceChildren(
-      ...(state.roomPlayers ?? []).map((p) => {
+      ...players.map((p) => {
         const li = el(
           'li',
           {},
-          p.id === state.room?.host_id ? icons.crown('ic-inline crown-gold') : icons.users('ic-inline dim'),
+          p.id === state.room?.host_id
+            ? icons.crown('ic-inline crown-gold')
+            : icons.users('ic-inline dim'),
           avatarBadge(p, { el, icons }),
           p.name,
         );
@@ -334,23 +392,51 @@ registerScreen('config', () => {
         return li;
       }),
     );
-    validate();
+    validateImpostors();
     refreshStartState();
+  }
+
+  function refreshStartState() {
+    if (starting) return;
+    const n = state.roomPlayers?.length ?? 0;
+    const block = (icon, text) => {
+      startHint.replaceChildren(icon, el('span', {}, text));
+      startBtn.disabled = true;
+    };
+    const missing = 3 - n;
+    if (missing > 0) {
+      block(icons.users('ic-inline'), `Faltan ${missing} ${missing === 1 ? 'jugador' : 'jugadores'} para empezar`);
+      return;
+    }
+    if (tooManyImpostors(n, impostors)) {
+      block(icons.alert('ic-inline'), 'Demasiados impostores para la experiencia de juego');
+      return;
+    }
+    if (!promptValid(promptInput.value)) {
+      block(icons.alert('ic-inline'), 'Escribe de qué quieres las palabras para iniciar');
+      return;
+    }
+    startHint.replaceChildren();
+    startBtn.disabled = false;
   }
 
   // Native alert() dialogs broke the whole look, so every blocker is stated in
   // the screen itself and the button explains why it cannot be pressed.
-  const start = async () => {
+  async function start() {
+    if (starting) return;
+    promptTouched = true;
+    syncPrompt();
     const n = state.roomPlayers?.length ?? 0;
-    if (n < 3 || impostors * 2 >= n) {
+    if (!promptValid(promptInput.value) || n < 3 || tooManyImpostors(n, impostors)) {
       refreshStartState();
       return;
     }
 
+    starting = true;
     startBtn.disabled = true;
-    const label = startBtn.textContent;
-    startBtn.textContent = 'Repartiendo…';
+    startLabel.textContent = 'Repartiendo…';
     startHint.replaceChildren();
+    statusMsg.textContent = 'Repartiendo roles y palabras…';
 
     // The update replaces the whole config; carry over the server's word history.
     let recentWords = null;
@@ -361,23 +447,23 @@ registerScreen('config', () => {
       // A failed read must not block saving.
     }
 
+    const config = buildConfig({
+      recentWords,
+      prompt: promptInput.value,
+      level: customLevel,
+      impostors,
+      revealOnEliminate,
+      voteSeconds,
+    });
     const { error: cfgErr } = await supabase
       .from('rooms')
-      .update({
-        config: {
-          ...(recentWords ? { recent_words: recentWords } : {}),
-          category,
-          impostors,
-          reveal_on_eliminate: impostors > 1 && revealOnEliminate,
-          vote_seconds: voteSeconds,
-          ...(category === CUSTOM ? { custom_category: customInput.value.trim().slice(0, 40), custom_level: customLevel } : {}),
-        },
-      })
+      .update({ config })
       .eq('id', state.roomCode);
     if (cfgErr) {
+      starting = false;
+      startLabel.textContent = 'Iniciar partida';
       startBtn.disabled = false;
-      startBtn.textContent = label;
-      startHint.replaceChildren(icons.alert('ic-inline'), ' No se pudo guardar la configuración');
+      startHint.replaceChildren(icons.alert('ic-inline'), el('span', {}, 'No se pudo guardar la configuración'));
       return;
     }
 
@@ -385,12 +471,11 @@ registerScreen('config', () => {
       body: { room_code: state.roomCode },
     });
     if (fnErr || !data?.ok) {
+      starting = false;
+      startLabel.textContent = 'Iniciar partida';
       startBtn.disabled = false;
-      startBtn.textContent = label;
-      startHint.replaceChildren(
-        icons.alert('ic-inline'),
-        ` El reparto falló: ${fnErr?.message ?? data?.error ?? 'desconocido'}`,
-      );
+      const reason = friendlyRoundError(fnErr?.message ?? data?.error ?? '');
+      startHint.replaceChildren(icons.alert('ic-inline'), el('span', {}, reason));
       return;
     }
     // Stop listening to the players feed before the countdown screen takes
@@ -398,7 +483,7 @@ registerScreen('config', () => {
     channel.unsubscribe();
     state.channel = null;
     go('countdown', { startedAt: data.round.started_at });
-  };
+  }
 
   // Live players while hosting.
   const channel = freshChannel(`config:${state.roomCode}`)
@@ -422,55 +507,46 @@ registerScreen('config', () => {
   (async () => {
     const [{ data: players }, { data: room }] = await Promise.all([
       supabase.from('players').select('id, name, avatar').eq('room_code', state.roomCode).order('joined_at'),
-      supabase.from('rooms').select('host_id, is_public, config').eq('id', state.roomCode).single(),
+      supabase.from('rooms').select('host_id, config').eq('id', state.roomCode).single(),
     ]);
     state.room = room ? { ...state.room, ...room } : state.room;
     state.roomPlayers = players ?? [];
-    renderPlayers();
-    pubToggle.checked = !!room?.is_public;
-    // Start from the last setup of this room (category, AI topic, difficulty, impostors, reveal).
     const saved = room?.config;
     if (saved && typeof saved === 'object') {
-      if (saved.category === CUSTOM) {
-        mode = 'ai';
-        customInput.value = typeof saved.custom_category === 'string' ? saved.custom_category : '';
-        if (LEVEL_OPTIONS.some((o) => o.id === saved.custom_level)) customLevel = saved.custom_level;
-      } else if (CATEGORIES.some((c) => c.id === saved.category)) {
-        listCategory = saved.category;
+      if (saved.category === 'custom' && typeof saved.custom_category === 'string') {
+        promptInput.value = saved.custom_category;
+      }
+      if (saved.custom_level === 'easy' || saved.custom_level === 'medium' || saved.custom_level === 'hard') {
+        customLevel = saved.custom_level;
       }
       if (Number.isInteger(saved.impostors) && saved.impostors >= 1) impostors = saved.impostors;
       revealOnEliminate = saved.reveal_on_eliminate === true;
       revealToggle.checked = revealOnEliminate;
       if (Number.isInteger(saved.vote_seconds)) {
-        voteSeconds = Math.min(120, Math.max(10, saved.vote_seconds));
-        voteSecondsInput.value = String(voteSeconds);
+        voteSeconds = clampVote(saved.vote_seconds);
+        voteInput.value = String(voteSeconds);
+        voteStub.textContent = String(voteSeconds);
       }
-      impValue.textContent = String(impostors);
-      paintLevels();
-      paintCategory();
-      syncRevealRow();
-      refreshStartState();
     }
+    impValue.textContent = String(impostors);
+    paintLevels();
+    syncRevealRow();
+    syncPrompt();
+    renderPlayers();
   })();
 
   const leave = () => {
     if (state.isHost && state.room?.state === 'lobby') go('lobby');
     else leaveRoom().finally(() => go('home'));
   };
+  const bar = topbar(leave, 'Volver');
+  bar.insertBefore(el('span', { class: 'topbar-title' }, 'Impostor'), bar.children[1] ?? null);
 
   return el(
     'main',
-    { class: 'screen config has-dock' },
-    topbar(leave, 'Volver'),
-    el('div', { class: 'stage' },
-      el('h2', {}, 'Configuración'),
-      catRow,
-      impRow,
-      revealRow,
-      voteRow,
-      playersCard,
-      pubLabel,
-    ),
-    el('div', { class: 'dock' }, startHint, startBtn),
+    { class: 'screen config config-screen has-dock' },
+    bar,
+    el('div', { class: 'stage' }, head, wordTicket, impTicket, voteTicket, playersTicket, statusMsg),
+    dock,
   );
 });

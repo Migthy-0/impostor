@@ -1,0 +1,864 @@
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+
+/**
+ * Mounts the real src/games/impostor/screens/config.js with mocked DOM,
+ * Supabase and shared modules. Asserts the cartelera config screen through
+ * its rendered UI, its controls and the saved room config payload.
+ */
+
+// ---- tiny DOM --------------------------------------------------------------
+
+function flatten(kids) {
+  return kids.flat(Infinity).filter((k) => k !== null && k !== undefined && k !== false);
+}
+
+function makeNode(tag) {
+  let classSet = new Set();
+  const node = {
+    tag,
+    tagName: String(tag).toUpperCase(),
+    nodeType: 1,
+    children: [],
+    _attrs: new Map(),
+    _listeners: new Map(),
+    style: {},
+    value: '',
+    checked: false,
+    disabled: false,
+    hidden: false,
+    tabIndex: 0,
+    id: '',
+    dataset: {},
+    get textContent() {
+      return this.children.map((c) => (c && typeof c === 'object' ? c.textContent : String(c))).join('');
+    },
+    set textContent(v) {
+      this.children = [String(v ?? '')];
+    },
+    get className() {
+      return [...classSet].join(' ');
+    },
+    set className(v) {
+      classSet = new Set(String(v ?? '').split(/\s+/).filter(Boolean));
+    },
+    classList: {
+      add(...tokens) {
+        for (const t of tokens) if (t) classSet.add(t);
+      },
+      remove(...tokens) {
+        for (const t of tokens) classSet.delete(t);
+      },
+      toggle(token, force) {
+        const on = force === undefined ? !classSet.has(token) : Boolean(force);
+        if (on) classSet.add(token);
+        else classSet.delete(token);
+        return on;
+      },
+      contains(token) {
+        return classSet.has(token);
+      },
+    },
+    setAttribute(k, v) {
+      const key = String(k);
+      this._attrs.set(key, String(v));
+      if (key === 'class') this.className = v;
+      else if (key === 'id') this.id = String(v);
+      else if (key === 'hidden') this.hidden = true;
+      else if (key === 'disabled') this.disabled = true;
+      else if (key === 'value' && tag === 'input') this.value = String(v);
+      else if (key === 'tabindex') this.tabIndex = Number(v);
+      else if (key === 'for') this.htmlFor = String(v);
+      else if (key.startsWith('data-')) {
+        const prop = key.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+        this.dataset[prop] = String(v);
+      }
+    },
+    getAttribute(k) {
+      return this._attrs.has(k) ? this._attrs.get(k) : null;
+    },
+    hasAttribute(k) {
+      return this._attrs.has(k);
+    },
+    removeAttribute(k) {
+      this._attrs.delete(k);
+      if (k === 'hidden') this.hidden = false;
+      if (k === 'disabled') this.disabled = false;
+    },
+    addEventListener(type, fn) {
+      const arr = this._listeners.get(type) ?? [];
+      arr.push(fn);
+      this._listeners.set(type, arr);
+    },
+    removeEventListener(type, fn) {
+      const arr = this._listeners.get(type) ?? [];
+      this._listeners.set(type, arr.filter((f) => f !== fn));
+    },
+    dispatchEvent(event) {
+      const ev = typeof event === 'string' ? { type: event } : event;
+      ev.target ??= this;
+      ev.currentTarget = this;
+      ev.preventDefault ??= () => {
+        ev.defaultPrevented = true;
+      };
+      for (const fn of [...(this._listeners.get(ev.type) ?? [])]) fn(ev);
+      return !ev.defaultPrevented;
+    },
+    focus() {
+      if (globalThis.document) globalThis.document.activeElement = this;
+      this.dispatchEvent({ type: 'focus' });
+    },
+    blur() {
+      if (globalThis.document?.activeElement === this) globalThis.document.activeElement = null;
+      this.dispatchEvent({ type: 'blur' });
+    },
+    append(...kids) {
+      this.children.push(...flatten(kids));
+    },
+    prepend(...kids) {
+      this.children.unshift(...flatten(kids));
+    },
+    insertBefore(newNode, ref) {
+      const idx = ref == null ? -1 : this.children.indexOf(ref);
+      if (idx === -1) this.children.push(newNode);
+      else this.children.splice(idx, 0, newNode);
+      return newNode;
+    },
+    replaceChildren(...kids) {
+      this.children = flatten(kids);
+    },
+    contains(other) {
+      if (other === this) return true;
+      return this.children.some((c) => c && typeof c === 'object' && c.contains?.(other));
+    },
+    remove() {},
+  };
+  return node;
+}
+
+function makeEl(tag, attrs = {}, ...children) {
+  const node = makeNode(tag);
+  for (const [k, v] of Object.entries(attrs ?? {})) {
+    if (k === 'class') node.className = v;
+    else if (k.startsWith('on') && typeof v === 'function') {
+      node.addEventListener(k.slice(2), v);
+    } else if (typeof v === 'boolean') {
+      if (v) node.setAttribute(k, '');
+    } else if (v !== null && v !== undefined) {
+      node.setAttribute(k === 'for' ? 'htmlFor' : k, v);
+    }
+  }
+  node.append(...children);
+  return node;
+}
+
+function findAll(node, match, out = []) {
+  if (!node || typeof node !== 'object') return out;
+  if (match(node)) out.push(node);
+  for (const c of node.children ?? []) findAll(c, match, out);
+  return out;
+}
+
+function findOne(node, match) {
+  return findAll(node, match)[0] ?? null;
+}
+
+function textOf(node) {
+  if (node === null || node === undefined) return '';
+  if (typeof node !== 'object') return String(node);
+  if ((node.children ?? []).length === 0) return node.textContent ?? '';
+  return node.children.map(textOf).join('');
+}
+
+function norm(s) {
+  return String(s ?? '').replace(/\s+/g, ' ').trim();
+}
+
+function allCopy(root) {
+  const chunks = [];
+  const walk = (node) => {
+    if (!node) return;
+    if (typeof node !== 'object') {
+      chunks.push(String(node));
+      return;
+    }
+    if (node.textContent) chunks.push(node.textContent);
+    for (const attr of ['aria-label', 'placeholder', 'title']) {
+      const v = node.getAttribute?.(attr);
+      if (v) chunks.push(v);
+    }
+    for (const c of node.children ?? []) walk(c);
+  };
+  walk(root);
+  return chunks;
+}
+
+// ---- module mocks ----------------------------------------------------------
+
+const SUPABASE_SRC = `
+const g = () => globalThis.__cfgMocks;
+export const supabase = new Proxy({}, {
+  get(_t, prop) { return g().supabase[prop]; },
+  set(_t, prop, v) { g().supabase[prop] = v; return true; },
+});
+export const freshChannel = (name) => g().supabase.channel(name);
+`;
+
+const UI_SRC = `
+const g = () => globalThis.__cfgMocks;
+export function registerScreen(name, render) { g().screens[name] = render; }
+export function go(name, params = {}) { g().goCalls.push({ name, params }); }
+export function el(tag, attrs, ...children) { return g().el(tag, attrs, ...children); }
+export function topbar(backTo, label = 'Volver') {
+  return g().el('nav', { class: 'topbar' },
+    g().el('button', { class: 'btn ghost back', onclick: backTo }, g().el('span', {}, label)),
+    g().el('button', { class: 'music-btn', type: 'button', 'aria-label': 'Música' }),
+  );
+}
+export function musicButton() { return g().el('button', { class: 'music-btn' }); }
+`;
+
+const STATE_SRC = `
+const g = () => globalThis.__cfgMocks;
+export const state = g().state;
+export const leaveRoom = async () => { g().leaveCalls += 1; };
+export const startRoomHeartbeat = () => { g().heartbeats += 1; };
+`;
+
+const ICONS_SRC = `
+const g = () => globalThis.__cfgMocks;
+const make = (cls) => g().el('svg', { class: cls || 'ic' });
+export const icons = new Proxy({}, { get() { return (cls) => make(cls); } });
+export const CATEGORY_ICONS = {};
+`;
+
+const AVATAR_SRC = `
+const g = () => globalThis.__cfgMocks;
+export const colorFor = () => '#ff5f7e';
+export const avatarBadge = (player, { el }) => el('span', { class: 'player-avatar' });
+`;
+
+const LIFECYCLE_SRC = `
+export function onPageLeave() { return () => {}; }
+`;
+
+const CONFIG_ICONS_SRC = `
+const g = () => globalThis.__cfgMocks;
+export function diffIcon(level, cls = 'ic-inline') {
+  return g().el('svg', { class: cls, 'data-icon': level });
+}
+`;
+
+function pickMock(url) {
+  if (url.endsWith('/src/shared/supabase.js')) return SUPABASE_SRC;
+  if (url.endsWith('/src/shared/ui.js')) return UI_SRC;
+  if (url.endsWith('/src/shared/state.js')) return STATE_SRC;
+  if (url.endsWith('/src/shared/icons.js')) return ICONS_SRC;
+  if (url.endsWith('/src/shared/avatars.js')) return AVATAR_SRC;
+  if (url.endsWith('/src/shared/lifecycle.js')) return LIFECYCLE_SRC;
+  if (url.endsWith('/src/games/impostor/config-icons.js')) return CONFIG_ICONS_SRC;
+  if (url.endsWith('/src/games/impostor/config.css')) return 'export {};';
+  return null;
+}
+
+// ---- fake supabase ---------------------------------------------------------
+
+function makeSupabase() {
+  const client = {
+    channels: [],
+    roomUpdates: [],
+    invokeCalls: [],
+    initialRoom: { host_id: 'host', state: 'lobby', config: { game: 'impostor' } },
+    initialPlayers: [],
+    updateError: null,
+    updateGate: null,
+    invokeResult: { data: { ok: true, round: { started_at: '2026-01-01T10:00:00.000Z' } }, error: null },
+    from(table) {
+      const q = { table, select: null, filters: [], orders: [] };
+      const resolveQuery = async () => {
+        if (table === 'rooms') return { data: client.initialRoom, error: null };
+        if (table === 'players') return { data: client.initialPlayers, error: null };
+        return { data: null, error: null };
+      };
+      const builder = {
+        select(cols) { q.select = cols; return builder; },
+        eq(col, val) { q.filters.push(['eq', col, val]); return builder; },
+        order(col, opts) { q.orders.push([col, opts]); return builder; },
+        single() { return resolveQuery(); },
+        maybeSingle() { return resolveQuery(); },
+        update(payload) {
+          client.roomUpdates.push({ table, payload });
+          const done = client.updateGate
+            ? client.updateGate.then(() => ({ data: null, error: client.updateError }))
+            : Promise.resolve({ data: null, error: client.updateError });
+          return { eq: () => done };
+        },
+        delete() { return { eq: async () => ({ data: null, error: null }) }; },
+        then(onFulfilled, onRejected) { return resolveQuery().then(onFulfilled, onRejected); },
+      };
+      return builder;
+    },
+    functions: {
+      async invoke(name, opts) {
+        client.invokeCalls.push({ name, opts });
+        return typeof client.invokeResult === 'function'
+          ? client.invokeResult(name, opts)
+          : client.invokeResult;
+      },
+    },
+    channel(name) {
+      const ch = {
+        name,
+        handlers: [],
+        subscribed: false,
+        unsubscribed: false,
+        on(type, filter, cb) {
+          ch.handlers.push({ type, filter, cb });
+          return ch;
+        },
+        subscribe() {
+          ch.subscribed = true;
+          return ch;
+        },
+        unsubscribe() {
+          ch.unsubscribed = true;
+          return ch;
+        },
+      };
+      client.channels.push(ch);
+      return ch;
+    },
+  };
+  return client;
+}
+
+// ---- shared mock state -----------------------------------------------------
+
+const m = {
+  screens: {},
+  goCalls: [],
+  leaveCalls: 0,
+  heartbeats: 0,
+  el: makeEl,
+  state: {
+    roomCode: null,
+    isHost: true,
+    room: null,
+    roomPlayers: [],
+    playerId: null,
+    playerName: null,
+    playerAvatar: null,
+    game: 'impostor',
+    channel: null,
+  },
+  supabase: makeSupabase(),
+};
+globalThis.__cfgMocks = m;
+
+Object.defineProperty(globalThis, 'document', {
+  value: {
+    activeElement: null,
+    createElement(tag) { return makeNode(tag); },
+    addEventListener() {},
+    removeEventListener() {},
+    querySelector() { return null; },
+    body: { append() {} },
+  },
+  configurable: true,
+});
+Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true });
+Object.defineProperty(globalThis, 'localStorage', {
+  value: { getItem: () => null, setItem() {}, removeItem() {} },
+  configurable: true,
+});
+Object.defineProperty(globalThis, 'window', {
+  value: { scrollTo() {} },
+  configurable: true,
+});
+
+registerHooks({
+  load(url, context, nextLoad) {
+    const source = pickMock(url);
+    if (source != null) return { format: 'module', shortCircuit: true, source };
+    return nextLoad(url, context);
+  },
+});
+
+await import('../src/games/impostor/screens/config.js');
+
+// ---- helpers ---------------------------------------------------------------
+
+const flush = async (turns = 4) => {
+  for (let i = 0; i < turns; i += 1) await new Promise((r) => setImmediate(r));
+};
+
+const PLAYERS = [
+  { id: 'p1', name: 'Mari', avatar: 'cat' },
+  { id: 'p2', name: 'Pau', avatar: 'pizza' },
+  { id: 'p3', name: 'Chuy', avatar: null },
+  { id: 'p4', name: 'Ale', avatar: 'skull' },
+];
+
+function reset() {
+  m.goCalls.length = 0;
+  m.leaveCalls = 0;
+  m.heartbeats = 0;
+  for (const key of Object.keys(m.screens)) if (key !== 'config') delete m.screens[key];
+  m.supabase = makeSupabase();
+  globalThis.document.activeElement = null;
+  Object.assign(m.state, {
+    roomCode: 'ABCD',
+    isHost: true,
+    room: { id: 'ABCD', host_id: 'p1', state: 'lobby', config: { game: 'impostor' } },
+    roomPlayers: [],
+    playerId: 'p1',
+    playerName: 'Mari',
+    playerAvatar: 'cat',
+    game: 'impostor',
+    channel: null,
+  });
+}
+
+async function mount({ players = PLAYERS, roomConfig = { game: 'impostor' } } = {}) {
+  m.supabase.initialPlayers = players;
+  m.supabase.initialRoom = { host_id: players[0]?.id ?? 'host', state: 'lobby', config: roomConfig };
+  const root = m.screens['config']();
+  await flush();
+  return root;
+}
+
+const byId = (root, id) => findOne(root, (n) => n.id === id);
+const byClass = (root, cls) => findAll(root, (n) => n.classList?.contains(cls));
+const byAria = (root, label) => findOne(root, (n) => n.getAttribute?.('aria-label') === label);
+const byRole = (root, role) => findAll(root, (n) => n.getAttribute?.('role') === role);
+
+function setInput(input, value, event = 'input') {
+  input.value = value;
+  input.dispatchEvent({ type: event });
+}
+
+beforeEach(() => {
+  reset();
+});
+
+// ---- screen structure & copy ------------------------------------------------
+
+test('config screen renders the cartelera layout with the exact copy and no dead code UI', async () => {
+  const root = await mount();
+
+  const copy = allCopy(root).join('\n');
+  assert.doesNotMatch(copy, /\bIA\b|\bAI\b|inteligencia artificial/i, 'visible IA copy is forbidden');
+  assert.doesNotMatch(copy, /sala pública|preguntar a la ia|categoría de la palabra/i);
+  assert.doesNotMatch(copy, /comparte (este|el) código|copiar código|código de la sala/i);
+  assert.equal(findOne(root, (n) => String(n.className ?? '').includes('room-code')), null);
+
+  const head = byClass(root, 'head')[0];
+  assert.deepEqual(
+    head.children.map((c) => c.className),
+    ['kicker', 'heading', 'live-count', 'head-sub'],
+  );
+  assert.equal(norm(textOf(byClass(root, 'kicker')[0])), 'Ajustes de la partida');
+  assert.equal(norm(textOf(byId(root, 'titulo-config'))), 'Configuración');
+  assert.equal(
+    norm(textOf(byClass(root, 'head-sub')[0])),
+    'Elige palabra, impostores y tiempo de voto antes de repartir.',
+  );
+  assert.match(norm(textOf(byId(root, 'players-stamp'))), /4 en sala/);
+
+  const topbar = findOne(root, (n) => n.classList?.contains('topbar'));
+  assert.equal(norm(textOf(findOne(topbar, (n) => n.classList?.contains('topbar-title')))), 'Impostor');
+
+  const titles = byClass(root, 't-title').map((n) => norm(textOf(n)));
+  assert.deepEqual(titles, [
+    'Palabras de la ronda',
+    'Impostores',
+    'Tiempo para votar (seg)',
+    'En la sala',
+  ]);
+
+  const label = findOne(root, (n) => n.classList?.contains('prompt-label'));
+  assert.equal(norm(textOf(label)), '¿De qué quieres las palabras?');
+  assert.equal(label.getAttribute('for'), 'prompt-input');
+  const prompt = byId(root, 'prompt-input');
+  assert.equal(prompt.getAttribute('placeholder'), 'Personajes de Dragon Ball');
+  assert.equal(prompt.value, '');
+  assert.equal(prompt.getAttribute('aria-describedby'), 'prompt-error');
+  const err = byId(root, 'prompt-error');
+  assert.equal(err.getAttribute('role'), 'alert');
+  assert.equal(err.hidden, true);
+  assert.equal(norm(textOf(err)), 'Escribe al menos 3 letras.');
+
+  const radios = byRole(root, 'radio');
+  assert.equal(radios.length, 3);
+  assert.deepEqual(radios.map((r) => r.getAttribute('aria-label')), ['Fácil', 'Medio', 'Difícil']);
+  assert.deepEqual(radios.map((r) => r.getAttribute('aria-checked')), ['true', 'false', 'false']);
+  assert.deepEqual(radios.map((r) => r.tabIndex), [0, -1, -1]);
+  assert.deepEqual(radios.map((r) => r.getAttribute('data-level')), ['easy', 'medium', 'hard']);
+  assert.equal(byRole(root, 'radiogroup').length, 1);
+  assert.equal(norm(textOf(byId(root, 'diff-caption'))), 'Fácil');
+  assert.equal(radios[0].getAttribute('aria-labelledby'), null);
+  assert.ok(findOne(radios[0], (n) => n.getAttribute?.('data-icon') === 'easy'));
+
+  const vote = byId(root, 'vote-input');
+  assert.equal(vote.getAttribute('type'), 'number');
+  assert.equal(vote.getAttribute('min'), '10');
+  assert.equal(vote.getAttribute('max'), '120');
+  assert.equal(vote.value, '25');
+  assert.equal(norm(textOf(byClass(root, 't-note')[0])), 'De 10 a 120 segundos');
+
+  const reveal = findOne(root, (n) => n.classList?.contains('switch-row'));
+  assert.equal(reveal.hidden, true);
+  assert.match(norm(textOf(reveal)), /Revelar impostor al expulsar/);
+
+  const rows = findAll(byId(root, 'player-list'), (n) => n.tag === 'li');
+  assert.equal(rows.length, 4);
+  assert.match(norm(textOf(rows[0])), /Mari/);
+  assert.match(norm(textOf(rows[0])), /tú/);
+
+  assert.equal(norm(textOf(byId(root, 'start-label'))), 'Iniciar partida');
+  assert.equal(byId(root, 'start-btn').disabled, true);
+  assert.equal(
+    norm(textOf(byId(root, 'start-hint'))),
+    'Escribe de qué quieres las palabras para iniciar',
+  );
+});
+
+test('prompt shows the 3-letter error, stays hidden when valid, and clears the blocker', async () => {
+  const root = await mount();
+  const prompt = byId(root, 'prompt-input');
+  const err = byId(root, 'prompt-error');
+  const start = byId(root, 'start-btn');
+  const hint = byId(root, 'start-hint');
+
+  assert.equal(err.hidden, true);
+  assert.equal(prompt.getAttribute('aria-invalid'), null);
+
+  setInput(prompt, 'ab');
+  assert.equal(err.hidden, false);
+  assert.equal(prompt.getAttribute('aria-invalid'), 'true');
+  assert.equal(norm(textOf(err)), 'Escribe al menos 3 letras.');
+  assert.equal(start.disabled, true);
+  assert.equal(norm(textOf(hint)), 'Escribe de qué quieres las palabras para iniciar');
+
+  setInput(prompt, 'abc');
+  assert.equal(err.hidden, true);
+  assert.equal(prompt.getAttribute('aria-invalid'), 'false');
+  assert.equal(start.disabled, false);
+  assert.equal(norm(textOf(hint)), '');
+
+  setInput(prompt, '   ');
+  assert.equal(err.hidden, false);
+  assert.equal(start.disabled, true);
+});
+
+test('empty prompt on blur / start shows the error copy', async () => {
+  const root = await mount();
+  const prompt = byId(root, 'prompt-input');
+  const err = byId(root, 'prompt-error');
+  prompt.focus();
+  prompt.blur();
+  assert.equal(err.hidden, false);
+  assert.equal(norm(textOf(err)), 'Escribe al menos 3 letras.');
+
+  reset();
+  const root2 = await mount();
+  const btn = byId(root2, 'start-btn');
+  // Even if a disabled-button click event reaches the handler, it must not deal.
+  btn.dispatchEvent({ type: 'click' });
+  await flush();
+  assert.equal(byId(root2, 'prompt-error').hidden, false);
+  assert.equal(m.supabase.invokeCalls.length, 0);
+  assert.equal(m.goCalls.length, 0);
+});
+
+// ---- difficulty radiogroup --------------------------------------------------
+
+test('difficulty radiogroup selects with click and arrow/Home/End keys (roving tabindex)', async () => {
+  const root = await mount();
+  const group = byRole(root, 'radiogroup')[0];
+  const radios = byRole(root, 'radio');
+  const easy = radios[0];
+  const medium = radios[1];
+  const hard = radios[2];
+  const caption = byId(root, 'diff-caption');
+
+  easy.focus();
+  assert.equal(globalThis.document.activeElement, easy);
+
+  let ev = { type: 'keydown', key: 'ArrowRight' };
+  group.dispatchEvent(ev);
+  assert.equal(ev.defaultPrevented, true);
+  assert.equal(medium.getAttribute('aria-checked'), 'true');
+  assert.equal(easy.getAttribute('aria-checked'), 'false');
+  assert.equal(medium.tabIndex, 0);
+  assert.equal(easy.tabIndex, -1);
+  assert.equal(norm(textOf(caption)), 'Medio');
+  assert.equal(globalThis.document.activeElement, medium);
+
+  group.dispatchEvent({ type: 'keydown', key: 'ArrowDown' });
+  assert.equal(hard.getAttribute('aria-checked'), 'true');
+  assert.equal(norm(textOf(caption)), 'Difícil');
+  assert.equal(globalThis.document.activeElement, hard);
+
+  group.dispatchEvent({ type: 'keydown', key: 'ArrowRight' });
+  assert.equal(easy.getAttribute('aria-checked'), 'true');
+  assert.equal(norm(textOf(caption)), 'Fácil');
+
+  group.dispatchEvent({ type: 'keydown', key: 'ArrowLeft' });
+  assert.equal(hard.getAttribute('aria-checked'), 'true');
+
+  group.dispatchEvent({ type: 'keydown', key: 'Home' });
+  assert.equal(easy.getAttribute('aria-checked'), 'true');
+
+  group.dispatchEvent({ type: 'keydown', key: 'End' });
+  assert.equal(hard.getAttribute('aria-checked'), 'true');
+
+  medium.dispatchEvent({ type: 'click' });
+  assert.equal(medium.getAttribute('aria-checked'), 'true');
+  assert.equal(norm(textOf(caption)), 'Medio');
+  assert.equal(norm(textOf(byId(root, 'status-msg'))), 'Dificultad seleccionada: Medio.');
+});
+
+// ---- impostors stepper + warning + reveal -----------------------------------
+
+test('impostors stepper warns past the ceiling, hides reveal below 2 and restores it', async () => {
+  const root = await mount({ players: PLAYERS.slice(0, 5).concat({ id: 'p5', name: 'Dany' }) });
+  const gauge = byId(root, 'imp-gauge');
+  const plus = byAria(root, 'Más impostores');
+  const minus = byAria(root, 'Menos impostores');
+  const warn = byId(root, 'imp-warn');
+  const warnText = byId(root, 'imp-warn-text');
+  const revealRow = findOne(root, (n) => n.classList?.contains('switch-row'));
+  const reveal = byId(root, 'cfg-reveal');
+  const ticket = byId(root, 'imp-ticket');
+  const hint = byId(root, 'start-hint');
+  const start = byId(root, 'start-btn');
+  const prompt = byId(root, 'prompt-input');
+  setInput(prompt, 'Animales');
+
+  assert.equal(norm(textOf(gauge)), '1');
+  assert.equal(norm(textOf(byId(root, 'imp-stub-num'))), '1');
+  assert.equal(norm(textOf(byId(root, 'imp-stub-small'))), '/5');
+  assert.equal(norm(textOf(byId(root, 'imp-stub-label'))), 'impostor');
+  assert.equal(warn.hidden, true);
+  assert.equal(revealRow.hidden, true);
+  assert.equal(start.disabled, false);
+
+  plus.dispatchEvent({ type: 'click' });
+  assert.equal(norm(textOf(gauge)), '2');
+  assert.equal(norm(textOf(byId(root, 'imp-stub-label'))), 'impostores');
+  assert.equal(revealRow.hidden, false);
+  assert.equal(warn.hidden, true);
+  assert.equal(start.disabled, false);
+
+  plus.dispatchEvent({ type: 'click' });
+  assert.equal(norm(textOf(gauge)), '3');
+  assert.equal(warn.hidden, false);
+  assert.equal(norm(textOf(warnText)), 'Con 5 jugadores caben hasta 2');
+  assert.equal(gauge.classList.contains('danger'), true);
+  assert.equal(ticket.classList.contains('is-danger'), true);
+  assert.equal(start.disabled, true);
+  assert.equal(norm(textOf(hint)), 'Demasiados impostores para la experiencia de juego');
+
+  reveal.checked = true;
+  reveal.dispatchEvent({ type: 'change' });
+  minus.dispatchEvent({ type: 'click' }); // 2 impostors: reveal still available and stays checked
+  assert.equal(revealRow.hidden, false);
+  assert.equal(reveal.checked, true);
+  assert.equal(warn.hidden, true);
+
+  minus.dispatchEvent({ type: 'click' }); // 1 impostor: reveal hidden and reset
+  assert.equal(revealRow.hidden, true);
+  assert.equal(reveal.checked, false);
+  assert.equal(gauge.classList.contains('danger'), false);
+  assert.equal(ticket.classList.contains('is-danger'), false);
+  assert.equal(start.disabled, false);
+  assert.equal(norm(textOf(hint)), '');
+
+  minus.dispatchEvent({ type: 'click' });
+  assert.equal(norm(textOf(gauge)), '1');
+});
+
+test('3 players with 2 impostors shows the exact artboard warning and blocker', async () => {
+  const root = await mount({ players: PLAYERS.slice(0, 3) });
+  setInput(byId(root, 'prompt-input'), 'Animales de la selva');
+  byAria(root, 'Más impostores').dispatchEvent({ type: 'click' });
+  assert.equal(norm(textOf(byId(root, 'imp-warn-text'))), 'Con 3 jugadores caben hasta 1');
+  assert.equal(byId(root, 'imp-warn').hidden, false);
+  assert.equal(byId(root, 'imp-ticket').classList.contains('is-danger'), true);
+  assert.equal(byId(root, 'start-btn').disabled, true);
+  assert.equal(
+    norm(textOf(byId(root, 'start-hint'))),
+    'Demasiados impostores para la experiencia de juego',
+  );
+  assert.equal(byId(root, 'imp-stub-small').textContent || norm(textOf(byId(root, 'imp-stub-small'))), '/3');
+});
+
+// ---- vote seconds -----------------------------------------------------------
+
+test('vote seconds stepper and input clamp to 10..120 and keep the stub in sync', async () => {
+  const root = await mount();
+  const input = byId(root, 'vote-input');
+  const stub = byId(root, 'vote-stub');
+  const minus = byAria(root, 'Menos segundos');
+  const plus = byAria(root, 'Más segundos');
+
+  assert.equal(input.value, '25');
+  assert.equal(norm(textOf(stub)), '25');
+
+  plus.dispatchEvent({ type: 'click' });
+  assert.equal(input.value, '26');
+  assert.equal(norm(textOf(stub)), '26');
+
+  for (let i = 0; i < 30; i += 1) minus.dispatchEvent({ type: 'click' });
+  assert.equal(input.value, '10');
+  assert.equal(norm(textOf(stub)), '10');
+
+  for (let i = 0; i < 150; i += 1) plus.dispatchEvent({ type: 'click' });
+  assert.equal(input.value, '120');
+  assert.equal(norm(textOf(stub)), '120');
+
+  setInput(input, '75', 'change');
+  assert.equal(norm(textOf(stub)), '75');
+
+  setInput(input, '999', 'change');
+  assert.equal(input.value, '120');
+  assert.equal(norm(textOf(stub)), '120');
+
+  setInput(input, '1', 'change');
+  assert.equal(input.value, '10');
+
+  setInput(input, '', 'change');
+  assert.equal(input.value, '25');
+  assert.equal(norm(textOf(stub)), '25');
+});
+
+// ---- players, blockers & start payload --------------------------------------
+
+test('start is blocked below 3 players and explains how many are missing', async () => {
+  let root = await mount({ players: PLAYERS.slice(0, 2) });
+  setInput(byId(root, 'prompt-input'), 'Personajes de Dragon Ball');
+  assert.equal(byId(root, 'start-btn').disabled, true);
+  assert.equal(norm(textOf(byId(root, 'start-hint'))), 'Faltan 1 jugador para empezar');
+  byId(root, 'start-btn').dispatchEvent({ type: 'click' });
+  await flush();
+  assert.equal(m.supabase.invokeCalls.length, 0);
+
+  reset();
+  root = await mount({ players: PLAYERS.slice(0, 1) });
+  setInput(byId(root, 'prompt-input'), 'Personajes de Dragon Ball');
+  assert.equal(norm(textOf(byId(root, 'start-hint'))), 'Faltan 2 jugadores para empezar');
+});
+
+test('start saves the custom prompt payload, keeps recent words, shows Repartiendo… and routes to countdown', async () => {
+  const root = await mount({
+    players: PLAYERS,
+    roomConfig: { game: 'impostor', recent_words: ['Goku', 'Vegeta'] },
+  });
+  setInput(byId(root, 'prompt-input'), '  Personajes de Dragon Ball  ');
+  byRole(root, 'radio')[1].dispatchEvent({ type: 'click' }); // medium
+  setInput(byId(root, 'vote-input'), '30', 'change');
+
+  let releaseUpdate;
+  m.supabase.updateGate = new Promise((resolve) => {
+    releaseUpdate = resolve;
+  });
+
+  byId(root, 'start-btn').dispatchEvent({ type: 'click' });
+  await flush();
+
+  assert.equal(norm(textOf(byId(root, 'start-label'))), 'Repartiendo…');
+  assert.equal(byId(root, 'start-btn').disabled, true);
+  assert.equal(norm(textOf(byId(root, 'start-hint'))), '');
+  assert.equal(norm(textOf(byId(root, 'status-msg'))), 'Repartiendo roles y palabras…');
+
+  releaseUpdate();
+  await flush(6);
+
+  const save = m.supabase.roomUpdates.find((u) => u.table === 'rooms');
+  assert.ok(save, 'rooms.update was not called');
+  assert.deepEqual(save.payload.config, {
+    recent_words: ['Goku', 'Vegeta'],
+    category: 'custom',
+    impostors: 1,
+    reveal_on_eliminate: false,
+    vote_seconds: 30,
+    custom_category: 'Personajes de Dragon Ball',
+    custom_level: 'medium',
+  });
+  assert.deepEqual(m.supabase.invokeCalls, [
+    { name: 'start-round', opts: { body: { room_code: 'ABCD' } } },
+  ]);
+  assert.deepEqual(m.goCalls, [
+    { name: 'countdown', params: { startedAt: '2026-01-01T10:00:00.000Z' } },
+  ]);
+  assert.equal(m.supabase.channels[0].unsubscribed, true);
+});
+
+test('reveal_on_eliminate is only saved with 2+ impostors when toggled on', async () => {
+  const root = await mount({ players: PLAYERS.slice(0, 5).concat({ id: 'p5', name: 'Dany', avatar: 'star' }) });
+  setInput(byId(root, 'prompt-input'), 'Dragon Ball');
+  byAria(root, 'Más impostores').dispatchEvent({ type: 'click' }); // 2 impostors with 6 players
+  const reveal = byId(root, 'cfg-reveal');
+  reveal.checked = true;
+  reveal.dispatchEvent({ type: 'change' });
+  byId(root, 'start-btn').dispatchEvent({ type: 'click' });
+  await flush(6);
+  const save = m.supabase.roomUpdates.find((u) => u.table === 'rooms');
+  assert.ok(save);
+  assert.equal(save.payload.config.impostors, 2);
+  assert.equal(save.payload.config.reveal_on_eliminate, true);
+});
+
+test('server errors surface without any IA copy, restore the button and stay on config', async () => {
+  const root = await mount();
+  setInput(byId(root, 'prompt-input'), 'Personajes de Dragon Ball');
+  m.supabase.invokeResult = {
+    data: null,
+    error: { message: 'La IA no respondió (error 500). Intenta de nuevo o elige una categoría de la lista.' },
+  };
+  byId(root, 'start-btn').dispatchEvent({ type: 'click' });
+  await flush(6);
+  const hint = norm(textOf(byId(root, 'start-hint')));
+  assert.ok(hint.length > 0);
+  assert.doesNotMatch(hint, /\bIA\b|\bAI\b|inteligencia artificial/i);
+  assert.equal(norm(textOf(byId(root, 'start-label'))), 'Iniciar partida');
+  assert.equal(byId(root, 'start-btn').disabled, false);
+  assert.equal(m.goCalls.length, 0);
+  assert.equal(m.supabase.channels[0].unsubscribed, false);
+});
+
+test('config save error restores the button and never invokes start-round', async () => {
+  const root = await mount();
+  setInput(byId(root, 'prompt-input'), 'Personajes de Dragon Ball');
+  m.supabase.updateError = { message: 'boom' };
+  byId(root, 'start-btn').dispatchEvent({ type: 'click' });
+  await flush(6);
+  assert.equal(norm(textOf(byId(root, 'start-hint'))), 'No se pudo guardar la configuración');
+  assert.equal(norm(textOf(byId(root, 'start-label'))), 'Iniciar partida');
+  assert.equal(byId(root, 'start-btn').disabled, false);
+  assert.equal(m.supabase.invokeCalls.length, 0);
+  assert.equal(m.goCalls.length, 0);
+});
+
+test('saved custom prompt and settings restore on mount', async () => {
+  const root = await mount({
+    roomConfig: {
+      game: 'impostor',
+      category: 'custom',
+      custom_category: 'Animales de la selva',
+      custom_level: 'hard',
+      impostors: 2,
+      reveal_on_eliminate: true,
+      vote_seconds: 45,
+    },
+    players: PLAYERS.slice(0, 5),
+  });
+  assert.equal(byId(root, 'prompt-input').value, 'Animales de la selva');
+  assert.equal(norm(textOf(byId(root, 'diff-caption'))), 'Difícil');
+  assert.equal(byRole(root, 'radio')[2].getAttribute('aria-checked'), 'true');
+  assert.equal(norm(textOf(byId(root, 'imp-gauge'))), '2');
+  assert.equal(byId(root, 'cfg-reveal').checked, true);
+  assert.equal(byId(root, 'vote-input').value, '45');
+});
