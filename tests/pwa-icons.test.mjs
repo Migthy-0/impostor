@@ -66,3 +66,13 @@ test('every HTML shell links the SVG favicon and the apple-touch-icon', () => {
     assert.match(html, /<link\s+rel="apple-touch-icon"[^>]*href="\/apple-touch-icon\.png"/, `${file} apple-touch-icon link`);
   }
 });
+
+test('the manifest is declared in Spanish and every page declares lang es', () => {
+  const config = read('astro.config.mjs');
+  const manifest = config.slice(config.indexOf('manifest: {'), config.indexOf('icons:', config.indexOf('manifest: {')));
+  assert.match(manifest, /lang:\s*['"]es['"]/, 'manifest lang is es');
+  assert.doesNotMatch(manifest, /lang:\s*['"]en['"]/, 'old English manifest lang is gone');
+  for (const file of ['src/layouts/Layout.astro', 'src/pages/impostor.astro', 'src/pages/subasta.astro']) {
+    assert.match(read(file), /<html\s+lang="es"/, `${file} html lang es`);
+  }
+});

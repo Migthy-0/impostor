@@ -377,6 +377,59 @@ test.describe('screen diagnostics', () => {
   });
 });
 
+// Hub install invitation: in a normal browser tab it stays hidden until the
+// browser offers beforeinstallprompt, then appears without touching the
+// version badge or any game card on the narrowest phones.
+for (const width of [390, 320]) {
+  test.describe(`install button ${width}px`, () => {
+    test.use({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
+
+    test('hidden until beforeinstallprompt, then visible and clear of the badge and cards', async ({ page }) => {
+      const hub = new URL('/', BASE).href;
+      await page.goto(hub, { waitUntil: 'networkidle' });
+      await page.addStyleTag({ content: 'astro-dev-toolbar { display: none !important; }' });
+
+      const button = page.locator('[data-install-app]');
+      await expect(button, 'hidden before the browser offers the prompt').toBeHidden();
+
+      await page.evaluate(() => {
+        window.__installPrompted = 0;
+        const event = new Event('beforeinstallprompt', { cancelable: true });
+        event.prompt = () => {
+          window.__installPrompted += 1;
+        };
+        event.userChoice = Promise.resolve({ outcome: 'accepted' });
+        window.dispatchEvent(event);
+      });
+      await expect(button, 'shown after beforeinstallprompt').toBeVisible();
+      await expect(button).toContainText('Instalar app');
+
+      const box = await button.boundingBox();
+      expect(box, 'the install button has a box').not.toBeNull();
+      expect(box.height, 'install button tap target').toBeGreaterThanOrEqual(44);
+      const intersects = (a, b) =>
+        a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+      const badge = await page.locator('[data-app-version]').boundingBox();
+      expect(intersects(box, badge), 'install button overlaps the version badge').toBe(false);
+      const cards = page.locator('.game-card');
+      for (let i = 0; i < (await cards.count()); i += 1) {
+        const card = await cards.nth(i).boundingBox();
+        if (!card) continue;
+        expect(intersects(box, card), `install button overlaps game card #${i}`).toBe(false);
+      }
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow, 'horizontal overflow in px').toBeLessThanOrEqual(0);
+
+      await button.click();
+      await expect(button, 'hidden after the user answers').toBeHidden();
+      expect(await page.evaluate(() => window.__installPrompted), 'prompt called once').toBe(1);
+    });
+  });
+}
+
 // App version footer: visible on every screen, tiny and non-interactive, and
 // it must never sit on top of a dock action on narrow phones.
 for (const width of [390, 320]) {

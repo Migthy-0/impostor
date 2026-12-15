@@ -3,6 +3,7 @@ import Layout from '../layouts/Layout.astro';
 import mask from 'lucide-static/icons/venetian-mask.svg?raw';
 import gavel from 'lucide-static/icons/gavel.svg?raw';
 import circleHelp from 'lucide-static/icons/circle-help.svg?raw';
+import download from 'lucide-static/icons/download.svg?raw';
 ---
 
 <Layout>
@@ -13,6 +14,10 @@ import circleHelp from 'lucide-static/icons/circle-help.svg?raw';
       <p class="hero__sub">
         Castiguense solitos... pero disfruten
       </p>
+      <button class="install-btn" type="button" data-install-app hidden>
+        <span class="install-btn__icon" set:html={download} />
+        <span>Instalar app</span>
+      </button>
     </section>
 
     <section class="games" aria-label="Juegos">
@@ -47,4 +52,8 @@ import circleHelp from 'lucide-static/icons/circle-help.svg?raw';
       </div>
     </section>
   </main>
+  <script>
+    import { initInstallPrompt } from '../install-prompt.js';
+    initInstallPrompt();
+  </script>
 </Layout>

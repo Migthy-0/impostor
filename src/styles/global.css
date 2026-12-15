@@ -151,6 +151,47 @@ body {
   transform: rotate(-0.6deg);
 }
 
+/* Hub-only install invitation: discreet violet ghost button under the hero,
+   in normal flow so it never competes with the cards, the dock, the music
+   button or the fixed version badge. Hidden until the browser offers the
+   prompt (or iOS Safari's share flow). */
+.install-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  margin-top: 1.1rem;
+  padding: 0.55rem 0.95rem;
+  border-radius: 999px;
+  border: 1.5px solid rgb(168 85 247 / 0.5);
+  background: rgb(168 85 247 / 0.1);
+  color: var(--lilac);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.install-btn[hidden] { display: none; }
+.install-btn__icon {
+  display: inline-flex;
+  color: currentColor;
+}
+.install-btn__icon svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+.install-btn:hover {
+  color: var(--text);
+  border-color: var(--lilac);
+  box-shadow: var(--glow-v);
+}
+.install-btn:focus-visible {
+  outline: 2px solid var(--lilac);
+  outline-offset: 2px;
+}
+
 .games {
   margin-top: 1.4rem;
 }
@@ -172,6 +213,7 @@ body {
 .game-card {
   display: flex;
   align-items: center;
+  min-width: 0;
   gap: 0.85rem;
   padding: 1.1rem 1.2rem;
   border-radius: 12px;
@@ -294,6 +336,62 @@ a.game-card:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 
 @media (max-height: 700px) {
   .app-version { bottom: var(--sab); font-size: 0.5rem; line-height: 0.7; }
 }
+
+/* iOS share instructions: bottom sheet opened by the same install button. */
+.install-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: end center;
+  padding: 1rem 1rem calc(var(--sab) + 1rem);
+  background: rgb(13 11 30 / 0.72);
+  backdrop-filter: blur(6px);
+}
+.install-sheet__card {
+  width: min(100%, 24rem);
+  display: grid;
+  justify-items: center;
+  gap: 0.85rem;
+  padding: 1.35rem 1.25rem 1.2rem;
+  border-radius: var(--radius);
+  border: 1.5px solid var(--violet);
+  background: linear-gradient(160deg, var(--surface-2), var(--surface));
+  box-shadow: var(--shadow), var(--glow-v);
+  text-align: center;
+}
+.install-sheet__icon {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  color: var(--lilac);
+  background: rgb(168 85 247 / 0.16);
+}
+.install-sheet__icon svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.install-sheet__text {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+.install-sheet__close {
+  min-height: 2.75rem;
+  padding: 0.55rem 1.2rem;
+  border-radius: 999px;
+  border: 1.5px solid rgb(168 85 247 / 0.5);
+  background: transparent;
+  color: var(--lilac);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.install-sheet__close:hover { color: var(--text); border-color: var(--lilac); }
+.install-sheet__close:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
 
 /* Screen diagnostics: the long press on the music button opens this panel on
    any page (hub included). Tiny, monospace, high contrast, dismissed by a tap
