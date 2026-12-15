@@ -1,10 +1,13 @@
 import { defineConfig } from 'astro/config';
 import { AstroPWAIntegration } from '@vite-pwa/astro';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 /** One id per build; the page bakes it in and the server publishes it in version.json. */
 const BUILD_ID = process.env.VERCEL_GIT_COMMIT_SHA ?? Date.now().toString(36);
+
+/** The user-facing version: package.json is the single source of truth. */
+const APP_VERSION = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
 
 /**
  * Registers the service worker on every page. Astro 7 does not apply Vite's
@@ -73,6 +76,7 @@ export default defineConfig({
     envPrefix: ['PUBLIC_', 'VITE_'],
     define: {
       __APP_BUILD__: JSON.stringify(BUILD_ID),
+      __APP_VERSION__: JSON.stringify(APP_VERSION),
     },
   },
 });

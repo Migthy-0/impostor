@@ -1009,6 +1009,23 @@ html, body {
    gesture pill (Ale's Pixel 9 screenshots). */
 html.edge-nav { --sab: max(var(--edge-nav, 48px), env(safe-area-inset-bottom, 0px)); }
 
+/* App version footer: tiny, discreet, non-interactive. Sits fixed at the
+   bottom centre, inside the strip the docks already leave above the safe area
+   (so it never overlaps or shifts a .dock button, the topbar or the music
+   button) and uses --text-dim, AA on both the page and the dock surfaces. */
+.app-version {
+  position: fixed; left: 50%; bottom: calc(var(--sab) + 0.0625rem);
+  transform: translateX(-50%); z-index: 3;
+  pointer-events: none; user-select: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.625rem; line-height: 1; letter-spacing: 0.04em;
+  color: var(--text-dim); white-space: nowrap;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+}
+@media (max-height: 700px) {
+  .app-version { bottom: var(--sab); font-size: 0.5rem; line-height: 0.7; }
+}
+
 /* Screen diagnostics: the long press on the music button opens this. Tiny,
    monospace, high contrast, dismissed by a tap on it. Never part of the UI. */
 .vp-diag {

@@ -2,9 +2,11 @@
 // Read-only: it only opens the home screen and the join screen, so it never
 // writes rooms or players. Point E2E_URL at any deployed build.
 import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { phoneCheck, dockCheck } from './phone-check.mjs';
 
 const BASE = process.env.E2E_URL ?? 'http://localhost:4321/impostor/';
+const APP_VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 const PHONES = [
   { name: 'android-360', width: 360, height: 800 },
   { name: 'iphone-390', width: 390, height: 844 },
@@ -374,3 +376,47 @@ test.describe('screen diagnostics', () => {
     expect(await music.getAttribute('aria-pressed'), 'a tap toggles the music').not.toBe(before);
   });
 });
+
+// App version footer: visible on every screen, tiny and non-interactive, and
+// it must never sit on top of a dock action on narrow phones.
+for (const width of [390, 320]) {
+  test.describe(`version badge ${width}px`, () => {
+    test.use({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
+
+    test('shows the package.json version and never intersects a dock button', async ({ page }) => {
+      const intersects = (a, b) =>
+        a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+      const check = async (label) => {
+        const badge = page.locator('[data-app-version]');
+        await expect(badge, `${label}: version badge is visible`).toBeVisible();
+        await expect(badge).toHaveText(/^v\d+\.\d+\.\d+$/);
+        await expect(badge).toHaveText(`v${APP_VERSION}`);
+        await page.waitForTimeout(450);
+        const badgeBox = await badge.boundingBox();
+        expect(badgeBox, `${label}: badge has a box`).not.toBeNull();
+        for (const selector of ['.dock .btn', '.home-dock .btn']) {
+          const buttons = page.locator(selector);
+          const count = await buttons.count();
+          for (let i = 0; i < count; i++) {
+            const box = await buttons.nth(i).boundingBox();
+            if (!box) continue;
+            expect(intersects(badgeBox, box), `${label}: badge overlaps ${selector} #${i}`).toBe(false);
+          }
+        }
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(overflow, `${label}: horizontal overflow in px`).toBeLessThanOrEqual(0);
+      };
+
+      await page.goto(BASE, { waitUntil: 'networkidle' });
+      // The Astro dev toolbar can cover a dock button at 320px in dev; it is
+      // never part of the built app, so hide it before tapping through.
+      await page.addStyleTag({ content: 'astro-dev-toolbar { display: none !important; }' });
+      await check(`${width}-entry`);
+      await page.getByRole('button', { name: 'Crear sala' }).click();
+      await expect(page.getByPlaceholder('Tu nombre')).toBeVisible();
+      await check(`${width}-name`);
+    });
+  });
+}

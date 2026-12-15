@@ -65,6 +65,20 @@ The bundle needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` at build time;
 they are stored as Vercel environment variables and `vercel pull` supplies them,
 so no `.env` file is committed. `dist/` is generated, never committed.
 
+### Version
+
+The discreet footer version (`v2.2.0` on the hub and every game screen) is
+read at build time from `package.json` (`"version"`): that file is the single
+source of truth, so there is nothing else to edit. The number changes only when
+asked; there is no automatic bump. To release a new version:
+
+```bash
+npm version minor --no-git-tag-version   # or patch / major
+```
+
+That rewrites `package.json`; the next build bakes the new number into the
+badge. Commit the `package.json` change with the rest of the release.
+
 ### Franchise word packs
 
 `scripts/sync-character-packs.mjs` refreshes the Disney, Pixar, Dragon Ball
