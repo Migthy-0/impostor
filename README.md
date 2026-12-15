@@ -64,12 +64,54 @@ rooms for the current game (loading skeleton → empty / list / error with
 opens the confirmation sheet and goes to the name/avatar step in join mode
 with that room preselected (name taken → rename in place → `join_room` RPC);
 locked rooms («Jugando» / «Llena») stay visible as `aria-disabled` tickets with
-their textual reason. Creating a room goes name → lobby (realtime) → host
-config → countdown 3-0 → card reveal (own card only) → vote → result.
-**Subasta** (`/subasta/`) follows the same entry flow and then the auction
-screen and end screen. Basta stays a local single-device game (no rooms). In
-dev, `?demo=rooms` fills the list with fake lobby/playing/full rooms without
-hitting Supabase.
+their textual reason. Rooms are public — the ticket list is the only way in and
+the UI never shows an access code (the internal room id stays the database key;
+`join.js` keeps its join logic). Creating a room goes name → lobby (realtime)
+→ host config → countdown 3-0 → card reveal (own card only) → vote → result.
+
+The **Impostor** host config (`src/games/impostor/screens/config.js`, artboard
+`03-config-impostor.html`) is one word-prompt ticket — «¿De qué quieres las
+palabras?» — with an inline Fácil/Medio/Difícil difficulty, an impostor-count
+lever and a vote-seconds stepper (10–120 s). «Iniciar partida» validates the
+real rules before dealing: at least 3 players, impostors under half the table,
+and a non-empty prompt.
+
+**Subasta** (`/subasta/`) follows the same entry flow, then its own host config
+(`src/games/subasta/screens/subasta-config.js`, artboard
+`04-subasta-config.html`): a theme ticket («Escribe un tema» with example
+chips), the `$20` / 4-slot rules reminder, and a «Generar catálogo» step that
+shows only the lot count (the items stay sealed) before «Entrar a la subasta».
+In the auction (`05-subasta-en-juego.html`), **Registro D** runs the table:
+each player has `$20` and 4 slots, the lot ticket carries the theme and a live
+price, one tap on the winner row saves that lot and advances, and a «Últimos
+lotes» sheet lets the host correct or remove any registration while the
+auction runs; the last player with free slots auto-receives the remaining lots
+at `$0`.
+
+Basta stays a local single-device game (no rooms). In dev, `?demo=rooms` fills
+the list with fake lobby/playing/full rooms without hitting Supabase.
+
+## Testing
+
+Safe verification never touches a real Supabase: it creates no rooms, players
+or rows. The deterministic checks are:
+
+```sh
+pnpm test     # node --test tests/ — pure rules + DOM harnesses, no network/Supabase
+pnpm build    # Astro build (4 routes) — catches broken imports/JSX
+```
+
+For a manual UI pass, run `pnpm dev` and open the demo cartelera — it is
+gated behind `import.meta.env.DEV` and never reaches Supabase:
+
+- `http://localhost:4321/impostor/?demo=rooms` — fake open/playing/full rooms.
+- `http://localhost:4321/impostor/?demo=rooms&lobby=blocked|ready|waiting|closed` — lobby states.
+
+Do **not** run the live `e2e/` specs as part of safe verification:
+`game.spec.mjs`, `two-impostors.spec.mjs`, `duplicate-name.spec.mjs` and
+`subasta-end-room.spec.mjs` create and delete real rooms in a real Supabase.
+`mobile.spec.mjs` is read-only (layout and tap-target checks against `E2E_URL`)
+and never writes, but it still needs a running deployed build.
 
 ## Basta (local)
 

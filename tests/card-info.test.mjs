@@ -269,6 +269,23 @@ function findByClass(root, cls) {
   return descendants(root).find((n) => (n.className || '').split(/\s+/).includes(cls));
 }
 
+function findButtonByText(root, text) {
+  return descendants(root).find((n) => n.tag === 'button' && n.textContent.includes(text));
+}
+
+function mountCardAsHost(options) {
+  state.isHost = true;
+  return mountCard(options);
+}
+
+/** Opens the host redeal sheet and returns the live overlay node. */
+function openRedealSheet(container) {
+  const btn = findByClass(container, 'redeal-open');
+  assert.ok(btn, 'redeal button missing for host');
+  btn.onclick();
+  return currentSheet();
+}
+
 function currentSheet() {
   const kids = document.body.children.filter((n) => n && typeof n === 'object' && !n._removed);
   return kids[kids.length - 1];
@@ -558,4 +575,76 @@ test('franchise fandom path is unchanged: own description + fandom image, no Wik
   assert.equal(img.attrs.src, 'https://img/elsa.png');
   assert.ok(body.textContent.includes(describeWord('Elsa')), 'hand-written description shown');
   assert.ok(!body.children.some((c) => c.tag === 'a'), 'no Wikipedia source link for fandom words');
+});
+
+// ---- redeal sheet copy (host-only) ---------------------------------------
+
+test('redeal sheet copy uses Tema wording and never leaks IA/AI', async () => {
+  const container = mountCardAsHost();
+  await flush();
+  const sheet = openRedealSheet(container);
+  const text = sheet.textContent;
+  assert.ok(text.includes('Tema propio'), 'chip label should say "Tema propio"');
+  assert.ok(text.includes('Repartir con tema'), 'send label should say "Repartir con tema"');
+  assert.doesNotMatch(text, /\bIA\b|\bAI\b|inteligencia artificial/i, `leaked IA copy: ${text}`);
+});
+
+test('same-category redeal failure maps the raw IA error to friendly copy', async () => {
+  m.supabase.functions.invoke = async () => ({
+    data: null,
+    error: new Error('La IA no está configurada en el servidor (falta GEMINI_API_KEY).'),
+  });
+  const container = mountCardAsHost();
+  await flush();
+  const sheet = openRedealSheet(container);
+  const sameBtn = findButtonByText(sheet, 'Otra palabra');
+  assert.ok(sameBtn, 'same-category button missing');
+  await sameBtn.onclick();
+  const err = findByClass(sheet, 'redeal-error');
+  assert.ok(err.textContent.includes('El generador de palabras no está disponible.'), `unexpected copy: ${err.textContent}`);
+  assert.doesNotMatch(err.textContent, /\bIA\b|\bAI\b|inteligencia artificial/i, `leaked IA error: ${err.textContent}`);
+});
+
+test('category redeal failure maps the raw IA error to friendly copy', async () => {
+  m.supabase.functions.invoke = async () => ({
+    data: null,
+    error: new Error('La IA llegó a su límite por ahora. Intenta de nuevo o elige una categoría de la lista.'),
+  });
+  const container = mountCardAsHost();
+  await flush();
+  const sheet = openRedealSheet(container);
+  const chip = findButtonByText(sheet, 'Animales');
+  assert.ok(chip, 'category chip missing');
+  await chip.onclick();
+  const err = findByClass(sheet, 'redeal-error');
+  assert.ok(err.textContent.includes('El generador de palabras está ocupado.'), `unexpected copy: ${err.textContent}`);
+  assert.doesNotMatch(err.textContent, /\bIA\b|\bAI\b|inteligencia artificial/i, `leaked IA error: ${err.textContent}`);
+});
+
+test('custom-topic validation error is friendly and free of IA/AI', async () => {
+  const container = mountCardAsHost();
+  await flush();
+  const sheet = openRedealSheet(container);
+  const input = findByClass(sheet, 'redeal-input');
+  assert.ok(input, 'topic input missing');
+  input.value = 'x';
+  const send = findButtonByText(sheet, 'Repartir con tema');
+  assert.ok(send, 'send button missing');
+  send.onclick();
+  const err = findByClass(sheet, 'redeal-error');
+  assert.ok(err.textContent.includes('Escribe un tema de al menos 2 letras.'), `unexpected copy: ${err.textContent}`);
+  assert.doesNotMatch(err.textContent, /\bIA\b|\bAI\b|inteligencia artificial/i, `leaked IA error: ${err.textContent}`);
+});
+
+test('successful same-category redeal still navigates to the countdown', async () => {
+  m.supabase.functions.invoke = async () => ({
+    data: { ok: true, round: { started_at: '2026-01-01T00:01:00.000Z' } },
+    error: null,
+  });
+  const container = mountCardAsHost();
+  await flush();
+  const sheet = openRedealSheet(container);
+  const sameBtn = findButtonByText(sheet, 'Otra palabra');
+  await sameBtn.onclick();
+  assert.deepEqual(m.goCalls, [{ name: 'countdown', params: { startedAt: '2026-01-01T00:01:00.000Z', label: 'Repartiendo otra palabra…' } }]);
 });

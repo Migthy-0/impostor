@@ -5,6 +5,7 @@ import { isNewRound } from '../redeal.js';
 import { isOutdated, OUTDATED_MSG } from '../../../shared/version.js';
 import { icons, CATEGORY_ICONS } from '../../../shared/icons.js';
 import { CATEGORIES } from '../wordpacks.js';
+import { friendlyRoundError } from '../config-rules.js';
 import { buildQuery, buildUrl, buildExactUrl, parseInfo, titleMatches, firstSentence } from '../wiki-info.js';
 import { describeWord } from '../descriptions.js';
 import { englishName, fandomUrl, parseFandomImage } from '../fandom-image.js';
@@ -110,7 +111,7 @@ registerScreen('card', () => {
         redealing = false;
         setBusy(false);
         busyBtn.textContent = label;
-        showError(`El reparto falló: ${fnErr?.message ?? data?.error ?? 'desconocido'}`);
+        showError(friendlyRoundError(fnErr?.message ?? data?.error ?? ''));
         return;
       }
       closeSheet();
@@ -131,7 +132,7 @@ registerScreen('card', () => {
 
     // AI: the word comes from a topic the host writes (min 2 letters, server rule).
     const aiInput = el('input', { class: 'redeal-input', type: 'text', maxlength: '40', placeholder: 'Tema, ej. animales marinos', autocomplete: 'off' });
-    const aiSend = el('button', { class: 'btn primary redeal-btn', type: 'button' }, 'Repartir con IA');
+    const aiSend = el('button', { class: 'btn primary redeal-btn', type: 'button' }, 'Repartir con tema');
     // Difficulty traffic light, same markup and classes as the initial config.
     let aiLevel = 'easy';
     const LEVEL_OPTIONS = [
@@ -155,14 +156,14 @@ registerScreen('card', () => {
     const levelGroup = el('div', { class: 'cat-chips', role: 'group', 'aria-label': 'Dificultad de la palabra' }, ...levelBtns);
     const aiBox = el('div', { class: 'redeal-ai' }, aiInput, levelGroup, aiSend);
     aiBox.hidden = true;
-    const aiChip = el('button', { class: 'cat-chip', type: 'button' }, icons.sparkles('ic-inline'), ' Pedir a la IA');
+    const aiChip = el('button', { class: 'cat-chip', type: 'button' }, icons.sparkles('ic-inline'), ' Tema propio');
     aiChip.onclick = () => {
       aiBox.hidden = !aiBox.hidden;
       if (!aiBox.hidden) aiInput.focus();
     };
     aiSend.onclick = () => {
       const topic = aiInput.value.trim();
-      if (topic.length < 2) return showError('Escribe una categoría de al menos 2 letras.');
+      if (topic.length < 2) return showError('Escribe un tema de al menos 2 letras.');
       redealWith({ category: 'custom', custom_category: topic, custom_level: aiLevel }, aiSend);
     };
     buttons.push(aiChip, aiSend);
@@ -186,7 +187,7 @@ registerScreen('card', () => {
         redealing = false;
         setBusy(false);
         sameBtn.textContent = 'Otra palabra (misma categoría)';
-        showError(`El reparto falló: ${fnErr?.message ?? data?.error ?? 'desconocido'}`);
+        showError(friendlyRoundError(fnErr?.message ?? data?.error ?? ''));
         return;
       }
       closeSheet();
