@@ -1,0 +1,702 @@
+/* Subasta config — cartelera de boletos (design/estilo-cartelera/04-subasta-config.html).
+   Scoped to .subasta-config-screen; tokens come from src/shared/styles/game-shell.css
+   and design/system.md. The generation overlay is appended to <body>, so its
+   styles are global but namespaced under .gen-overlay--catalog. */
+
+.subasta-config-screen [hidden] { display: none !important; }
+
+.screen.subasta-config-screen {
+  height: var(--app-h, 100dvh);
+  min-height: 0;
+  justify-content: flex-start;
+  gap: 0;
+  padding: var(--topbar-h) 0 0;
+  overflow: hidden;
+}
+
+/* ---- Topbar: back · title · music ---- */
+.screen.subasta-config-screen .topbar {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: calc(0.45rem + var(--sat)) max(0.75rem, env(safe-area-inset-right, 0px)) 0.2rem max(0.75rem, env(safe-area-inset-left, 0px));
+}
+.screen.subasta-config-screen .topbar .btn.back {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.75rem;
+  padding: 0 0.55rem;
+  border: 0;
+  border-radius: var(--radius-btn);
+  background: transparent;
+  color: var(--lilac);
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.screen.subasta-config-screen .topbar .btn.back:hover { color: var(--text); text-shadow: 0 0 12px rgb(168 85 247 / 0.8); }
+.screen.subasta-config-screen .topbar .topbar-title {
+  margin: 0;
+  justify-self: center;
+  text-align: center;
+  font-size: 0.9rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  text-shadow: var(--neon-soft);
+}
+.screen.subasta-config-screen .topbar > .music-btn {
+  justify-self: end;
+  margin-left: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1.5px solid rgb(168 85 247 / 0.4);
+  background: rgb(0 0 0 / 0.35);
+}
+
+/* ---- Stage ---- */
+.screen.subasta-config-screen .stage {
+  align-items: stretch;
+  gap: 0.85rem;
+  padding: 0.2rem max(1rem, env(safe-area-inset-right, 0px)) calc(1.4rem + var(--sab)) max(1rem, env(safe-area-inset-left, 0px));
+  overflow-x: hidden;
+}
+.screen.subasta-config-screen .stage > :first-child { margin-top: 0; }
+.screen.subasta-config-screen .stage > :last-child { margin-bottom: 0; }
+.subasta-config-screen .stage-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+/* ---- Cabecera póster ---- */
+.subasta-config-screen .head { display: flex; flex-direction: column; gap: 0.4rem; }
+.subasta-config-screen .kicker,
+.gen-overlay--catalog .kicker {
+  align-self: flex-start;
+  display: inline-flex;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--gold);
+  color: var(--gold);
+  background: rgb(247 201 72 / 0.1);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  transform: rotate(-2deg);
+}
+.subasta-config-screen .heading {
+  margin: 0;
+  font-size: clamp(2.5rem, 12.5vw, 3.1rem);
+  line-height: 0.88;
+  font-weight: 900;
+  letter-spacing: -0.025em;
+  text-transform: uppercase;
+  background: linear-gradient(95deg, var(--text) 22%, var(--lilac) 66%, var(--gold) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.subasta-config-screen .head-sub {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-dim);
+}
+
+/* ---- Boleto con talón inferior ---- */
+.subasta-config-screen .ticket {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  overflow: hidden;
+  border: 1.5px solid var(--surface-3);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.subasta-config-screen .ticket--subasta {
+  --gc: var(--gold);
+  --gc-soft: rgb(247 201 72 / 0.14);
+  --gc-line: rgb(247 201 72 / 0.55);
+  --gc-glow: rgb(247 201 72 / 0.35);
+}
+.subasta-config-screen .t-band,
+.gen-overlay--catalog .t-band {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 7px;
+  z-index: 1;
+  background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 6px, transparent 6px 12px), var(--gc);
+  box-shadow: 0 2px 16px var(--gc);
+}
+.subasta-config-screen .ticket--bottom { --stub-h: 2.75rem; }
+.subasta-config-screen .ticket--bottom::before,
+.subasta-config-screen .ticket--bottom::after {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  top: calc(100% - var(--stub-h) - 9px);
+  background: var(--bg);
+}
+.subasta-config-screen .ticket--bottom::before { left: -9px; }
+.subasta-config-screen .ticket--bottom::after { right: -9px; }
+.subasta-config-screen .t-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 0;
+  padding: 1.15rem 0.85rem 0.85rem;
+}
+.subasta-config-screen .t-top {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+.subasta-config-screen .t-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.26rem 0.5rem;
+  border-radius: 6px;
+  border: 1.5px solid var(--gc-line);
+  background: var(--gc-soft);
+  color: var(--gc);
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.subasta-config-screen .t-badge .ic { width: 0.95rem; height: 0.95rem; }
+.subasta-config-screen .t-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.24rem 0.48rem;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  white-space: nowrap;
+}
+.subasta-config-screen .t-state--open {
+  color: var(--win);
+  border: 1.5px solid rgb(74 222 128 / 0.5);
+  background: rgb(74 222 128 / 0.12);
+}
+.subasta-config-screen .state-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--win);
+  box-shadow: 0 0 8px var(--win);
+}
+.subasta-config-screen .t-state--warn {
+  color: var(--gold);
+  border: 1.5px solid rgb(247 201 72 / 0.5);
+  background: rgb(247 201 72 / 0.12);
+}
+.subasta-config-screen .t-state--warn .state-dot {
+  background: var(--gold);
+  box-shadow: 0 0 8px var(--gold);
+}
+.subasta-config-screen .t-label {
+  font-size: 0.62rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: var(--text-dim);
+}
+.subasta-config-screen .field-label { margin-top: 0.15rem; }
+.subasta-config-screen .t-host {
+  margin: 0;
+  font-size: 1.95rem;
+  font-weight: 900;
+  line-height: 0.95;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  text-align: left;
+  color: var(--text);
+  text-shadow: var(--neon-soft);
+  overflow-wrap: anywhere;
+}
+.subasta-config-screen .t-stub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  height: var(--stub-h);
+  padding: 0 0.85rem;
+  border-top: 2px dashed rgb(216 180 254 / 0.3);
+  background: rgb(0 0 0 / 0.18);
+}
+.subasta-config-screen .t-count-sm {
+  font-size: 1.15rem;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.subasta-config-screen .t-count-sm small {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--text-dim);
+  margin-left: 1px;
+}
+
+/* ---- Theme field ---- */
+.subasta-config-screen .tema-input {
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.9rem 1rem;
+  text-align: left;
+  font-family: inherit;
+  font-size: 1.15rem;
+  font-weight: 700;
+  border-radius: var(--radius-btn);
+  border: 1.5px solid var(--line-soft);
+  background: rgb(0 0 0 / 0.4);
+  color: var(--text);
+  box-shadow: inset 0 2px 8px rgb(0 0 0 / 0.45);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.subasta-config-screen .tema-input::placeholder { color: var(--text-dim); font-weight: 600; }
+.subasta-config-screen .tema-input:focus-visible {
+  outline: 2px solid var(--lilac);
+  outline-offset: 2px;
+  border-color: var(--lilac);
+  box-shadow: inset 0 2px 8px rgb(0 0 0 / 0.45), var(--glow-v);
+}
+.subasta-config-screen .tema-help {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: var(--text-dim);
+}
+.subasta-config-screen .tema-help strong { color: var(--lilac); font-weight: 800; }
+.subasta-config-screen .ejemplos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.15rem;
+}
+.subasta-config-screen .chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.8rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--line-soft);
+  background: rgb(0 0 0 / 0.35);
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.subasta-config-screen .chip:hover {
+  color: var(--text);
+  border-color: var(--lilac);
+  background: rgb(168 85 247 / 0.16);
+  box-shadow: 0 0 14px rgb(168 85 247 / 0.35);
+}
+.subasta-config-screen .chip:active { transform: scale(0.97); }
+
+/* ---- Theme error (gold, never red) ---- */
+.subasta-config-screen .ticket.is-error {
+  border-color: rgb(247 201 72 / 0.55);
+  box-shadow: 0 0 20px rgb(247 201 72 / 0.16), 0 10px 26px rgb(0 0 0 / 0.5);
+}
+.subasta-config-screen .ticket.is-error .tema-input { border-color: rgb(247 201 72 / 0.65); }
+.subasta-config-screen .status-line {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  text-align: center;
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--gold);
+}
+.subasta-config-screen .status-line .ic { width: 1.05rem; height: 1.05rem; }
+
+/* ---- Rules reminder ---- */
+.subasta-config-screen .rules {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.7rem 0.8rem;
+  border: 1.5px dashed var(--line-soft);
+  border-radius: var(--radius-sticker);
+  background: rgb(0 0 0 / 0.25);
+  transform: rotate(-0.6deg);
+}
+.subasta-config-screen .rules-ic {
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  flex: none;
+  border-radius: var(--radius-btn);
+  border: 1.5px solid rgb(247 201 72 / 0.5);
+  background: rgb(247 201 72 / 0.12);
+  color: var(--gold);
+  box-shadow: 0 0 16px rgb(247 201 72 / 0.18);
+  transform: rotate(3deg);
+}
+.subasta-config-screen .rules-ic svg { width: 1.3rem; height: 1.3rem; }
+.subasta-config-screen .rules-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+}
+.subasta-config-screen .rules-line {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text);
+}
+.subasta-config-screen .rules-line strong { color: var(--gold); font-weight: 800; }
+.subasta-config-screen .rules-line small { color: var(--text-dim); font-weight: 600; white-space: nowrap; }
+.subasta-config-screen .rules-slots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  vertical-align: -2px;
+  margin-left: 0.15rem;
+}
+.subasta-config-screen .rules-slots i {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--surface-3);
+  border: 1px solid var(--line-soft);
+}
+
+/* ---- Ready view (lot count only, items never named) ---- */
+.subasta-config-screen .ready .ticket { transform: rotate(-0.5deg); }
+.subasta-config-screen .sealed-lots {
+  list-style: none;
+  margin: 0.1rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.45rem;
+}
+.subasta-config-screen .sealed-lot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.85rem 0.35rem 0.55rem;
+  border-radius: var(--radius-sticker);
+  overflow: hidden;
+  border: 1.5px dashed var(--gc-line);
+  background:
+    repeating-linear-gradient(45deg, rgb(168 85 247 / 0.06) 0 8px, transparent 8px 16px),
+    rgb(0 0 0 / 0.3);
+  transform: rotate(-0.8deg);
+}
+.subasta-config-screen .sealed-lot:nth-child(2) { transform: rotate(0.9deg); }
+.subasta-config-screen .sealed-lot:nth-child(3) { transform: rotate(-0.5deg); }
+.subasta-config-screen .sealed-lot::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 4px;
+  background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 5px, transparent 5px 10px), var(--gc);
+}
+.subasta-config-screen .sealed-q {
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--gc-line);
+  background: var(--gc-soft);
+  color: var(--gc);
+}
+.subasta-config-screen .sealed-q .ic { width: 1.15rem; height: 1.15rem; }
+.subasta-config-screen .sealed-blur {
+  width: 68%;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--surface-3), var(--lilac), var(--surface-3));
+  filter: blur(2.5px);
+  opacity: 0.7;
+}
+.subasta-config-screen .sealed-tag {
+  font-size: 0.62rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--text-dim);
+}
+
+/* ---- Dock with the giant CTA ---- */
+.screen.subasta-config-screen .dock {
+  width: 100%;
+  max-width: 520px;
+  display: grid;
+  gap: 0.55rem;
+  justify-items: center;
+  padding: 0.85rem max(1rem, env(safe-area-inset-right, 0px)) calc(0.85rem + max(0.6rem, env(safe-area-inset-bottom, 0px))) max(1rem, env(safe-area-inset-left, 0px));
+  background: var(--panel);
+  border-top: 1.5px solid var(--violet);
+  border-radius: var(--radius) var(--radius) 0 0;
+  box-shadow: 0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35);
+}
+.subasta-config-screen .cta {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 4.2rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radius);
+  border: 2px solid var(--accent-deep);
+  background: linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--accent);
+  color: var(--bg);
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2);
+  transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+.subasta-config-screen .cta:hover { border-color: var(--accent); }
+.subasta-config-screen .cta:active { transform: scale(0.97); }
+.subasta-config-screen .cta:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+.subasta-config-screen .cta-ic {
+  display: grid;
+  place-items: center;
+  width: 2.8rem;
+  height: 2.8rem;
+  flex: none;
+  border-radius: var(--radius-sticker);
+  background: rgb(13 11 30 / 0.2);
+  border: 1.5px solid rgb(13 11 30 / 0.35);
+  color: var(--bg);
+}
+.subasta-config-screen .cta-ic svg { width: 1.45rem; height: 1.45rem; stroke-width: 2.6; }
+.subasta-config-screen .cta-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  text-align: left;
+  min-width: 0;
+}
+.subasta-config-screen .cta-copy strong {
+  font-size: 1.32rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  line-height: 1;
+}
+.subasta-config-screen svg.cta-go {
+  margin-left: auto;
+  width: 1.4rem;
+  height: 1.4rem;
+  stroke-width: 3;
+  opacity: 0.85;
+}
+
+/* ---- Visible focus ---- */
+.subasta-config-screen .chip:focus-visible,
+.subasta-config-screen .cta:focus-visible,
+.subasta-config-screen .tema-input:focus-visible,
+.subasta-config-screen .btn.back:focus-visible {
+  outline: 2px solid var(--lilac);
+  outline-offset: 2px;
+}
+
+/* ---- Generating overlay (shared with the lobby, appended to <body>) ---- */
+.gen-overlay.gen-overlay--catalog {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+  overflow-y: auto;
+  background:
+    radial-gradient(ellipse 60% 40% at 50% 50%, rgb(168 85 247 / 0.28), transparent 70%),
+    rgb(13 11 30 / 0.9);
+  backdrop-filter: blur(10px);
+}
+.gen-overlay--catalog .gen-frame {
+  --gc: var(--gold);
+  position: relative;
+  width: 100%;
+  max-width: 20rem;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 1.5rem 1.1rem 1.15rem;
+  text-align: center;
+  border: 1.5px solid var(--violet);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: 0 0 26px rgb(168 85 247 / 0.2), 0 12px 30px rgb(0 0 0 / 0.45);
+  transform: rotate(-0.6deg);
+}
+.gen-overlay--catalog .gen-title {
+  margin: 0.15rem 0 0;
+  font-size: 1.35rem;
+  font-weight: 900;
+  line-height: 1.02;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  color: var(--text);
+  text-shadow: var(--neon-soft);
+}
+.gen-overlay--catalog .gen-stage {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 1rem 1rem 0.25rem;
+}
+.gen-overlay--catalog .gen-deck {
+  position: relative;
+  width: 176px;
+  height: 72px;
+}
+.gen-overlay--catalog .gen-ticket {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 60px;
+  margin: -30px 0 0 -23px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1.5px dashed rgb(247 201 72 / 0.55);
+  background:
+    repeating-linear-gradient(45deg, rgb(168 85 247 / 0.08) 0 6px, transparent 6px 12px),
+    linear-gradient(180deg, var(--surface-2), var(--surface));
+  box-shadow: 0 8px 18px rgb(0 0 0 / 0.45), 0 0 14px rgb(247 201 72 / 0.12);
+  transform: translate(var(--x, 0px), 0) rotate(var(--r, 0deg));
+}
+.gen-overlay--catalog .gen-ticket::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 5px;
+  background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 4px, transparent 4px 8px), var(--gold);
+}
+.gen-overlay--catalog .gen-q {
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  margin-top: 3px;
+  border-radius: 50%;
+  border: 1.5px solid rgb(247 201 72 / 0.55);
+  background: rgb(247 201 72 / 0.14);
+  color: var(--gold);
+}
+.gen-overlay--catalog .gen-q svg { width: 1rem; height: 1rem; }
+.gen-overlay--catalog .gen-blur {
+  width: 60%;
+  height: 0.3rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--surface-3), var(--lilac), var(--surface-3));
+  filter: blur(2px);
+  opacity: 0.75;
+}
+.gen-overlay--catalog .gen-ticket:nth-child(1) { --x: -56px; --r: -8deg; }
+.gen-overlay--catalog .gen-ticket:nth-child(2) { --x: 0px; --r: 0deg; }
+.gen-overlay--catalog .gen-ticket:nth-child(3) { --x: 56px; --r: 8deg; }
+.gen-overlay--catalog .gen-ground {
+  width: 136px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--violet);
+  box-shadow: var(--glow-v);
+}
+.gen-overlay--catalog .gen-text {
+  margin: 0.45rem 0 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--text);
+  text-shadow: var(--neon-soft);
+}
+.gen-overlay--catalog .gen-sub {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  color: var(--text-dim);
+}
+.gen-overlay--catalog .gen-sub strong { color: var(--gold); font-weight: 800; }
+
+/* ---- Motion ---- */
+@media (prefers-reduced-motion: no-preference) {
+  .subasta-config-screen .cta:not(:disabled) { animation: subasta-cta-pulse 2.8s ease-in-out infinite; }
+  .subasta-config-screen .state-dot { animation: subasta-pulse-soft 1.6s ease-in-out infinite; }
+  .subasta-config-screen .cta:hover:not(:disabled) {
+    box-shadow: 0 0 22px rgb(255 77 109 / 0.75), 0 0 48px rgb(255 77 109 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.2);
+  }
+  .gen-overlay--catalog .gen-ticket { animation: gen-deal 3.4s cubic-bezier(0.22, 0.9, 0.3, 1) infinite; }
+  .gen-overlay--catalog .gen-ticket:nth-child(1) { animation-delay: -1.15s; }
+  .gen-overlay--catalog .gen-ticket:nth-child(2) { animation-delay: -0.55s; }
+  .gen-overlay--catalog .gen-ticket:nth-child(3) { animation-delay: -1.75s; }
+
+  @keyframes subasta-cta-pulse {
+    0%, 100% { box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 0 rgb(255 77 109 / 0.55); }
+    50% { box-shadow: 0 0 26px rgb(255 77 109 / 0.85), 0 0 64px rgb(255 77 109 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 4px rgb(255 77 109 / 0.18); }
+  }
+  @keyframes subasta-pulse-soft {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+  @keyframes gen-deal {
+    0% { opacity: 0; transform: translate(-62px, 22px) rotate(-26deg) scale(0.72); }
+    16% { opacity: 1; transform: translate(var(--x), -10px) rotate(calc(var(--r) * 1.5)) scale(1.05); }
+    26% { transform: translate(var(--x), 0) rotate(var(--r)) scale(1); }
+    82% { opacity: 1; transform: translate(var(--x), 0) rotate(var(--r)) scale(1); }
+    92%, 100% { opacity: 0; transform: translate(-62px, 22px) rotate(-26deg) scale(0.72); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .subasta-config-screen *,
+  .subasta-config-screen *::before,
+  .subasta-config-screen *::after,
+  .gen-overlay--catalog,
+  .gen-overlay--catalog *,
+  .gen-overlay--catalog *::before,
+  .gen-overlay--catalog *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .gen-overlay--catalog .gen-stage { padding-top: 0.4rem; }
+}

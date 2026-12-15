@@ -1,0 +1,48 @@
+// Pure rules for the Subasta configuration screen
+// (design/estilo-cartelera/04-subasta-config.html). No DOM, no Supabase:
+// node --test exercises validation, the catalog count and the friendly
+// error mapping (the server prompt is out of scope here).
+
+export const MIN_THEME = 3;
+export const MAX_THEME = 60;
+export const ERROR_COPY = 'Escribe un tema de al menos 3 letras.';
+export const THEME_HELP = 'Un tema claro da mejores ítems.';
+export const THEME_HELP_STRONG = 'Máx. 60 caracteres.';
+export const THEME_HELP_ERROR = 'Escribe al menos 3 letras para armar el catálogo.';
+
+/** A theme is valid with at least 3 non-space letters. */
+export function themeValid(value) {
+  return typeof value === 'string' && value.trim().length >= MIN_THEME;
+}
+
+/** Real lot count from the subasta-catalog response; 0 means unusable. */
+export function catalogCount(data) {
+  if (!data || data.ok !== true) return 0;
+  const n = Number(data.count);
+  return Number.isInteger(n) && n > 0 ? n : 0;
+}
+
+/**
+ * The catalog edge function still speaks in terms of the model (IA). The
+ * screen may never show that wording, so every failure maps to short,
+ * natural Spanish the host can act on.
+ */
+export function friendlyCatalogError(raw) {
+  const text = typeof raw === 'string' ? raw : '';
+  if (!text.trim()) return 'Algo salió mal. Intenta de nuevo.';
+  if (/al menos 3 letras/i.test(text)) return ERROR_COPY;
+  if (/l[íi]mite|ocupad|429/i.test(text)) {
+    return 'El generador de catálogos está ocupado. Intenta de nuevo.';
+  }
+  if (/configurad|disponible/i.test(text)) {
+    return 'El generador de catálogos no está disponible.';
+  }
+  if (/guardar/i.test(text)) return 'No se pudo guardar el tema. Intenta de nuevo.';
+  if (/leer la sala|room not found|sala/i.test(text)) {
+    return 'No se pudo leer la sala. Intenta de nuevo.';
+  }
+  if (/entrar a la subasta/i.test(text)) {
+    return 'No se pudo entrar a la subasta. Intenta de nuevo.';
+  }
+  return 'No se pudo armar el catálogo. Intenta de nuevo.';
+}

@@ -165,6 +165,24 @@ const hasClass = (node, name) => Boolean(node.classList?.contains(name));
 const buttonWithText = (tree, label) =>
   findAll(tree, (n) => n.tag === 'button' && textOf(n).includes(label));
 
+/** Visible text plus aria/placeholder/title copy the player can hear or read. */
+function wireText(tree) {
+  const parts = [textOf(tree)];
+  for (const node of findAll(tree, () => true)) {
+    for (const attr of ['aria-label', 'placeholder', 'title']) {
+      const value = node.getAttribute?.(attr);
+      if (value) parts.push(value);
+    }
+  }
+  return parts.join(' ');
+}
+
+function assertNoBannedCopy(tree, context) {
+  const copy = wireText(tree);
+  assert.doesNotMatch(copy, /código/i, `${context}: copy must not mention código`);
+  assert.doesNotMatch(copy, /\bIA\b/, `${context}: copy must not mention IA`);
+}
+
 // ---- mock state ------------------------------------------------------------
 
 const doc = {
@@ -388,12 +406,18 @@ test('home renders the loading skeleton, then exactly ONE primary Crear sala but
 
   await settle();
   assert.doesNotMatch(textOf(tree), /Buscando salas abiertas…/, 'loading state did not clear');
-  assert.match(textOf(tree), /No hay salas todavía/, 'empty state missing when there are no rooms');
+  assert.match(textOf(tree), /Nadie ha abierto sala todavía/, 'empty state missing when there are no rooms');
+  assert.match(textOf(tree), /Crea la primera\./, 'empty state must invite creating the first room');
+  assertNoBannedCopy(tree, 'home empty');
 
   const primaries = findAll(tree, (n) => n.tag === 'button' && hasClass(n, 'primary'));
   assert.equal(primaries.length, 1, `expected exactly one primary button, got ${primaries.length}`);
-  assert.match(textOf(primaries[0]), /Crear sala/);
+  assert.equal(textOf(primaries[0]).trim(), 'Crear sala', 'Crear sala must not carry a helper line');
+  assert.equal(findAll(primaries[0], (n) => n.tag === 'small').length, 0, 'Crear sala helper must be gone');
   assert.equal(buttonWithText(tree, 'Unirme').length, 0, 'the old Unirme button must be gone');
+
+  const sub = findAll(tree, (n) => hasClass(n, 'rooms-head__sub'))[0];
+  assert.equal(textOf(sub).trim(), 'Toca una sala para entrar.');
   assert.equal(m.intervals.length, 1, 'home must start one lifecycle poll interval');
   assert.equal(m.intervals[0].ms, 10000);
 
@@ -436,6 +460,7 @@ test('locked tickets are aria-disabled with a visible reason; open ticket is act
   assert.equal(full.getAttribute('aria-disabled'), 'true');
   assert.match(textOf(full), /Llena/);
   assert.match(textOf(full), /10\s*\/\s*10/);
+  assertNoBannedCopy(tree, 'home tickets');
 
   // Clicking a locked ticket never opens the confirmation sheet.
   playing.dispatchEvent({ type: 'click' });
@@ -448,6 +473,7 @@ test('home shows an error state with Reintentar and recovers on retry', async ()
   await settle();
 
   assert.match(textOf(tree), /No se pudieron cargar las salas/);
+  assertNoBannedCopy(tree, 'home error');
   const retry = buttonWithText(tree, 'Reintentar');
   assert.equal(retry.length, 1, 'error state must offer a single Reintentar button');
 
@@ -456,7 +482,8 @@ test('home shows an error state with Reintentar and recovers on retry', async ()
   retry[0].dispatchEvent({ type: 'click' });
   await settle();
 
-  assert.match(textOf(tree), /No hay salas todavía/);
+  assert.match(textOf(tree), /Nadie ha abierto sala todavía/);
+  assertNoBannedCopy(tree, 'home after retry');
   assert.equal(m.intervals.length, 1, 'retry must not leak a second poll interval');
 });
 
@@ -482,6 +509,7 @@ test('open ticket opens the confirmation sheet, traps/returns focus, closes on C
   assert.match(dialogText, /Entrar a la sala de Mari/);
   assert.match(dialogText, /4 de 10 jugadores/);
   assert.match(dialogText, /Quedan 6 lugares libres/);
+  assertNoBannedCopy(dialog, 'room sheet');
 
   const cancel = findAll(dialog, (n) => n.tag === 'button' && textOf(n).includes('Cancelar'))[0];
   const enter = findAll(dialog, (n) => n.tag === 'button' && textOf(n).includes('Entrar'))[0];

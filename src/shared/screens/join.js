@@ -7,21 +7,12 @@ import { normalizeAvatar } from '../avatars.js';
 import { isOutdated, OUTDATED_MSG } from '../version.js';
 
 registerScreen('join', ({ roomCode } = {}) => {
-  const hasPreselected = Boolean(roomCode);
-  const input = el('input', {
-    class: 'field code',
-    type: 'text',
-    maxlength: 4,
-    placeholder: 'CÓDIGO',
-    autocapitalize: 'characters',
-    style: 'text-transform: uppercase',
-    'aria-label': 'Código de sala',
-  });
-  const hint = el('p', { class: 'hint', role: 'status' }, hasPreselected ? 'Entrando…' : '');
+  const roomId = String(roomCode ?? '').trim().toUpperCase();
+  const hint = el('p', { class: 'hint', role: 'status' }, roomId ? 'Entrando…' : '');
   // Shown only when the name is already taken in the room: the player keeps the
-  // code and types another name here, no going back.
+  // room and types another name here, no going back.
   const renameBox = el('div', { class: 'rename-box' });
-  let lastCode = '';
+  let lastCode = roomId;
   const showRename = () => {
     const nameInput = el('input', {
       class: 'field',
@@ -44,11 +35,8 @@ registerScreen('join', ({ roomCode } = {}) => {
   };
 
   const join = async (code) => {
-    code = (code ?? input.value).trim().toUpperCase();
-    if (code.length !== 4) {
-      if (!hasPreselected) input.focus();
-      return;
-    }
+    code = String(code ?? lastCode ?? '').trim().toUpperCase();
+    if (code.length !== 4) return;
 
     // An old build must not join rooms: its protocol may differ.
     if (await isOutdated()) {
@@ -70,13 +58,7 @@ registerScreen('join', ({ roomCode } = {}) => {
       .eq('id', code)
       .maybeSingle();
     if (!room) {
-      if (hasPreselected) {
-        hint.replaceChildren(icons.alert('ic-inline'), ' Esa sala ya no existe.');
-      } else {
-        input.value = '';
-        input.placeholder = 'NO EXISTE';
-        input.focus();
-      }
+      hint.replaceChildren(icons.alert('ic-inline'), ' Esa sala ya no existe.');
       return;
     }
 
@@ -101,15 +83,14 @@ registerScreen('join', ({ roomCode } = {}) => {
     go('lobby');
   };
 
-  input.addEventListener('keydown', (e) => e.key === 'Enter' && join());
-
   // A ticket from the home cartelera arrives here with its room preselected:
-  // the name/avatar step already ran, so join that room directly.
-  if (hasPreselected) join(roomCode);
+  // the name/avatar step already ran, so join that room directly. The manual
+  // code entry is gone: without a room the player returns to the cartelera.
+  if (roomId) join(roomId);
 
   return el(
     'main',
-    { class: `screen join${hasPreselected ? '' : ' has-dock'}` },
+    { class: 'screen join' },
     el(
       'nav',
       { class: 'topbar' },
@@ -124,16 +105,10 @@ registerScreen('join', ({ roomCode } = {}) => {
     el(
       'div',
       { class: 'stage' },
-      el('h2', {}, hasPreselected ? 'Entrar a la sala' : 'Unirme'),
-      hasPreselected
-        ? el('p', { class: 'hint' }, 'Sala ', el('span', { class: 'mono' }, roomCode.split('').join(' ')))
-        : el('p', { class: 'hint' }, 'Escribe el código de tu amigo'),
-      hasPreselected ? null : input,
+      el('h2', {}, 'Entrar a la sala'),
+      roomId ? null : el('p', { class: 'hint' }, 'Elige una sala en la cartelera.'),
       hint,
       renameBox,
     ),
-    hasPreselected
-      ? null
-      : el('div', { class: 'dock' }, el('button', { class: 'btn primary', onclick: () => join() }, 'Entrar')),
   );
 });

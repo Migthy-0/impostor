@@ -51,17 +51,17 @@ registerScreen('home', () => {
   const showEmpty = () => {
     listSection.setAttribute('aria-busy', 'false');
     setLive('0', 'en vivo');
-    status.textContent = 'No hay salas todavía. Crea la primera.';
+    status.textContent = 'Nadie ha abierto sala todavía. Crea la primera.';
     listBody.replaceChildren(
       el(
         'div',
         { class: 'rooms-empty' },
         el('span', { class: 'rooms-empty__ic', 'aria-hidden': 'true' }, icons.ticket('ic')),
-        el('h2', {}, 'No hay salas todavía'),
+        el('h2', {}, 'Nadie ha abierto sala todavía'),
         el(
           'p',
           {},
-          'Crea la primera y comparte el código. ',
+          'Crea la primera. ',
           el('strong', {}, 'Aparecerá aquí'),
           ' para que tus amigos entren tocando.',
         ),
@@ -194,12 +194,7 @@ registerScreen('home', () => {
       },
     },
     el('span', { class: 'rooms-crear__ic', 'aria-hidden': 'true' }, icons.plus('ic')),
-    el(
-      'span',
-      { class: 'rooms-crear__copy' },
-      el('strong', {}, 'Crear sala'),
-      el('small', {}, 'Invita con un código de 4 letras'),
-    ),
+    el('span', { class: 'rooms-crear__copy' }, el('strong', {}, 'Crear sala')),
     icons.arrowRight('ic rooms-crear__go'),
   );
 
@@ -238,7 +233,7 @@ registerScreen('home', () => {
           el('h1', { class: 'rooms-heading', id: 'rooms-title' }, 'Salas', el('br'), 'abiertas'),
           el('span', { class: 'rooms-live' }, liveNum, liveLabel),
         ),
-        el('p', { class: 'rooms-head__sub' }, 'Toca una sala y entras al instante. Sin códigos.'),
+        el('p', { class: 'rooms-head__sub' }, 'Toca una sala para entrar.'),
       ),
       createBtn,
       notice ? el('p', { class: 'hint status-line', role: 'status' }, notice) : null,

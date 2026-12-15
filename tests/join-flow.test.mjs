@@ -4,8 +4,8 @@ import { registerHooks } from 'node:module';
 
 /**
  * Mounts the real src/shared/screens/join.js with mocked UI/supabase modules:
- * the manual code screen (no preselected room) keeps working, and the
- * ticket flow (roomCode) auto-joins that room, including name-taken rename.
+ * the ticket flow (roomCode) auto-joins that room, including name-taken rename,
+ * and the old manual code entry is unreachable (no input, no código wording).
  */
 
 function flatten(kids) {
@@ -69,6 +69,23 @@ function findAll(node, match, out = []) {
   if (match(node)) out.push(node);
   for (const c of node.children ?? []) findAll(c, match, out);
   return out;
+}
+
+function wireText(tree) {
+  const parts = [textOf(tree)];
+  for (const node of findAll(tree, () => true)) {
+    for (const attr of ['aria-label', 'placeholder', 'title']) {
+      const value = node.getAttribute?.(attr);
+      if (value) parts.push(value);
+    }
+  }
+  return parts.join(' ');
+}
+
+function assertNoBannedCopy(tree, context) {
+  const copy = wireText(tree);
+  assert.doesNotMatch(copy, /código/i, `${context}: copy must not mention código`);
+  assert.doesNotMatch(copy, /\bIA\b/, `${context}: copy must not mention IA`);
 }
 
 const m = {
@@ -171,27 +188,21 @@ beforeEach(() => {
   m.state.game = null;
 });
 
-test('PRESERVE: the manual code screen still joins with the typed code and routes to the lobby', async () => {
+test('join without a room has no manual code entry and sends the player back to the cartelera', async () => {
   const tree = m.screens['join']({});
-  const input = findAll(tree, (n) => n.tag === 'input' && n.className.includes('field'))[0];
-  assert.ok(input, 'manual join lost its code field');
-  input.value = 'ABCD';
-  const enter = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Entrar'))[0];
-  assert.ok(enter, 'manual join lost its Entrar button');
-  enter.onclick();
   await settle();
 
-  assert.equal(m.identityCalls, 1);
-  assert.equal(m.rpcCalls.length, 1);
-  assert.equal(m.rpcCalls[0].name, 'join_room');
-  assert.equal(m.rpcCalls[0].args.p_code, 'ABCD');
-  assert.equal(m.rpcCalls[0].args.p_name, 'Mari');
-  assert.equal(m.rpcCalls[0].args.p_avatar, 'cat');
-  assert.equal(m.state.roomCode, 'ABCD');
-  assert.equal(m.state.isHost, false);
-  assert.equal(m.state.game, 'subasta', 'state.game must follow the room config');
-  assert.equal(m.saveCalls, 1);
-  assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }]);
+  assert.equal(findAll(tree, (n) => n.tag === 'input').length, 0, 'manual code input must be gone');
+  assert.equal(findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Entrar')).length, 0, 'manual Entrar must be gone');
+  assert.equal(m.identityCalls, 0, 'opening join without a room must not touch Supabase');
+  assert.equal(m.rpcCalls.length, 0, 'opening join without a room must not call join_room');
+  assert.match(textOf(tree), /Elige una sala en la cartelera\./);
+  assertNoBannedCopy(tree, 'join fallback');
+
+  const back = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Volver'))[0];
+  assert.ok(back, 'join fallback lost its Volver button');
+  back.onclick();
+  assert.deepEqual(m.goCalls, [{ name: 'home', params: {} }]);
 });
 
 test('a preselected roomCode joins that room directly (ticket flow)', async () => {
@@ -201,6 +212,7 @@ test('a preselected roomCode joins that room directly (ticket flow)', async () =
 
   const inputs = findAll(tree, (n) => n.tag === 'input');
   assert.equal(inputs.length, 0, 'ticket flow does not show the manual code field');
+  assertNoBannedCopy(tree, 'ticket join');
   assert.equal(m.rpcCalls.length, 1);
   assert.equal(m.rpcCalls[0].args.p_code, 'WXYZ');
   assert.equal(m.state.roomCode, 'WXYZ');
@@ -217,6 +229,7 @@ test('a taken name in the ticket flow shows the rename box and retries the same 
   assert.equal(m.goCalls.length, 0, 'must not enter the lobby with a refused name');
   const other = findAll(tree, (n) => n.tag === 'input' && n.getAttribute('placeholder') === 'Otro nombre')[0];
   assert.ok(other, 'rename input missing after a taken name');
+  assertNoBannedCopy(tree, 'rename flow');
   other.value = 'Mari2';
   const retry = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Entrar con otro nombre'))[0];
   assert.ok(retry, 'rename retry button missing');

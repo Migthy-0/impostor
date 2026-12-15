@@ -3,49 +3,355 @@ import { supabase, freshChannel } from '../../../shared/supabase.js';
 import { icons } from '../../../shared/icons.js';
 import { state, isRoomDeleted } from '../../../shared/state.js';
 import { generatingOverlay } from '../../../shared/components/generating-overlay.js';
-import { pageTimeout } from '../../../shared/lifecycle.js';
+import { helpIcon } from '../config-icons.js';
+import {
+  MAX_THEME,
+  ERROR_COPY,
+  THEME_HELP,
+  THEME_HELP_STRONG,
+  THEME_HELP_ERROR,
+  themeValid,
+  catalogCount,
+  friendlyCatalogError,
+} from '../config-rules.js';
+import '../subasta-config.css';
 
 /**
- * Subasta config (host): theme for the AI, generate the catalog server-side,
- * then start the game. Host also plays — no host-only settings here.
+ * Subasta config (host), design/estilo-cartelera/04-subasta-config.html:
+ * one theme ticket with example chips, the $20 / 4-slot rules reminder, the
+ * generation overlay with sealed lots and the ready ticket with the real lot
+ * count. The catalog items and tiers stay hidden on the server response only.
+ * Host also plays — no host-only settings here.
  */
 registerScreen('subasta-config', () => {
-  const input = el('input', {
-    class: 'field',
-    type: 'text',
-    maxlength: '60',
-    placeholder: 'Personajes de Dragon Ball',
-    'aria-label': 'Tema para la IA',
-    autocomplete: 'off',
-  });
-  const status = el('p', { class: 'status-line', role: 'alert' }, '');
-  status.hidden = true;
-  const submit = el(
-    'button',
-    { class: 'btn primary', onclick: generate },
-    icons.sparkles('ic-inline'),
-    el('span', {}, 'Generar catálogo'),
-  );
-  let busy = false;
+  const CHIPS = [
+    { label: 'Dragon Ball', tema: 'Personajes de Dragon Ball' },
+    { label: 'Tacos mexicanos', tema: 'Tacos mexicanos' },
+    { label: 'Superhéroes', tema: 'Superhéroes' },
+  ];
 
-  const fail = (msg) => {
-    status.replaceChildren(icons.alert('ic-inline'), ` ${msg}`);
-    status.hidden = false;
-    submit.disabled = false;
-    submit.replaceChildren(icons.sparkles('ic-inline'), el('span', {}, 'Generar catálogo'));
-    busy = false;
-  };
+  let phase = 'form'; // 'form' | 'generating' | 'ready'
+  let errorKind = null; // null | 'validation' | 'server'
+  let errorMessage = '';
+  let busy = false;
+  let left = false;
+  let generatedTheme = '';
+  let generatedCount = 0;
+  let activeOverlay = null;
+  let watcher = null;
+
+  // ---- Head ---------------------------------------------------------------
+
+  const head = el(
+    'section',
+    { class: 'head', 'aria-labelledby': 'titulo-subasta' },
+    el('span', { class: 'kicker' }, 'Subasta · tema y catálogo'),
+    el('h1', { class: 'heading', id: 'titulo-subasta' }, 'Configurar', el('br'), 'subasta'),
+    el('p', { class: 'head-sub' }, 'Escribe un tema'),
+  );
+
+  // ---- Theme ticket -------------------------------------------------------
+
+  const formStateText = el('span', { id: 'form-state-text' }, 'Tema de la subasta');
+  const formState = el(
+    'span',
+    { class: 't-state t-state--open', id: 'form-state' },
+    el('span', { class: 'state-dot', id: 'state-dot', 'aria-hidden': 'true' }),
+    formStateText,
+  );
+
+  const input = el('input', {
+    class: 'tema-input',
+    id: 'tema',
+    name: 'tema',
+    type: 'text',
+    maxlength: String(MAX_THEME),
+    placeholder: 'Personajes de Dragon Ball',
+    autocomplete: 'off',
+    'aria-describedby': 'tema-help status-line',
+  });
+  const themeLabel = el('label', { class: 't-label field-label' }, 'Tema para la subasta');
+  themeLabel.setAttribute('for', 'tema');
+  const themeHelp = el('p', { class: 'tema-help', id: 'tema-help' });
+
+  const charCount = el('span', { id: 'char-count' }, '0');
+
+  const chipButtons = CHIPS.map((chip) =>
+    el(
+      'button',
+      {
+        class: 'chip',
+        type: 'button',
+        'data-tema': chip.tema,
+        onclick: () => applyChip(chip.tema),
+      },
+      chip.label,
+    ),
+  );
+  const examples = el(
+    'div',
+    { class: 'ejemplos', role: 'group', 'aria-label': 'Ejemplos de tema' },
+    ...chipButtons,
+  );
+
+  const formTicket = el(
+    'form',
+    { class: 'ticket ticket--subasta ticket--bottom', id: 'form-tema', novalidate: true },
+    el('span', { class: 't-band', 'aria-hidden': 'true' }),
+    el(
+      'div',
+      { class: 't-main' },
+      el(
+        'div',
+        { class: 't-top' },
+        el('span', { class: 't-badge' }, icons.gavel('ic'), 'Subasta'),
+        formState,
+      ),
+      themeLabel,
+      input,
+      themeHelp,
+      examples,
+    ),
+    el(
+      'div',
+      { class: 't-stub' },
+      el('span', { class: 't-label' }, 'Caracteres'),
+      el('span', { class: 't-count-sm' }, charCount, el('small', {}, `/${MAX_THEME}`)),
+    ),
+  );
+
+  // ---- Rules reminder (real player count) ---------------------------------
+
+  const playerCount = state.roomPlayers?.length ?? 0;
+  const playerCountText = playerCount === 1 ? '1 jugador' : `${playerCount} jugadores`;
+  const rules = el(
+    'aside',
+    { class: 'rules', 'aria-label': 'Reglas de la subasta' },
+    el('span', { class: 'rules-ic', 'aria-hidden': 'true' }, icons.users('ic')),
+    el(
+      'div',
+      { class: 'rules-copy' },
+      el('span', { class: 't-label' }, 'Reglas para todos'),
+      el(
+        'p',
+        { class: 'rules-line' },
+        'Todos tienen ',
+        el('strong', {}, '$20'),
+        ' y ',
+        el('strong', {}, '4 espacios'),
+        el(
+          'span',
+          { class: 'rules-slots', 'aria-hidden': 'true' },
+          el('i'),
+          el('i'),
+          el('i'),
+          el('i'),
+        ),
+        ' ',
+        el('small', {}, `(${playerCountText})`),
+      ),
+    ),
+  );
+
+  const stageForm = el('div', { class: 'stage-form', id: 'stage-form' }, formTicket, rules);
+
+  // ---- Ready view (catalog count only; never item names or levels) --------
+
+  const readyTheme = el('h2', { class: 't-host', id: 'ready-title' });
+  const readyCount = el('span', { class: 't-count-sm', id: 'ready-count' }, '0', el('small', {}, ' lotes'));
+
+  const sealedLot = (n) =>
+    el(
+      'li',
+      { class: 'sealed-lot' },
+      el('span', { class: 'sealed-q' }, helpIcon('ic')),
+      el('span', { class: 'sealed-blur' }),
+      el('span', { class: 'sealed-tag' }, `Lote 0${n}`),
+    );
+
+  const ready = el(
+    'section',
+    { class: 'ready', id: 'ready', 'aria-labelledby': 'ready-title', hidden: true },
+    el(
+      'div',
+      { class: 'ticket ticket--subasta ticket--bottom' },
+      el('span', { class: 't-band', 'aria-hidden': 'true' }),
+      el(
+        'div',
+        { class: 't-main' },
+        el(
+          'div',
+          { class: 't-top' },
+          el('span', { class: 't-badge' }, icons.gavel('ic'), 'Subasta'),
+          el(
+            'span',
+            { class: 't-state t-state--open' },
+            el('span', { class: 'state-dot', 'aria-hidden': 'true' }),
+            'Catálogo listo',
+          ),
+        ),
+        el('span', { class: 't-label' }, 'Tema elegido'),
+        readyTheme,
+        el('ul', { class: 'sealed-lots', 'aria-hidden': 'true' }, sealedLot(1), sealedLot(2), sealedLot(3)),
+      ),
+      el(
+        'div',
+        { class: 't-stub' },
+        el('span', { class: 't-label' }, 'Lotes listos'),
+        readyCount,
+      ),
+    ),
+  );
+
+  // ---- Dock, CTA and status -----------------------------------------------
+
+  const ctaIcon = el('span', { class: 'cta-ic', 'aria-hidden': 'true' }, icons.sparkles('ic'));
+  const ctaLabel = el('strong', { id: 'cta-label' }, 'Generar catálogo');
+  const cta = el(
+    'button',
+    { class: 'cta', id: 'generar', type: 'button', onclick: () => onCta() },
+    ctaIcon,
+    el('span', { class: 'cta-copy' }, ctaLabel),
+    icons.arrowRight('ic cta-go'),
+  );
+
+  const statusText = el('span', { id: 'status-text' }, ERROR_COPY);
+  const statusLine = el(
+    'p',
+    { class: 'status-line', id: 'status-line', role: 'alert', hidden: true },
+    icons.alert('ic'),
+    statusText,
+  );
+
+  const statusMsg = el(
+    'p',
+    { class: 'sr-only', id: 'status-msg', role: 'status', 'aria-live': 'polite' },
+    '',
+  );
+
+  // ---- Painting -----------------------------------------------------------
+
+  function updateCount() {
+    charCount.textContent = String(input.value.length);
+  }
+
+  function paintHelp(validationError) {
+    if (validationError) {
+      themeHelp.replaceChildren(THEME_HELP_ERROR);
+      return;
+    }
+    themeHelp.replaceChildren(THEME_HELP, ' ', el('strong', {}, THEME_HELP_STRONG));
+  }
+
+  function paint() {
+    const validationError = phase === 'form' && errorKind === 'validation';
+    stageForm.hidden = phase !== 'form';
+    ready.hidden = phase !== 'ready';
+
+    formTicket.classList.toggle('is-error', validationError);
+    formState.classList.toggle('t-state--open', !validationError);
+    formState.classList.toggle('t-state--warn', validationError);
+    formStateText.textContent = validationError ? 'Revisa el tema' : 'Tema de la subasta';
+    if (validationError) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+    paintHelp(validationError);
+
+    statusLine.hidden = !errorKind;
+    statusText.textContent =
+      errorKind === 'validation' ? ERROR_COPY : errorKind === 'server' ? errorMessage : ERROR_COPY;
+
+    if (phase === 'generating') {
+      cta.disabled = true;
+      ctaLabel.textContent = 'Generando…';
+      ctaIcon.replaceChildren(icons.sparkles('ic'));
+    } else if (phase === 'ready') {
+      cta.disabled = busy;
+      ctaLabel.textContent = 'Entrar a la subasta';
+      ctaIcon.replaceChildren(icons.check('ic'));
+    } else {
+      cta.disabled = busy;
+      ctaLabel.textContent = 'Generar catálogo';
+      ctaIcon.replaceChildren(icons.sparkles('ic'));
+    }
+
+    if (phase === 'ready') {
+      readyTheme.textContent = generatedTheme;
+      readyCount.replaceChildren(String(generatedCount), el('small', {}, ' lotes'));
+      statusMsg.textContent = `Catálogo listo. ${generatedCount} lotes ocultos hasta que cada uno sale a subasta.`;
+    } else if (phase === 'generating') {
+      statusMsg.textContent = 'Creando el catálogo. Puede tardar hasta un minuto.';
+    } else if (validationError) {
+      statusMsg.textContent = 'Error: escribe un tema de al menos 3 letras.';
+    } else if (errorKind === 'server') {
+      statusMsg.textContent = `Error: ${errorMessage}`;
+    } else {
+      statusMsg.textContent = 'Configurar subasta. Escribe un tema para armar el catálogo.';
+    }
+  }
+
+  function clearError() {
+    if (!errorKind) return;
+    errorKind = null;
+    errorMessage = '';
+    paint();
+  }
+
+  function applyChip(tema) {
+    input.value = tema;
+    updateCount();
+    if (phase === 'form') clearError();
+    input.focus?.();
+  }
+
+  function cleanupOverlay() {
+    if (activeOverlay) {
+      activeOverlay.remove?.();
+      activeOverlay = null;
+    }
+    document.querySelector?.('.gen-overlay')?.remove?.();
+  }
+
+  async function functionErrorText(fnErr) {
+    const ctx = fnErr?.context;
+    if (ctx && typeof ctx.json === 'function') {
+      try {
+        const body = await ctx.json();
+        if (body?.error) return String(body.error);
+      } catch {
+        // Fall back to the transport message below.
+      }
+    }
+    return fnErr?.message ?? '';
+  }
+
+  function onCta() {
+    if (phase === 'ready') enterAuction();
+    else if (phase === 'form') generate();
+  }
+
+  // ---- Generate the catalog ----------------------------------------------
 
   async function generate() {
-    if (busy) return;
+    if (busy || phase !== 'form' || left) return;
     const theme = input.value.trim();
-    if (theme.length < 3) return fail('Escribe un tema de al menos 3 letras.');
+    if (!themeValid(theme)) {
+      errorKind = 'validation';
+      errorMessage = '';
+      paint();
+      input.focus?.();
+      return;
+    }
 
     busy = true;
-    submit.disabled = true;
-    // Blocking overlay: the AI takes up to a minute; the page must say so
-    // instead of looking frozen (a reload here orphans the room).
+    errorKind = null;
+    errorMessage = '';
+    phase = 'generating';
+    paint();
+
+    // Blocking overlay: the catalog can take up to a minute; the page must say
+    // so instead of looking frozen (a reload here orphans the room).
     const overlay = generatingOverlay();
+    activeOverlay = overlay;
     document.body.append(overlay);
 
     try {
@@ -60,6 +366,7 @@ registerScreen('subasta-config', () => {
         .select('config')
         .eq('id', state.roomCode)
         .maybeSingle();
+      if (left) return;
       if (readErr || !room) throw new Error('No se pudo leer la sala, intenta de nuevo');
 
       // Save the theme so the edge function reads it from the room config.
@@ -71,85 +378,141 @@ registerScreen('subasta-config', () => {
           config: { ...(room.config ?? {}), auction_theme: theme, game: 'subasta' },
         })
         .eq('id', state.roomCode);
+      if (left) return;
       if (cfgErr) throw new Error('No se pudo guardar el tema');
 
       const { data, error: fnErr } = await supabase.functions.invoke('subasta-catalog', {
         body: { room_code: state.roomCode },
       });
-      if (fnErr) throw new Error(fnErr.message);
+      if (left) return;
+      if (fnErr) throw new Error(await functionErrorText(fnErr));
       if (data?.error) throw new Error(data.error);
-      if (!data?.ok) throw new Error('La IA no generó el catálogo');
+      if (!data?.ok) throw new Error('No se pudo armar el catálogo');
+      const count = catalogCount(data);
+      if (!count) throw new Error('No se pudo armar el catálogo');
 
-      // Flip the room to playing: every client's lobby watcher routes them in.
-      const { error: startErr } = await supabase
-        .from('rooms')
-        .update({ state: 'playing', started_at: new Date().toISOString() })
-        .eq('id', state.roomCode);
-      if (startErr) throw startErr;
-      // Success: the screen change takes over; drop the overlay only if we
-      // are still on this screen when the watcher fires.
-      pageTimeout(() => overlay.remove(), 4000);
-    } catch (error) {
-      overlay.remove();
-      fail(error?.message ?? 'Algo salió mal');
-    } finally {
+      overlay.remove?.();
+      if (activeOverlay === overlay) activeOverlay = null;
       busy = false;
+      generatedTheme = theme;
+      generatedCount = count;
+      phase = 'ready';
+      errorKind = null;
+      errorMessage = '';
+      paint();
+      cta.focus?.();
+    } catch (error) {
+      if (left) return;
+      overlay.remove?.();
+      if (activeOverlay === overlay) activeOverlay = null;
+      busy = false;
+      phase = 'form';
+      errorKind = 'server';
+      errorMessage = friendlyCatalogError(error?.message ?? error);
+      paint();
     }
   }
 
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      generate();
+  // ---- Enter the auction (room goes playing) ------------------------------
+
+  async function enterAuction() {
+    if (busy || phase !== 'ready' || left) return;
+    busy = true;
+    errorKind = null;
+    errorMessage = '';
+    paint();
+    try {
+      const { error } = await supabase
+        .from('rooms')
+        .update({ state: 'playing', started_at: new Date().toISOString() })
+        .eq('id', state.roomCode);
+      if (left) return;
+      if (error) throw new Error('No se pudo entrar a la subasta');
+      enterGame();
+    } catch (error) {
+      if (left) return;
+      busy = false;
+      errorKind = 'server';
+      errorMessage = friendlyCatalogError(error?.message ?? error);
+      paint();
     }
+  }
+
+  function enterGame() {
+    if (left) return;
+    left = true;
+    cleanupOverlay();
+    watcher?.unsubscribe?.();
+    if (state.channel === watcher) state.channel = null;
+    go('subasta-game');
+  }
+
+  function leaveToLobby() {
+    if (left) return;
+    left = true;
+    cleanupOverlay();
+    watcher?.unsubscribe?.();
+    if (state.channel === watcher) state.channel = null;
+    go('lobby');
+  }
+
+  // ---- Input wiring -------------------------------------------------------
+
+  input.addEventListener('input', () => {
+    updateCount();
+    if (phase === 'form' && errorKind === 'validation' && themeValid(input.value)) clearError();
   });
 
-  // The config screen replaces the lobby, whose channel died on navigation.
-  // Without its own watcher the host never learns the room went 'playing'
-  // (the screen just sat there after the AI answered — Ale's frozen bug).
-  const watcher = freshChannel(`subasta-config:${state.roomCode}`)
+  input.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault?.();
+    onCta();
+  });
+
+  formTicket.addEventListener('submit', (event) => {
+    event.preventDefault?.();
+    onCta();
+  });
+
+  // ---- Room watcher: deleted while configuring, or started elsewhere -------
+
+  watcher = freshChannel(`subasta-config:${state.roomCode}`)
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${state.roomCode}` },
       (payload) => {
+        if (left) return;
         // Host destroyed the room (or it vanished) while we were configuring:
         // there is no lobby to return to — go home.
         if (isRoomDeleted(payload)) {
+          left = true;
+          cleanupOverlay();
           watcher.unsubscribe();
-          if (state.channel) {
-            state.channel.unsubscribe();
-            state.channel = null;
-          }
-          document.querySelector('.gen-overlay')?.remove();
+          if (state.channel === watcher) state.channel = null;
           state.notice = 'El host salió de la sala.';
           go('home');
           return;
         }
         const row = payload.new;
         if (!row) return;
-        if (row.state === 'playing') {
-          watcher.unsubscribe();
-          document.querySelector('.gen-overlay')?.remove();
-          go('subasta-game');
-        }
+        if (row.state === 'playing') enterGame();
       },
     )
     .subscribe();
+  state.channel = watcher;
+
+  const bar = topbar(() => leaveToLobby(), 'Volver');
+  bar.insertBefore(el('span', { class: 'topbar-title' }, 'Subasta'), bar.children[1] ?? null);
+
+  updateCount();
+  paint();
 
   return el(
     'main',
-    { class: 'screen subasta-config has-dock' },
-    topbar(() => go('lobby'), 'Volver'),
-    el('div', { class: 'stage' },
-      el('h2', {}, 'Configurar subasta'),
-      input,
-      el(
-        'p',
-        { class: 'footnote' },
-        icons.users('ic-inline'),
-        ` Todos tienen $20 y 4 espacios (${state.roomPlayers.length} jugadores)`,
-      ),
-    ),
-    el('div', { class: 'dock' }, submit, status),
+    { class: 'screen subasta-config subasta-config-screen has-dock' },
+    bar,
+    el('div', { class: 'stage' }, head, stageForm, ready),
+    statusMsg,
+    el('div', { class: 'dock' }, cta, statusLine),
   );
 });

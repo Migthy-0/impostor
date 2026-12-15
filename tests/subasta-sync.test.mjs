@@ -86,7 +86,16 @@ function makeSupabase() {
     regDeletes: 0,
     channels: [],
     from(table) {
-      const q = { select: null };
+      const q = { select: null, filters: [], deleting: false };
+      let pendingUpsert = null;
+      const applyFilters = (rows) => {
+        let out = Array.isArray(rows) ? [...rows] : rows;
+        if (!Array.isArray(out)) return out;
+        for (const [col, val] of q.filters) {
+          out = out.filter((row) => row && row[col] === val);
+        }
+        return out;
+      };
       const resolveQuery = async () => {
         if (table === 'rooms') {
           if (q.select === 'state, config') return { data: client.pollRoom, error: null };
@@ -94,12 +103,14 @@ function makeSupabase() {
           return { data: client.initialRoom, error: null };
         }
         if (table === 'players') return { data: client.initialPlayers, error: null };
-        if (table === 'subasta_registrations') return { data: client.registrations, error: null };
+        if (table === 'subasta_registrations') {
+          return { data: applyFilters(client.registrations), error: null };
+        }
         return { data: null, error: null };
       };
       const builder = {
         select(cols) { q.select = cols; return builder; },
-        eq() { return builder; },
+        eq(col, val) { q.filters.push([col, val]); return builder; },
         order() { return builder; },
         maybeSingle() { return resolveQuery(); },
         single() { return resolveQuery(); },
@@ -114,15 +125,36 @@ function makeSupabase() {
           return upd;
         },
         upsert(row) {
-          if (table === 'subasta_registrations') client.regUpserts.push(row);
+          if (table === 'subasta_registrations') {
+            client.regUpserts.push(row);
+            const i = client.registrations.findIndex(
+              (r) =>
+                r.room_code === row.room_code &&
+                r.item_index === row.item_index &&
+                r.player_id === row.player_id,
+            );
+            if (i >= 0) client.registrations[i] = { ...row };
+            else client.registrations.push({ ...row });
+          }
           return Promise.resolve({ data: null, error: null });
         },
         delete() {
+          q.deleting = true;
           if (table === 'subasta_registrations') client.regDeletes += 1;
           return builder;
         },
-        // supabase query builders are thenable: `await supabase.from('rooms').select(...)`
-        then(onFulfilled, onRejected) { return resolveQuery().then(onFulfilled, onRejected); },
+        then(onFulfilled, onRejected) {
+          if (q.deleting && table === 'subasta_registrations') {
+            const doomed = new Set();
+            client.registrations.forEach((row, i) => {
+              const match = q.filters.every(([col, val]) => row[col] === val);
+              if (match) doomed.add(i);
+            });
+            client.registrations = client.registrations.filter((_, i) => !doomed.has(i));
+            return Promise.resolve({ data: null, error: null }).then(onFulfilled, onRejected);
+          }
+          return resolveQuery().then(onFulfilled, onRejected);
+        },
       };
       return builder;
     },
@@ -184,6 +216,13 @@ const g = () => globalThis.__subastaMocks;
 export const loteriaCards = (teams) => g().loteriaCards(teams);
 `;
 
+const GAME_ICONS_SRC = `
+const g = () => globalThis.__subastaMocks;
+export const gameIcons = new Proxy({}, {
+  get() { return () => g().el('svg', { class: 'ic' }); },
+});
+`;
+
 function pickMock(url) {
   if (url.endsWith('/src/shared/supabase.js')) return SUPABASE_SRC;
   if (url.endsWith('/src/shared/ui.js')) return UI_SRC;
@@ -191,6 +230,8 @@ function pickMock(url) {
   if (url.endsWith('/src/shared/avatar.js')) return AVATAR_SRC;
   if (url.endsWith('/src/games/subasta/components/register-sheet.js')) return REGISTER_SHEET_SRC;
   if (url.endsWith('/src/games/subasta/components/loteria-cards.js')) return LOTERIA_SRC;
+  if (url.endsWith('/src/games/subasta/game-icons.js')) return GAME_ICONS_SRC;
+  if (url.endsWith('/src/games/subasta/subasta-game.css')) return 'export {};';
   return null;
 }
 
@@ -265,13 +306,18 @@ function resetState() {
 
 /** The catalog the edge function wrote into the room row. */
 const CATALOG = [
+  { name: 'X1', note: 'Uno.', tier: 'popular' },
+  { name: 'X2', note: 'Dos.', tier: 'popular' },
+  { name: 'X3', note: 'Tres.', tier: 'medio' },
+  { name: 'X4', note: 'Cuatro.', tier: 'medio' },
   { name: 'Goku', note: 'El protagonista.', tier: 'popular' },
   { name: 'Vegeta', note: 'El príncipe.', tier: 'medio' },
 ];
 
-/** Shared snapshot: Ana is full, Beto still open — one auction from the end. */
+/** Shared snapshot: Ana is full (lots 0..3), Beto still open; lot 4 (Goku)
+ *  is pending and lot 5 (Vegeta) follows. */
 const SNAP = {
-  item_index: 0,
+  item_index: 4,
   players: [
     {
       id: 'p1',
@@ -289,6 +335,14 @@ const SNAP = {
   ],
   order: [0, 1],
   starter_index: 0,
+  lots: [
+    { index: 0, name: 'X1', winner_id: 'p1', price: 1, auto: false },
+    { index: 1, name: 'X2', winner_id: 'p1', price: 1, auto: false },
+    { index: 2, name: 'X3', winner_id: 'p1', price: 1, auto: false },
+    { index: 3, name: 'X4', winner_id: 'p1', price: 1, auto: false },
+    { index: 4, name: 'Goku', winner_id: null, price: 0, auto: false },
+    { index: 5, name: 'Vegeta', winner_id: null, price: 0, auto: false },
+  ],
 };
 
 /** A fresh deep copy per mount: applySnapshot shares the players' items
@@ -322,23 +376,44 @@ const itemName = (screen) => findByClass(screen, 'item-name')?.textContent;
  *  heartbeat's last_seen-only patch). */
 const configSave = () => m.supabase.roomUpdates.find((p) => p.config);
 
+const buttonsByClass = (root, cls) =>
+  descendants(root).filter((n) => (String(n.className || '')).split(/\s+/).includes(cls));
+
+const childByClass = (root, cls) => findByClass(root, cls);
+
+/** All buttons in the current screen with a given aria-label. */
+const byAria = (root, label) =>
+  descendants(root).find((n) => n.attrs?.['aria-label'] === label);
+
+/** Click the target row for a player (Registro D one-tap winner). */
+function tapPlayerRow(screen, playerId) {
+  const row = descendants(screen).find(
+    (n) => String(n.className || '').split(/\s+/).includes('target-row')
+      && n.attrs?.['data-player'] === playerId,
+  );
+  assert.ok(row, `target row for ${playerId} is missing`);
+  row.onclick();
+}
+
+/** Bump the live price to $5 with the + button. */
+function setLivePriceToFive(screen) {
+  const plus = byAria(screen, 'Sumar 1 al precio vivo');
+  assert.ok(plus, 'live price + button is missing');
+  for (let i = 0; i < 4; i += 1) {
+    plus.onclick();
+  }
+}
+
 /**
- * Drive the public flow that ends the game: the host registers the last open
- * player as the winner, every registration row agrees, the arbiter applies
- * the result, auto-assigns the remaining item and saves the finished state.
+ * Drive the public flow that ends the game: the host bumps the live price to
+ * $5 and taps Beto as the winner of the last lot; the registration row is
+ * written, the host mirrors it into the snapshot, auto-assigns the remaining
+ * lot at $0 and saves the finished state.
  */
 async function hostRegistersLastItem(screen) {
-  m.sheetResult = { playerId: 'p2', price: 5 };
-  m.supabase.registrations = [
-    { player_id: 'host', winner_id: 'p2', price: 5, confirmed: true },
-    { player_id: 'p2', winner_id: 'p2', price: 5, confirmed: true },
-  ];
-  const btn = findByClass(screen, 'register-btn');
-  assert.ok(btn, 'register button missing');
-  btn.onclick();
-  await flush();
-  await flush();
-  await flush();
+  setLivePriceToFive(screen);
+  tapPlayerRow(screen, 'p2');
+  for (let i = 0; i < 12; i += 1) await flush();
   return configSave();
 }
 
@@ -434,12 +509,17 @@ test('joiner keeps its known catalog when a realtime rooms UPDATE arrives withou
   // The host saved a new snapshot whose config lost the catalog. The joiner
   // must keep the items it already knows instead of blanking to "no more
   // items" until a page refresh (the reported symptom).
+  const nextSnap = snap();
+  nextSnap.item_index = 5;
+  nextSnap.lots[4] = { index: 4, name: 'Goku', winner_id: 'p2', price: 5, auto: false };
+  nextSnap.players[1].items = [{ name: 'Goku', cost: 5 }];
+  nextSnap.players[1].money = 15;
   roomsHandler()({
     eventType: 'UPDATE',
     new: {
       id: 'CODE',
       state: 'playing',
-      config: { game: 'subasta', game_state: { ...snap(), item_index: 1 } },
+      config: { game: 'subasta', game_state: nextSnap },
     },
   });
   await flush();
@@ -462,7 +542,7 @@ test('finished saveRemote sets rooms.state=result with the current snapshot', as
   assert.equal(save.state, 'result', 'finished save must set rooms.state to result');
 
   const savedSnap = save.config.game_state;
-  assert.equal(savedSnap.item_index, 2, 'snapshot must be past the last item');
+  assert.equal(savedSnap.item_index, 6, 'snapshot must be past the last catalog item');
   const beto = savedSnap.players.find((p) => p.id === 'p2');
   assert.deepEqual(beto.items, [
     { name: 'Goku', cost: 5 },

@@ -2,11 +2,36 @@ import { registerScreen, go, el, topbar, musicButton } from '../../../shared/ui.
 import { icons } from '../../../shared/icons.js';
 import { supabase, freshChannel } from '../../../shared/supabase.js';
 import { state, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch } from '../../../shared/state.js';
-import { avatarBadge } from '../../../shared/avatars.js';
-import { showRegisterSheet } from '../components/register-sheet.js';
+import { colorFor } from '../../../shared/avatar.js';
+import { initialsFor } from '../../../shared/rooms-list.js';
 import { loteriaCards } from '../components/loteria-cards.js';
+import { gameIcons } from '../game-icons.js';
 import * as uiModule from '../../../shared/ui.js';
-import { pageInterval, clearPageInterval } from '../../../shared/lifecycle.js';
+import { pageInterval, clearPageInterval, pageTimeout, clearPageTimeout } from '../../../shared/lifecycle.js';
+import {
+  BASE_MONEY,
+  SLOTS_PER_PLAYER,
+  MIN_PRICE,
+  MAX_FIX_PRICE,
+  buildLots,
+  normalizeLots,
+  currentLotIndex,
+  playerStats,
+  statsExcludingLot,
+  blockedReason,
+  maxLivePrice,
+  liveBlockMessage,
+  applyLot,
+  clearLot,
+  recomputePlayers,
+  autoAssignRemaining,
+  isFinished,
+  fixPreview,
+  historyEntries,
+  reconcileLots,
+  starterIndexAfter,
+} from '../game-rules.js';
+import '../subasta-game.css';
 
 /** Leave the game through ClientRouter (falls back to a hard exit in tests). */
 function goHome() {
@@ -51,303 +76,254 @@ export function resetRoomConfig(config) {
   return next;
 }
 
+/** Hidden helper that works on real DOM nodes and the Node test stubs. */
+function setHidden(node, hidden) {
+  if (!node) return;
+  node.hidden = Boolean(hidden);
+  if (hidden) node.setAttribute?.('hidden', '');
+  else node.removeAttribute?.('hidden');
+}
+
+/** Two-character initials avatar as in the approved cartelera artboard. */
+function avNode(player, cls = 'av') {
+  return el(
+    'span',
+    { class: cls, style: `--av:${colorFor(player?.id ?? '')}`, 'aria-hidden': 'true' },
+    initialsFor(player?.name ?? ''),
+  );
+}
+
+const moneyText = (value) => (value < 0 ? `-$${Math.abs(value)}` : `$${value}`);
+
+function slotsNode(used, { over = false } = {}) {
+  const full = used >= SLOTS_PER_PLAYER;
+  const filled = Math.min(SLOTS_PER_PLAYER, Math.max(0, used));
+  const label = `${used} de ${SLOTS_PER_PLAYER} lugares${
+    over ? ', excede el límite' : full ? ', lleno' : ''
+  }`;
+  return el(
+    'span',
+    { class: 'slots', role: 'img', 'aria-label': label },
+    ...Array.from({ length: SLOTS_PER_PLAYER }, (_, i) =>
+      el('span', { class: `slot${i < filled ? ' full' : ''}` }),
+    ),
+  );
+}
+
 /**
- * Subasta game screen.
- * Two modes:
- * - Demo: players + items arrive via params, all state is local.
- * - Room: state lives in rooms.config.game_state and syncs over Realtime.
- *   The HOST is the only arbiter and writer: it collects every player's
- *   registration row and, when they all agree, applies the result, saves the
- *   shared snapshot and clears the rows. Joiners advance ONLY from the
- *   snapshot (realtime or their poll) — they never resolve, write or delete.
+ * Rebuild the lots from a legacy snapshot (rooms saved before `lots` existed):
+ * match each player's won item names against the catalog.
  */
-registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
+function lotsFromPlayers(items, players) {
+  const lots = buildLots(items);
+  const matched = (players ?? []).map(() => new Set());
+  lots.forEach((lot, index) => {
+    for (let pi = 0; pi < (players ?? []).length; pi += 1) {
+      const owned = Array.isArray(players[pi]?.items) ? players[pi].items : [];
+      const found = owned.findIndex((it, ii) => !matched[pi].has(ii) && it?.name === lot.name);
+      if (found >= 0) {
+        matched[pi].add(found);
+        const cost = Number(owned[found]?.cost) || 0;
+        lots[index] = {
+          ...lot,
+          winner_id: players[pi].id,
+          price: cost,
+          auto: cost === 0,
+        };
+        break;
+      }
+    }
+  });
+  return lots;
+}
+
+/**
+ * Subasta in-game screen (design/estilo-cartelera/05-subasta-en-juego.html,
+ * Registro D): the lot ticket carries the theme and the live price, players
+ * are big tappable rows under it, ONE tap saves the winner at the live price
+ * and auto-advances, with a 5 s undo toast, «Últimos lotes» corrections and
+ * the «Mi mesa» table/callout. Room state lives in rooms.config.game_state;
+ * subasta_registrations carries each phone's registration/correction, and
+ * the HOST mirrors the newest rows into the shared snapshot over Realtime.
+ */
+registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = {}) => {
   const isRoomMode = !players && !items && state.roomCode;
   const code = roomCode ?? state.roomCode ?? 'DEMO';
+  const demoTheme = typeof theme === 'string' ? theme : '';
 
   // Remote shared state (room mode). Local fallback in demo mode.
   let remote = null;
   let gone = false;
-  // Last rooms row seen on the realtime channel (heartbeat-blink guard).
-  let prevRow = null;
-
-  // Poll nets under the realtime channel (a dead or stale channel must never
-  // freeze the game): the host re-runs the arbiter every 4 s, a joiner
-  // re-reads the room every 6 s. Stopped on every exit path, lobby-style.
   let pollTimer = null;
-  const stopPolls = () => {
-    if (pollTimer) {
-      clearPageInterval(pollTimer);
-      pollTimer = null;
-    }
-  };
-  // Last snapshot applied (JSON): the joiner poll only repaints when the
-  // shared game_state actually changed.
   let lastSnapJson = null;
-  // Last registration rows painted in the live panel: keeps the host's 4 s
-  // poll from re-rendering an unchanged panel (blink churn).
-  let lastPanelKey = null;
 
-  // Game state
-  let currentItemIndex = 0;
-  // Idempotency guard: a resolved item index is applied once per client, so
-  // concurrent resolvers (the direct call plus a late realtime event) cannot
-  // double-apply and skip an item.
-  let lastAppliedIndex = -1;
+  // Registered lots (index = catalog position), authoritative in room mode
+  // once the host mirrors the newest registration rows into rooms.config.
+  let lots = Array.isArray(demoLots) ? normalizeLots(demoLots, items ?? []) : buildLots(items ?? []);
+
   let gameState = {
     players: (players ?? []).map((p) => ({
       ...p,
-      money: 20,
+      money: BASE_MONEY,
       items: [],
-      slots: 4,
+      slots: SLOTS_PER_PLAYER,
     })),
     order: [...(players ?? []).map((_, i) => i)],
     starterIndex: 0,
   };
+  if (!isRoomMode) {
+    gameState.players = recomputePlayers(gameState.players, lots);
+    gameState.starterIndex = starterIndexAfter(lots, gameState.players, gameState.order, 0);
+  }
 
-  const screen = el('div', { class: 'screen subasta-screen' });
+  // Registro D UI state.
+  let livePrice = MIN_PRICE;
+  let liveMsg = '';
+  let historyOpen = false;
+  const fix = { index: -1, winnerId: null, price: MIN_PRICE, confirmOpen: false, trigger: null };
+  let currentUndo = null;
+  let toastTimer = null;
+  let fixUi = null;
+  let reconcileBusy = false;
+  let reconcileAgain = false;
+  let seenRowIndices = new Set();
 
-  const itemsOf = () => (isRoomMode ? remote?.items ?? [] : items);
-  const getCurrentItem = () => itemsOf()[currentItemIndex];
-  const getStarter = () => gameState.players[gameState.order[gameState.starterIndex]];
-  const isFull = (p) => p.items.length >= p.slots;
+  const screen = el('div', { class: 'screen subasta-game', 'data-game': 'subasta' });
 
-  // Tier is kept in the data (generation + ordering) but never shown on the
-  // card: nobody should know an item is a sabotage until it is too late.
+  const itemsOf = () => (isRoomMode ? remote?.items ?? [] : items ?? []);
+  const configOf = () => (isRoomMode ? remote?.config ?? state.room?.config ?? {} : {});
+  const themeOf = () => configOf()?.auction_theme ?? demoTheme ?? '';
+  const pendingLotIndex = () => currentLotIndex(lots);
+  const getStarter = () =>
+    gameState.players[gameState.order[gameState.starterIndex]] ?? gameState.players[0] ?? null;
 
-  const renderItemCard = () => {
-    const item = getCurrentItem();
-    if (!item) return el('div', { class: 'item-card' }, 'No hay más ítems');
+  const statusMsg = el('p', { class: 'sr-only', role: 'status', 'aria-live': 'polite' });
 
-    const starter = getStarter();
-    return el(
-      'div',
-      { class: 'item-card' },
-      el('h1', { class: 'item-name' }, item.name),
-      el('p', { class: 'item-note' }, item.note),
-      el(
-        'p',
-        { class: 'item-hint' },
-        'Empieza la oferta: ',
-        el('strong', {}, starter.name),
-      ),
-    );
-  };
-  const renderOrderBar = () => {
-    const starter = getStarter();
-    return el(
-      'div',
-      { class: 'order-bar' },
-      ...gameState.order.map((idx) => {
-        const p = gameState.players[idx];
-        const isStarter = p.id === starter.id;
-        return el(
-          'span',
-          { class: `order-chip${isStarter ? ' starter' : ''}` },
-          isStarter ? '▶ ' : '',
-          avatarBadge(p, { el, icons }),
-          p.name,
-        );
-      }),
-    );
-  };
-
-  const renderTable = () => {
-    return el(
-      'div',
-      { class: 'table-card' },
-      el(
-        'table',
-        { class: 'table subasta-table' },
-        el(
-          'thead',
-          {},
-          el(
-            'tr',
-            {},
-            el('th', {}, 'Jugador'),
-            el('th', {}, 'Espacios'),
-            el('th', {}, 'Ítems'),
-            el('th', {}, 'Gastado'),
-            el('th', {}, 'Sobra'),
-          ),
-        ),
-        el(
-          'tbody',
-          {},
-          ...gameState.players.map((p) => {
-            const spent = 20 - p.money;
-            return el(
-              'tr',
-              {},
-              el('td', {}, avatarBadge(p, { el, icons }), p.name),
-              el(
-                'td',
-                {},
-                el(
-                  'div',
-                  { class: 'slots' },
-                  ...Array.from({ length: p.slots }, (_, i) =>
-                    el('span', { class: `slot${i < p.items.length ? ' full' : ''}` })
-                  ),
-                ),
-              ),
-              el(
-                'td',
-                {},
-                p.items.length > 0
-                  ? el(
-                      'div',
-                      { class: 'items-list' },
-                      ...p.items.map((it) => el('span', { class: 'mini' }, it.name)),
-                    )
-                  : el('span', { class: 'empty-cell' }, '—'),
-              ),
-              el('td', { class: 'money-out' }, `$${spent}`),
-              el('td', { class: 'money-left' }, `$${p.money}`),
-            );
-          }),
-        ),
-      ),
-    );
-  };
-
-  /**
-   * When exactly one player still has open slots, every remaining item goes
-   * to them automatically (no auction possible, no cost) and the game ends.
-   * @returns {boolean} true if the game auto-finished
-   */
-  const autoAssignRemaining = () => {
-    const open = gameState.players.filter((p) => !isFull(p));
-    if (open.length !== 1) return false;
-    const last = open[0];
-    while (currentItemIndex < itemsOf().length && !isFull(last)) {
-      const item = itemsOf()[currentItemIndex++];
-      last.items.push({ name: item.name, cost: 0 });
+  function stopPolls() {
+    if (pollTimer) {
+      clearPageInterval(pollTimer);
+      pollTimer = null;
     }
-    return true;
-  };
+  }
 
-  const finishIfNeeded = () => {
-    if (currentItemIndex >= itemsOf().length || gameState.players.every(isFull)) {
-      renderGameOver();
-      return true;
+  function routeToEnd() {
+    gone = true;
+    stopPolls();
+    const ch = state.channel;
+    state.channel = null;
+    ch?.unsubscribe?.();
+    go('subasta-end', { fromRoom: true });
+  }
+
+  function routeHomeGone() {
+    gone = true;
+    stopPolls();
+    const ch = state.channel;
+    state.channel = null;
+    ch?.unsubscribe?.();
+    document.querySelector?.('.gen-overlay')?.remove?.();
+    state.notice = 'El host salió de la sala.';
+    go('home');
+  }
+
+  // ---- Toast with 5 s undo ------------------------------------------------
+
+  const toastTextEl = el('span', { class: 'toast-text' });
+  const toastUndoBtn = el(
+    'button',
+    {
+      type: 'button',
+      class: 'toast-undo',
+      onclick: () => {
+        const undo = currentUndo;
+        currentUndo = null;
+        hideToast();
+        if (undo) undo();
+      },
+    },
+    gameIcons.undo('ic'),
+    el('span', {}, 'Deshacer'),
+  );
+  const toastEl = el(
+    'div',
+    { class: 'toast', role: 'status', 'aria-live': 'polite', hidden: true },
+    toastTextEl,
+    toastUndoBtn,
+  );
+
+  function hideToast() {
+    if (toastTimer) {
+      clearPageTimeout(toastTimer);
+      toastTimer = null;
     }
-    return false;
+    currentUndo = null;
+    setHidden(toastEl, true);
+  }
+
+  function showToast(text, undo) {
+    if (toastTimer) clearPageTimeout(toastTimer);
+    currentUndo = typeof undo === 'function' ? undo : null;
+    toastTextEl.textContent = text;
+    setHidden(toastUndoBtn, !currentUndo);
+    setHidden(toastEl, false);
+    toastTimer = pageTimeout(() => {
+      toastTimer = null;
+      currentUndo = null;
+      setHidden(toastEl, true);
+    }, 5000);
+    statusMsg.textContent = text;
+  }
+
+  // ---- Room persistence ---------------------------------------------------
+
+  const snapshot = () => {
+    const idx = pendingLotIndex();
+    return {
+      item_index: idx >= 0 ? idx : lots.length,
+      players: gameState.players.map((p) => ({
+        id: p.id,
+        name: p.name,
+        avatar: p.avatar ?? null,
+        money: p.money,
+        items: p.items,
+        slots: p.slots ?? SLOTS_PER_PLAYER,
+      })),
+      order: gameState.order,
+      starter_index: gameState.starterIndex,
+      lots: lots.map((lot) => ({
+        index: lot.index,
+        name: lot.name,
+        winner_id: lot.winner_id ?? null,
+        price: lot.price ?? 0,
+        auto: lot.auto === true,
+      })),
+    };
   };
 
-  let sheetBusy = false;
-
-  const handleRegister = async () => {
-    // One sheet at a time: a second tap while one is open must not stack
-    // another overlay on top (the stuck-empty-sheet bug).
-    if (sheetBusy) return;
-    sheetBusy = true;
-    try {
-      const eligiblePlayers = gameState.players
-        .filter((p) => !isFull(p))
-        .map((p) => ({
-          id: p.id,
-          name: p.name,
-          money: p.money,
-          full: isFull(p),
-        }));
-
-      if (eligiblePlayers.length === 0) {
-        // Nobody can bid: finish the game with what there is. Only the host
-        // may write the finishing state (rooms UPDATE is host-only); a joiner
-        // just waits for the host's result instead of a doomed update.
-        if (isRoomMode && !state.isHost) return;
-        currentItemIndex = itemsOf().length;
-        renderGameOver();
-        return;
-      }
-
-      const result = await showRegisterSheet(eligiblePlayers);
-
-      if (!result) return; // sheet closed without submitting
-
-      const { playerId, price } = result;
-
-      if (isRoomMode) {
-        // Registration protocol: my row = MY version of what happened. The
-        // live table (realtime) compares everyone's rows; the item only
-        // resolves when all rows say the same winner+price — and only the
-        // HOST resolves it (joiners never apply, write or delete).
-        // Guard the seeding race: the button renders before the async roster
-        // seed lands; registering with zero players would end the game.
-        if (gameState.players.length === 0) return;
-        const { error: regErr } = await supabase
-          .from('subasta_registrations')
-          .upsert({
-            room_code: code,
-            item_index: currentItemIndex,
-            player_id: state.playerId,
-            winner_id: playerId,
-            price,
-            confirmed: true,
-          });
-        if (regErr) {
-          console.error('subasta register', regErr.message);
-          return;
-        }
-        await afterMyRegistration();
-        return;
-      }
-
-      // Demo mode: single player, straight to the outcome.
-      applyResult(playerId, price);
-
-    } finally {
-      sheetBusy = false;
-    }
-  };
-
-  // ---- Room mode: shared state in rooms.config.game_state + Realtime ----
-
-  /** Serialize the local game state for the room row (names included: the
-   *  realtime repaint uses this snapshot verbatim). */
-  const snapshot = () => ({
-    item_index: currentItemIndex,
-    players: gameState.players.map((p) => ({
-      id: p.id,
-      name: p.name,
-      avatar: p.avatar ?? null,
-      money: p.money,
-      items: p.items,
-      slots: p.slots,
-    })),
-    order: gameState.order,
-    starter_index: gameState.starterIndex,
-  });
-
-  /** Apply a remote snapshot to the local game state. */
-  const applySnapshot = (snap) => {
+  function applySnapshot(snap) {
     if (!snap || typeof snap !== 'object') return;
     lastSnapJson = JSON.stringify(snap);
-    lastPanelKey = null;
-    currentItemIndex = Number(snap.item_index) || 0;
     gameState.players = (snap.players ?? []).map((p) => ({
       ...p,
       items: Array.isArray(p.items) ? p.items : [],
+      slots: Number.isFinite(p.slots) ? p.slots : SLOTS_PER_PLAYER,
     }));
     gameState.order = Array.isArray(snap.order) ? snap.order : gameState.order;
     gameState.starterIndex = Number(snap.starter_index) || 0;
-  };
+    if (Array.isArray(snap.lots)) {
+      lots = normalizeLots(snap.lots, itemsOf());
+      gameState.players = recomputePlayers(gameState.players, lots);
+    } else {
+      lots = lotsFromPlayers(itemsOf(), gameState.players);
+      if (lots.some((lot) => lot.winner_id)) {
+        gameState.players = recomputePlayers(gameState.players, lots);
+      }
+    }
+    liveMsg = '';
+  }
 
-  /** Push the local state; the realtime update repaints everyone (incl. us).
-   *
-   *  The merge base must be the FRESHEST known config: `remote.config` (kept
-   *  current by the initial fetch, realtime and the poll from the rooms row)
-   *  wins over `state.room.config`, which is the lobby-time snapshot and can
-   *  predate the edge function's catalog write — basing the merge on it wiped
-   *  catalog/auction_theme/recent_catalog for every joiner (the host kept
-   *  playing from memory and only a page refresh recovered the items). The
-   *  stale lobby keys only fill gaps the fresh row lacks. The catalog gets an
-   *  extra guarantee: when even the freshest config arrived without one (a
-   *  catalog-less realtime update), the last known `remote.items` are
-   *  re-attached so the write can never publish a catalog-less room. */
-  const saveRemote = async (finished = false) => {
+  async function saveRemote(finished = false) {
+    if (!isRoomMode) return;
     const base = { ...(state.room?.config ?? {}), ...(remote?.config ?? {}) };
     if (!base.catalog?.length && remote?.items?.length) base.catalog = remote.items;
     const config = { ...base, game_state: snapshot() };
@@ -355,18 +331,123 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
     if (finished) patch.state = 'result';
     const { error } = await supabase.from('rooms').update(patch).eq('id', code);
     if (error) console.error('subasta save', error.message);
-  };
+    const knownItems = itemsOf();
+    remote = { items: knownItems, config: { ...base, ...config } };
+    lastSnapJson = JSON.stringify(config.game_state);
+  }
 
-  /** Host poll: re-run the arbiter — the net under a dead/stale channel. */
+  async function clearAllRegistrations() {
+    if (!isRoomMode) return;
+    const { error } = await supabase
+      .from('subasta_registrations')
+      .delete()
+      .eq('room_code', code);
+    if (error) console.error('subasta clear registrations', error.message);
+  }
+
+  async function writeRegistration(index, winnerId, price) {
+    if (!isRoomMode) return true;
+    const { error } = await supabase
+      .from('subasta_registrations')
+      .upsert({
+        room_code: code,
+        item_index: index,
+        player_id: state.playerId,
+        winner_id: winnerId,
+        price,
+        confirmed: true,
+        created_at: new Date().toISOString(),
+      });
+    if (error) {
+      console.error('subasta register', error.message);
+      return false;
+    }
+    return true;
+  }
+
+  async function removeRegistration(index) {
+    if (!isRoomMode) return;
+    const { error } = await supabase
+      .from('subasta_registrations')
+      .delete()
+      .eq('room_code', code)
+      .eq('item_index', index);
+    if (error) console.error('subasta remove registration', error.message);
+  }
+
+  async function reconcileOnce() {
+    const { data: rows, error } = await supabase
+      .from('subasta_registrations')
+      .select('item_index, player_id, winner_id, price, confirmed, created_at')
+      .eq('room_code', code)
+      .order('created_at', { ascending: true });
+    if (error || !Array.isArray(rows)) return { changed: false, finished: false };
+    const result = reconcileLots({
+      lots,
+      rows,
+      seenIndices: [...seenRowIndices],
+      maxIndex: Math.max(itemsOf().length, lots.length),
+    });
+    seenRowIndices = new Set(result.seen);
+    if (!result.changed) return { changed: false, finished: false, ...result };
+
+    let nextLots = result.lots;
+    let autoInfo = null;
+    if (result.registered.length > 0) {
+      const auto = autoAssignRemaining(nextLots, gameState.players);
+      if (auto.changed) {
+        nextLots = auto.lots;
+        autoInfo = auto;
+      }
+    }
+    lots = nextLots;
+    gameState.players = recomputePlayers(gameState.players, lots);
+    gameState.starterIndex = starterIndexAfter(
+      lots,
+      gameState.players,
+      gameState.order,
+      gameState.starterIndex,
+    );
+    liveMsg = '';
+    const finished = isFinished(lots, gameState.players);
+    if (finished) {
+      await saveRemote(true);
+      routeToEnd();
+      return { changed: true, finished: true, autoInfo, ...result };
+    }
+    await saveRemote(false);
+    render();
+    if (fix.index >= 0) updateFixSheet();
+    return { changed: true, finished: false, autoInfo, ...result };
+  }
+
+  async function reconcileRegistrations() {
+    if (gone || !isRoomMode || !state.isHost) return { changed: false, finished: false };
+    if (reconcileBusy) {
+      reconcileAgain = true;
+      return { changed: false, finished: false };
+    }
+    reconcileBusy = true;
+    let outcome = { changed: false, finished: false };
+    try {
+      do {
+        reconcileAgain = false;
+        outcome = await reconcileOnce();
+      } while (reconcileAgain && !gone);
+    } finally {
+      reconcileBusy = false;
+    }
+    return outcome;
+  }
+
   const pollRegistrations = async () => {
     if (gone) {
       stopPolls();
       return;
     }
-    await arbitrate();
+    await reconcileRegistrations();
   };
 
-  /** Joiner poll: re-read the room — the net under a dead/stale channel. */
   const pollRoom = async () => {
     if (gone) {
       stopPolls();
@@ -378,31 +459,19 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
       .eq('id', code)
       .maybeSingle();
     if (!row) {
-      // Room gone (host left): home with a notice, like the realtime DELETE.
-      gone = true;
-      stopPolls();
-      state.channel?.unsubscribe();
-      state.channel = null;
-      document.querySelector('.gen-overlay')?.remove();
-      state.notice = 'El host salió de la sala.';
-      go('home');
+      routeHomeGone();
       return;
     }
     if (row.state === 'result') {
-      gone = true;
-      stopPolls();
-      state.channel?.unsubscribe();
-      state.channel = null;
-      go('subasta-end', { fromRoom: true });
+      routeToEnd();
       return;
     }
     if (row.state === 'lobby') {
-      // The host brought the room back to the lobby from the end screen: a
-      // player still parked on the game screen follows it inside.
       gone = true;
       stopPolls();
-      state.channel?.unsubscribe();
+      const ch = state.channel;
       state.channel = null;
+      ch?.unsubscribe?.();
       go('lobby');
       return;
     }
@@ -411,12 +480,11 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
     if (JSON.stringify(snap) === lastSnapJson) return;
     remote = { items: row.config?.catalog ?? remote?.items ?? [], config: row.config };
     applySnapshot(snap);
-    // Repaint from the fresh snapshot; if a registration round is already
-    // underway for the new item, the live panel comes back too.
-    await refreshRegistrationPanel();
+    render();
+    if (fix.index >= 0) updateFixSheet();
   };
 
-  const startRealtime = () => {
+  function startRealtime() {
     let channel = null;
     try {
       channel = freshChannel(`subasta:${code}`)
@@ -425,51 +493,38 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
           { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${code}` },
           (payload) => {
             if (gone) return;
-            // Host destroyed the room (or it vanished): everyone goes home.
             if (isRoomDeleted(payload)) {
-              gone = true;
-              stopPolls();
-              channel.unsubscribe();
-              state.channel = null;
-              document.querySelector('.gen-overlay')?.remove();
-              state.notice = 'El host salió de la sala.';
-              go('home');
+              routeHomeGone();
               return;
             }
             const row = payload.new;
             if (!row) return;
-            // Mirror the joiner poll: an update whose config lost the catalog
-            // must never blank the items we already know — joiners would see
-            // "no more items" until a page refresh.
-            remote = { items: row.config?.catalog ?? remote?.items ?? [], config: row.config };
-            if (row.config?.game_state) applySnapshot(row.config.game_state);
-            // Someone finished the game: everyone routes to the shared end screen.
+            remote = {
+              items: row.config?.catalog ?? remote?.items ?? [],
+              config: row.config,
+            };
             if (row.state === 'result') {
-              gone = true;
-              stopPolls();
-              channel.unsubscribe();
-              state.channel = null;
-              go('subasta-end', { fromRoom: true });
+              routeToEnd();
               return;
             }
             if (row.state === 'lobby') {
-              // Back to the room after the end screen (see the joiner poll).
               gone = true;
               stopPolls();
-              channel.unsubscribe();
-              state.channel = null;
+              channel?.unsubscribe?.();
+              if (state.channel === channel) state.channel = null;
               go('lobby');
               return;
             }
             if (row.state === 'playing') {
-              // The host heartbeat only touches last_seen every 30 s; repainting
-              // the whole screen for it blinks. Skip when nothing else changed.
-              const prev = prevRow;
-              prevRow = row;
-              const { last_seen: _a, ...before } = prev ?? {};
-              const { last_seen: _b, ...after } = row ?? {};
-              if (prev && JSON.stringify(before) === JSON.stringify(after)) return;
+              const snap = row.config?.game_state;
+              if (!snap) {
+                render();
+                return;
+              }
+              if (JSON.stringify(snap) === lastSnapJson) return;
+              applySnapshot(snap);
               render();
+              if (fix.index >= 0) updateFixSheet();
             }
           },
         )
@@ -478,21 +533,15 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
           { event: '*', schema: 'public', table: 'subasta_registrations', filter: `room_code=eq.${code}` },
           () => {
             if (gone) return;
-            // Live panel for everyone; the resolution itself is host-only.
-            if (state.isHost) arbitrate();
-            else refreshRegistrationPanel();
+            if (state.isHost) reconcileRegistrations();
+            else pollRoom();
           },
         )
         .subscribe();
       state.channel = channel;
     } catch (err) {
-      // A websocket that cannot even be created (blocked, unsupported) must
-      // not take the screen down: the polls below keep the game alive.
       console.error('subasta realtime subscribe:', err?.message ?? err);
     }
-    // Keep the room alive (host) or detect a vanished host (joiner), exactly
-    // like the lobby: without this, a long game gets deleted by the 1 h
-    // cleanup cron and joiners sit forever after the host tab closes.
     if (state.isHost) {
       startRoomHeartbeat(code);
     } else {
@@ -500,20 +549,962 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
         if (gone) return;
         gone = true;
         stopPolls();
-        channel?.unsubscribe();
+        channel?.unsubscribe?.();
         if (state.channel) state.channel = null;
         state.notice = 'El host salió de la sala.';
-        document.querySelector('.gen-overlay')?.remove();
+        document.querySelector?.('.gen-overlay')?.remove?.();
         leaveRoom().finally(() => go('home'));
       });
     }
-    // Poll nets under the realtime channel: channels created before the
-    // publication fix stay dead, and backgrounded mobile browsers freeze
-    // websockets anyway. The host re-runs the arbiter every 4 s; a joiner
-    // re-reads the room every 6 s. Stopped on every exit path (lobby style).
     stopPolls();
-    pollTimer = pageInterval(state.isHost ? pollRegistrations : pollRoom, state.isHost ? 4000 : 6000);
+    pollTimer = pageInterval(
+      state.isHost ? pollRegistrations : pollRoom,
+      state.isHost ? 4000 : 6000,
+    );
+  }
+
+  // ---- Local/demo game over ----------------------------------------------
+
+  const showLocalGameOver = () => {
+    screen.replaceChildren(
+      topbar(() => {
+        goHome();
+      }, 'Salir'),
+      loteriaCards(gameState.players),
+      el(
+        'div',
+        { class: 'end-actions' },
+        el(
+          'button',
+          {
+            class: 'btn primary',
+            onclick: () => {
+              if (isRoomMode) {
+                saveRemote(true).then(() => {
+                  routeToEnd();
+                });
+              } else {
+                goHome();
+              }
+            },
+          },
+          'Volver al inicio',
+        ),
+      ),
+    );
   };
+
+  // ---- Registro D: save / undo / correction -------------------------------
+
+  async function saveTap(index, player, price) {
+    const itemName = lots[index]?.name ?? itemsOf()[index]?.name ?? '';
+    const beforePrice = price;
+    if (!isRoomMode) {
+      const beforeLots = lots.map((lot) => ({ ...lot }));
+      const beforePlayers = gameState.players.map((p) => ({
+        ...p,
+        items: (p.items ?? []).map((it) => ({ ...it })),
+      }));
+      let nextLots = applyLot(lots, index, player.id, price);
+      const auto = autoAssignRemaining(nextLots, gameState.players);
+      if (auto.changed) nextLots = auto.lots;
+      lots = nextLots;
+      gameState.players = recomputePlayers(gameState.players, lots);
+      gameState.starterIndex = starterIndexAfter(
+        lots,
+        gameState.players,
+        gameState.order,
+        gameState.starterIndex,
+      );
+      livePrice = MIN_PRICE;
+      liveMsg = '';
+      if (isFinished(lots, gameState.players)) {
+        showLocalGameOver();
+        return;
+      }
+      render();
+      showToast(`${itemName} → ${player.name} por $${price} ·`, async () => {
+        lots = beforeLots;
+        gameState.players = beforePlayers;
+        livePrice = beforePrice;
+        render();
+      });
+      return;
+    }
+
+    const ok = await writeRegistration(index, player.id, price);
+    if (!ok) {
+      liveMsg = 'No se pudo guardar. Intenta de nuevo.';
+      render();
+      return;
+    }
+    livePrice = MIN_PRICE;
+    liveMsg = '';
+    if (state.isHost) await reconcileRegistrations();
+    if (gone) return;
+    if (!state.isHost) render();
+    if (isFinished(lots, gameState.players)) return;
+    showToast(`${itemName} → ${player.name} por $${price} ·`, async () => {
+      livePrice = beforePrice;
+      await removeRegistration(index);
+      if (state.isHost) await reconcileRegistrations();
+      else render();
+    });
+  }
+
+  async function tapPlayer(player) {
+    if (isFinished(lots, gameState.players)) return;
+    const stats = playerStats(lots, gameState.players);
+    if (blockedReason(stats, player.id)) return;
+    const index = pendingLotIndex();
+    if (index < 0) return;
+    const price = Math.max(MIN_PRICE, livePrice);
+    const msg = liveBlockMessage(player, stats[player.id], price);
+    if (msg) {
+      liveMsg = msg;
+      render();
+      statusMsg.textContent = msg;
+      return;
+    }
+    liveMsg = '';
+    await saveTap(index, player, price);
+  }
+
+  function stepLive(delta) {
+    const stats = playerStats(lots, gameState.players);
+    const max = maxLivePrice(stats);
+    const next = Math.max(MIN_PRICE, Math.min(max, livePrice + delta));
+    if (next === livePrice) return;
+    livePrice = next;
+    liveMsg = '';
+    render();
+  }
+
+  function openFix(index) {
+    const lot = lots[index];
+    if (!lot || !lot.winner_id) return;
+    if (isFinished(lots, gameState.players) || currentLotIndex(lots) === -1) return;
+    fix.index = index;
+    fix.winnerId = lot.winner_id;
+    fix.price = Math.max(MIN_PRICE, Math.min(MAX_FIX_PRICE, lot.price || MIN_PRICE));
+    fix.confirmOpen = false;
+    fix.trigger = typeof document !== 'undefined' ? document.activeElement : null;
+    updateFixSheet();
+    setHidden(fixUi.layer, false);
+    fixUi.selectedChip?.focus?.();
+  }
+
+  function closeFix() {
+    const trigger = fix.trigger;
+    fix.index = -1;
+    fix.winnerId = null;
+    fix.price = MIN_PRICE;
+    fix.confirmOpen = false;
+    fix.trigger = null;
+    if (fixUi) setHidden(fixUi.layer, true);
+    render();
+    if (trigger && typeof document !== 'undefined' && document.body?.contains?.(trigger)) {
+      trigger.focus?.();
+    }
+  }
+
+  function updateFixSheet() {
+    if (!fixUi || fix.index < 0) return;
+    const lot = lots[fix.index];
+    if (!lot) return;
+    fixUi.title.textContent = `Corregir lote: ${lot.name}`;
+    const excluded = statsExcludingLot(lots, gameState.players, fix.index);
+    fixUi.selectedChip = null;
+    fixUi.chips.replaceChildren(
+      ...gameState.players.map((p) => {
+        const st = excluded[p.id] ?? { money: BASE_MONEY, used: 0 };
+        const full = st.used >= SLOTS_PER_PLAYER;
+        const broke = st.money < MIN_PRICE;
+        const reason = full ? '(lleno)' : broke ? '(sin dinero)' : '';
+        const selected = fix.winnerId === p.id;
+        const chip = el(
+          'button',
+          {
+            type: 'button',
+            class: 'player-chip',
+            'data-player': p.id,
+            'aria-pressed': selected ? 'true' : 'false',
+            disabled: full || broke,
+            onclick: () => {
+              if (full || broke || fix.index < 0) return;
+              fix.winnerId = p.id;
+              fix.confirmOpen = false;
+              updateFixSheet();
+              fixUi?.selectedChip?.focus?.();
+            },
+          },
+          avNode(p, 'av av-xs'),
+          el('span', {}, p.name),
+          el('span', { class: 'player-chip-full', hidden: !reason }, reason),
+        );
+        if (selected) fixUi.selectedChip = chip;
+        return chip;
+      }),
+    );
+
+    fixUi.value.textContent = `$${fix.price}`;
+    fixUi.minus.disabled = fix.price <= MIN_PRICE;
+    fixUi.plus.disabled = fix.price >= MAX_FIX_PRICE;
+
+    const preview = fixPreview(lots, gameState.players, {
+      index: fix.index,
+      winnerId: fix.winnerId,
+      price: fix.price,
+    });
+    fixUi.money.textContent = moneyText(preview.money);
+    fixUi.money.classList.toggle('is-over', preview.moneyOver);
+    fixUi.slotCount.textContent = `${preview.used} de ${SLOTS_PER_PLAYER}`;
+    fixUi.slotCount.classList.toggle('is-over', preview.slotOver);
+    fixUi.slots.setAttribute(
+      'aria-label',
+      `${preview.used} de ${SLOTS_PER_PLAYER} lugares${
+        preview.slotOver ? ', excede el límite' : preview.used === SLOTS_PER_PLAYER ? ', lleno' : ''
+      }`,
+    );
+    fixUi.slots.replaceChildren(
+      ...Array.from({ length: SLOTS_PER_PLAYER }, (_, i) =>
+        el('span', { class: `slot${i < Math.min(SLOTS_PER_PLAYER, preview.used) ? ' full' : ''}` }),
+      ),
+    );
+    fixUi.warn.textContent = preview.warn;
+    setHidden(fixUi.warn, !preview.warn);
+    fixUi.save.disabled = !preview.valid;
+    setHidden(fixUi.confirm, !fix.confirmOpen);
+    setHidden(fixUi.remove, fix.confirmOpen);
+    fixUi.confirmText.textContent = `¿Quitar el registro de ${lot.name}? El lote vuelve a pendientes.`;
+  }
+
+  async function saveFix() {
+    if (fix.index < 0) return;
+    const index = fix.index;
+    const winnerId = fix.winnerId;
+    const price = fix.price;
+    const preview = fixPreview(lots, gameState.players, { index, winnerId, price });
+    if (!preview.valid) {
+      updateFixSheet();
+      return;
+    }
+    const lot = lots[index];
+    const itemName = lot?.name ?? '';
+    const winner = gameState.players.find((p) => p.id === winnerId);
+    const winnerName = winner?.name ?? '';
+    fix.index = -1;
+    fix.confirmOpen = false;
+    setHidden(fixUi.layer, true);
+
+    if (!isRoomMode) {
+      lots = applyLot(lots, index, winnerId, price);
+      gameState.players = recomputePlayers(gameState.players, lots);
+      gameState.starterIndex = starterIndexAfter(
+        lots,
+        gameState.players,
+        gameState.order,
+        gameState.starterIndex,
+      );
+      liveMsg = '';
+      render();
+      showToast(`Lote corregido: ${itemName} → ${winnerName} por $${price}`, null);
+      return;
+    }
+
+    const ok = await writeRegistration(index, winnerId, price);
+    if (!ok) {
+      render();
+      return;
+    }
+    if (state.isHost) await reconcileRegistrations();
+    if (gone) return;
+    if (!state.isHost) render();
+    showToast(`Lote corregido: ${itemName} → ${winnerName} por $${price}`, null);
+  }
+
+  async function quitFix() {
+    if (fix.index < 0) return;
+    const index = fix.index;
+    const itemName = lots[index]?.name ?? '';
+    const beforeCurrent = currentLotIndex(lots);
+    fix.index = -1;
+    fix.confirmOpen = false;
+    setHidden(fixUi.layer, true);
+
+    if (!isRoomMode) {
+      lots = clearLot(lots, index);
+      gameState.players = recomputePlayers(gameState.players, lots);
+      gameState.starterIndex = starterIndexAfter(
+        lots,
+        gameState.players,
+        gameState.order,
+        gameState.starterIndex,
+      );
+      if (currentLotIndex(lots) !== beforeCurrent) livePrice = MIN_PRICE;
+      liveMsg = '';
+      render();
+      showToast(`Registro quitado: ${itemName} vuelve a pendientes`, null);
+      return;
+    }
+
+    await removeRegistration(index);
+    if (state.isHost) await reconcileRegistrations();
+    if (gone) return;
+    if (currentLotIndex(lots) !== beforeCurrent) livePrice = MIN_PRICE;
+    if (!state.isHost) render();
+    showToast(`Registro quitado: ${itemName} vuelve a pendientes`, null);
+  }
+
+  // ---- Correction sheet (built once, updated live) ------------------------
+
+  function buildFixSheet() {
+    const title = el('h2', { class: 'sheet-title fix-title', id: 'fix-title' });
+    const chips = el('div', {
+      class: 'player-chips fix-chips',
+      id: 'fix-chips',
+      role: 'group',
+      'aria-labelledby': 'fix-chips-label',
+    });
+    const minus = el(
+      'button',
+      {
+        type: 'button',
+        class: 'step-btn minus',
+        id: 'fix-minus',
+        'aria-label': 'Restar 1 al precio',
+        onclick: () => {
+          if (fix.index < 0 || fix.price <= MIN_PRICE) return;
+          fix.price -= 1;
+          fix.confirmOpen = false;
+          updateFixSheet();
+        },
+      },
+      '−',
+    );
+    const value = el('span', { class: 'step-value fix-value', id: 'fix-value', 'aria-live': 'polite' });
+    const plus = el(
+      'button',
+      {
+        type: 'button',
+        class: 'step-btn',
+        id: 'fix-plus',
+        'aria-label': 'Sumar 1 al precio',
+        onclick: () => {
+          if (fix.index < 0 || fix.price >= MAX_FIX_PRICE) return;
+          fix.price += 1;
+          fix.confirmOpen = false;
+          updateFixSheet();
+        },
+      },
+      '+',
+    );
+    const slots = el('span', { class: 'slots', id: 'fix-slots', role: 'img' });
+    const slotCount = el('span', { class: 'fix-slot-count', id: 'fix-slot-count' });
+    const money = el('strong', { class: 'fix-money', id: 'fix-money' });
+    const warn = el('p', {
+      class: 'fix-warn',
+      id: 'fix-warn',
+      role: 'status',
+      'aria-live': 'polite',
+      hidden: true,
+    });
+    const save = el(
+      'button',
+      { type: 'button', class: 'btn primary fix-save', id: 'fix-save', onclick: saveFix },
+      icons.check('ic'),
+      el('span', {}, 'Guardar cambio'),
+    );
+    const confirmText = el('p', { class: 'fix-confirm-text', id: 'fix-confirm-text' });
+    const confirm = el(
+      'div',
+      { class: 'fix-confirm', id: 'fix-confirm', hidden: true },
+      confirmText,
+      el(
+        'div',
+        { class: 'fix-confirm-actions' },
+        el(
+          'button',
+          {
+            type: 'button',
+            class: 'btn fix-cancel',
+            id: 'fix-cancel',
+            onclick: () => {
+              fix.confirmOpen = false;
+              updateFixSheet();
+            },
+          },
+          'Cancelar',
+        ),
+        el(
+          'button',
+          {
+            type: 'button',
+            class: 'btn fix-confirm-yes',
+            id: 'fix-confirm-yes',
+            onclick: quitFix,
+          },
+          'Sí, quitar',
+        ),
+      ),
+    );
+    const remove = el(
+      'button',
+      {
+        type: 'button',
+        class: 'fix-remove',
+        id: 'fix-remove-btn',
+        onclick: () => {
+          if (fix.index < 0) return;
+          fix.confirmOpen = true;
+          updateFixSheet();
+        },
+      },
+      gameIcons.undo('ic'),
+      el('span', {}, 'Quitar registro'),
+    );
+    const layer = el(
+      'div',
+      {
+        class: 'sheet-layer',
+        id: 'fix-layer',
+        hidden: true,
+        onclick: (event) => {
+          if (event?.target === layer) closeFix();
+        },
+      },
+      el(
+        'div',
+        {
+          class: 'sheet fix-sheet',
+          role: 'dialog',
+          'aria-modal': 'true',
+          'aria-labelledby': 'fix-title',
+        },
+        el('span', { class: 'sheet-grab', 'aria-hidden': 'true' }),
+        el(
+          'div',
+          { class: 'fix-head' },
+          el(
+            'div',
+            { class: 'fix-head-txt' },
+            el('p', { class: 'sheet-kicker' }, 'Registro D · corregir'),
+            title,
+          ),
+          el(
+            'button',
+            {
+              type: 'button',
+              class: 'kp-close',
+              'aria-label': 'Cerrar corrección',
+              onclick: closeFix,
+            },
+            gameIcons.close('ic'),
+          ),
+        ),
+        el(
+          'div',
+          { class: 'fix-block' },
+          el('p', { class: 'register-label fix-label', id: 'fix-chips-label' }, 'Se lo quedó'),
+          chips,
+        ),
+        el(
+          'div',
+          { class: 'fix-block' },
+          el('p', { class: 'register-label fix-label', id: 'fix-price-label' }, 'Precio'),
+          el(
+            'div',
+            { class: 'price-stepper fix-stepper', role: 'group', 'aria-labelledby': 'fix-price-label' },
+            minus,
+            value,
+            plus,
+          ),
+          el(
+            'div',
+            { class: 'fix-stats', id: 'fix-stats', 'aria-live': 'polite' },
+            el(
+              'span',
+              { class: 'fix-stat' },
+              el('span', { class: 'mr-lab' }, 'Le queda'),
+              money,
+            ),
+            el(
+              'span',
+              { class: 'fix-stat' },
+              el('span', { class: 'mr-lab' }, 'Lugares'),
+              slots,
+              slotCount,
+            ),
+          ),
+          warn,
+        ),
+        save,
+        remove,
+        confirm,
+      ),
+    );
+    fixUi = { title, chips, minus, value, plus, slots, slotCount, money, warn, save, remove, confirm, confirmText, layer, selectedChip: null };
+  }
+
+  // ---- Rendering ----------------------------------------------------------
+
+  function themeChip(compact = true) {
+    return el(
+      'div',
+      { class: `theme${compact ? ' theme--compact' : ''}`, role: 'group', 'aria-label': 'Tema de la subasta' },
+      el('span', { class: 'theme-ic', 'aria-hidden': 'true' }, icons.tags('ic')),
+      el(
+        'span',
+        { class: 'theme-txt' },
+        el('span', { class: 'theme-lab' }, 'Tema'),
+        el('span', { class: 'theme-name' }, themeOf() || 'Sin tema'),
+      ),
+    );
+  }
+
+  function renderHead(lot, index) {
+    const num = index + 1;
+    const total = lots.length;
+    return el(
+      'section',
+      { class: 'head head--d', 'aria-labelledby': 'titulo-lote' },
+      el('span', { class: 'kicker' }, 'Registro D · recomendado'),
+      el(
+        'div',
+        { class: 'head-row' },
+        el('h1', { class: 'heading', id: 'titulo-lote' }, '¿Quién ', el('br'), 'se lo queda?'),
+        el(
+          'span',
+          { class: 'stamp', 'aria-label': `Lote ${num} de ${total}` },
+          el('span', { class: 'stamp-num' }, String(num)),
+          el('span', { class: 'stamp-label' }, `de ${total}`),
+        ),
+      ),
+    );
+  }
+
+  function renderOrderBar(starter) {
+    return el(
+      'div',
+      { class: 'order-bar', role: 'list', 'aria-label': 'Orden de la oferta' },
+      ...gameState.order
+        .map((idx) => {
+          const p = gameState.players[idx];
+          if (!p) return null;
+          const isStarter = starter && p.id === starter.id;
+          return el(
+            'span',
+            { class: `order-chip${isStarter ? ' starter' : ''}`, role: 'listitem' },
+            isStarter
+              ? el(
+                  'span',
+                  { class: 'turn', 'aria-hidden': 'true' },
+                  gameIcons.play('ic'),
+                )
+              : null,
+            avNode(p, 'av av-xs'),
+            el('span', {}, p.name),
+          );
+        })
+        .filter(Boolean),
+    );
+  }
+
+  function renderLotTicket(lot, starter, maxPrice) {
+    const minusDisabled = livePrice <= MIN_PRICE;
+    const plusDisabled = livePrice >= maxPrice;
+    return el(
+      'section',
+      { class: 'lote lote--d', 'aria-labelledby': 'item-name' },
+      el('span', { class: 'lote-band', 'aria-hidden': 'true' }),
+      el(
+        'div',
+        { class: 'lote-main' },
+        el(
+          'div',
+          { class: 'lote-top' },
+          el('span', { class: 't-badge' }, icons.gavel('ic'), 'Subasta'),
+          el(
+            'span',
+            { class: 't-state t-state--open' },
+            el('span', { class: 'state-dot', 'aria-hidden': 'true' }),
+            'En juego',
+          ),
+        ),
+        el('h2', { class: 'item-name', id: 'item-name' }, lot?.name ?? '—'),
+        el(
+          'div',
+          { class: 'live-price', role: 'group', 'aria-label': 'Precio actual' },
+          el(
+            'div',
+            { class: 'live-controls' },
+            el(
+              'button',
+              {
+                type: 'button',
+                class: 'inline-step minus',
+                'aria-label': 'Restar 1 al precio vivo',
+                disabled: minusDisabled,
+                onclick: () => stepLive(-1),
+              },
+              '−',
+            ),
+            el('span', { class: 'live-value', 'aria-live': 'polite' }, `$${livePrice}`),
+            el(
+              'button',
+              {
+                type: 'button',
+                class: 'inline-step',
+                'aria-label': 'Sumar 1 al precio vivo',
+                disabled: plusDisabled,
+                onclick: () => stepLive(1),
+              },
+              '+',
+            ),
+          ),
+          el(
+            'p',
+            { class: 'live-msg', role: 'status', 'aria-live': 'polite' },
+            liveMsg,
+          ),
+        ),
+      ),
+      el(
+        'div',
+        { class: 'lote-stub' },
+        el('span', { class: 'stub-gavel', 'aria-hidden': 'true' }, icons.gavel('ic')),
+        el('span', { class: 'stub-label' }, 'Arranca con'),
+        el('span', { class: 'stub-name' }, starter?.name ?? '—'),
+      ),
+    );
+  }
+
+  function renderTargetList(stats) {
+    return el(
+      'section',
+      { class: 'lista d-pick', 'aria-labelledby': 'mesa-d-title' },
+      el('h2', { class: 'lista-title', id: 'mesa-d-title' }, 'Toca al ganador'),
+      el(
+        'ul',
+        { class: 'target-list' },
+        ...gameState.players.map((p) => {
+          const st = stats[p.id] ?? { money: BASE_MONEY, used: 0 };
+          const reason = blockedReason(stats, p.id);
+          const disabled = reason !== '';
+          return el(
+            'li',
+            {},
+            el(
+              'button',
+              {
+                type: 'button',
+                class: 'target-row',
+                'data-player': p.id,
+                'aria-pressed': 'false',
+                disabled,
+                onclick: () => tapPlayer(p),
+              },
+              el(
+                'span',
+                { class: 'mr-head' },
+                avNode(p),
+                el(
+                  'span',
+                  { class: 'mr-id' },
+                  el('span', { class: 'mr-name' }, p.name),
+                  slotsNode(st.used),
+                  el('span', { class: 'target-state', hidden: !reason }, reason),
+                ),
+                el(
+                  'span',
+                  { class: 'mr-cash' },
+                  el(
+                    'span',
+                    { class: 'mr-left' },
+                    el('span', { class: 'mr-lab' }, 'Le queda'),
+                    el('strong', { class: st.money < 0 ? 'is-over' : '' }, moneyText(st.money)),
+                  ),
+                  el('span', { class: 'd-max' }, `Máx $${Math.max(0, st.money)}`),
+                ),
+              ),
+            ),
+          );
+        }),
+      ),
+    );
+  }
+
+  function renderHistory(finished) {
+    const entries = historyEntries(lots);
+    const visible = historyOpen ? entries : entries.slice(0, 3);
+    const tooMany = entries.length > 3;
+    return el(
+      'section',
+      { class: 'lista d-history', 'aria-labelledby': 'hist-d-title' },
+      el(
+        'div',
+        { class: 'hist-head' },
+        el('h2', { class: 'lista-title', id: 'hist-d-title' }, 'Últimos lotes'),
+        tooMany
+          ? el(
+              'button',
+              {
+                type: 'button',
+                class: 'hist-toggle',
+                'aria-expanded': historyOpen ? 'true' : 'false',
+                'aria-controls': 'hist-list',
+                onclick: () => {
+                  historyOpen = !historyOpen;
+                  render();
+                },
+              },
+              el('span', {}, historyOpen ? 'Ver menos' : `Ver todos (${entries.length})`),
+              gameIcons.chevronDown('ic'),
+            )
+          : null,
+      ),
+      el(
+        'ul',
+        { class: 'hist-list', id: 'hist-list' },
+        ...(visible.length === 0
+          ? [el('li', { class: 'hist-empty' }, 'Todavía no hay lotes anotados.')]
+          : visible.map((entry) => {
+              const winner = gameState.players.find((p) => p.id === entry.winner_id);
+              return el(
+                'li',
+                { class: 'hist-row' },
+                el(
+                  'span',
+                  { class: 'hist-info' },
+                  el('span', { class: 'hist-item' }, entry.name),
+                  el('span', { class: 'hist-dot', 'aria-hidden': 'true' }, '·'),
+                  el(
+                    'span',
+                    { class: 'hist-winner' },
+                    winner ? avNode(winner, 'av av-xs') : null,
+                    winner?.name ?? '—',
+                  ),
+                  el('span', { class: 'hist-dot', 'aria-hidden': 'true' }, '·'),
+                  el('span', { class: 'hist-price' }, `$${entry.price}`),
+                ),
+                el(
+                  'button',
+                  {
+                    type: 'button',
+                    class: 'hist-fix',
+                    'data-lot': String(entry.index),
+                    'aria-label': `Corregir lote ${entry.name}`,
+                    disabled: finished || entry.auto,
+                    title: finished ? 'La subasta ya terminó' : '',
+                    onclick: () => openFix(entry.index),
+                  },
+                  icons.edit('ic'),
+                  el('span', {}, 'Corregir'),
+                ),
+              );
+            })),
+      ),
+      el('p', { class: 'hist-hint' }, 'Corrige o quita lotes hasta que termine la subasta.'),
+    );
+  }
+
+  function renderMesaHead(stats) {
+    const fullCount = gameState.players.filter(
+      (p) => (stats[p.id]?.used ?? 0) >= SLOTS_PER_PLAYER,
+    ).length;
+    const total = gameState.players.length;
+    return el(
+      'section',
+      { class: 'head', 'aria-labelledby': 'titulo-mesa' },
+      el('span', { class: 'kicker' }, 'Mi mesa'),
+      el(
+        'div',
+        { class: 'head-row' },
+        el('h1', { class: 'heading', id: 'titulo-mesa' }, 'Sin ', el('br'), 'subasta'),
+        el(
+          'span',
+          { class: 'stamp stamp--win', 'aria-label': `${fullCount} de ${total} mesas llenas` },
+          el('span', { class: 'stamp-num' }, `${fullCount}/${total}`),
+          el('span', { class: 'stamp-label' }, 'llenas'),
+        ),
+      ),
+    );
+  }
+
+  function renderAutoCard() {
+    const autoLots = lots.filter((lot) => lot.auto && lot.winner_id);
+    if (autoLots.length === 0) return null;
+    const last = autoLots[autoLots.length - 1];
+    const player = gameState.players.find((p) => p.id === last.winner_id);
+    if (!player) return null;
+    return el(
+      'section',
+      { class: 'auto-card', 'aria-label': `Lo que le tocó a ${player.name}` },
+      el(
+        'div',
+        { class: 'auto-head' },
+        avNode(player),
+        el(
+          'span',
+          { class: 'auto-who' },
+          el('span', { class: 'mr-lab' }, 'Le tocó'),
+          el('strong', {}, player.name),
+        ),
+        el(
+          'span',
+          { class: 'auto-price' },
+          el('span', { class: 'mr-lab' }, 'Le costó'),
+          el('strong', {}, '$0'),
+        ),
+      ),
+    );
+  }
+
+  function renderMesaList(stats) {
+    const starter = getStarter();
+    return el(
+      'section',
+      { class: 'lista', 'aria-label': 'Jugadores, lugares y dinero' },
+      el(
+        'h2',
+        { class: 'lista-title' },
+        `La mesa · ${gameState.players.length} ${gameState.players.length === 1 ? 'jugador' : 'jugadores'}`,
+      ),
+      el(
+        'ul',
+        { class: 'mesa' },
+        ...gameState.players.map((p) => {
+          const st = stats[p.id] ?? { money: BASE_MONEY, used: 0 };
+          const spent = BASE_MONEY - st.money;
+          const won = lots.filter((lot) => lot.winner_id === p.id);
+          return el(
+            'li',
+            { class: `mesa-row${starter && p.id === starter.id ? ' is-starter' : ''}` },
+            el(
+              'div',
+              { class: 'mr-head' },
+              avNode(p),
+              el(
+                'div',
+                { class: 'mr-id' },
+                el('span', { class: 'mr-name' }, p.name),
+                slotsNode(st.used),
+              ),
+              el(
+                'div',
+                { class: 'mr-cash' },
+                el(
+                  'span',
+                  { class: 'mr-left' },
+                  el('span', { class: 'mr-lab' }, 'Le queda'),
+                  el('strong', { class: st.money < 0 ? 'is-over' : '' }, moneyText(st.money)),
+                ),
+                el(
+                  'span',
+                  { class: `mr-spent${spent === 0 ? ' zero' : ''}` },
+                  `Gastó $${spent}`,
+                ),
+              ),
+            ),
+            el(
+              'div',
+              { class: 'mr-items' },
+              el('span', { class: 'mr-lab' }, 'Se llevó'),
+              ...(won.length > 0
+                ? won.map((lot) =>
+                    el(
+                      'span',
+                      { class: `mini${lot.auto ? ' mini--auto' : ''}` },
+                      lot.name,
+                      lot.auto ? el('b', {}, ' $0') : null,
+                    ),
+                  )
+                : [el('span', { class: 'empty-cell' }, '—')]),
+            ),
+          );
+        }),
+      ),
+    );
+  }
+
+  function render() {
+    const finished = isFinished(lots, gameState.players) || currentLotIndex(lots) === -1;
+    const stats = playerStats(lots, gameState.players);
+    const index = currentLotIndex(lots);
+    const lot = index >= 0 ? lots[index] : null;
+    const starter = getStarter();
+    const maxPrice = maxLivePrice(stats);
+
+    const stage = finished
+      ? el(
+          'main',
+          { class: 'stage' },
+          themeChip(true),
+          renderMesaHead(stats),
+          renderAutoCard(),
+          renderMesaList(stats),
+        )
+      : el(
+          'main',
+          { class: 'stage stage--toast stage--d' },
+          el(
+            'p',
+            { class: 'toques toques--rec' },
+            icons.zap('ic'),
+            el('span', {}, el('strong', {}, '1 toque'), ' · recomendado'),
+          ),
+          themeChip(true),
+          renderHead(lot, index),
+          renderOrderBar(starter),
+          renderLotTicket(lot, starter, maxPrice),
+          renderTargetList(stats),
+          renderHistory(finished),
+        );
+
+    screen.replaceChildren(topbarEl, stage, fixUi.layer, toastEl, statusMsg);
+  }
+
+  // ---- Topbar + wiring ----------------------------------------------------
+
+  const topbarEl = el(
+    'header',
+    { class: 'topbar' },
+    el(
+      'button',
+      {
+        class: 'btn ghost back',
+        type: 'button',
+        onclick: async () => {
+          gone = true;
+          stopPolls();
+          if (isRoomMode) {
+            await leaveRoom().catch(() => {});
+          }
+          goHome();
+        },
+      },
+      icons.leave(),
+      el('span', {}, 'Salir'),
+    ),
+    el('span', { class: 'topbar-title' }, 'Subasta'),
+    musicButton(),
+  );
+
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('keydown', (event) => {
+      if (gone || event['key'] !== 'Escape' || fix.index < 0) return;
+      event.preventDefault?.();
+      if (fix.confirmOpen) {
+        fix.confirmOpen = false;
+        updateFixSheet();
+      } else {
+        closeFix();
+      }
+    });
+  }
+
+  buildFixSheet();
+  render();
 
   (async () => {
     if (!isRoomMode) return;
@@ -523,384 +1514,44 @@ registerScreen('subasta-game', ({ roomCode, players, items, onRegister }) => {
       .eq('id', code)
       .single();
     if (!room) return;
-    prevRow = room;
     remote = { items: room.config?.catalog ?? [], config: room.config };
     if (room.config?.game_state) {
       applySnapshot(room.config.game_state);
     } else {
-      // First entry into the game: seed players from the real room roster.
       const { data: roster } = await supabase
         .from('players')
         .select('id, name, avatar')
         .eq('room_code', code)
         .order('joined_at');
-      gameState.players = (roster ?? []).map((p) => ({ ...p, money: 20, items: [], slots: 4 }));
+      gameState.players = (roster ?? []).map((p) => ({
+        ...p,
+        money: BASE_MONEY,
+        items: [],
+        slots: SLOTS_PER_PLAYER,
+      }));
       gameState.order = [...gameState.players.map((_, i) => i)];
-      // Only the host seeds the shared snapshot (rooms UPDATE is host-only);
-      // a joiner keeps the local seed until the host's snapshot arrives.
-      if (state.isHost) await saveRemote();
+      gameState.starterIndex = 0;
+      lots = buildLots(itemsOf());
+      if (state.isHost) {
+        await clearAllRegistrations();
+        await saveRemote();
+      }
     }
     startRealtime();
-    // Close the subscribe race: a redundant route (e.g. the lobby's 8 s poll
-    // fallback) can fetch a stale snapshot before the channel subscribes and
-    // then miss the update broadcast in between. Re-read now that we are live.
     const { data: fresh } = await supabase
       .from('rooms')
       .select('*')
       .eq('id', code)
       .maybeSingle();
     if (fresh) {
-      prevRow = fresh;
-      remote = { items: fresh.config?.catalog ?? [], config: fresh.config };
+      remote = { items: fresh.config?.catalog ?? remote?.items ?? [], config: fresh.config };
       if (fresh.config?.game_state) applySnapshot(fresh.config.game_state);
     }
     render();
+    if (state.isHost) reconcileRegistrations();
   })();
 
-  const renderGameOver = () => {
-    const finish = async () => {
-      if (isRoomMode) {
-        await saveRemote(true);
-        gone = true;
-        stopPolls();
-        go('subasta-end', { fromRoom: true });
-      } else {
-        showLocalGameOver();
-      }
-    };
-    finish();
-  };
-
-  const showLocalGameOver = () => {
-    screen.replaceChildren(
-      topbar(() => { goHome(); }, 'Salir'),
-      // No room means no private scores: every note is a «—» until the debate.
-      loteriaCards(gameState.players),
-      el(
-        'div',
-        { class: 'end-actions' },
-        el(
-          'button',
-          { class: 'btn primary', onclick: async () => {
-            if (isRoomMode) {
-              await saveRemote(true);
-              go('subasta-end', { fromRoom: true });
-            } else {
-              goHome();
-            }
-          } },
-          'Volver al inicio',
-        ),
-      ),
-    );
-  };
-
-  /** Apply a consensual result to the local state and advance. */
-  const applyResult = async (playerId, price, itemIndex = currentItemIndex) => {
-    // Idempotent per item index: concurrent resolvers (the direct call plus a
-    // late realtime event) must not apply the same result twice and skip an
-    // item. Each index advances the game exactly once.
-    if (lastAppliedIndex === itemIndex) return;
-    const player = gameState.players.find((p) => p.id === playerId);
-    const item = itemsOf()[itemIndex];
-    if (!player || !item) return;
-    lastAppliedIndex = itemIndex;
-
-    player.items.push({ name: item.name, cost: price });
-    player.money -= price;
-
-    // Move to next starter (player after winner)
-    const winnerOrderIdx = gameState.order.indexOf(
-      gameState.players.indexOf(player)
-    );
-    gameState.starterIndex = (winnerOrderIdx + 1) % gameState.order.length;
-
-    if (onRegister) onRegister({ playerId, itemName: item.name, price });
-
-    currentItemIndex = itemIndex + 1;
-
-    // Only one player left with slots: no auction is possible, so the
-    // remaining items are auto-assigned to them and the game ends.
-    const autoDone = autoAssignRemaining();
-
-    if (isRoomMode) {
-      // Persist the snapshot BEFORE the arbiter clears the registration rows:
-      // a crash in between always leaves a recoverable state (rows of an
-      // already-applied item are ignored once item_index moved past them).
-      await saveRemote(autoDone);
-      if (autoDone) {
-        gone = true;
-        stopPolls();
-        go('subasta-end', { fromRoom: true });
-        return;
-      }
-    }
-    if (!finishIfNeeded()) render();
-  };
-
-  /** Live registration panel: every player registers their own version
-   *  (who got it and for how much); the table fills in real time and the
-   *  item only resolves when every row says the SAME thing. Nobody
-   *  confirms anybody else's word — you can't vouch for a liar. */
-  let registering = false;
-
-  const openMyRegistration = async () => {
-    if (registering) return;
-    registering = true;
-    try {
-      const candidates = gameState.players.map((p) => ({
-        id: p.id,
-        name: p.name,
-        avatar: p.avatar ?? null,
-        money: p.money,
-        full: isFull(p),
-      }));
-      const result = await showRegisterSheet(candidates);
-      if (!result) return; // closed without submitting
-
-      const { error } = await supabase
-        .from('subasta_registrations')
-        .upsert({
-          room_code: code,
-          item_index: currentItemIndex,
-          player_id: state.playerId,
-          winner_id: result.playerId,
-          price: result.price,
-          confirmed: true,
-        });
-      if (error) return console.error('subasta register', error.message);
-      // Realtime may lag or swallow own-row events: evaluate directly too.
-      await afterMyRegistration();
-    } finally {
-      registering = false;
-    }
-  };
-
-  /** Read the confirmed registration rows for one item index. */
-  const readRegistrations = async (itemIndex) => {
-    const { data: rows, error } = await supabase
-      .from('subasta_registrations')
-      .select('player_id, winner_id, price, confirmed')
-      .eq('room_code', code)
-      .eq('item_index', itemIndex);
-    if (error || !rows) return null;
-    return rows.filter((r) => r.confirmed);
-  };
-
-  /** After my row lands: the host arbitrates immediately, a joiner just
-   *  refreshes the live panel (realtime may lag or swallow own-row events). */
-  const afterMyRegistration = async () => {
-    if (state.isHost) await arbitrate();
-    else await refreshRegistrationPanel();
-  };
-
-  /**
-   * HOST-ONLY arbiter: read the registration rows for the current item and
-   * resolve only when EVERY player submitted the same winner+price. The host
-   * applies the result locally, persists the snapshot (only the host can
-   * update rooms) and only THEN clears the rows, so a crash between the two
-   * always leaves a recoverable state. Joiners never run this: they advance
-   * from the shared snapshot instead, which kills the resolve/delete race
-   * where the loser read zero rows, rendered without applying, and a joiner
-   * "resolved" an item its RLS-blocked saveRemote could never publish.
-   */
-  const arbitrate = async () => {
-    if (gone || !isRoomMode || !state.isHost) return;
-    const itemIndex = currentItemIndex;
-    const submitted = await readRegistrations(itemIndex);
-    if (!submitted || submitted.length === 0) return;
-
-    const pairs = new Set(submitted.map((r) => `${r.winner_id}:${r.price}`));
-    const allIn = submitted.length >= gameState.players.length;
-
-    // Full agreement: apply once (idempotent per index), then clear the rows.
-    if (allIn && pairs.size === 1) {
-      const { winner_id: winnerId, price } = submitted[0];
-      await applyResult(winnerId, price, itemIndex);
-      await supabase
-        .from('subasta_registrations')
-        .delete()
-        .eq('room_code', code)
-        .eq('item_index', itemIndex);
-      return;
-    }
-
-    renderRegistrationPanel(submitted, allIn && pairs.size > 1);
-  };
-
-  /**
-   * JOINER panel refresh (display-only): repaint the live table from the
-   * rows everyone can read. A joiner NEVER applies a result from the rows —
-   * only the shared snapshot (realtime or the poll) advances its game. Zero
-   * rows for the current index is the normal empty state after the host
-   * cleared them: back to the normal view, never an empty panel.
-   */
-  const refreshRegistrationPanel = async () => {
-    if (gone || !isRoomMode || state.isHost) return;
-    const submitted = await readRegistrations(currentItemIndex);
-    if (!submitted) return;
-    if (submitted.length === 0) {
-      render();
-      return;
-    }
-    const pairs = new Set(submitted.map((r) => `${r.winner_id}:${r.price}`));
-    const allIn = submitted.length >= gameState.players.length;
-    renderRegistrationPanel(submitted, allIn && pairs.size > 1);
-  };
-
-  /** The live table; disputed marks rows that don't match the majority. */
-  const renderRegistrationPanel = (submitted, disputed) => {
-    // Poll churn guard: the host's 4 s poll re-renders this panel on every
-    // tick; skip when the rows (and thus the whole panel) are unchanged.
-    const key = JSON.stringify(submitted);
-    if (key === lastPanelKey) return;
-    lastPanelKey = key;
-    const item = getCurrentItem();
-    const partner = (id) => gameState.players.find((p) => p.id === id);
-    const nameOf = (id) => partner(id)?.name ?? '¿?';
-    const byId = (id) => avatarBadge(partner(id) ?? { id }, { el, icons });
-
-    // Mark the minority rows when the records disagree.
-    const counts = new Map();
-    for (const r of submitted) {
-      const k = `${r.winner_id}:${r.price}`;
-      counts.set(k, (counts.get(k) ?? 0) + 1);
-    }
-    const best = Math.max(0, ...counts.values());
-    const offRow = (r) => disputed && counts.get(`${r.winner_id}:${r.price}`) < best;
-
-    const pending = gameState.players.filter(
-      (p) => !submitted.some((r) => r.player_id === p.id),
-    );
-
-    const body =
-      submitted.length === 0
-        ? el('p', { class: 'hint' }, 'Nadie ha registrado todavía.')
-        : el(
-            'table',
-            { class: 'reg-table' },
-            el(
-              'thead',
-              {},
-              el(
-                'tr',
-                {},
-                el('th', {}, 'Jugador'),
-                el('th', {}, 'Adquirió'),
-                el('th', {}, 'Cantidad'),
-              ),
-            ),
-            el(
-              'tbody',
-              {},
-              ...submitted.map((r) =>
-                el(
-                  'tr',
-                  { class: offRow(r) ? 'reg-off' : '' },
-                  el('td', {}, byId(r.player_id), nameOf(r.player_id)),
-                  el('td', {}, nameOf(r.winner_id)),
-                  el('td', { class: 'reg-price' }, `$${r.price}`),
-                ),
-              ),
-              ...pending.map((p) =>
-                el(
-                  'tr',
-                  { class: 'reg-pending' },
-                  el('td', {}, avatarBadge(p, { el, icons }), p.name),
-                  el('td', {}, 'registrando…'),
-                  el('td', {}, '—'),
-                ),
-              ),
-            ),
-          );
-
-    screen.replaceChildren(
-      renderTopbar(),
-      el(
-        'main',
-        { class: 'subasta-main' },
-        el(
-          'div',
-          { class: 'item-card consensus-card' },
-          el('p', { class: 'consensus-proposal' },
-            '¿Quién se quedó con ',
-            el('strong', {}, item?.name ?? 'este ítem'),
-            ' y por cuánto?',
-          ),
-          disputed
-            ? el('p', { class: 'reg-alert' },
-                'Ni se pusieron de acuerdo...')
-            : el('p', { class: 'hint' }, 'Cada quien registra lo que escuchó; la tabla se arma en vivo.'),
-          body,
-        ),
-        el(
-          'button',
-          { class: 'btn primary register-btn', onclick: openMyRegistration },
-          icons.edit(),
-          'Registrar mi versión',
-        ),
-        renderTable(),
-      ),
-    );
-  };
-
-
-  /** Shared topbar (consensus/waiting/disagreement panels reuse it). */
-  const renderTopbar = () =>
-    el(
-      'header',
-      { class: 'topbar' },
-      el(
-        'button',
-        { class: 'btn ghost back', onclick: async () => {
-          gone = true;
-          stopPolls();
-          if (isRoomMode) {
-            await leaveRoom().catch(() => {});
-          }
-          goHome();
-        } },
-        icons.leave(),
-        'Salir',
-      ),
-      el('span', { class: 'topbar-title' }, 'Subasta'),
-      el('span', { class: 'topbar-code' }, code),
-      musicButton(),
-    );
-
-  const render = () => {
-    lastPanelKey = null;
-    screen.replaceChildren(
-      renderTopbar(),
-      el(
-        'main',
-        { class: 'subasta-main' },
-        renderOrderBar(),
-        renderItemCard(),
-        el(
-          'button',
-          { class: 'btn primary register-btn', onclick: handleRegister },
-          icons.edit(),
-          'Registrar quién se lo quedó',
-        ),
-        renderTable(),
-      ),
-    );
-  };
-
-  render();
   return screen;
-});
-
-/** Config placeholder (T3): theme input + AI catalog generation. */
-registerScreen('subasta-config', () => {
-  return el(
-    'main',
-    { class: 'screen subasta-config' },
-    topbar(() => go('lobby'), 'Volver'),
-    el('h2', {}, 'Configurar subasta'),
-    el('p', { class: 'hint' }, 'Aquí irá el tema para la IA y la generación del catálogo.'),
-  );
 });
 
 /** Shared end-of-game screen: local teams summary, or the realtime room end.

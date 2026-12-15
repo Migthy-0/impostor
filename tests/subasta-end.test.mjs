@@ -206,6 +206,13 @@ const g = () => globalThis.__endMocks;
 export const loteriaCards = (teams, scores) => g().loteriaCards(teams, scores);
 `;
 
+const GAME_ICONS_SRC = `
+const g = () => globalThis.__endMocks;
+export const gameIcons = new Proxy({}, {
+  get() { return () => g().el('svg', { class: 'ic' }); },
+});
+`;
+
 function pickMock(url) {
   if (url.endsWith('/src/shared/supabase.js')) return SUPABASE_SRC;
   if (url.endsWith('/src/shared/ui.js')) return UI_SRC;
@@ -213,6 +220,8 @@ function pickMock(url) {
   if (url.endsWith('/src/shared/avatar.js')) return AVATAR_SRC;
   if (url.endsWith('/src/games/subasta/components/register-sheet.js')) return REGISTER_SHEET_SRC;
   if (url.endsWith('/src/games/subasta/components/loteria-cards.js')) return LOTERIA_SRC;
+  if (url.endsWith('/src/games/subasta/game-icons.js')) return GAME_ICONS_SRC;
+  if (url.endsWith('/src/games/subasta/subasta-game.css')) return 'export {};';
   return null;
 }
 
@@ -568,18 +577,18 @@ test('a local game never asks for scores: its mesas are all dashes', async () =>
 
 test('demo game over paints the same mesas and goes home without the RPC', async () => {
   // The offline game has one player and no room; bidding all four items fills
-  // every slot, which is how that game finishes.
-  m.showRegisterSheet = async () => ({ playerId: 'me', price: 1 });
+  // every slot, which is how that game finishes. Registro D saves with one tap
+  // on the winner row at the live price.
   const screen = m.screens['subasta-game']({
     players: [{ id: 'me', name: 'Yo', avatar: 'cat' }],
     items: [{ name: 'QaUno' }, { name: 'QaDos' }, { name: 'QaTres' }, { name: 'QaCuatro' }],
   });
   await flushAll();
-  // One bid is the whole offline game: with a single player there is nobody to
+  // One tap is the whole offline game: with a single player there is nobody to
   // bid against, so the remaining items are handed over and it ends.
-  const register = findByClass(screen, 'register-btn');
-  assert.ok(register, 'the register button is missing');
-  register.onclick();
+  const target = findByClass(screen, 'target-row');
+  assert.ok(target, 'the tappable player row is missing');
+  target.onclick();
   await flushAll(6);
 
   assert.deepEqual(m.supabase.rpcCalls, [], 'the demo game asks nobody for scores');

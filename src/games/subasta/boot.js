@@ -66,33 +66,62 @@ export async function start() {
   mountVersionBadge();
   state.game = GAME;
 
-  const demoParam = new URLSearchParams(location.search).get('demo');
-  if (demoParam && demoParam !== 'rooms') {
-    // Standalone demo data (Dragon Ball Z) for UI testing. `?demo=rooms`
-    // belongs to the salas cartelera on the home screen instead.
+  if (import.meta.env.DEV) {
+    const params = new URLSearchParams(location.search);
+    const demoParam = params.get('demo');
+    if (demoParam && demoParam !== 'rooms') {
+    // Standalone demo data (design/estilo-cartelera/05) for UI testing.
+    // `?demo=rooms` belongs to the salas cartelera on the home screen instead.
     const demoPlayers = [
-      { id: 'mama', name: 'Mamá' },
-      { id: 'papa', name: 'Papá' },
-      { id: 'ale', name: 'Ale' },
+      { id: 'alex', name: 'Alex' },
+      { id: 'mari', name: 'Mari' },
+      { id: 'chuy', name: 'Chuy' },
+      { id: 'pau', name: 'Pau' },
     ];
     const demoItems = [
-      { name: 'Goku', note: 'El protagonista. Todos lo quieren.', tier: 'popular' },
-      { name: 'Vegeta', note: 'El orgullo saiyajin.', tier: 'popular' },
-      { name: 'Uulong', note: 'Un cerdo que se transforma.', tier: 'sabotaje' },
-      { name: 'Krilin', note: 'Leal, pero muere seguido.', tier: 'medio' },
-      { name: 'Bulma', note: 'El cerebro del equipo.', tier: 'medio' },
-      { name: 'Mr. Popo', note: 'Misterioso… mejor no preguntar.', tier: 'sabotaje' },
-      { name: 'Piccolo', note: 'De villano a niñera.', tier: 'medio' },
-      { name: 'Trunks', note: 'Futuro prometedor, corte dudoso.', tier: 'medio' },
-      { name: 'Freezer', note: 'El villano favorito.', tier: 'popular' },
-      { name: 'Yamcha', note: 'Muere hasta en el menú.', tier: 'sabotaje' },
-      { name: 'Gohan', note: 'El niño que supera a todos.', tier: 'popular' },
-      { name: 'Chaoz', note: 'Más pequeño que su relevancia.', tier: 'sabotaje' },
+      { name: 'Androide 18', note: 'Fría, letal y con estilo.' },
+      { name: 'Goten', note: 'El peque que pelea en serio.' },
+      { name: 'Videl', note: 'Pelea sin poderes y sin miedo.' },
+      { name: 'Mr. Satán', note: 'El campeón del mundo, según él.' },
+      { name: 'Gokú', note: 'El protagonista. Todos lo quieren.' },
+      { name: 'Vegeta', note: 'El orgullo saiyajin.' },
+      { name: 'Trunks', note: 'Futuro prometedor, corte dudoso.' },
+      { name: 'Gohan', note: 'El hijo de Gokú. Estudioso y valiente.' },
+      { name: 'Piccoro', note: 'De villano a niñera.' },
+      { name: 'Krilin', note: 'Leal, pero muere seguido.' },
+      { name: 'Yamcha', note: 'Muere hasta en el menú.' },
+      { name: 'Maestro Roshi', note: 'Sabio, pero con fama dudosa.' },
     ];
-    go('subasta-game', { roomCode: 'DEMO', players: demoPlayers, items: demoItems });
-  } else {
-    await resume(root);
+    const theme = 'Personajes de Dragon Ball';
+    if (params.get('estado') === 'mesa') {
+      const mesaItems = [
+        ...demoItems,
+        { name: 'Bulma', note: 'El cerebro del equipo.' },
+        { name: 'Chaoz', note: 'Más pequeño que su relevancia.' },
+        { name: 'Yajirobe', note: 'Come primero, pelea después.' },
+        { name: 'Freezer', note: 'El villano favorito.' },
+      ];
+      const winners = [
+        ['pau', 5], ['pau', 5], ['pau', 5], ['pau', 5],
+        ['mari', 4], ['mari', 4], ['mari', 4], ['mari', 4],
+        ['alex', 2], ['alex', 2], ['alex', 2], ['alex', 2],
+        ['chuy', 0], ['chuy', 0], ['chuy', 0], ['chuy', 0],
+      ];
+      const demoLots = mesaItems.map((item, index) => ({
+        index,
+        name: item.name,
+        winner_id: winners[index][0],
+        price: winners[index][1],
+        auto: winners[index][1] === 0,
+      }));
+      go('subasta-game', { roomCode: 'DEMO', players: demoPlayers, items: mesaItems, theme, demoLots });
+      } else {
+        go('subasta-game', { roomCode: 'DEMO', players: demoPlayers, items: demoItems, theme });
+      }
+      return;
+    }
   }
+  await resume(root);
 }
 
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {

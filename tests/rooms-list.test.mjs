@@ -392,3 +392,13 @@ test('demoTickets provides one open lobby, one playing and one full ticket for t
     assert.equal(tickets[0].state, 'open', 'open ticket listed first');
   }
 });
+
+test('cartelera ticket copy never mentions código or IA', () => {
+  for (const game of ['impostor', 'subasta']) {
+    for (const ticket of demoTickets(game, NOW)) {
+      const copy = [ticket.gameLabel, ticket.stateLabel, ticket.stubText ?? '', ticket.host.name].join(' ');
+      assert.doesNotMatch(copy, /código/i);
+      assert.doesNotMatch(copy, /\bIA\b/);
+    }
+  }
+});
