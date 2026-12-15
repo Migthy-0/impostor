@@ -60,6 +60,52 @@ test('no «Mesa de Juegos» remains anywhere in src/', () => {
   assert.deepEqual(offenders, [], 'old brand leaked into src');
 });
 
+test('hub entrance animations release the element when they finish', () => {
+  // tailwind-animations declares fade-in-up with fill-mode `both`, which keeps
+  // the final keyframe (transform/opacity) applied forever and leaves tilted
+  // cards on a compositor layer. The hub overrides it with `backwards`: the
+  // delayed start state still applies, but after the animation ends the card
+  // returns to its plain styles (including the coming-soon opacity).
+  const css = read('src/styles/tailwind.css');
+  const decl = css.match(/--animate-fade-in-up:\s*([^;]+);/);
+  assert.ok(decl, 'tailwind.css overrides the fade-in-up animation definition');
+  assert.match(decl[1], /\bbackwards\b/, 'finished entrance animations stop applying styles');
+  assert.doesNotMatch(decl[1], /\bboth\b/, 'fill-mode both must not persist after finishing');
+
+  const index = read('src/pages/index.astro');
+  const animated = [...index.matchAll(/class="([^"]*\bmotion-safe:animate-fade-in-up\b[^"]*)"/g)];
+  assert.equal(animated.length, 7, 'hero kicker, title, subtitle and four cards animate in');
+  for (const [, cls] of animated) {
+    assert.doesNotMatch(cls, /\bwill-change-/, 'animated elements do not keep a will-change layer hint');
+  }
+});
+
+test('hub game cards keep their tilt, stagger, hover lift and reduced-motion contract', () => {
+  const index = read('src/pages/index.astro');
+  const cards = [...index.matchAll(/class="(game-card[^"]*)"/g)].map((match) => match[1]);
+  assert.equal(cards.length, 4, 'three playable cards and the coming-soon card');
+  const tilts = ['rotate-[-1.3deg]', 'rotate-[1.2deg]', 'rotate-[-0.7deg]', 'rotate-[0.9deg]'];
+  const delays = ['motion-safe:animate-delay-200', 'motion-safe:animate-delay-300', 'motion-safe:animate-delay-400', 'motion-safe:animate-delay-500'];
+  cards.forEach((cls, i) => {
+    const tokens = cls.split(/\s+/);
+    assert.ok(tokens.includes(tilts[i]), `card ${i + 1} keeps its tilt`);
+    assert.ok(tokens.includes(delays[i]), `card ${i + 1} keeps its stagger delay`);
+    assert.ok(tokens.includes('motion-safe:animate-fade-in-up'), `card ${i + 1} animates in`);
+    for (const token of tokens) {
+      if (/^(animate-|transition-|duration-|hover:)/.test(token)) {
+        assert.ok(token.startsWith('motion-safe:'), `card ${i + 1} keeps ${token} behind motion-safe`);
+      }
+    }
+  });
+  for (const cls of cards.slice(0, 3)) {
+    const tokens = cls.split(/\s+/);
+    assert.ok(tokens.includes('motion-safe:hover:-translate-y-[3px]'), 'playable cards lift on hover');
+    assert.ok(tokens.includes('motion-safe:transition-transform'), 'hover lift transitions');
+    assert.ok(tokens.includes('motion-safe:duration-150'), 'hover transition lasts 150ms');
+  }
+  assert.ok(!cards[3].includes('hover:-translate-y'), 'coming-soon card stays non-interactive');
+});
+
 test('README and design system title/intro use Migthy Games', () => {
   assert.match(read('README.md'), /^# Migthy Games$/m);
   assert.match(read('design/system.md'), /^# Migthy Games — Design System$/m);

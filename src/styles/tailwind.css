@@ -40,4 +40,11 @@
     radial-gradient(1100px 480px at 50% -12%, rgb(255 77 109 / 0.16), transparent 60%),
     radial-gradient(800px 420px at 88% 108%, rgb(77 201 255 / 0.1), transparent 55%),
     linear-gradient(transparent, rgb(0 0 0 / 0.35));
+
+  /* tailwind-animations ships fade-in-up with fill-mode `both`, which keeps
+     holding the final transform/opacity after the entrance ends and leaves
+     the tilted cards rasterized on a compositor layer (blurry text on hover).
+     `backwards` still applies the delayed start state, then releases the
+     element so its normal styles (rotation, hover lift, opacity-55) win. */
+  --animate-fade-in-up: fade-in-up 0.6s ease-in-out backwards;
 }
