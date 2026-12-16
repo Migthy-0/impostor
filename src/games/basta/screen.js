@@ -94,7 +94,7 @@ function defaultStorage() {
 
 /**
  * Local single-device Basta slice (S5): no rooms, no realtime, no Supabase.
- * Shows the mode screen (Basta tradicional / Revoltijo) before each round;
+ * Shows the mode screen (Basta clásico / Mixed) before each round;
  * the previewed sample is exactly the category list played when pressing
  * Jugar. ?demo=1 simulates "another player shouted BASTA" on the first round.
  */
@@ -241,7 +241,7 @@ export function mountBasta(root, { demo = false, now = () => Date.now(), rng = M
     sample = drawSample('revoltijo', rng);
     renderModePreviewBody(true);
     if (modeRefs.statusMsg) {
-      modeRefs.statusMsg.textContent = 'Nueva muestra de Revoltijo.';
+      modeRefs.statusMsg.textContent = 'Nueva muestra de Mixed.';
     }
     modeRefs.shuffleBtn?.focus();
   }

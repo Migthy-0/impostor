@@ -29,7 +29,7 @@ const BASTA_LOBBY_POLL_MS = 2000;
 
 /** Guest waiting copy: Impostor avoids host wording; Subasta and Basta keep their own. */
 function waitingCopy(game) {
-  return game === 'impostor' ? 'Esperando a que empiece la partida…' : 'Esperando al host…';
+  return game === 'impostor' ? 'Esperando a que empiece la partida…' : 'Esperando…';
 }
 
 function resolveGame(row) {
@@ -137,7 +137,7 @@ registerScreen('lobby', () => {
   // and guests keep one short waiting line in the dock.
   const kicker = initialGame === 'impostor'
     ? null
-    : el('span', { class: 'lobby-kicker' }, state.isHost ? 'Eres el host' : 'En espera');
+    : el('span', { class: 'lobby-kicker' }, state.isHost ? 'Creador de la sala' : 'En espera');
   const countNum = el('span', { class: 'count-sticker__num' }, '0');
   const list = el('ul', { class: 'ticket-rows', 'aria-label': 'Jugadores en la sala' });
   const statusMsg = el('p', { class: 'sr-only', role: 'status', 'aria-live': 'polite' });
@@ -469,7 +469,7 @@ registerScreen('lobby', () => {
             ...(impostor ? { 'aria-hidden': 'true' } : {}),
           },
           icons.crown('ic'),
-          impostor ? null : el('span', { class: 'player-ticket__tag' }, 'Host'),
+          impostor ? null : el('span', { class: 'player-ticket__tag' }, 'Creador'),
         )
       : el(
           'span',
@@ -647,9 +647,9 @@ registerScreen('lobby', () => {
       }
       statusMsg.textContent = `Lobby de ${game}. ${count} en sala.${suffix}`;
     } else if (!state.isHost) {
-      statusMsg.textContent = `Lobby de ${game}. Ya estás dentro. Esperando al host.`;
+      statusMsg.textContent = `Lobby de ${game}. Ya estás dentro. Esperando…`;
     } else if (missing > 0) {
-      statusMsg.textContent = `Lobby de ${game}. ${count} en sala. Eres el host y faltan ${missing} para empezar.`;
+      statusMsg.textContent = `Lobby de ${game}. ${count} en sala. Tú creaste la sala y faltan ${missing} para empezar.`;
     } else {
       statusMsg.textContent = `Lobby de ${game}. ${count} en sala. Listo para empezar.`;
     }
@@ -853,7 +853,7 @@ registerScreen('lobby', () => {
     closedLayer.removeAttribute?.('hidden');
     closedDesc.textContent = currentGame === 'impostor'
       ? 'La sala se cerró.'
-      : 'El host salió de la sala.';
+      : 'Quien creó la sala salió de la sala.';
     if (currentGame === 'impostor') {
       if (waitingChip) {
         waitingChip.hidden = true;
@@ -861,7 +861,7 @@ registerScreen('lobby', () => {
       }
       statusMsg.textContent = 'Sala cerrada.';
     } else {
-      statusMsg.textContent = 'Sala cerrada. El host salió de la sala.';
+      statusMsg.textContent = 'Sala cerrada. Quien creó la sala salió de la sala.';
     }
     document.addEventListener?.('keydown', onClosedKeydown);
     closedBtn.focus?.();

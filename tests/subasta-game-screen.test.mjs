@@ -1228,7 +1228,7 @@ test('a non-host room player gets the read-only live board and never writes regi
   assert.doesNotMatch(text(screen), /Corregir|Quitar/);
   assert.equal(
     text(firstClass(screen, 'ro-hint')),
-    'El host anota quién se queda cada lote',
+    'Quien creó la sala anota quién se queda cada lote',
   );
 
   const ana = roRow(screen, 'p1');

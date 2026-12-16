@@ -35,8 +35,6 @@ const START_GENERIC_ERROR = 'No se pudo iniciar la partida. Intenta de nuevo.';
 const PROTOCOL_ERROR = 'Hay una versión nueva del juego. Recarga la página para entrar a la sala.';
 const KNOWN_SPANISH_ERRORS = new Set([
   'No existe la sala',
-  'Solo el host puede lanzar el dado',
-  'Solo el host puede iniciar la partida',
   'Primero lanza el dado',
   'Modo de juego no válido',
   'Las categorías de la partida no son válidas',
@@ -97,6 +95,8 @@ function prefersReducedMotion() {
 function serverErrorMessage(message, fallback) {
   const clean = String(message ?? '').trim();
   if (/^Hay una versión nueva del juego/i.test(clean)) return PROTOCOL_ERROR;
+  if (/^Solo el host puede lanzar el dado$/i.test(clean)) return 'Solo quien creó la sala puede lanzar el dado';
+  if (/^Solo el host puede iniciar la partida$/i.test(clean)) return 'Solo quien creó la sala puede iniciar la partida';
   if (KNOWN_SPANISH_ERRORS.has(clean)) return clean;
   return fallback;
 }
@@ -251,7 +251,7 @@ registerScreen('basta-game', (params = {}) => {
   );
   const actions = el('section', {
     class: 'basta-game-actions',
-    'aria-label': 'Acciones del host',
+    'aria-label': 'Acciones de quien creó la sala',
   });
   let actionsMounted = false;
 
@@ -461,7 +461,7 @@ registerScreen('basta-game', (params = {}) => {
       waitingText.textContent = 'Esperando la letra de la ronda…';
       setHidden(waiting, false);
     } else if (inLobby && !host) {
-      waitingText.textContent = 'Esperando al host…';
+      waitingText.textContent = 'Esperando…';
       setHidden(waiting, false);
     } else {
       waitingText.textContent = '';
@@ -649,7 +649,7 @@ registerScreen('basta-game', (params = {}) => {
     if (gone) return;
     gone = true;
     cleanup();
-    state.notice = 'El host salió de la sala.';
+    state.notice = 'Quien creó la sala salió de la sala.';
     leaveRoom().finally(() => go('home'));
   }
 

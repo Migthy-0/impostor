@@ -258,7 +258,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
     state.channel = null;
     ch?.unsubscribe?.();
     document.querySelector?.('.gen-overlay')?.remove?.();
-    state.notice = 'El host salió de la sala.';
+    state.notice = 'Quien creó la sala salió de la sala.';
     go('home');
   }
 
@@ -670,7 +670,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
         stopPolls();
         channel?.unsubscribe?.();
         if (state.channel) state.channel = null;
-        state.notice = 'El host salió de la sala.';
+        state.notice = 'Quien creó la sala salió de la sala.';
         document.querySelector?.('.gen-overlay')?.remove?.();
         leaveRoom().finally(() => go('home'));
       });
@@ -1347,7 +1347,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
         readOnly ? 'Jugadores' : 'Toca al ganador',
       ),
       readOnly
-        ? el('p', { class: 'ro-hint' }, 'El host anota quién se queda cada lote')
+        ? el('p', { class: 'ro-hint' }, 'Quien creó la sala anota quién se queda cada lote')
         : null,
       el(
         'ul',
@@ -1784,7 +1784,7 @@ registerScreen('subasta-end', ({ fromRoom } = {}) => {
     }
     // Room destroyed (or vanished): same message and exit as the game screens.
     document.querySelector('.gen-overlay')?.remove();
-    state.notice = 'El host salió de la sala.';
+    state.notice = 'Quien creó la sala salió de la sala.';
     leaveRoom().finally(() => go('home'));
   };
 
@@ -1965,7 +1965,7 @@ registerScreen('subasta-end', ({ fromRoom } = {}) => {
         if (gone) return;
         gone = true;
         stopWatch();
-        state.notice = 'El host salió de la sala.';
+        state.notice = 'Quien creó la sala salió de la sala.';
         document.querySelector('.gen-overlay')?.remove();
         leaveRoom().finally(() => go('home'));
       });

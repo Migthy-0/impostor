@@ -539,7 +539,7 @@ registerScreen('basta-play', () => {
     if (gone) return;
     gone = true;
     cleanup();
-    state.notice = 'El host salió de la sala.';
+    state.notice = 'Quien creó la sala salió de la sala.';
     leaveRoom().finally(() => go('home'));
   }
 

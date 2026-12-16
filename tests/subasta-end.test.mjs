@@ -460,7 +460,7 @@ test('guest end screen leaves for home when the room is destroyed', async () => 
   await flushAll();
 
   assert.equal(m.supabase.playerDeletes, 1, 'a joiner removes its own row on the way out');
-  assert.equal(state.notice, 'El host salió de la sala.');
+  assert.equal(state.notice, 'Quien creó la sala salió de la sala.');
   assert.deepEqual(m.goCalls, [{ name: 'home', params: {} }]);
 });
 

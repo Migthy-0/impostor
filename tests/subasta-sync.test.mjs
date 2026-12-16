@@ -538,7 +538,7 @@ test('a non-host phone renders the read-only live board and never writes registr
   await flush();
 
   assert.equal(itemName(screen), 'Goku', 'the guest sees the same live lot');
-  assert.equal(findByClass(screen, 'ro-hint')?.textContent, 'El host anota quién se queda cada lote');
+  assert.equal(findByClass(screen, 'ro-hint')?.textContent, 'Quien creó la sala anota quién se queda cada lote');
   assert.equal(buttonsByClass(screen, 'target-row').length, 0, 'no target buttons on a guest phone');
   assert.equal(buttonsByClass(screen, 'inline-step').length, 0, 'no price stepper on a guest phone');
   assert.equal(buttonsByClass(screen, 'hist-fix').length, 0, 'no Corregir buttons on a guest phone');

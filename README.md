@@ -104,7 +104,7 @@ at `$0`.
 **Basta** (`/basta/`) is an online room game like Impostor and Subasta, and
 the hub menu offers Impostor, Subasta and Basta. Creating or joining a Basta
 room goes name → lobby (realtime) → host setup: the host picks the mode
-(«Basta clásico» or «UN mixed», internal keys `trad` / `revoltijo`), sees the
+(«Basta clásico» or «Mixed», internal keys `trad` / `revoltijo`), sees the
 shared category sample for the whole room, and presses «Lanzar dado», which
 calls `basta_roll` (migrations `0030_basta_roll.sql` and
 `0031_basta_round.sql`). The roll keeps the room in `lobby` and merges the
@@ -154,7 +154,7 @@ and has two modes, picked by the host in the Basta setup screen (artboard
 - **Basta clásico** (key `trad`) — the six fixed categories in order: Nombre,
   Apellido, Lugar, Flor o fruto, Animal and Cosa (the first six of the pool in
   `src/games/basta/categories.js`).
-- **UN mixed** (key `revoltijo`) — 10 random categories from the 612-entry pool.
+- **Mixed** (key `revoltijo`) — 10 random categories from the 612-entry pool.
   The 10-category sample is shared per room in `rooms.config.basta_categories`,
   visible in the host setup before starting, and the host-only «Otra muestra»
   redraws and saves it. The sample shown is exactly the round played. Changing
@@ -188,11 +188,16 @@ edits save with `p_finished = false`; the server keeps the finished mark). A
 calm progress line from `basta_progress` shows how many players finished
 (realtime + poll). When every player finished, `basta_answer` flips the room to
 `result` in the same call and clients route to `basta-result`: the points table
-from `basta_scores`, one row per player with each category's answer and points
-plus the total. Scoring requires a filled answer that starts with the round
+from `basta_scores` fits phones without horizontal scroll — categories are rows,
+players are columns with each answer caption and its points, and a totals row
+closes the table. Scoring requires a filled answer that starts with the round
 letter (accent/case-insensitive): shared normalized answers score 25 each,
 unique valid answers score 50, and invalid/empty answers score 0; only the
-player totals are summed. Basta has no AI: the 612-category pool is hand-written
+player totals are summed. On the result screen the room creator has «Jugar otra
+ronda» (`basta_next_round`), which resets the room to the waiting lobby with the
+same players, clears answers, «Terminé» marks and the letter, and keeps the
+chosen mode; guests see «Esperando…» and are routed to the lobby automatically
+when the room resets. Basta has no AI: the 612-category pool is hand-written
 in `src/games/basta/categories.js`.
 
 Routing (`src/shared/screens/lobby.js` `routeFromRoom` and
@@ -210,7 +215,7 @@ screens.
 - `src/games/basta/boot.js` — boot guard; registers shared screens and the Basta screens, consumes `?sala=CODE`, resumes the room on reload and boots once per `#app[data-game="basta"]` on `astro:page-load`.
 - `src/games/basta/screens/` — online Basta screens (`basta-config` host setup + shared sample + letter die, `basta-game` rolled-letter view, `basta-play` answer sheet, `basta-result` points table).
 - `src/games/basta/categories.js` — hand-written 612-entry category pool and `drawCategories` (no AI).
-- `src/games/basta/modes.js` — pure mode config (Basta clásico / UN mixed), sample draw (`drawSample`) and safe `basta-mode` persistence.
+- `src/games/basta/modes.js` — pure mode config (Basta clásico / Mixed), sample draw (`drawSample`) and safe `basta-mode` persistence.
 - `src/games/basta/basta.js` — pure round rules (classic categories, letter pick, validation, banner countdown).
 - `src/games/basta/basta.css` — Basta styles imported by the page (shared tokens/components come from `src/shared/styles/game-shell.css`).
 - `src/games/basta/screen.js` — legacy local single-device screen, kept in the repo but no longer mounted.
@@ -250,6 +255,15 @@ keep running. Every game therefore has a small boot module
    root**;
 3. relies on `src/shared/lifecycle.js` (`astro:before-swap`) for timers,
    callbacks and realtime channel teardown when leaving the page.
+
+### Copy conventions
+
+All user-facing copy is Spanish, warm and calm (never raw errors), and the word
+«host» is never user-visible anywhere in the app — the role copy says «Creador»
+(or «quien creó la sala» / «Esperando…»), and server messages that mention host
+are mapped to friendly Spanish before reaching the UI. Internal identifiers,
+RPC names and test hooks may still contain host; `tests/copy-rule.test.mjs`
+guards the rendered copy.
 
 ## Adding a new game (5 steps)
 
@@ -296,7 +310,7 @@ so no `.env` file is committed. `dist/` is generated, never committed.
 
 ### Version
 
-The discreet footer version (`v2.15.1` on the hub and every game screen) is
+The discreet footer version (`v2.16.0` on the hub and every game screen) is
 read at build time from `package.json` (`"version"`): that file is the single
 source of truth, so there is nothing else to edit. The number changes only when
 asked; there is no automatic bump. To release a new version:

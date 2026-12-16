@@ -8,7 +8,7 @@ import {
   stopRoomHeartbeat,
 } from '../../../shared/state.js';
 import { onPageLeave } from '../../../shared/lifecycle.js';
-import { ALL } from '../categories.js';
+import { ALL, drawReplacement } from '../categories.js';
 import {
   MODES,
   MODE_LIST,
@@ -22,7 +22,6 @@ const SAVE_ERROR = 'No se pudo guardar la configuración. Intenta de nuevo.';
 const ROLL_GENERIC_ERROR = 'No se pudo lanzar el dado. Intenta de nuevo.';
 const ROLL_KNOWN_ERRORS = new Set([
   'No existe la sala',
-  'Solo el host puede lanzar el dado',
   'La partida ya empezó',
   'Hay una versión nueva del juego. Recarga la página para entrar a la sala.',
 ]);
@@ -53,6 +52,7 @@ function rollErrorMessage(message) {
   if (/^Hay una versión nueva del juego/i.test(clean)) {
     return 'Hay una versión nueva del juego. Recarga la página para entrar a la sala.';
   }
+  if (/^Solo el host puede lanzar el dado$/i.test(clean)) return 'Solo quien creó la sala puede lanzar el dado';
   if (ROLL_KNOWN_ERRORS.has(clean)) return clean;
   return ROLL_GENERIC_ERROR;
 }
@@ -71,7 +71,7 @@ function setHidden(node, hidden) {
 }
 
 /**
- * Basta config (host): choose Basta clásico / UN mixed, preview and share the
+ * Basta config (host): choose Basta clásico / Mixed, preview and share the
  * round sample, and roll the one shared letter die. The mode and the matching
  * shared categories are merged into a fresh room config read before every
  * write; basta_roll keeps the room in lobby with the letter.
@@ -88,6 +88,9 @@ registerScreen('basta-config', () => {
       : drawMixedKeys())
     : FIXED_KEYS.slice();
   let rolling = false;
+  let changing = false;
+  let lastChange = null;
+  let chipButtons = [];
   let left = false;
   let leaving = false;
   let watcher = null;
@@ -162,6 +165,18 @@ registerScreen('basta-config', () => {
     icons.refresh('ic'),
     el('span', {}, 'Otra muestra'),
   );
+  const changeStatusText = el('span', {});
+  const changeStatus = el(
+    'p',
+    {
+      class: 'basta-change-status',
+      role: 'status',
+      'aria-live': 'polite',
+    },
+    icons.check('ic'),
+    changeStatusText,
+  );
+  setHidden(changeStatus, true);
   const preview = el(
     'section',
     {
@@ -241,6 +256,24 @@ registerScreen('basta-config', () => {
     if (errorMessage) statusMsg.textContent = errorMessage;
   }
 
+  function clearChangeFeedback() {
+    lastChange = null;
+    changeStatusText.textContent = '';
+    setHidden(changeStatus, true);
+  }
+
+  function paintChangeBusy() {
+    for (const button of chipButtons) {
+      if (!button) continue;
+      button.disabled = changing;
+      if (changing) button.setAttribute('aria-busy', 'true');
+      else button.removeAttribute('aria-busy');
+    }
+    shuffleBtn.disabled = changing;
+    if (changing) shuffleBtn.setAttribute('aria-busy', 'true');
+    else shuffleBtn.removeAttribute('aria-busy');
+  }
+
   function paintPreview() {
     const info = MODES[selectedMode];
     previewTitle.textContent = info.name;
@@ -248,28 +281,60 @@ registerScreen('basta-config', () => {
     previewLine.textContent = info.line;
     preview.setAttribute('data-mode', selectedMode);
 
+    const mixed = selectedMode === 'revoltijo';
     const list = el('ul', {
       class: `basta-cat-list${selectedMode === 'trad' ? ' basta-cat-list--fixed' : ' basta-cat-list--random'}`,
+      'aria-label': mixed ? 'Muestra de 10 categorías' : 'Muestra de 6 categorías',
     });
-    for (const key of sample) {
+    const canChange = mixed && Boolean(state.isHost);
+    chipButtons = [];
+    sample.forEach((key, index) => {
+      const label = categoryLabel(key);
+      const changed = mixed && lastChange?.index === index;
+      const chipChildren = [el('span', {}, label)];
+      if (canChange) {
+        const button = el(
+          'button',
+          {
+            class: 'basta-chip-change',
+            type: 'button',
+            'aria-label': `Cambiar ${label}`,
+            disabled: changing,
+            onclick: () => changeOne(index),
+          },
+          icons.refresh('ic'),
+        );
+        if (changing) button.setAttribute('aria-busy', 'true');
+        chipButtons[index] = button;
+        chipChildren.push(button);
+      }
       list.append(
         el(
           'li',
           {
-            class: `basta-cat-chip${selectedMode === 'revoltijo' ? ' basta-cat-chip--sm' : ''}`,
+            class: [
+              'basta-cat-chip',
+              mixed ? 'basta-cat-chip--sm' : '',
+              canChange ? 'basta-cat-chip--action' : '',
+              changed ? 'is-changed' : '',
+            ].filter(Boolean).join(' '),
             'data-cat': key,
           },
-          el('span', {}, categoryLabel(key)),
+          ...chipChildren,
         ),
       );
-    }
+    });
     previewNote.textContent = selectedMode === 'trad'
       ? 'Las mismas seis en cada ronda.'
       : 'La misma muestra para toda la sala.';
     const body = [list];
-    if (selectedMode === 'revoltijo') body.push(shuffleBtn);
+    if (mixed) {
+      body.push(changeStatus);
+      body.push(shuffleBtn);
+    }
     body.push(previewNote);
     previewBody.replaceChildren(...body);
+    paintChangeBusy();
   }
 
   function paintModes() {
@@ -308,7 +373,10 @@ registerScreen('basta-config', () => {
     if (left || !MODES[key]) return;
     const changed = key !== selectedMode;
     selectedMode = key;
-    if (changed) sample = sampleForMode(key);
+    if (changed) {
+      sample = sampleForMode(key);
+      clearChangeFeedback();
+    }
     paintModes();
     if (focus) {
       const target = radios.find((radio) => radio.getAttribute('data-mode') === key);
@@ -320,11 +388,33 @@ registerScreen('basta-config', () => {
   }
 
   function redrawSample() {
-    if (left || selectedMode !== 'revoltijo' || !state.isHost) return;
+    if (left || changing || selectedMode !== 'revoltijo' || !state.isHost) return;
     sample = drawMixedKeys();
+    clearChangeFeedback();
     paintModes();
     statusMsg.textContent = 'Nueva muestra para la sala.';
     enqueueSave('revoltijo', sample);
+  }
+
+  async function changeOne(index) {
+    if (left || changing || selectedMode !== 'revoltijo' || !state.isHost) return;
+    if (!Number.isInteger(index) || index < 0 || index >= sample.length) return;
+    const previousKey = sample[index];
+    const replacement = drawReplacement(sample, index);
+    if (!replacement || replacement.key === previousKey) return;
+    const fromLabel = categoryLabel(previousKey);
+    const toLabel = categoryLabel(replacement.key);
+    changing = true;
+    sample = sample.map((key, i) => (i === index ? replacement.key : key));
+    lastChange = { index, from: fromLabel, to: toLabel };
+    changeStatusText.textContent = `Cambiaste ${fromLabel} por ${toLabel}`;
+    setHidden(changeStatus, false);
+    paintModes();
+    await enqueueSave('revoltijo', sample);
+    changing = false;
+    if (left) return;
+    paintChangeBusy();
+    chipButtons[index]?.focus?.();
   }
 
   function onGroupKeydown(event) {
@@ -501,7 +591,7 @@ registerScreen('basta-config', () => {
             if (isRoomDeleted(payload)) {
               left = true;
               cleanup();
-              state.notice = 'El host salió de la sala.';
+              state.notice = 'Quien creó la sala salió de la sala.';
               go('home');
               return;
             }
@@ -545,6 +635,7 @@ registerScreen('basta-config', () => {
                 ) {
                   selectedMode = nextMode;
                   sample = nextSample;
+                  clearChangeFeedback();
                   paintModes();
                 }
               }

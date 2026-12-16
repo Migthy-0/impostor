@@ -6,6 +6,7 @@ import {
   ALL,
   ROUND_CATEGORY_COUNT,
   drawCategories,
+  drawReplacement,
 } from '../src/games/basta/categories.js';
 
 const normalize = (value) => String(value)
@@ -112,4 +113,59 @@ test('drawCategories clamps rng outputs 0 and 1 to valid distinct picks', () => 
     assert.equal(drawn.length, 10);
     assert.equal(new Set(drawn.map((category) => category.key)).size, 10);
   }
+});
+
+test('drawReplacement clamps rng outputs 0 and 1 to valid categories', () => {
+  const sample = [
+    'nombre', 'apellido', 'lugar', 'fruto', 'animal',
+    'cosa', 'color', 'ciudad-pais', 'fruta-verdura', 'karate',
+  ];
+  const blocked = new Set(sample);
+  const poolKeys = new Set(ALL.map((category) => category.key));
+  for (const value of [0, 1]) {
+    const replacement = drawReplacement(sample, 9, () => value);
+    assert.ok(replacement, 'replacement exists');
+    assert.ok(poolKeys.has(replacement.key), 'replacement comes from the pool');
+    assert.equal(blocked.has(replacement.key), false, 'replacement never repeats any sample key');
+  }
+});
+
+test('drawReplacement picks a category not among the other nine and not the replaced key', () => {
+  const sample = [
+    'nombre', 'apellido', 'lugar', 'fruto', 'animal',
+    'cosa', 'color', 'ciudad-pais', 'fruta-verdura', 'karate',
+  ];
+  const otherNine = new Set(sample.slice(0, 9));
+  const poolKeys = new Set(ALL.map((category) => category.key));
+  for (const seed of [1, 7, 42, 99, 2026]) {
+    const replacement = drawReplacement(sample, 9, seeded(seed));
+    assert.ok(replacement && typeof replacement.key === 'string');
+    assert.equal(replacement, ALL.find((category) => category.key === replacement.key));
+    assert.ok(poolKeys.has(replacement.key), `${replacement.key} is in ALL`);
+    assert.equal(otherNine.has(replacement.key), false, 'never duplicates the other nine');
+    assert.notEqual(replacement.key, 'karate', 'never repeats the replaced key');
+  }
+  // Replacing any position keeps the same invariant.
+  for (let index = 0; index < sample.length; index += 1) {
+    const others = new Set(sample.filter((_, i) => i !== index));
+    const replacement = drawReplacement(sample, index, seeded(index + 3));
+    assert.equal(others.has(replacement.key), false);
+    assert.notEqual(replacement.key, sample[index]);
+  }
+});
+
+test('drawReplacement spreads across the pool without touching the other nine keys', () => {
+  const sample = [
+    'nombre', 'apellido', 'lugar', 'fruto', 'animal',
+    'cosa', 'color', 'ciudad-pais', 'fruta-verdura', 'karate',
+  ];
+  const blocked = new Set(sample);
+  const seen = new Set();
+  for (let i = 0; i < 1000; i += 1) {
+    const replacement = drawReplacement(sample, 9, () => i / 1000);
+    assert.equal(blocked.has(replacement.key), false, `${replacement.key} must be available`);
+    seen.add(replacement.key);
+  }
+  assert.ok(seen.size >= 500, `expected a wide spread over the pool, got ${seen.size}`);
+  assert.equal(seen.has('karate'), false);
 });

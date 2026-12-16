@@ -255,7 +255,7 @@ test('default Tradicional: mode screen first, 6 fixed chips with icons, sample l
   assert.equal(trad.getAttribute('tabindex'), '0', 'selected radio is the roving tab stop');
   assert.equal(revoltijo.getAttribute('tabindex'), '-1');
   assert.match(radios[0].textContent, /Basta clásico/);
-  assert.match(radios[1].textContent, /UN mixed/);
+  assert.match(radios[1].textContent, /Mixed/);
 
   assert.deepEqual(chipLabels(root), FIXED_LABELS);
   for (const chip of chipsOf(root)) {
@@ -296,13 +296,13 @@ test('switching to Revoltijo shows 10 random chips and persists basta-mode', () 
   for (const category of state.sample) assert.ok(allKeys.has(category.key));
   assert.deepEqual(chipLabels(root), state.sample.map((category) => category.label));
   assert.equal(chipsOf(root).length, 10);
-  assert.equal(byClass(root, 'basta-p-title')[0].textContent, 'UN mixed');
+  assert.equal(byClass(root, 'basta-p-title')[0].textContent, 'Mixed');
   assert.equal(byClass(root, 'basta-p-pill')[0].textContent, 'Al azar');
   assert.equal(
     byClass(root, 'basta-sample-line')[0].textContent.trim(),
     'Esta muestra es la que vas a jugar',
   );
-  assert.equal(dockHint(root).textContent, 'Listo: UN mixed');
+  assert.equal(dockHint(root).textContent, 'Listo: Mixed');
   assert.ok(shuffleBtn(root), 'Revoltijo shows Otra muestra');
   assert.equal(storage.snapshot()[STORAGE_KEY], 'revoltijo', 'mode is remembered');
 });
@@ -321,7 +321,7 @@ test('Otra muestra redraws the 10 previewed categories', () => {
   assert.notDeepEqual(afterKeys, beforeKeys, 'Otra muestra draws a new sample');
   assert.notDeepEqual(afterLabels, beforeLabels);
   assert.deepEqual(afterLabels, controller.getState().sample.map((category) => category.label));
-  assert.equal(byClass(root, 'basta-p-title')[0].textContent, 'UN mixed');
+  assert.equal(byClass(root, 'basta-p-title')[0].textContent, 'Mixed');
 });
 
 test('Jugar starts a round whose rows are the previewed sample in exact order', () => {
@@ -419,7 +419,7 @@ test('remembered mode is restored on mount and the last-round chip explains it',
   assert.equal(radioByMode(root, 'trad').getAttribute('aria-checked'), 'false');
   assert.equal(chipsOf(root).length, 10);
   assert.equal(rememberChip(root).hidden, false);
-  assert.match(rememberChip(root).textContent, /Tu última ronda fue con UN mixed/);
+  assert.match(rememberChip(root).textContent, /Tu última ronda fue con Mixed/);
 });
 
 test('localStorage failure is tolerated: default Tradicional, live switching and playing still work', () => {
@@ -533,7 +533,7 @@ test('Otra ronda after a Revoltijo round returns to the mode screen with the rem
   assert.equal(back.screen, 'mode', 'Otra ronda goes back to the mode screen');
   assert.equal(back.mode, 'revoltijo', 'the remembered mode is preselected');
   assert.equal(radioByMode(root, 'revoltijo').getAttribute('aria-checked'), 'true');
-  assert.equal(dockHint(root).textContent, 'Listo: UN mixed');
+  assert.equal(dockHint(root).textContent, 'Listo: Mixed');
   assert.equal(rowsOf(root).length, 0);
   assert.equal(back.sample.length, 10);
   assert.equal(new Set(back.sample.map((category) => category.key)).size, 10);
@@ -544,7 +544,7 @@ test('Otra ronda after a Revoltijo round returns to the mode screen with the rem
   );
   assert.deepEqual(chipLabels(root), back.sample.map((category) => category.label));
   assert.equal(rememberChip(root).hidden, false);
-  assert.match(rememberChip(root).textContent, /Tu última ronda fue con UN mixed/);
+  assert.match(rememberChip(root).textContent, /Tu última ronda fue con Mixed/);
   assert.equal(storage.snapshot()[STORAGE_KEY], 'revoltijo');
 
   startRound(root);

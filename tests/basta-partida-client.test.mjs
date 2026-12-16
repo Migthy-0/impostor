@@ -1,6 +1,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
+import { readFileSync } from 'node:fs';
 
 /**
  * Mounts the real Basta online round screens (basta-play + basta-result) in
@@ -174,6 +175,25 @@ function textOf(node) {
   if (node === null || node === undefined) return '';
   if (typeof node !== 'object') return String(node);
   return (node.children ?? []).map(textOf).join(' ');
+}
+
+/** Every user-facing string in the tree: text nodes plus attribute values (aria labels, titles…). */
+function renderedStrings(root) {
+  const out = [];
+  const walk = (node) => {
+    if (!node || typeof node !== 'object') return;
+    for (const value of node._attrs?.values?.() ?? []) out.push(String(value));
+    for (const child of node.children ?? []) {
+      if (typeof child === 'string') out.push(child);
+      else walk(child);
+    }
+  };
+  walk(root);
+  return out.join(' ');
+}
+
+function assertNoHost(root) {
+  assert.doesNotMatch(renderedStrings(root), /host/i, 'the word host must never reach the UI');
 }
 
 // ---- fake localStorage -----------------------------------------------------
@@ -708,77 +728,190 @@ test('basta-play save errors stay calm and keep the draft; an ended game routes 
 
 // ---- basta-result ----------------------------------------------------------
 
-test('basta-result renders the points table with answers, per-category points and totals', async () => {
-  m.supabase = makeSupabase();
-  m.supabase.room = ROOM({
-    state: 'result',
+function resultRoom({
+  mode = 'trad',
+  letter = 'M',
+  categories = ['nombre', 'fruto'],
+  state = 'result',
+  host_id = 'u1',
+} = {}) {
+  return ROOM({
+    state,
+    host_id,
     config: {
       game: 'basta',
-      basta_mode: 'trad',
-      basta_letter: 'M',
-      basta_categories: ['nombre', 'fruto'],
+      basta_mode: mode,
+      basta_letter: letter,
+      basta_categories: categories,
     },
   });
-  m.supabase.scores = [
-    { player_id: 'u1', name: 'Ale', category: 'nombre', answer: 'Marta', points: 25 },
-    { player_id: 'u1', name: 'Ale', category: 'fruto', answer: 'Manzana', points: 25 },
-    { player_id: 'u2', name: 'Pepe', category: 'nombre', answer: 'marta', points: 25 },
-    { player_id: 'u2', name: 'Pepe', category: 'fruto', answer: '', points: 0 },
-  ];
+}
+
+const SCORES_TWO_PLAYERS = [
+  { player_id: 'u1', name: 'Ale', category: 'nombre', answer: 'Marta', points: 25 },
+  { player_id: 'u1', name: 'Ale', category: 'fruto', answer: 'Manzana', points: 25 },
+  { player_id: 'u2', name: 'Pepe', category: 'nombre', answer: 'marta', points: 25 },
+  { player_id: 'u2', name: 'Pepe', category: 'fruto', answer: '', points: 0 },
+];
+
+test('basta-result renders the stacked table with letter, mode, points, answer captions and totals', async () => {
+  m.supabase = makeSupabase();
+  m.supabase.room = resultRoom();
+  m.supabase.scores = SCORES_TWO_PLAYERS;
   const tree = m.screens['basta-result']();
   await settle();
 
   assert.equal(tree.getAttribute('data-game'), 'basta');
   assert.ok(hasClass(tree, 'basta-result-screen'), 'root exposes the result screen scope');
-  assert.match(norm(textOf(tree)), /Fin de la partida/);
-  assert.match(norm(textOf(tree)), /Puntos/);
-  assert.equal(buttonWithText(tree, 'Otra ronda').length, 0, 'no Otra ronda action');
+  const copy = norm(textOf(tree));
+  assert.match(copy, /Fin de la partida/);
+  assert.match(copy, /Puntos/);
+  assert.match(copy, /Basta clásico/, 'mode name is visible');
+  assert.match(copy, /Letra/);
+  assert.match(copy, /2 categorías/);
   assert.deepEqual(
     m.supabase.rpcCalls.filter((c) => c.name === 'basta_scores'),
     [{ name: 'basta_scores', args: { p_code: 'B4ST' } }],
   );
 
-  const rows = byClass(tree, 'basta-score-row');
-  assert.equal(rows.length, 2, 'one row per player');
-  const ale = rows.find((row) => norm(textOf(row)).includes('Ale'));
-  const pepe = rows.find((row) => norm(textOf(row)).includes('Pepe'));
-  assert.ok(ale && pepe);
-  assert.match(norm(textOf(ale)), /Marta/);
-  assert.match(norm(textOf(ale)), /Manzana/);
-  assert.match(norm(textOf(ale)), /25 pts/);
-  assert.match(norm(textOf(ale)), /50 pts/, 'row total sums its category points');
-  assert.match(norm(textOf(pepe)), /marta/);
-  assert.match(norm(textOf(pepe)), /25 pts/);
-  assert.match(norm(textOf(pepe)), /—/, 'empty answer shows a calm placeholder');
+  const players = byClass(tree, 'basta-fit-player');
+  assert.equal(players.length, 2, 'one column per player');
+  const aleHead = players.find((node) => norm(textOf(node)).includes('Ale'));
+  const pepeHead = players.find((node) => norm(textOf(node)).includes('Pepe'));
+  assert.ok(aleHead && pepeHead);
+  assert.match(norm(textOf(aleHead)), /Creador/, 'room creator is labelled in clear Spanish');
+  assert.doesNotMatch(norm(textOf(pepeHead)), /Creador/);
+
+  const rows = byClass(tree, 'basta-fit-row');
+  assert.equal(rows.length, 2, 'one row per category');
+  const nameRow = rows.find((row) => norm(textOf(row)).includes('Nombre'));
+  const frutoRow = rows.find((row) => norm(textOf(row)).includes('Flor o fruto'));
+  assert.ok(nameRow && frutoRow);
+  const nameCells = findAll(nameRow, (n) => n.tag === 'td');
+  assert.equal(nameCells.length, 2, 'one cell per player in the row');
+  assert.match(norm(textOf(nameCells[0])), /25/);
+  assert.match(norm(textOf(nameCells[0])), /Marta/, 'answer is shown as a caption with its points');
+  assert.match(norm(textOf(nameCells[1])), /25/);
+  assert.match(norm(textOf(nameCells[1])), /marta/);
+  const frutoCells = findAll(frutoRow, (n) => n.tag === 'td');
+  assert.match(norm(textOf(frutoCells[0])), /Manzana/);
+  assert.match(norm(textOf(frutoCells[1])), /0/);
+  assert.match(norm(textOf(frutoCells[1])), /—/, 'empty answer shows a calm placeholder');
+
+  const totals = byClass(tree, 'basta-fit-total-row');
+  assert.equal(totals.length, 1, 'totals row sits in the table footer');
+  const totalCells = findAll(totals[0], (n) => n.tag === 'td');
+  assert.equal(totalCells.length, 2);
+  assert.match(norm(textOf(totalCells[0])), /50 pts/);
+  assert.match(norm(textOf(totalCells[1])), /25 pts/);
+  assertNoHost(tree);
 });
 
-test('basta-result shows a calm empty/loading state while scores are empty and never an error screen', async () => {
+test('basta-result fits 2 and 5 players without horizontal overflow assumptions', async () => {
   m.supabase = makeSupabase();
-  m.supabase.room = ROOM({ state: 'result' });
-  m.supabase.scores = [];
+  m.supabase.room = resultRoom();
+  m.supabase.scores = SCORES_TWO_PLAYERS;
+  const twoTree = m.screens['basta-result']();
+  await settle();
+
+  const twoBoards = byClass(twoTree, 'basta-fit-board');
+  assert.equal(twoBoards.length, 1, 'two players share one board');
+  assert.ok(hasClass(twoBoards[0], 'basta-fit-board--single'), 'single board keeps totals pinned');
+  assertNoHost(twoTree);
+
+  resetState();
+  m.goCalls.length = 0;
+  m.supabase = makeSupabase();
+  m.supabase.room = resultRoom({ categories: ['nombre', 'fruto'] });
+  const fiveScores = [];
+  for (let i = 1; i <= 5; i += 1) {
+    fiveScores.push({ player_id: `p${i}`, name: `Jug ${i}`, category: 'nombre', answer: `M${i}`, points: 25 });
+    fiveScores.push({ player_id: `p${i}`, name: `Jug ${i}`, category: 'fruto', answer: i % 2 ? `Mango` : '', points: i % 2 ? 50 : 0 });
+  }
+  m.supabase.scores = fiveScores;
+  const fiveTree = m.screens['basta-result']();
+  await settle();
+
+  const boards = byClass(fiveTree, 'basta-fit-board');
+  assert.equal(boards.length, 2, 'more than four players wrap onto another board');
+  for (const board of boards) {
+    const pheads = byClass(board, 'basta-fit-player');
+    assert.ok(pheads.length >= 1 && pheads.length <= 4, 'every board keeps at most four player columns');
+  }
+  const allCopy = norm(textOf(fiveTree));
+  for (let i = 1; i <= 5; i += 1) {
+    assert.match(allCopy, new RegExp(`Jug ${i}`), `player ${i} is shown`);
+  }
+  const totalCells = byClass(fiveTree, 'basta-fit-total-cell');
+  assert.equal(totalCells.length, 5, 'each player keeps a total cell');
+  const jug1 = totalCells.find((cell) => cell.getAttribute('data-player') === 'p1');
+  const jug2 = totalCells.find((cell) => cell.getAttribute('data-player') === 'p2');
+  assert.match(norm(textOf(jug1)), /75 pts/);
+  assert.match(norm(textOf(jug2)), /25 pts/);
+  assertNoHost(fiveTree);
+
+  const css = readFileSync(new URL('../src/games/basta/basta.css', import.meta.url), 'utf8');
+  assert.match(css, /\.basta-fit-table\s*\{[^}]*table-layout:\s*fixed/s, 'the fit table uses fixed layout');
+  assert.doesNotMatch(css, /overflow-x:\s*auto/, 'the result screen never relies on a horizontal scrollbar');
+  assert.doesNotMatch(css, /width:\s*max-content/, 'the result screen never relies on a wide table');
+});
+
+test('basta-result host «Jugar otra ronda» calls basta_next_round once, guards double taps and routes to lobby', async () => {
+  m.supabase = makeSupabase();
+  m.supabase.room = resultRoom({ host_id: 'u1' });
+  m.supabase.scores = SCORES_TWO_PLAYERS;
+  let resolveRpc = null;
+  let rpcAttempt = 0;
+  m.supabase.rpcHandlers.basta_next_round = () => {
+    rpcAttempt += 1;
+    return new Promise((resolve) => { resolveRpc = resolve; });
+  };
   const tree = m.screens['basta-result']();
   await settle();
 
-  assert.equal(byClass(tree, 'basta-score-row').length, 0);
-  const copy = norm(textOf(tree));
-  assert.match(copy, /puntos/i, 'calm state talks about points');
-  assert.doesNotMatch(copy, /error|falló|no se pudo/i, 'an empty table is never an error screen');
-
-  // Race resolves on the next poll without needing a reload.
-  m.supabase.scores = [
-    { player_id: 'u1', name: 'Ale', category: 'nombre', answer: 'Marta', points: 50 },
-  ];
-  const interval = m.intervals.find((it) => !it.cleared);
-  assert.ok(interval, 'result keeps a poll timer');
-  interval.fn();
+  const roundBtn = buttonWithText(tree, 'Jugar otra ronda')[0];
+  assert.ok(roundBtn, 'room creator sees the next-round action');
+  click(roundBtn);
+  click(roundBtn);
   await settle();
-  assert.equal(byClass(tree, 'basta-score-row').length, 1, 'scores appear once the race settles');
+
+  const calls = m.supabase.rpcCalls.filter((c) => c.name === 'basta_next_round');
+  assert.equal(calls.length, 1, 'double tap triggers one RPC call');
+  assert.deepEqual(calls[0], { name: 'basta_next_round', args: { p_code: 'B4ST' } });
+  assert.equal(rpcAttempt, 1);
+  assert.equal(roundBtn.disabled, true, 'button locks while the reset is in flight');
+  assert.deepEqual(m.goCalls, [], 'does not route until the reset succeeds');
+
+  resolveRpc({ data: null, error: null });
+  await settle();
+  assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }]);
+  assertNoHost(tree);
 });
 
-test('basta-result follows the room live and cleans up subscriptions and timers on leave', async () => {
+test('basta-result guest sees no round button and a calm waiting note', async () => {
+  m.state.playerId = 'u2';
+  m.state.playerName = 'Pepe';
+  m.state.isHost = false;
   m.supabase = makeSupabase();
-  m.supabase.room = ROOM({ state: 'result' });
-  m.supabase.scores = [];
+  m.supabase.room = resultRoom({ host_id: 'u1' });
+  m.supabase.scores = SCORES_TWO_PLAYERS;
+  const tree = m.screens['basta-result']();
+  await settle();
+
+  assert.equal(buttonWithText(tree, 'Jugar otra ronda').length, 0, 'guests cannot start another round');
+  const waiting = byClass(tree, 'basta-fit-waiting')[0];
+  assert.ok(waiting, 'guest waiting note exists');
+  assert.equal(waiting.hidden, false, 'guest waiting note is visible');
+  assert.match(norm(textOf(waiting)), /Esperando/);
+  assert.match(norm(textOf(waiting)), /Te llevamos a la sala/);
+  assert.ok(byClass(tree, 'basta-fit-leave')[0], 'guest still has Salir de la sala');
+  assertNoHost(tree);
+});
+
+test('basta-result «Salir de la sala» leaves and cleans up subscriptions and timers', async () => {
+  m.supabase = makeSupabase();
+  m.supabase.room = resultRoom();
+  m.supabase.scores = SCORES_TWO_PLAYERS;
   const tree = m.screens['basta-result']();
   await settle();
 
@@ -789,9 +922,9 @@ test('basta-result follows the room live and cleans up subscriptions and timers 
   const roomsSub = channelOf('rooms');
   assert.ok(roomsSub, 'result follows the room row');
 
-  const back = buttonWithText(tree, 'Salir de la sala')[0];
-  assert.ok(back, 'result keeps the normal topbar exit');
-  click(back);
+  const leave = byClass(tree, 'basta-fit-leave')[0];
+  assert.ok(leave, 'dock keeps Salir de la sala');
+  click(leave);
   await settle();
   assert.equal(channel.unsubscribed, true, 'subscription cleaned on leaving');
   assert.ok(m.cleared.includes(interval.id), 'poll timer cleaned on leaving');
@@ -799,14 +932,84 @@ test('basta-result follows the room live and cleans up subscriptions and timers 
   assert.deepEqual(m.goCalls, [{ name: 'home', params: {} }]);
 });
 
-test('basta-result routes back to lobby or play if the room moves on', async () => {
+test('basta-result maps server errors calmly and never lets the word host reach the UI', async () => {
   m.supabase = makeSupabase();
-  m.supabase.room = ROOM({ state: 'result' });
+  m.supabase.room = resultRoom({ host_id: 'u1' });
+  m.supabase.scores = SCORES_TWO_PLAYERS;
   const tree = m.screens['basta-result']();
   await settle();
-  const roomsSub = channelOf('rooms');
+  const roundBtn = buttonWithText(tree, 'Jugar otra ronda')[0];
+  assert.ok(roundBtn);
 
-  roomsSub.handler.cb({ eventType: 'UPDATE', new: ROOM({ state: 'lobby' }) });
+  const cases = [
+    {
+      error: { message: 'Solo el host puede iniciar otra ronda' },
+      calm: /Solo quien creó la sala puede iniciar otra ronda/,
+      raw: /solo el host/i,
+    },
+    {
+      error: { message: 'No existe la sala' },
+      calm: /La sala ya no existe/,
+      raw: /No existe la sala/,
+    },
+    {
+      error: { message: 'permission denied for function basta_next_round (SQLSTATE 42501)' },
+      calm: /No se pudo iniciar otra ronda/,
+      raw: /permission denied|SQLSTATE|basta_next_round/i,
+    },
+  ];
+
+  for (const item of cases) {
+    m.supabase.rpcHandlers.basta_next_round = async () => ({ data: null, error: item.error });
+    click(roundBtn);
+    await settle();
+    const copy = renderedStrings(tree);
+    assert.doesNotMatch(copy, /host/i, 'no host wording in any rendered string');
+    assert.doesNotMatch(copy, item.raw, 'raw server text never reaches the user');
+    assert.match(norm(textOf(tree)), item.calm, 'calm Spanish message is shown');
+    assert.deepEqual(m.goCalls, [], 'a failed reset keeps the player on the result screen');
+    assert.equal(roundBtn.disabled, false, 'button is usable again after an error');
+  }
+  assertNoHost(tree);
+});
+
+test('basta-result empty/race state stays calm and fills in when scores arrive', async () => {
+  m.supabase = makeSupabase();
+  m.supabase.room = resultRoom();
+  m.supabase.scores = [];
+  const tree = m.screens['basta-result']();
+  await settle();
+
+  assert.equal(byClass(tree, 'basta-fit-row').length, 0);
+  const copy = norm(textOf(tree));
+  assert.match(copy, /puntos/i, 'calm state talks about points');
+  assert.doesNotMatch(copy, /error|falló|no se pudo/i, 'an empty table is never an error screen');
+  assertNoHost(tree);
+
+  // Race resolves on the next poll without needing a reload.
+  m.supabase.scores = [
+    { player_id: 'u1', name: 'Ale', category: 'nombre', answer: 'Marta', points: 50 },
+  ];
+  const interval = m.intervals.find((it) => !it.cleared);
+  assert.ok(interval, 'result keeps a poll timer');
+  interval.fn();
+  await settle();
+  assert.equal(byClass(tree, 'basta-fit-row').length, 2, 'scores appear once the race settles (one row per category)');
+  assert.match(norm(textOf(tree)), /Marta/);
+});
+
+test('basta-result routes a guest to lobby automatically when the room flips back to lobby, and to play if needed', async () => {
+  m.state.playerId = 'u2';
+  m.state.isHost = false;
+  m.supabase = makeSupabase();
+  m.supabase.room = resultRoom({ host_id: 'u1' });
+  m.supabase.scores = SCORES_TWO_PLAYERS;
+  m.screens['basta-result']();
+  await settle();
+  const roomsSub = channelOf('rooms');
+  assert.ok(roomsSub, 'result follows the room row');
+
+  roomsSub.handler.cb({ eventType: 'UPDATE', new: resultRoom({ host_id: 'u1', state: 'lobby' }) });
   await settle();
   assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }]);
 
@@ -814,9 +1017,37 @@ test('basta-result routes back to lobby or play if the room moves on', async () 
   m.goCalls.length = 0;
   m.supabase = makeSupabase();
   m.supabase.room = ROOM({ state: 'result' });
-  const tree2 = m.screens['basta-result']();
+  m.screens['basta-result']();
   await settle();
   channelOf('rooms').handler.cb({ eventType: 'UPDATE', new: ROOM({ state: 'playing' }) });
   await settle();
   assert.deepEqual(m.goCalls, [{ name: 'basta-play', params: {} }]);
+});
+
+test('basta-result room-gone notice uses clear Spanish without the word host', async () => {
+  m.supabase = makeSupabase();
+  m.supabase.room = resultRoom();
+  m.supabase.scores = SCORES_TWO_PLAYERS;
+  m.screens['basta-result']();
+  await settle();
+  const roomsSub = channelOf('rooms');
+  roomsSub.handler.cb({ eventType: 'DELETE', old: { id: 'B4ST' }, new: null });
+  await settle();
+
+  assert.match(String(m.state.notice ?? ''), /creó la sala/);
+  assert.doesNotMatch(String(m.state.notice ?? ''), /host/i);
+  assert.deepEqual(m.goCalls, [{ name: 'home', params: {} }]);
+});
+
+test('basta-result shows Mixed mode name and letter when the room used it', async () => {
+  m.supabase = makeSupabase();
+  m.supabase.room = resultRoom({ mode: 'revoltijo', letter: 'Ñ', categories: ['nombre', 'fruto'] });
+  m.supabase.scores = SCORES_TWO_PLAYERS;
+  const tree = m.screens['basta-result']();
+  await settle();
+  const copy = norm(textOf(tree));
+  assert.match(copy, /Mixed/);
+  assert.match(copy, /Letra/);
+  assert.match(copy, /Ñ/);
+  assertNoHost(tree);
 });

@@ -694,3 +694,27 @@ export function drawCategories(count, rng = Math.random, pool = ALL) {
   }
   return shuffled.slice(0, size);
 }
+
+/**
+ * Pick one replacement category for a single slot of a Mixed sample: a random
+ * pool entry that is neither the replaced key nor any of the other sample
+ * keys, so the resulting sample stays duplicate-free. `rng` is injectable for
+ * deterministic tests.
+ */
+export function drawReplacement(sample, index, rng = Math.random, pool = ALL) {
+  if (!Array.isArray(sample)) throw new TypeError('sample must be an array');
+  if (!Array.isArray(pool)) throw new TypeError('pool must be an array');
+  const position = Number(index);
+  if (!Number.isInteger(position) || position < 0 || position >= sample.length) {
+    throw new RangeError('index must point to a category slot');
+  }
+  const excluded = new Set(sample.filter((_, i) => i !== position));
+  if (typeof sample[position] === 'string') excluded.add(sample[position]);
+  const candidates = pool.filter((category) => !excluded.has(category?.key));
+  if (candidates.length === 0) return null;
+  const random = typeof rng === 'function' ? rng : Math.random;
+  const raw = Number(random());
+  const value = Number.isFinite(raw) ? Math.min(1, Math.max(0, raw)) : 0;
+  const offset = Math.min(candidates.length - 1, Math.floor(value * candidates.length));
+  return candidates[offset];
+}

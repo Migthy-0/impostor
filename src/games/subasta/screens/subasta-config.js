@@ -548,7 +548,7 @@ registerScreen('subasta-config', () => {
           cleanupOverlay();
           watcher.unsubscribe();
           if (state.channel === watcher) state.channel = null;
-          state.notice = 'El host salió de la sala.';
+          state.notice = 'Quien creó la sala salió de la sala.';
           go('home');
           return;
         }

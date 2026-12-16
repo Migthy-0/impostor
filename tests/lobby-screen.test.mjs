@@ -384,7 +384,7 @@ test('host lobby has the game banner, player tickets, capacity pill and both Ini
   assert.match(text, /Sala de/);
   assert.match(text, /Impostor/);
   assert.doesNotMatch(text, /\bhost\b/i, 'host lobby must not repeat the host role');
-  assert.equal(findAll(tree, (n) => hasClass(n, 'lobby-kicker')).length, 0, 'no «Eres el host» banner');
+  assert.equal(findAll(tree, (n) => hasClass(n, 'lobby-kicker')).length, 0, 'no creator kicker banner');
   assert.match(text, /Jugadores/);
   assert.match(text, /Mari/);
   assert.match(text, /Alex/);
@@ -711,9 +711,10 @@ test('host lobby ready state shows the ready hint and no free slots; subasta ban
   const text = textOf(tree);
   assert.equal(tree.getAttribute('data-game'), 'subasta');
   assert.match(text, /Sala de\s+Subasta/);
-  assert.match(text, /Eres el host/, 'Subasta lobby copy stays unchanged');
+  assert.match(text, /Creador de la sala/, 'Subasta lobby shows the creator role in clear Spanish');
   const subastaHostRow = findAll(tree, (n) => hasClass(n, 'player-ticket--host'))[0];
-  assert.match(textOf(subastaHostRow), /Host/, 'Subasta host pill stays unchanged');
+  assert.match(textOf(subastaHostRow), /Creador/, 'Subasta creator pill uses the clear role label');
+  assert.doesNotMatch(text, /\bhost\b/i, 'creator lobby never mentions host');
   assert.equal(findAll(tree, (n) => hasClass(n, 'lobby-kicker')).length, 1);
   assert.equal(findAll(tree, (n) => hasClass(n, 'suspect-pip')).length, 0, 'Mansión Clue pips stay Impostor-only');
   assert.equal(findAll(tree, (n) => hasClass(n, 'player-ticket--empty')).length, 0);
@@ -741,7 +742,10 @@ test('subasta lobby shares the fix: no placeholder slots and the same capacity p
   await settle();
 
   const text = textOf(tree);
-  assert.match(text, /Eres el host/, 'Subasta lobby copy stays unchanged');
+  assert.match(text, /Creador de la sala/, 'Subasta lobby shows the creator role');
+  assert.doesNotMatch(text, /\bhost\b/i, 'creator lobby never mentions host');
+  const status = findAll(tree, (n) => n.getAttribute('role') === 'status' && hasClass(n, 'sr-only'))[0];
+  assert.match(textOf(status), /2 en sala\. Tú creaste la sala y faltan 1 para empezar\./);
   const count = findAll(tree, (n) => hasClass(n, 'count-sticker'))[0];
   assert.equal(textOf(count).replace(/\s+/g, ' ').trim(), '2 / 10 en sala');
   assert.equal(findAll(tree, (n) => hasClass(n, 'player-ticket--empty')).length, 0);
@@ -783,8 +787,11 @@ test('subasta guest lobby keeps its original waiting copy', async () => {
   const tree = mountLobby();
   await settle();
   const text = textOf(tree);
-  assert.match(text, /Esperando al host…/);
+  assert.match(text, /Esperando…/);
   assert.match(text, /En espera/);
+  assert.doesNotMatch(text, /\bhost\b/i, 'guest waiting copy never mentions host');
+  const status = findAll(tree, (n) => n.getAttribute('role') === 'status' && hasClass(n, 'sr-only'))[0];
+  assert.match(textOf(status), /Ya estás dentro\. Esperando…/);
 });
 
 test('room closed keeps the player in the lobby with the Sala cerrada notice until Volver al inicio', async () => {
@@ -818,6 +825,26 @@ test('room closed keeps the player in the lobby with the Sala cerrada notice unt
   homeBtn.dispatchEvent({ type: 'click' });
   await settle();
   assert.deepEqual(m.goCalls, [{ name: 'home', params: {} }]);
+});
+
+test('subasta closed room notice says who created the room left, never «host»', async () => {
+  m.state.isHost = false;
+  m.state.game = 'subasta';
+  m.supabase.initialRoom = ROOM({ config: { game: 'subasta' } });
+  m.supabase.initialPlayers = [
+    { id: 'p1', name: 'Mari', avatar: 'star' },
+    { id: 'p2', name: 'Alex', avatar: null },
+  ];
+  const tree = mountLobby();
+  await settle();
+
+  roomsHandler()({ eventType: 'DELETE', old: { id: 'CODE' }, new: null });
+  const dialog = findAll(tree, (n) => n.getAttribute('role') === 'dialog')[0];
+  assert.ok(dialog, 'closed notice sheet missing');
+  assert.match(textOf(dialog), /Quien creó la sala salió de la sala\./);
+  assert.doesNotMatch(textOf(tree), /\bhost\b/i, 'closed notice never mentions host');
+  const status = findAll(tree, (n) => n.getAttribute('role') === 'status' && hasClass(n, 'sr-only'))[0];
+  assert.match(textOf(status), /Sala cerrada\. Quien creó la sala salió de la sala\./);
 });
 
 test('host watch shows the Sala cerrada sheet instead of dropping the player home', async () => {
@@ -854,7 +881,8 @@ test('Basta host lobby shows the Basta banner, merges the default mode once and 
   const text = textOf(tree);
   assert.equal(tree.getAttribute('data-game'), 'basta');
   assert.match(text, /Sala de\s+Basta/);
-  assert.match(text, /Eres el host/);
+  assert.match(text, /Creador de la sala/);
+  assert.doesNotMatch(text, /\bhost\b/i, 'Basta creator lobby never mentions host');
   assert.equal(m.supabase.roomUpdates.length, 1, 'the empty Basta config gets one default write');
   assert.deepEqual(m.supabase.roomUpdates[0].payload.config, {
     game: 'basta',
@@ -904,7 +932,8 @@ test('Basta guest lobby keeps its waiting copy and has no host actions', async (
   const text = textOf(tree);
   assert.match(text, /Sala de\s+Basta/);
   assert.match(text, /En espera/);
-  assert.match(text, /Esperando al host…/);
+  assert.match(text, /Esperando…/);
+  assert.doesNotMatch(text, /\bhost\b/i, 'Basta guest lobby never mentions host');
   assert.equal(buttonWithText(tree, 'Configurar partida').length, 0);
   assert.equal(buttonWithText(tree, 'Iniciar partida').length, 0);
   assert.equal(m.supabase.roomUpdates.length, 0, 'guest lobby never writes room config');

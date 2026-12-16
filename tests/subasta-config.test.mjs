@@ -871,7 +871,7 @@ test('realtime playing routes to the game once and cleans the overlay; deleting 
   ch2.handlers[0].cb({ eventType: 'DELETE', old: { id: 'ABCD' }, new: null });
   assert.equal(m.overlays[0].removed, true);
   assert.equal(ch2.unsubscribed, true);
-  assert.equal(m.state.notice, 'El host salió de la sala.');
+  assert.equal(m.state.notice, 'Quien creó la sala salió de la sala.');
   assert.deepEqual(m.goCalls, [{ name: 'home', params: {} }]);
 });
 
