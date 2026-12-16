@@ -3599,7 +3599,7 @@ html.edge-nav { --sab: max(var(--edge-nav, 48px), env(safe-area-inset-bottom, 0p
   flex-direction: column;
   gap: 0.45rem;
   min-width: 0;
-  padding: 1.15rem 0.85rem 0.85rem;
+  padding: 1.15rem 0.85rem 1rem;
 }
 .subasta-config-screen .t-top {
   display: flex;
@@ -3731,7 +3731,7 @@ html.edge-nav { --sab: max(var(--edge-nav, 48px), env(safe-area-inset-bottom, 0p
 .subasta-config-screen .ejemplos {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.45rem;
+  gap: 0.5rem;
   margin-top: 0.15rem;
 }
 .subasta-config-screen .chip,
@@ -3739,40 +3739,76 @@ html.edge-nav { --sab: max(var(--edge-nav, 48px), env(safe-area-inset-bottom, 0p
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 0.35rem;
   min-height: 2.75rem;
-  padding: 0.45rem 0.8rem;
+  padding: 0.45rem 0.85rem;
   border-radius: 999px;
-  border: 1.5px solid var(--line-soft);
-  background: rgb(0 0 0 / 0.35);
-  color: var(--text-dim);
+  border: 1.5px solid rgb(168 85 247 / 0.55);
+  background: rgb(168 85 247 / 0.18);
+  color: var(--text);
   font-family: inherit;
   font-size: 0.82rem;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 1px 2px rgb(0 0 0 / 0.35);
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
 }
 .subasta-config-screen .chip:hover,
 .subasta-config-screen .kind-chip:hover {
   color: var(--text);
   border-color: var(--lilac);
-  background: rgb(168 85 247 / 0.16);
-  box-shadow: 0 0 14px rgb(168 85 247 / 0.35);
+  background: rgb(168 85 247 / 0.3);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 0 14px rgb(168 85 247 / 0.4);
 }
 .subasta-config-screen .chip:active,
 .subasta-config-screen .kind-chip:active { transform: scale(0.97); }
-.subasta-config-screen .kind-label { margin-top: 0.4rem; }
+.subasta-config-screen .kind-label { margin-top: 0.7rem; }
 .subasta-config-screen .kind-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.45rem;
-  margin-top: 0.15rem;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+  margin-bottom: 0.45rem;
+}
+.subasta-config-screen .kind-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 0.95rem;
+  height: 0.95rem;
+  flex: none;
+  border-radius: 50%;
+  border: 1.5px solid rgb(216 180 254 / 0.6);
+  background: transparent;
+  color: transparent;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+.subasta-config-screen .kind-mark svg {
+  width: 0.7rem;
+  height: 0.7rem;
+  opacity: 0;
+  stroke-width: 3;
+  transition: opacity 0.15s ease;
 }
 .subasta-config-screen .kind-chip[aria-pressed="true"] {
-  color: var(--gc);
-  border-color: var(--gc-line);
-  background: var(--gc-soft);
-  box-shadow: 0 0 14px var(--gc-glow);
+  color: var(--bg);
+  border-color: #ffe9a3;
+  background: linear-gradient(rgb(255 255 255 / 0.22), transparent), var(--gold);
+  box-shadow: 0 0 16px rgb(247 201 72 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.35);
 }
+.subasta-config-screen .kind-chip[aria-pressed="true"]:hover {
+  color: var(--bg);
+  border-color: var(--text);
+  background: linear-gradient(rgb(255 255 255 / 0.28), transparent), #ffd45f;
+  box-shadow: 0 0 20px rgb(247 201 72 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.4);
+}
+.subasta-config-screen .kind-chip[aria-pressed="true"] .kind-mark {
+  border-color: transparent;
+  background: rgb(13 11 30 / 0.12);
+  color: var(--bg);
+}
+.subasta-config-screen .kind-chip[aria-pressed="true"] .kind-mark svg { opacity: 1; }
 
 /* ---- Theme error (gold, never red) ---- */
 .subasta-config-screen .ticket.is-error {
@@ -4147,18 +4183,6 @@ html.edge-nav { --sab: max(var(--edge-nav, 48px), env(safe-area-inset-bottom, 0p
   }
   .gen-overlay--catalog .gen-stage { padding-top: 0.4rem; }
 }
-
-
-/* ---- Artboard (design/actual-subasta) ----
-   Captura estática de la pantalla real: se desactivan las animaciones de
-   entrada que arrancan en opacity 0 / fuera de pantalla para que el artboard
-   se vea igual que la app ya asentada, desde el primer frame. */
-.screen, .players li, .tally-row, .subasta-end-main > *, .mesas > .mesa,
-.rooms-tickets__item, .subasta-game .toast, .subasta-game .sheet,
-.subasta-game .sheet-layer, .lobby-screen .sheet, .lobby-screen .sheet-layer {
-  animation: none !important;
-}
-
 </style>
 </head>
 <body>
@@ -4180,7 +4204,15 @@ html.edge-nav { --sab: max(var(--edge-nav, 48px), env(safe-area-inset-bottom, 0p
   <path d="m21.5 10.5-8-8"></path>
   <path d="m8 8 6-6"></path>
   <path d="m8.5 7.5 8 8"></path>
-</svg>Subasta</span><span class="t-state t-state--open" id="form-state"><span class="state-dot" id="state-dot" aria-hidden="true"></span><span id="form-state-text">Tema de la subasta</span></span></div><label class="t-label field-label" for="tema">Tema para la subasta</label><input class="tema-input" id="tema" name="tema" type="text" maxlength="60" placeholder="Personajes de Dragon Ball" autocomplete="off" aria-describedby="tema-help status-line"><p class="tema-help" id="tema-help">Un tema claro da mejores ítems. <strong>Máx. 60 caracteres.</strong></p><div class="ejemplos" role="group" aria-label="Ejemplos de tema"><button class="chip" type="button" data-tema="Personajes de Dragon Ball">Dragon Ball</button><button class="chip" type="button" data-tema="Tacos mexicanos">Tacos mexicanos</button><button class="chip" type="button" data-tema="Superhéroes">Superhéroes</button></div><span class="t-label kind-label">Tipo de lote (opcional)</span><div class="kind-chips" role="group" aria-label="Tipo de lote"><button class="kind-chip" type="button" data-kind="personajes" aria-pressed="false">Personajes</button><button class="kind-chip" type="button" data-kind="objetos" aria-pressed="false">Objetos</button><button class="kind-chip" type="button" data-kind="lugares" aria-pressed="false">Lugares</button><button class="kind-chip" type="button" data-kind="sagas" aria-pressed="false">Sagas</button></div></div><div class="t-stub"><span class="t-label">Caracteres</span><span class="t-count-sm"><span id="char-count">0</span><small>/60</small></span></div></form><aside class="rules" aria-label="Reglas de la subasta"><span class="rules-ic" aria-hidden="true"><svg class="lucide lucide-users ic" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+</svg>Subasta</span><span class="t-state t-state--open" id="form-state"><span class="state-dot" id="state-dot" aria-hidden="true"></span><span id="form-state-text">Tema de la subasta</span></span></div><label class="t-label field-label" for="tema">Tema para la subasta</label><input class="tema-input" id="tema" name="tema" type="text" maxlength="60" placeholder="Personajes de Dragon Ball" autocomplete="off" aria-describedby="tema-help status-line"><p class="tema-help" id="tema-help">Un tema claro da mejores ítems. <strong>Máx. 60 caracteres.</strong></p><div class="ejemplos" role="group" aria-label="Ejemplos de tema"><button class="chip" type="button" data-tema="Personajes de Dragon Ball">Dragon Ball</button><button class="chip" type="button" data-tema="Tacos mexicanos">Tacos mexicanos</button><button class="chip" type="button" data-tema="Superhéroes">Superhéroes</button></div><span class="t-label kind-label">Tipo de lote (opcional)</span><div class="kind-chips" role="group" aria-label="Tipo de lote"><button class="kind-chip" type="button" data-kind="personajes" aria-pressed="false"><span class="kind-mark" aria-hidden="true"><svg class="lucide lucide-check kind-check" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M20 6 9 17l-5-5"></path>
+</svg></span>Personajes</button><button class="kind-chip" type="button" data-kind="objetos" aria-pressed="false"><span class="kind-mark" aria-hidden="true"><svg class="lucide lucide-check kind-check" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M20 6 9 17l-5-5"></path>
+</svg></span>Objetos</button><button class="kind-chip" type="button" data-kind="lugares" aria-pressed="false"><span class="kind-mark" aria-hidden="true"><svg class="lucide lucide-check kind-check" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M20 6 9 17l-5-5"></path>
+</svg></span>Lugares</button><button class="kind-chip" type="button" data-kind="sagas" aria-pressed="false"><span class="kind-mark" aria-hidden="true"><svg class="lucide lucide-check kind-check" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M20 6 9 17l-5-5"></path>
+</svg></span>Sagas</button></div></div><div class="t-stub"><span class="t-label">Caracteres</span><span class="t-count-sm"><span id="char-count">0</span><small>/60</small></span></div></form><aside class="rules" aria-label="Reglas de la subasta"><span class="rules-ic" aria-hidden="true"><svg class="lucide lucide-users ic" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
   <path d="M16 3.128a4 4 0 0 1 0 7.744"></path>
   <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>

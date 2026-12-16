@@ -113,6 +113,7 @@ registerScreen('subasta-config', () => {
         'aria-pressed': 'false',
         onclick: () => selectKind(kind),
       },
+      el('span', { class: 'kind-mark', 'aria-hidden': 'true' }, icons.check('kind-check')),
       KIND_LABELS[kind],
     ),
   );

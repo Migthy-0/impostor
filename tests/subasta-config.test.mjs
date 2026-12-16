@@ -930,3 +930,38 @@ test('rules line uses the real player count with singular/plural', async () => {
   const root3 = await mount({ players: PLAYERS.slice(0, 3) });
   assert.match(norm(textOf(byClass(root3, 'rules-copy')[0])), /\(3 jugadores\)/);
 });
+
+test('lot kind chips carry a decorative check mark that stays out of their labels and aria', async () => {
+  const root = await mount();
+  const kindGroup = findOne(
+    root,
+    (n) => n.getAttribute('role') === 'group' && n.getAttribute('aria-label') === 'Tipo de lote',
+  );
+  const kindChips = findAll(kindGroup, (n) => n.classList?.contains('kind-chip'));
+  assert.equal(kindChips.length, 4);
+  assert.equal(kindGroup.getAttribute('aria-pressed'), null, 'group itself stays a plain group');
+  for (const chip of kindChips) {
+    const mark = findOne(chip, (n) => n.classList?.contains('kind-mark'));
+    assert.ok(mark, `selected-state mark missing on «${norm(textOf(chip))}»`);
+    assert.equal(mark.getAttribute('aria-hidden'), 'true');
+    assert.ok(findOne(mark, (n) => n.tag === 'svg'), 'mark must render the check icon');
+    assert.equal(chip.getAttribute('type'), 'button');
+  }
+  assert.deepEqual(
+    kindChips.map((c) => norm(textOf(c))),
+    ['Personajes', 'Objetos', 'Lugares', 'Sagas'],
+    'the mark must not change the chip labels',
+  );
+
+  const input = byId(root, 'tema');
+  setInput(input, 'Tacos mexicanos');
+  kindChips[2].dispatchEvent({ type: 'click' });
+  assert.deepEqual(
+    kindChips.map((c) => c.getAttribute('aria-pressed')),
+    ['false', 'false', 'true', 'false'],
+  );
+  assert.equal(input.value, 'Tacos mexicanos');
+  for (const chip of kindChips) {
+    assert.ok(findOne(chip, (n) => n.classList?.contains('kind-mark')), 'mark stays mounted in both states');
+  }
+});
