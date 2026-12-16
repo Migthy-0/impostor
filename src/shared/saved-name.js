@@ -2,7 +2,7 @@
 // they picked. Both outlive any room (a new room, a refresh) without any
 // account. The room session is wiped on leave; these keys are deliberately
 // separate.
-import { normalizeAvatar } from './avatars.js';
+import { normalizeAvatar, AVATAR_IDS } from './avatars.js';
 
 const NAME_KEY = 'impostor:name';
 const AVATAR_KEY = 'impostor:avatar';
@@ -55,4 +55,15 @@ export function saveAvatar(avatar, storage = defaultStorage()) {
   } catch {
     // Same as the name: a blocked storage just asks again next time.
   }
+}
+
+/**
+ * The device's saved profile for one-tap joining. A saved name is enough: the
+ * icon is optional and falls back to the first gallery icon, so a player who
+ * skipped it is never asked again.
+ */
+export function savedIdentity(storage = defaultStorage()) {
+  const name = loadName(storage);
+  if (!name) return null;
+  return { name, avatar: loadAvatar(storage) ?? AVATAR_IDS[0] };
 }

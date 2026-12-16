@@ -23,8 +23,8 @@ test.afterEach(() => {
 });
 
 // Astro's dev toolbar is a bottom overlay that intercepts taps aimed at the
-// bottom sheet/dock buttons (dev only, never in the built app): hide it right
-// after each full navigation.
+// dock buttons (dev only, never in the built app): hide it right after each
+// full navigation.
 const HIDE_DEV_TOOLBAR = 'astro-dev-toolbar { display: none !important; }';
 
 const PHONES = [
@@ -65,7 +65,6 @@ for (const phone of PHONES) {
       await page.goto(HOME, { waitUntil: 'networkidle' });
       await page.addStyleTag({ content: HIDE_DEV_TOOLBAR });
       await page.getByRole('button', { name: /Entrar a la sala de Mari/ }).click();
-      await page.getByRole('button', { name: 'Entrar', exact: true }).click();
       await expect(page.getByText('Entras a la sala de Mari')).toBeVisible();
       await phoneCheck(page, `${phone.name}-join`);
     });
@@ -125,7 +124,6 @@ for (const device of DEVICES) {
 
       await openHome();
       await page.getByRole('button', { name: /Entrar a la sala de Mari/ }).click();
-      await page.getByRole('button', { name: 'Entrar', exact: true }).click();
       await expect(page.getByText('Entras a la sala de Mari')).toBeVisible();
       await dockCheck(page, `${device.name}-join`);
       await noOverflow(`${device.name}-join`);

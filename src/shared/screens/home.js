@@ -10,7 +10,7 @@ import {
 } from '../rooms-list.js';
 import { pageInterval, clearPageInterval, onPageLeave } from '../lifecycle.js';
 import { roomTicket } from '../components/room-ticket.js';
-import { openRoomSheet } from '../components/room-sheet.js';
+import { savedIdentity } from '../saved-name.js';
 
 const ROOM_GAMES = ['impostor', 'subasta'];
 
@@ -27,6 +27,17 @@ function isDemoRooms() {
   if (!import.meta.env?.DEV) return false;
   if (typeof location === 'undefined') return false;
   return new URLSearchParams(location.search).get('demo') === 'rooms';
+}
+
+/**
+ * Where a chosen room should go: a saved name joins directly (one tap); without
+ * a saved name the player sees the single name/icon screen once. Shared by the
+ * game home and the /salas `?sala=CODE` handoff in the game boots.
+ */
+export function joinDestination(roomCode) {
+  const code = String(roomCode ?? '').trim().toUpperCase();
+  if (savedIdentity()) return { name: 'join', params: { roomCode: code } };
+  return { name: 'name', params: { mode: 'join', roomCode: code } };
 }
 
 /**
@@ -70,6 +81,7 @@ function buildRoomsScreen({
   let lastSignature = null;
   let filter = 'all';
   let currentTickets = [];
+  let entering = false;
 
   const liveNum = el('span', { class: 'rooms-live__num' }, '…');
   const liveLabel = el('span', { class: 'rooms-live__label' });
@@ -227,16 +239,12 @@ function buildRoomsScreen({
     );
   };
 
-  const openSheet = (ticket, opener) => {
-    openRoomSheet({
-      root: screen,
-      ticket,
-      opener,
-      onConfirm: (room) => {
-        stop();
-        onJoin(room);
-      },
-    });
+  const openTicket = (ticket) => {
+    // One tap enters; a double tap must not navigate/join twice.
+    if (entering) return;
+    entering = true;
+    stop();
+    onJoin(ticket);
   };
 
   const renderTickets = (tickets) => {
@@ -247,7 +255,7 @@ function buildRoomsScreen({
     }. Toca una para entrar.`;
     const list = el('ul', { class: 'rooms-tickets' });
     for (const ticket of tickets) {
-      list.append(roomTicket(ticket, { onOpen: openSheet }));
+      list.append(roomTicket(ticket, { onOpen: openTicket }));
     }
     listBody.replaceChildren(list);
   };
@@ -425,7 +433,10 @@ registerScreen('home', () => {
     showAllLink: true,
     topbarTitle: label,
     heading: `Salas de ${label}`,
-    onJoin: (room) => go('name', { mode: 'join', roomCode: room.id }),
+    onJoin: (room) => {
+      const destination = joinDestination(room.id);
+      go(destination.name, destination.params);
+    },
     onCreate: () => go('name', { mode: 'host' }),
   });
 });

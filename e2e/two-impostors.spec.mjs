@@ -53,7 +53,6 @@ for (const choice of ['Otra votación', 'Volver a las cartas']) test(`five phone
       const ticket = p.page.getByRole('button', { name: new RegExp(`Entrar a la sala de ${NAMES[0]}`) });
       await expect(ticket).toBeVisible({ timeout: 20_000 });
       await ticket.click();
-      await p.page.getByRole('button', { name: 'Entrar', exact: true }).click();
       await expect(p.page.getByText(`Entras a la sala de ${NAMES[0]}`)).toBeVisible({ timeout: 20_000 });
       await p.page.getByPlaceholder('Tu nombre').fill(name);
       await p.page.getByRole('button', { name: 'Continuar' }).click();

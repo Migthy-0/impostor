@@ -602,77 +602,6 @@
 .rooms-sk-count { width: 2.6rem; height: 1.6rem; border-radius: 4px; }
 .rooms-sk-enter { width: 100%; height: 1.55rem; border-radius: 8px; }
 
-/* ---- Hoja inferior de confirmación ---- */
-.rooms-sheet-layer {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: center;
-  background: rgb(6 4 16 / 0.62);
-}
-.rooms-sheet {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  max-width: 520px;
-  padding: 1rem 1.1rem calc(1rem + max(0.9rem, var(--sab)));
-  border: 1.5px solid var(--violet);
-  border-bottom: 0;
-  border-radius: var(--radius) var(--radius) 0 0;
-  background: var(--panel);
-  box-shadow: 0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35);
-}
-.rooms-sheet__grab { display: block; width: 2.6rem; height: 0.3rem; margin: 0 auto 0.8rem; border-radius: 999px; background: var(--surface-3); }
-.rooms-sheet__kicker {
-  margin: 0;
-  font-size: 0.66rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  color: var(--lilac);
-}
-.rooms-screen .rooms-sheet__title,
-.rooms-sheet__title {
-  margin: 0.25rem 0 0.75rem;
-  font-size: 1.4rem;
-  font-weight: 900;
-  line-height: 1.05;
-  text-align: left;
-  text-transform: none;
-  letter-spacing: 0;
-  text-shadow: var(--neon-soft);
-  overflow-wrap: anywhere;
-}
-.rooms-sheet__room {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  flex-wrap: wrap;
-  padding: 0.6rem 0.7rem;
-  border: 1.5px solid var(--line-soft);
-  border-radius: var(--radius-btn);
-  background: rgb(0 0 0 / 0.3);
-}
-.rooms-sheet__meta {
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--lilac);
-  font-variant-numeric: tabular-nums;
-}
-.rooms-sheet__desc {
-  margin: 0.75rem 0 1rem;
-  font-size: 0.86rem;
-  line-height: 1.4;
-  color: var(--text-dim);
-}
-.rooms-sheet__actions { display: flex; gap: 0.6rem; }
-.rooms-sheet__actions .btn { min-height: 3.2rem; }
-.rooms-sheet-cancel { flex: 1; }
-.rooms-sheet-enter { flex: 1.7; font-weight: 900; text-transform: uppercase; letter-spacing: 0.06em; }
-
 /* ---- Movimiento (solo si el usuario lo permite) ---- */
 @media (prefers-reduced-motion: no-preference) {
   .rooms-tickets__item { animation: rooms-ticket-in 0.32s ease both; }
@@ -691,8 +620,6 @@
   .rooms-screen .rooms-crear:hover {
     box-shadow: 0 0 22px rgb(255 77 109 / 0.75), 0 0 48px rgb(255 77 109 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.2);
   }
-  .rooms-sheet-layer { animation: rooms-overlay-in 0.2s ease; }
-  .rooms-sheet { animation: rooms-sheet-up 0.25s cubic-bezier(0.2, 0.9, 0.3, 1); }
   @keyframes rooms-ticket-in {
     from { opacity: 0; transform: translateY(10px) rotate(var(--rot, 0deg)); }
     to { opacity: 1; transform: rotate(var(--rot, 0deg)); }
@@ -704,11 +631,9 @@
   @keyframes rooms-pulse-soft { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
   @keyframes rooms-spin { to { transform: rotate(360deg); } }
   @keyframes rooms-sk-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
-  @keyframes rooms-overlay-in { from { opacity: 0; } to { opacity: 1; } }
-  @keyframes rooms-sheet-up { from { transform: translateY(100%); } to { transform: none; } }
 }
 @media (prefers-reduced-motion: reduce) {
-  .rooms-screen *, .rooms-sheet-layer * { animation: none !important; transition: none !important; }
+  .rooms-screen * { animation: none !important; transition: none !important; }
 }
 
 /* ==========================================================================

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadName, saveName, loadAvatar, saveAvatar } from '../src/shared/saved-name.js';
+import { loadName, saveName, loadAvatar, saveAvatar, savedIdentity } from '../src/shared/saved-name.js';
+import { AVATAR_IDS } from '../src/shared/avatars.js';
 
 const memory = () => {
   const data = new Map();
@@ -91,4 +92,23 @@ test('a broken or unavailable storage never throws for the avatar', () => {
   assert.equal(loadAvatar(broken), null);
   assert.doesNotThrow(() => saveAvatar('cat', broken));
   assert.equal(loadAvatar(undefined), null);
+});
+
+// One-tap join only needs a saved name: the icon is optional and falls back to
+// the first gallery icon instead of blocking or asking again.
+
+test('a saved name alone is a complete identity with the default first icon', () => {
+  const s = memory();
+  assert.equal(savedIdentity(s), null);
+  saveName('Ale', s);
+  assert.deepEqual(savedIdentity(s), { name: 'Ale', avatar: AVATAR_IDS[0] });
+});
+
+test('savedIdentity keeps a remembered avatar and ignores an invalid one', () => {
+  const s = memory();
+  saveName('Ale', s);
+  saveAvatar('skull', s);
+  assert.deepEqual(savedIdentity(s), { name: 'Ale', avatar: 'skull' });
+  s.setItem('impostor:avatar', 'unicornio');
+  assert.deepEqual(savedIdentity(s), { name: 'Ale', avatar: AVATAR_IDS[0] });
 });

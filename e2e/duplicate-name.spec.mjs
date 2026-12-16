@@ -54,7 +54,6 @@ test('a taken name is refused and the player picks another one in place', async 
     const dos = await newPlayer(browser, backend, blocked);
     all.push(dos);
     await dos.page.getByRole('button', { name: /Entrar a la sala de QaHost/ }).click();
-    await dos.page.getByRole('button', { name: 'Entrar', exact: true }).click();
     await expect(dos.page.getByText('Entras a la sala de QaHost')).toBeVisible({ timeout: 20_000 });
     await dos.page.getByPlaceholder('Tu nombre').fill('QaDos');
     await dos.page.getByRole('button', { name: 'Continuar' }).click();
@@ -66,7 +65,6 @@ test('a taken name is refused and the player picks another one in place', async 
     const tres = await newPlayer(browser, backend, blocked);
     all.push(tres);
     await tres.page.getByRole('button', { name: /Entrar a la sala de QaHost/ }).click();
-    await tres.page.getByRole('button', { name: 'Entrar', exact: true }).click();
     await expect(tres.page.getByText('Entras a la sala de QaHost')).toBeVisible({ timeout: 20_000 });
     await tres.page.getByPlaceholder('Tu nombre').fill('  qahost ');
     await tres.page.getByRole('button', { name: 'Continuar' }).click();

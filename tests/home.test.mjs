@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 
 /**
- * Mounts the real src/shared/screens/home.js (plus the real room-ticket /
- * room-sheet components) in Node with a minimal fake DOM and fake supabase.
+ * Mounts the real src/shared/screens/home.js (plus the real room-ticket
+ * component) in Node with a minimal fake DOM and fake supabase.
  * The tests assert on the public screen tree and routing calls.
  */
 
@@ -381,6 +381,7 @@ function players(roomCode, names) {
 }
 
 beforeEach(() => {
+  globalThis.localStorage._store = {};
   m.goCalls.length = 0;
   m.navigateCalls.length = 0;
   m.identityCalls = 0;
@@ -502,9 +503,12 @@ test('locked tickets are aria-disabled with a visible reason; open ticket is act
   assert.match(textOf(full), /10\s*\/\s*10/);
   assertNoBannedCopy(tree, 'home tickets');
 
-  // Clicking a locked ticket never opens the confirmation sheet.
+  // Clicking a locked ticket never navigates or opens anything.
   playing.dispatchEvent({ type: 'click' });
+  full.dispatchEvent({ type: 'click' });
   assert.equal(findAll(tree, (n) => n.getAttribute('role') === 'dialog').length, 0);
+  assert.equal(m.goCalls.length, 0, 'a locked ticket must not start a join');
+  assert.equal(m.navigateCalls.length, 0, 'a locked ticket must not navigate');
 });
 
 test('home shows an error state with Reintentar and recovers on retry', async () => {
@@ -527,63 +531,47 @@ test('home shows an error state with Reintentar and recovers on retry', async ()
   assert.equal(m.intervals.length, 1, 'retry must not leak a second poll interval');
 });
 
-test('open ticket opens the confirmation sheet, traps/returns focus, closes on Cancelar and Escape, and confirms into join mode', async () => {
+test('a saved name joins in ONE tap with no sheet and no name screen, and double taps join once', async () => {
+  globalThis.localStorage.setItem('impostor:name', 'Mari');
   m.supabase.store.rooms = [room('MARI')];
-  m.supabase.store.players = players('MARI', ['Mari', 'Ana', 'Luis', 'Chuy']);
+  m.supabase.store.players = players('MARI', ['Ana']);
 
   const tree = mountHome();
   await settle();
 
   const ticket = findAll(tree, (n) => n.tag === 'button' && hasClass(n, 'rooms-ticket'))[0];
-  const openSheet = () => {
-    ticket.focus();
-    ticket.dispatchEvent({ type: 'click' });
-  };
+  ticket.dispatchEvent({ type: 'click' });
+  ticket.dispatchEvent({ type: 'click' });
 
-  openSheet();
-  const dialog = findAll(tree, (n) => n.getAttribute('role') === 'dialog')[0];
-  assert.ok(dialog, 'confirmation sheet did not open');
-  assert.equal(dialog.getAttribute('aria-modal'), 'true');
-  const dialogText = textOf(dialog);
-  assert.match(dialogText, /Confirmar entrada/);
-  assert.match(dialogText, /Entrar a la sala de Mari/);
-  assert.match(dialogText, /4 de 10 jugadores/);
-  assert.match(dialogText, /Quedan 6 lugares libres/);
-  assertNoBannedCopy(dialog, 'room sheet');
+  assert.equal(findAll(tree, (n) => n.getAttribute('role') === 'dialog').length, 0, 'the confirmation sheet must be gone');
+  assert.deepEqual(m.goCalls, [{ name: 'join', params: { roomCode: 'MARI' } }]);
+  assert.equal(m.cleared.length, 1, 'leaving the cartelera clears the poll interval');
+});
 
-  const cancel = findAll(dialog, (n) => n.tag === 'button' && textOf(n).includes('Cancelar'))[0];
-  const enter = findAll(dialog, (n) => n.tag === 'button' && textOf(n).includes('Entrar'))[0];
-  assert.ok(cancel && enter);
-  assert.equal(doc.activeElement, enter, 'focus must start on Entrar');
+test('a saved name and avatar also join in one tap', async () => {
+  globalThis.localStorage.setItem('impostor:name', 'Mari');
+  globalThis.localStorage.setItem('impostor:avatar', 'cat');
+  m.supabase.store.rooms = [room('MARI')];
+  m.supabase.store.players = players('MARI', ['Ana']);
 
-  // Focus trap: Tab from the last control wraps to Cancelar, Shift+Tab wraps back.
-  doc.dispatchEvent({ type: 'keydown', key: 'Tab' });
-  assert.equal(doc.activeElement, cancel, 'Tab must wrap to the first control');
-  doc.dispatchEvent({ type: 'keydown', key: 'Tab', shiftKey: true });
-  assert.equal(doc.activeElement, enter, 'Shift+Tab must wrap to the last control');
+  const tree = mountHome();
+  await settle();
+  findAll(tree, (n) => n.tag === 'button' && hasClass(n, 'rooms-ticket'))[0].dispatchEvent({ type: 'click' });
 
-  // Cancelar closes and returns focus to the opening ticket.
-  cancel.dispatchEvent({ type: 'click' });
-  assert.equal(findAll(tree, (n) => n.getAttribute('role') === 'dialog').length, 0, 'Cancelar did not close the sheet');
-  assert.equal(doc.activeElement, ticket, 'focus did not return to the ticket');
+  assert.deepEqual(m.goCalls, [{ name: 'join', params: { roomCode: 'MARI' } }]);
+});
 
-  // Escape closes too.
-  openSheet();
-  assert.equal(findAll(tree, (n) => n.getAttribute('role') === 'dialog').length, 1);
-  doc.dispatchEvent({ type: 'keydown', key: 'Escape' });
-  assert.equal(findAll(tree, (n) => n.getAttribute('role') === 'dialog').length, 0, 'Escape did not close the sheet');
-  assert.equal(doc.activeElement, ticket);
+test('without a saved name a ticket goes straight to the ONE name screen with the room preselected', async () => {
+  m.supabase.store.rooms = [room('MARI')];
+  m.supabase.store.players = players('MARI', ['Ana']);
 
-  // Backdrop click closes too.
-  openSheet();
-  const layer = findAll(tree, (n) => hasClass(n, 'rooms-sheet-layer'))[0];
-  layer.dispatchEvent({ type: 'click', target: layer });
-  assert.equal(findAll(tree, (n) => n.getAttribute('role') === 'dialog').length, 0, 'backdrop did not close the sheet');
+  const tree = mountHome();
+  await settle();
 
-  // Confirmar goes to the name step in join mode with the room preselected.
-  openSheet();
-  const enterAgain = findAll(tree, (n) => n.tag === 'button' && hasClass(n, 'rooms-sheet-enter'))[0];
-  enterAgain.dispatchEvent({ type: 'click' });
-  assert.deepEqual(m.goCalls.at(-1), { name: 'name', params: { mode: 'join', roomCode: 'MARI' } });
-  assert.equal(findAll(tree, (n) => n.getAttribute('role') === 'dialog').length, 0, 'sheet stayed after confirming');
+  const ticket = findAll(tree, (n) => n.tag === 'button' && hasClass(n, 'rooms-ticket'))[0];
+  ticket.dispatchEvent({ type: 'click' });
+
+  assert.equal(findAll(tree, (n) => n.getAttribute('role') === 'dialog').length, 0, 'no confirmation sheet first');
+  assert.deepEqual(m.goCalls, [{ name: 'name', params: { mode: 'join', roomCode: 'MARI' } }]);
+  assert.equal(m.cleared.length, 1);
 });

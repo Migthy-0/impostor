@@ -4,8 +4,9 @@ import { registerHooks } from 'node:module';
 
 /**
  * Mounts the real src/shared/screens/join.js with mocked UI/supabase modules:
- * the ticket flow (roomCode) auto-joins that room, including name-taken rename,
- * and the old manual code entry is unreachable (no input, no código wording).
+ * the ticket flow (roomCode) auto-joins that room with the saved identity (or
+ * the default first icon when no avatar was picked), including name-taken
+ * rename; full/locked/gone/network failures stay in Spanish with a way back.
  */
 
 function flatten(kids) {
@@ -24,6 +25,7 @@ function makeNode(tag) {
     children: [],
     className: '',
     value: '',
+    disabled: false,
     _attrs: new Map(),
     _listeners: new Map(),
     focus() {},
@@ -94,8 +96,15 @@ const m = {
   identityCalls: 0,
   rpcCalls: [],
   saveCalls: 0,
+  savedName: 'Mari',
+  savedAvatar: 'cat',
+  savedNames: [],
   roomRow: { id: 'ABCD', state: 'lobby', config: { game: 'subasta' } },
+  playersRows: [],
+  roomError: null,
+  playersError: null,
   rpcError: null,
+  rpcThrows: false,
   state: {
     playerId: null,
     playerName: 'Mari',
@@ -116,15 +125,20 @@ const SUPABASE_SRC = `
 const g = () => globalThis.__joinMocks;
 export const ensurePlayerIdentity = async () => { g().identityCalls += 1; return 'pid'; };
 export const supabase = {
-  from() {
+  from(table) {
+    const result = () => table === 'players'
+      ? { data: g().playersRows, error: g().playersError }
+      : { data: g().roomRow, error: g().roomError };
     return {
       select() { return this; },
       eq() { return this; },
-      maybeSingle: async () => ({ data: g().roomRow, error: null }),
+      then(onFulfilled, onRejected) { return Promise.resolve(result()).then(onFulfilled, onRejected); },
+      maybeSingle: async () => result(),
     };
   },
-  rpc: async (name, args) => {
+  async rpc(name, args) {
     g().rpcCalls.push({ name, args });
+    if (g().rpcThrows) throw new Error('network down');
     return { error: g().rpcError };
   },
 };
@@ -132,7 +146,7 @@ export const supabase = {
 const UI_SRC = `
 const g = () => globalThis.__joinMocks;
 export function registerScreen(name, render) { g().registerScreen(name, render); }
-export function go(name, params) { g().go(name, params); }
+export function go(name, params = {}) { g().go(name, params); }
 export function el(tag, attrs, ...children) { return g().el(tag, attrs, ...children); }
 export function musicButton() { return g().musicButton(); }
 `;
@@ -145,8 +159,18 @@ const ICONS_SRC = `
 const g = () => globalThis.__joinMocks;
 export const icons = new Proxy({}, { get(_t) { return () => g().makeIcon(); } });
 `;
-const SAVED_SRC = `export const loadAvatar = () => null;`;
-const AVATARS_SRC = `export const normalizeAvatar = (v) => (v ?? null);`;
+const SAVED_SRC = `
+const g = () => globalThis.__joinMocks;
+export const loadName = () => g().savedName;
+export const saveName = (name) => { g().savedNames.push(name); g().savedName = name; };
+export const loadAvatar = () => g().savedAvatar;
+export const saveAvatar = (id) => { g().savedAvatar = id; };
+export const savedIdentity = () => (g().savedName
+  ? { name: g().savedName, avatar: g().savedAvatar ?? 'cat' }
+  : null);
+`;
+const AVATARS_SRC = `export const AVATAR_IDS = ['cat', 'dog'];
+export const normalizeAvatar = (v) => (v ?? null);`;
 const VERSION_SRC = `export const isOutdated = async () => false; export const OUTDATED_MSG = 'old';`;
 
 function pickMock(url) {
@@ -170,16 +194,26 @@ registerHooks({
 await import('../src/shared/screens/join.js');
 
 const settle = async () => {
-  for (let i = 0; i < 10; i += 1) await Promise.resolve();
+  for (let i = 0; i < 12; i += 1) await Promise.resolve();
+  await new Promise((resolve) => setImmediate(resolve));
 };
+
+const statusOf = (tree) => findAll(tree, (n) => n.tag === 'p' && n.getAttribute('role') === 'status')[0];
 
 beforeEach(() => {
   m.goCalls.length = 0;
   m.rpcCalls.length = 0;
   m.identityCalls = 0;
   m.saveCalls = 0;
-  m.rpcError = null;
+  m.savedName = 'Mari';
+  m.savedAvatar = 'cat';
+  m.savedNames.length = 0;
   m.roomRow = { id: 'ABCD', state: 'lobby', config: { game: 'subasta' } };
+  m.playersRows = [];
+  m.roomError = null;
+  m.playersError = null;
+  m.rpcError = null;
+  m.rpcThrows = false;
   m.state.playerId = null;
   m.state.playerName = 'Mari';
   m.state.playerAvatar = 'cat';
@@ -205,7 +239,7 @@ test('join without a room has no manual code entry and sends the player back to 
   assert.deepEqual(m.goCalls, [{ name: 'home', params: {} }]);
 });
 
-test('a preselected roomCode joins that room directly (ticket flow)', async () => {
+test('a preselected roomCode joins that room directly (one-tap ticket flow)', async () => {
   m.roomRow = { id: 'WXYZ', state: 'lobby', config: { game: 'impostor' } };
   const tree = m.screens['join']({ roomCode: 'WXYZ' });
   await settle();
@@ -213,14 +247,37 @@ test('a preselected roomCode joins that room directly (ticket flow)', async () =
   const inputs = findAll(tree, (n) => n.tag === 'input');
   assert.equal(inputs.length, 0, 'ticket flow does not show the manual code field');
   assertNoBannedCopy(tree, 'ticket join');
+  assert.equal(m.identityCalls, 1);
   assert.equal(m.rpcCalls.length, 1);
-  assert.equal(m.rpcCalls[0].args.p_code, 'WXYZ');
+  assert.deepEqual(m.rpcCalls[0], {
+    name: 'join_room',
+    args: { p_code: 'WXYZ', p_name: 'Mari', p_avatar: 'cat' },
+  });
+  assert.equal(m.state.playerId, 'pid');
   assert.equal(m.state.roomCode, 'WXYZ');
+  assert.equal(m.state.isHost, false);
   assert.equal(m.state.game, 'impostor');
   assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }]);
 });
 
-test('a raw RPC failure never leaks IA/AI wording and keeps the player on join', async () => {
+test('saved name alone joins in one tap using the default first icon', async () => {
+  m.state.playerName = null;
+  m.state.playerAvatar = null;
+  m.savedAvatar = null;
+  m.roomRow = { id: 'WXYZ', state: 'lobby', config: { game: 'subasta' } };
+  const tree = m.screens['join']({ roomCode: 'WXYZ' });
+  await settle();
+
+  assert.equal(m.rpcCalls.length, 1);
+  assert.equal(m.rpcCalls[0].args.p_name, 'Mari');
+  assert.equal(m.rpcCalls[0].args.p_avatar, 'cat', 'missing avatar falls back to the first icon');
+  assert.equal(m.state.playerName, 'Mari');
+  assert.equal(m.state.roomCode, 'WXYZ');
+  assert.equal(m.state.game, 'subasta');
+  assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }]);
+});
+
+test('a raw RPC failure never leaks IA/AI wording and keeps the player on join with a way back', async () => {
   m.roomRow = { id: 'WXYZ', state: 'lobby', config: { game: 'impostor' } };
   m.rpcError = {
     message: 'La IA no está configurada en el servidor (falta GEMINI_API_KEY).',
@@ -229,11 +286,59 @@ test('a raw RPC failure never leaks IA/AI wording and keeps the player on join',
   const tree = m.screens['join']({ roomCode: 'WXYZ' });
   await settle();
 
-  const hint = findAll(tree, (n) => n.tag === 'p' && n.getAttribute('role') === 'status')[0];
+  const hint = statusOf(tree);
   assert.ok(hint, 'join status line missing');
   assert.equal(textOf(hint).trim(), 'No se pudo entrar a la sala. Intenta de nuevo.');
   assert.doesNotMatch(wireText(tree), /\bIA\b|\bAI\b|inteligencia artificial|GEMINI_API_KEY/i);
   assert.equal(findAll(tree, (n) => n.tag === 'input').length, 0, 'a generic failure must not open the rename box');
+  assert.equal(m.goCalls.length, 0);
+  const back = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Volver'))[0];
+  assert.ok(back, 'network failure keeps a way back');
+  back.onclick();
+  assert.deepEqual(m.goCalls, [{ name: 'home', params: {} }]);
+});
+
+test('a network failure while reading the room shows a clear Spanish error and keeps the player on join', async () => {
+  m.roomRow = { id: 'WXYZ', state: 'lobby', config: { game: 'impostor' } };
+  m.roomError = { message: 'Failed to fetch' };
+  const tree = m.screens['join']({ roomCode: 'WXYZ' });
+  await settle();
+
+  const hint = statusOf(tree);
+  assert.equal(textOf(hint).trim(), 'No se pudo entrar a la sala. Intenta de nuevo.');
+  assert.equal(m.rpcCalls.length, 0);
+  assert.equal(m.goCalls.length, 0);
+  assert.ok(findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Volver'))[0]);
+});
+
+test('a full room is refused in the join flow with a clear Spanish error', async () => {
+  m.roomRow = { id: 'WXYZ', state: 'lobby', config: { game: 'impostor' } };
+  m.playersRows = Array.from({ length: 10 }, (_, i) => ({ id: `p${i}`, name: `J${i}` }));
+  const tree = m.screens['join']({ roomCode: 'WXYZ' });
+  await settle();
+
+  assert.equal(textOf(statusOf(tree)).trim(), 'La sala está llena.');
+  assert.equal(m.rpcCalls.length, 0, 'a full room never calls join_room');
+  assert.equal(m.goCalls.length, 0);
+});
+
+test('a locked/started room is refused in the join flow with a clear Spanish error', async () => {
+  m.roomRow = { id: 'WXYZ', state: 'playing', config: { game: 'impostor' } };
+  const tree = m.screens['join']({ roomCode: 'WXYZ' });
+  await settle();
+
+  assert.equal(textOf(statusOf(tree)).trim(), 'La partida ya empezó.');
+  assert.equal(m.rpcCalls.length, 0);
+  assert.equal(m.goCalls.length, 0);
+});
+
+test('a room that no longer exists is refused with a clear Spanish error', async () => {
+  m.roomRow = null;
+  const tree = m.screens['join']({ roomCode: 'GONE' });
+  await settle();
+
+  assert.equal(textOf(statusOf(tree)).trim(), 'Esa sala ya no existe.');
+  assert.equal(m.rpcCalls.length, 0);
   assert.equal(m.goCalls.length, 0);
 });
 
@@ -259,5 +364,7 @@ test('a taken name in the ticket flow shows the rename box and retries the same 
   assert.equal(m.rpcCalls[1].args.p_code, 'WXYZ');
   assert.equal(m.rpcCalls[1].args.p_name, 'Mari2');
   assert.equal(m.state.roomCode, 'WXYZ');
+  assert.equal(m.state.playerName, 'Mari2');
+  assert.ok(m.savedNames.includes('Mari2'), 'the replacement name is remembered for next time');
   assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }]);
 });

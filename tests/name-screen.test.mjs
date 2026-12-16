@@ -160,6 +160,9 @@ const m = {
   supabase: {
     rooms: { data: null, error: null, insertError: null, inserts: [] },
     players: { data: [], error: null, insertError: null, inserts: [] },
+    rpcCalls: [],
+    rpcError: null,
+    rpcThrows: false,
     from(table) {
       const bucket = () => m.supabase[table];
       return {
@@ -178,6 +181,11 @@ const m = {
         },
       };
     },
+    async rpc(name, args) {
+      m.supabase.rpcCalls.push({ name, args });
+      if (m.supabase.rpcThrows) throw new Error('network down');
+      return { error: m.supabase.rpcError };
+    },
   },
   registerScreen(name, render) { m.screens[name] = render; },
   go(name, params = {}) { m.goCalls.push({ name, params }); },
@@ -190,7 +198,10 @@ globalThis.__nameMocks = m;
 const SUPABASE_SRC = `
 const g = () => globalThis.__nameMocks;
 export const describe = () => 'ok';
-export const supabase = { from: (t) => g().supabase.from(t) };
+export const supabase = {
+  from: (t) => g().supabase.from(t),
+  rpc: (name, args) => g().supabase.rpc(name, args),
+};
 export const ensurePlayerIdentity = async () => { g().identityCalls += 1; return 'pid'; };
 `;
 const UI_SRC = `
@@ -217,6 +228,9 @@ export const loadName = () => g().storedName;
 export const saveName = (name) => { g().savedNames.push(name); g().storedName = name; };
 export const loadAvatar = () => g().storedAvatar;
 export const saveAvatar = (id) => { g().savedAvatars.push(id); g().storedAvatar = id; };
+export const savedIdentity = () => (g().storedName
+  ? { name: g().storedName, avatar: g().storedAvatar ?? 'cat' }
+  : null);
 `;
 const VERSION_SRC = `export const isOutdated = async () => false; export const OUTDATED_MSG = 'old';`;
 
@@ -260,6 +274,9 @@ beforeEach(() => {
   m.state.game = 'impostor';
   m.supabase.rooms = { data: null, error: null, insertError: null, inserts: [] };
   m.supabase.players = { data: [], error: null, insertError: null, inserts: [] };
+  m.supabase.rpcCalls.length = 0;
+  m.supabase.rpcError = null;
+  m.supabase.rpcThrows = false;
   doc.activeElement = null;
 });
 
@@ -336,8 +353,8 @@ test('valid host name saves the player and creates the room without user-facing 
   assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }]);
 });
 
-test('join name screen shows the host and free slots, refuses a taken name, then goes to join', async () => {
-  m.supabase.rooms.data = { host_id: 'p-host' };
+test('join name screen shows the host and free slots, refuses a taken name, then CONTINUAR joins that room directly', async () => {
+  m.supabase.rooms.data = { host_id: 'p-host', state: 'lobby', config: { game: 'impostor' } };
   m.supabase.players.data = [
     { id: 'p-host', name: 'Mari' },
     { id: 'p2', name: 'Ana' },
@@ -359,7 +376,8 @@ test('join name screen shows the host and free slots, refuses a taken name, then
   submit.dispatchEvent({ type: 'click' });
   await settle();
 
-  assert.equal(m.goCalls.length, 0, 'a taken name must not enter the join screen');
+  assert.equal(m.goCalls.length, 0, 'a taken name must not enter the lobby');
+  assert.equal(m.supabase.rpcCalls.length, 0, 'a taken name is refused before the RPC');
   const status = findAll(tree, (n) => hasClass(n, 'status-line'))[0];
   assert.match(textOf(status), /Ese nombre ya está en la sala\. Elige otro\./);
   assert.equal(findAll(tree, (n) => hasClass(n, 'name-ticket'))[0].getAttribute('data-state'), 'error');
@@ -369,8 +387,90 @@ test('join name screen shows the host and free slots, refuses a taken name, then
   submit.dispatchEvent({ type: 'click' });
   await settle();
 
-  assert.deepEqual(m.goCalls, [{ name: 'join', params: { roomCode: 'D3MO' } }]);
+  assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }], 'CONTINUAR joins and lands in the lobby, no join screen');
   assert.deepEqual(m.savedNames, ['Alex']);
+  assert.equal(m.state.roomCode, 'D3MO');
+  assert.equal(m.state.isHost, false);
+  assert.equal(m.supabase.rpcCalls.length, 1);
+  assert.deepEqual(m.supabase.rpcCalls[0], {
+    name: 'join_room',
+    args: { p_code: 'D3MO', p_name: 'Alex', p_avatar: 'cat' },
+  });
+});
+
+test('join name screen refuses a full room with a clear Spanish error and lets the player retry or go back', async () => {
+  m.supabase.rooms.data = { host_id: 'p-host', state: 'lobby', config: { game: 'impostor' } };
+  m.supabase.players.data = Array.from({ length: 10 }, (_, i) => ({ id: `p${i}`, name: `J${i}` }));
+  const tree = m.screens['name']({ mode: 'join', roomCode: 'FULL' });
+  await settle();
+  const input = findAll(tree, (n) => n.tag === 'input')[0];
+  input.value = 'Alex';
+  const submit = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Continuar'))[0];
+  submit.dispatchEvent({ type: 'click' });
+  await settle();
+
+  const status = findAll(tree, (n) => hasClass(n, 'status-line'))[0];
+  assert.match(textOf(status), /La sala está llena\./);
+  assert.equal(m.supabase.rpcCalls.length, 0);
+  assert.equal(m.goCalls.length, 0);
+  assert.equal(submit.disabled, false);
+  assert.ok(findAll(tree, (n) => n.tag === 'button' && hasClass(n, 'back'))[0], 'way back stays available');
+});
+
+test('join name screen refuses a started/locked room with a clear Spanish error', async () => {
+  m.supabase.rooms.data = { host_id: 'p-host', state: 'playing', config: { game: 'impostor' } };
+  m.supabase.players.data = [{ id: 'p-host', name: 'Mari' }];
+  const tree = m.screens['name']({ mode: 'join', roomCode: 'PLAY' });
+  await settle();
+  const input = findAll(tree, (n) => n.tag === 'input')[0];
+  input.value = 'Alex';
+  const submit = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Continuar'))[0];
+  submit.dispatchEvent({ type: 'click' });
+  await settle();
+
+  const status = findAll(tree, (n) => hasClass(n, 'status-line'))[0];
+  assert.match(textOf(status), /La partida ya empezó\./);
+  assert.equal(m.supabase.rpcCalls.length, 0);
+  assert.equal(m.goCalls.length, 0);
+  assert.equal(submit.disabled, false);
+});
+
+test('join name screen reports a gone room with a clear Spanish error', async () => {
+  m.supabase.rooms.data = null;
+  const tree = m.screens['name']({ mode: 'join', roomCode: 'GONE' });
+  await settle();
+  const input = findAll(tree, (n) => n.tag === 'input')[0];
+  input.value = 'Alex';
+  const submit = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Continuar'))[0];
+  submit.dispatchEvent({ type: 'click' });
+  await settle();
+
+  const status = findAll(tree, (n) => hasClass(n, 'status-line'))[0];
+  assert.match(textOf(status), /Esa sala ya no existe\./);
+  assert.equal(m.supabase.rpcCalls.length, 0);
+  assert.equal(m.goCalls.length, 0);
+  assert.equal(submit.disabled, false);
+});
+
+test('join name screen shows a clear Spanish error on a network failure and keeps the player on the name screen', async () => {
+  m.supabase.rooms.data = { host_id: 'p-host', state: 'lobby', config: { game: 'impostor' } };
+  m.supabase.players.data = [{ id: 'p-host', name: 'Mari' }];
+  m.supabase.rpcThrows = true;
+  const tree = m.screens['name']({ mode: 'join', roomCode: 'NET1' });
+  await settle();
+  const input = findAll(tree, (n) => n.tag === 'input')[0];
+  input.value = 'Alex';
+  const submit = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Continuar'))[0];
+  submit.dispatchEvent({ type: 'click' });
+  await settle();
+
+  const status = findAll(tree, (n) => hasClass(n, 'status-line'))[0];
+  assert.match(textOf(status), /No se pudo entrar a la sala\. Intenta de nuevo\./);
+  assert.equal(m.goCalls.length, 0);
+  assert.equal(submit.disabled, false);
+  assert.match(textOf(submit), /Continuar/);
+  const back = findAll(tree, (n) => n.tag === 'button' && hasClass(n, 'back'))[0];
+  assert.ok(back, 'a way back must stay available');
 });
 
 test('a repeated room-creation failure is shown without mentioning a room code', async () => {

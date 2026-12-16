@@ -82,7 +82,6 @@ test('host "Volver a la sala" brings both players back to the room lobby', async
     const ticket = guest.page.getByRole('button', { name: new RegExp(`Entrar a la sala de ${HOST}`) });
     await expect(ticket).toBeVisible({ timeout: 20_000 });
     await ticket.click();
-    await guest.page.getByRole('button', { name: 'Entrar', exact: true }).click(CLICK);
     await expect(guest.page.getByText(`Entras a la sala de ${HOST}`)).toBeVisible({ timeout: 20_000 });
     await guest.page.getByPlaceholder('Tu nombre').fill(GUEST);
     await guest.page.getByRole('button', { name: 'Continuar' }).click(CLICK);

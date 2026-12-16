@@ -1,6 +1,6 @@
 import '../../shared/ui.js';
 import '../../shared/state.js';
-import { consumeJoinRoomCode } from '../../shared/screens/home.js';
+import { consumeJoinRoomCode, joinDestination } from '../../shared/screens/home.js';
 import '../../shared/screens/name.js';
 import '../../shared/screens/join.js';
 import '../../shared/screens/lobby.js';
@@ -68,7 +68,8 @@ export async function start() {
 
   const joinCode = consumeJoinRoomCode();
   if (joinCode) {
-    go('name', { mode: 'join', roomCode: joinCode });
+    const destination = joinDestination(joinCode);
+    go(destination.name, destination.params);
     return;
   }
 

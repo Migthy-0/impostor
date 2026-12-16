@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 
 /**
- * Mounts the real src/shared/screens/home.js (plus room-ticket / room-sheet)
+ * Mounts the real src/shared/screens/home.js (plus room-ticket)
  * against a fake DOM and fake Supabase. Covers the global Salas abiertas list:
  * mixed Impostor + Subasta rooms, filters, loading/empty/error, ordering and
  * real navigation into the no-code join flow.
@@ -371,6 +371,7 @@ const ticketsOf = (tree) => findAll(tree, (n) => n.tag === 'button' && hasClass(
 const filtersOf = (tree) => findAll(tree, (n) => n.tag === 'button' && n.getAttribute('data-filter'));
 
 beforeEach(() => {
+  globalThis.localStorage._store = {};
   m.goCalls.length = 0;
   m.navigateCalls.length = 0;
   m.identityCalls = 0;
@@ -545,7 +546,7 @@ test('empty, loading and error+retry states remain intact for the global list', 
   assertNoBannedCopy(errorTree, 'global after retry');
 });
 
-test('an open Subasta ticket opens the real join sheet and navigates to name in join mode; locked tickets stay disabled', async () => {
+test('an open Subasta ticket jumps straight to its game handoff in ONE tap; locked tickets stay disabled', async () => {
   m.supabase.store.rooms = [
     room('SUB1', 'subasta'),
     room('IMP_PLAY', 'impostor', { state: 'playing' }),
@@ -563,24 +564,16 @@ test('an open Subasta ticket opens the real join sheet and navigates to name in 
 
   assert.equal(lockedTicket.getAttribute('aria-disabled'), 'true');
   lockedTicket.dispatchEvent({ type: 'click' });
-  assert.equal(findAll(tree, (n) => n.getAttribute('role') === 'dialog').length, 0, 'locked ticket must not open the sheet');
+  assert.equal(m.navigateCalls.length, 0, 'locked ticket must not navigate');
+  assert.equal(findAll(tree, (n) => n.getAttribute('role') === 'dialog').length, 0, 'no sheet exists');
 
   subastaTicket.focus();
   subastaTicket.dispatchEvent({ type: 'click' });
-  const dialog = findAll(tree, (n) => n.getAttribute('role') === 'dialog')[0];
-  assert.ok(dialog, 'open Subasta ticket must open the confirmation sheet');
-  assert.match(textOf(dialog), /Confirmar entrada/);
-  assert.match(textOf(dialog), /Entrar a la sala de Chuy/);
-  assert.match(textOf(dialog), /Subasta/, 'sheet must identify the Subasta game');
-  assert.match(textOf(dialog), /3 de 10 jugadores/);
-  assert.ok(findAll(dialog, (n) => hasClass(n, 'rooms-badge--subasta')).length > 0);
-  assertNoBannedCopy(dialog, 'subasta room sheet');
-
-  const enter = findAll(dialog, (n) => n.tag === 'button' && hasClass(n, 'rooms-sheet-enter'))[0];
-  enter.dispatchEvent({ type: 'click' });
-  assert.equal(m.navigateCalls.at(-1), '/subasta/?sala=SUB1');
+  subastaTicket.dispatchEvent({ type: 'click' });
+  assert.equal(findAll(tree, (n) => n.getAttribute('role') === 'dialog').length, 0, 'no confirmation sheet exists');
+  assert.deepEqual(m.navigateCalls, ['/subasta/?sala=SUB1']);
   assert.equal(m.goCalls.length, 0, 'salas page hands the room to the game page');
-  assert.equal(m.cleared.length, 1, 'confirming join must clear the salas poll interval');
+  assert.equal(m.cleared.length, 1, 'leaving salas must clear the poll interval');
 });
 
 test('consumeJoinRoomCode reads ?sala, uppercases it and removes only that param from the URL', () => {
@@ -606,25 +599,35 @@ test('consumeJoinRoomCode reads ?sala, uppercases it and removes only that param
   }
 });
 
-test('salas page sends each open ticket to the join route of its own game', async () => {
+test('/salas handoff follows the same rule: saved name goes straight to join, no name goes to the name screen', () => {
+  assert.deepEqual(homeModule.joinDestination('abcd'), {
+    name: 'name',
+    params: { mode: 'join', roomCode: 'ABCD' },
+  });
+  globalThis.localStorage.setItem('impostor:name', 'Mari');
+  assert.deepEqual(homeModule.joinDestination('abcd'), {
+    name: 'join',
+    params: { roomCode: 'ABCD' },
+  });
+});
+
+test('salas page sends each open ticket to the join route of its own game in one tap', async () => {
   m.supabase.store.rooms = [
     room('IMP1', 'impostor', { last_seen: ago(1) }),
     room('SUB1', 'subasta', { last_seen: ago(2) }),
   ];
   m.supabase.store.players = [...players('IMP1', ['Mari']), ...players('SUB1', ['Chuy'])];
 
-  const tree = mountSalas();
-  await settle();
-
   for (const [roomId, href] of [
     ['IMP1', '/impostor/?sala=IMP1'],
     ['SUB1', '/subasta/?sala=SUB1'],
   ]) {
+    m.navigateCalls.length = 0;
+    const tree = mountSalas();
+    await settle();
     const ticket = ticketsOf(tree).find((t) => t.getAttribute('data-room') === roomId);
     ticket.dispatchEvent({ type: 'click' });
-    const dialog = findAll(tree, (n) => n.getAttribute('role') === 'dialog')[0];
-    const enter = findAll(dialog, (n) => n.tag === 'button' && hasClass(n, 'rooms-sheet-enter'))[0];
-    enter.dispatchEvent({ type: 'click' });
+    assert.equal(findAll(tree, (n) => n.getAttribute('role') === 'dialog').length, 0, 'no sheet between tap and game');
     assert.equal(m.navigateCalls.at(-1), href, `room ${roomId} must join inside its own game`);
   }
 });

@@ -7,6 +7,7 @@ import { normalizeAvatar } from '../avatars.js';
 import { avatarPicker } from '../components/avatar-picker.js';
 import { isOutdated, OUTDATED_MSG } from '../version.js';
 import { MAX_PLAYERS, demoTickets } from '../rooms-list.js';
+import { joinRoom } from './join.js';
 
 /** Dev-only (?demo=rooms): lets the cartelera demo walk into the name screen
  *  without ever calling Supabase. Stripped from production builds. */
@@ -178,9 +179,6 @@ registerScreen('name', ({ mode, roomCode } = {}) => {
       return;
     }
 
-    // An old build must not create or join rooms: its protocol may differ.
-    if (await isOutdated()) return fail(OUTDATED_MSG);
-
     busy = true;
     submit.disabled = true;
     const label = submit.textContent;
@@ -188,30 +186,51 @@ registerScreen('name', ({ mode, roomCode } = {}) => {
     clearError();
 
     try {
-      // Reuse this device's existing anonymous identity: signing in again would
-      // mint a brand-new user on every visit and burn the per-IP signup limit.
-      state.playerId = await ensurePlayerIdentity();
+      // An old build must not create or join rooms: its protocol may differ.
+      if (await isOutdated()) {
+        fail(OUTDATED_MSG);
+        submit.disabled = false;
+        submit.textContent = label;
+        return;
+      }
 
-      if (isJoin && roomCode && roomInfo.players.length) {
-        const norm = (value) => String(value ?? '').trim().toLocaleLowerCase('es');
-        const taken = roomInfo.players.some(
-          (p) => p.id !== state.playerId && norm(p.name) === norm(name),
-        );
-        if (taken) {
-          fail('Ese nombre ya está en la sala. Elige otro.', true);
+      if (isJoin) {
+        // CONTINUAR joins the already-chosen room directly: no extra screen,
+        // no confirmation sheet, no return to the list.
+        if (!roomCode) {
+          fail('Esa sala ya no existe.');
           submit.disabled = false;
           submit.textContent = label;
           return;
         }
-      }
-
-      state.playerName = name;
-      saveName(name);
-
-      if (isJoin) {
-        go('join', roomCode ? { roomCode } : {});
+        const result = await joinRoom({
+          roomCode,
+          playerName: name,
+          avatar: normalizeAvatar(state.playerAvatar ?? loadAvatar()),
+        });
+        if (!result.ok) {
+          fail(result.message, result.kind === 'taken');
+          submit.disabled = false;
+          submit.textContent = label;
+          return;
+        }
+        state.playerId = result.playerId;
+        state.playerName = name;
+        state.playerAvatar = result.avatar;
+        state.roomCode = result.code;
+        state.isHost = false;
+        state.game = result.room?.config?.game ?? game;
+        saveName(name);
+        saveSession();
+        go('lobby');
         return;
       }
+
+      // Reuse this device's existing anonymous identity: signing in again would
+      // mint a brand-new user on every visit and burn the per-IP signup limit.
+      state.playerId = await ensurePlayerIdentity();
+      state.playerName = name;
+      saveName(name);
 
       const pick = () => {
         // 4 DIFFERENT random letters (repeated-letter codes like UUUU confused everyone).
