@@ -839,6 +839,135 @@ test('host watch shows the Sala cerrada sheet instead of dropping the player hom
   assert.deepEqual(m.goCalls, [{ name: 'home', params: {} }]);
 });
 
+test('Basta host lobby shows the Basta banner, merges the default mode once and opens basta-config', async () => {
+  m.state.isHost = true;
+  m.state.playerId = 'p1';
+  m.state.game = 'basta';
+  m.supabase.initialRoom = ROOM({ config: { game: 'basta', keep_me: 'yes' } });
+  m.supabase.initialPlayers = [
+    { id: 'p1', name: 'Mari', avatar: 'star' },
+    { id: 'p2', name: 'Alex', avatar: null },
+  ];
+  const tree = mountLobby();
+  await settle();
+
+  const text = textOf(tree);
+  assert.equal(tree.getAttribute('data-game'), 'basta');
+  assert.match(text, /Sala de\s+Basta/);
+  assert.match(text, /Eres el host/);
+  assert.equal(m.supabase.roomUpdates.length, 1, 'the empty Basta config gets one default write');
+  assert.deepEqual(m.supabase.roomUpdates[0].payload.config, {
+    game: 'basta',
+    keep_me: 'yes',
+    basta_mode: 'trad',
+  }, 'default mode merges into config without dropping existing keys');
+
+  assert.equal(buttonWithText(tree, 'Iniciar partida').length, 0, 'Basta uses the Subasta-style single config action');
+  const config = buttonWithText(tree, 'Configurar partida')[0];
+  assert.ok(config, 'Basta host dock primary action missing');
+  config.dispatchEvent({ type: 'click' });
+  assert.deepEqual(m.goCalls, [{ name: 'basta-config', params: {} }]);
+
+  roomsHandler()({
+    eventType: 'UPDATE',
+    new: { ...m.supabase.initialRoom, config: m.supabase.roomUpdates[0].payload.config },
+  });
+  await settle();
+  assert.equal(m.supabase.roomUpdates.length, 1, 'default mode written once, not on every repaint');
+});
+
+test('Basta host lobby keeps a valid basta_mode and never rewrites the config', async () => {
+  m.state.isHost = true;
+  m.state.playerId = 'p1';
+  m.state.game = 'basta';
+  m.supabase.initialRoom = ROOM({ config: { game: 'basta', basta_mode: 'revoltijo' } });
+  m.supabase.initialPlayers = [
+    { id: 'p1', name: 'Mari', avatar: 'star' },
+    { id: 'p2', name: 'Alex', avatar: null },
+  ];
+  mountLobby();
+  await settle();
+  assert.equal(m.supabase.roomUpdates.length, 0, 'a chosen Basta mode is never overwritten by the lobby default');
+});
+
+test('Basta guest lobby keeps its waiting copy and has no host actions', async () => {
+  m.state.isHost = false;
+  m.state.game = 'basta';
+  m.supabase.initialRoom = ROOM({ config: { game: 'basta' } });
+  m.supabase.initialPlayers = [
+    { id: 'p1', name: 'Mari', avatar: 'star' },
+    { id: 'p2', name: 'Alex', avatar: null },
+  ];
+  const tree = mountLobby();
+  await settle();
+
+  const text = textOf(tree);
+  assert.match(text, /Sala de\s+Basta/);
+  assert.match(text, /En espera/);
+  assert.match(text, /Esperando al host…/);
+  assert.equal(buttonWithText(tree, 'Configurar partida').length, 0);
+  assert.equal(buttonWithText(tree, 'Iniciar partida').length, 0);
+  assert.equal(m.supabase.roomUpdates.length, 0, 'guest lobby never writes room config');
+});
+
+test('Basta lobby with a rolled letter routes to basta-game while the room stays in lobby', async () => {
+  m.state.isHost = false;
+  m.state.game = 'basta';
+  m.supabase.initialRoom = ROOM({ state: 'lobby', config: { game: 'basta', basta_mode: 'trad' } });
+  m.supabase.initialPlayers = [{ id: 'p1', name: 'Mari', avatar: 'star' }];
+  mountLobby();
+  await settle();
+  assert.equal(m.goCalls.length, 0, 'a Basta lobby without a letter stays in the lobby');
+
+  roomsHandler()({
+    eventType: 'UPDATE',
+    new: ROOM({
+      state: 'lobby',
+      config: { game: 'basta', basta_mode: 'trad', basta_letter: 'Ñ' },
+    }),
+  });
+  assert.equal(m.goCalls.length, 1);
+  assert.deepEqual(m.goCalls[0], { name: 'basta-game', params: {} });
+
+  m.goCalls.length = 0;
+  m.supabase = makeSupabase();
+  m.supabase.initialRoom = ROOM({
+    state: 'lobby',
+    config: { game: 'basta', basta_mode: 'revoltijo', basta_letter: 'A' },
+  });
+  m.supabase.initialPlayers = [{ id: 'p1', name: 'Mari', avatar: 'star' }];
+  mountLobby();
+  await settle();
+  assert.equal(m.goCalls.length, 1);
+  assert.deepEqual(m.goCalls[0], { name: 'basta-game', params: {} });
+});
+
+test('Basta room playing routes to basta-game once from realtime and initial fetch', async () => {
+  m.state.isHost = false;
+  m.state.game = 'basta';
+  m.supabase.initialRoom = ROOM({ state: 'lobby', config: { game: 'basta' } });
+  m.supabase.initialPlayers = [{ id: 'p1', name: 'Mari', avatar: 'star' }];
+  mountLobby();
+  await settle();
+  assert.equal(m.goCalls.length, 0, 'a lobby room stays on the lobby screen');
+
+  roomsHandler()({
+    eventType: 'UPDATE',
+    new: ROOM({ state: 'playing', config: { game: 'basta' } }),
+  });
+  assert.equal(m.goCalls.length, 1);
+  assert.deepEqual(m.goCalls[0], { name: 'basta-game', params: {} });
+
+  m.goCalls.length = 0;
+  m.supabase = makeSupabase();
+  m.supabase.initialRoom = ROOM({ state: 'playing', config: { game: 'basta' } });
+  m.supabase.initialPlayers = [{ id: 'p1', name: 'Mari', avatar: 'star' }];
+  mountLobby();
+  await settle();
+  assert.equal(m.goCalls.length, 1);
+  assert.deepEqual(m.goCalls[0], { name: 'basta-game', params: {} });
+});
+
 test('lobby topbar names the room exit «Salir de la sala» and still leaves the room for game home', async () => {
   m.supabase.initialRoom = ROOM();
   m.supabase.initialPlayers = [{ id: 'p1', name: 'Mari', avatar: 'star' }];

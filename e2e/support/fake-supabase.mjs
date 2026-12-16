@@ -12,7 +12,7 @@
  *     `{ blocked }`, a list of any external request it had to abort (a test can
  *     assert it stays empty — a leaked Supabase call would show up there);
  *   - when a `backend` is passed, also fakes auth, PostgREST (rooms/players/
- *     hands/subasta_registrations/auction_scores + join_room/subasta_scores),
+ *     hands/subasta_registrations/auction_scores + join_room/subasta_scores/basta_roll/basta_start),
  *     the Impostor edge functions (start-round/round-action) and the Phoenix
  *     realtime channel, so several browser contexts can share one room like
  *     real phones on one Supabase project.
@@ -45,6 +45,7 @@ export function createFakeSupabaseBackend() {
     users: new Map(), // user id -> user object
     connections: new Set(), // realtime connections
     seq: 1,
+    bastaRolls: 0,
 
     reset() {
       this.rooms.clear();
@@ -56,6 +57,7 @@ export function createFakeSupabaseBackend() {
       this.users.clear();
       this.connections.clear();
       this.seq = 1;
+      this.bastaRolls = 0;
     },
 
     createUser() {
@@ -493,6 +495,86 @@ function rpcJoinRoom(route, request, backend) {
   return route.fulfill({ status: 200, contentType: 'application/json', body: '' });
 }
 
+const BASTA_ALPHABET = [...'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ'];
+
+export function rpcBastaRoll(route, request, backend) {
+  const body = JSON.parse(request.postData() || '{}');
+  const user = tokenUser(request, backend);
+  const code = String(body.p_code ?? '').trim().toUpperCase();
+  const room = backend.rooms.get(code);
+  if (!room) {
+    return json(route, 400, { code: 'P0001', message: 'No existe la sala', details: null, hint: null });
+  }
+  if (!user || room.host_id !== user.id) {
+    return json(route, 400, {
+      code: 'P0001',
+      message: 'Solo el host puede lanzar el dado',
+      details: null,
+      hint: null,
+    });
+  }
+  if (room.state !== 'lobby') {
+    return json(route, 400, {
+      code: 'P0001',
+      message: 'La partida ya empezó',
+      details: null,
+      hint: null,
+    });
+  }
+  // Deterministic cycle across the real 27-letter alphabet (Ñ included) so e2e
+  // runs are reproducible while still exercising every letter. Re-rolls keep
+  // the room in lobby so the host can roll again before starting.
+  const letter = BASTA_ALPHABET[backend.bastaRolls++ % BASTA_ALPHABET.length];
+  const config = {
+    ...(room.config ?? {}),
+    basta_letter: letter,
+    basta_rolled_at: new Date().toISOString(),
+  };
+  updateRoom(backend, room, { config });
+  return json(route, 200, letter);
+}
+
+export function rpcBastaStart(route, request, backend) {
+  const body = JSON.parse(request.postData() || '{}');
+  const user = tokenUser(request, backend);
+  const code = String(body.p_code ?? '').trim().toUpperCase();
+  const room = backend.rooms.get(code);
+  if (!room) {
+    return json(route, 400, { code: 'P0001', message: 'No existe la sala', details: null, hint: null });
+  }
+  if (!user || room.host_id !== user.id) {
+    return json(route, 400, {
+      code: 'P0001',
+      message: 'Solo el host puede iniciar la partida',
+      details: null,
+      hint: null,
+    });
+  }
+  if (room.state !== 'lobby') {
+    return json(route, 400, {
+      code: 'P0001',
+      message: 'La partida ya empezó',
+      details: null,
+      hint: null,
+    });
+  }
+  const letter = String(room.config?.basta_letter ?? '').trim();
+  if (!/^[A-ZÑ]$/.test(letter)) {
+    return json(route, 400, {
+      code: 'P0001',
+      message: 'Primero lanza el dado',
+      details: null,
+      hint: null,
+    });
+  }
+  updateRoom(backend, room, {
+    state: 'playing',
+    started_at: new Date().toISOString(),
+  });
+  // basta_start returns void in the real schema.
+  return route.fulfill({ status: 200, contentType: 'application/json', body: '' });
+}
+
 function rpcSubastaScores(route, request, backend) {
   const body = JSON.parse(request.postData() || '{}');
   const user = tokenUser(request, backend);
@@ -515,6 +597,8 @@ function restHandler(route, request, backend) {
     if (method !== 'POST') return json(route, 405, { message: 'method not allowed' });
     if (rpc[1] === 'join_room') return rpcJoinRoom(route, request, backend);
     if (rpc[1] === 'subasta_scores') return rpcSubastaScores(route, request, backend);
+    if (rpc[1] === 'basta_roll') return rpcBastaRoll(route, request, backend);
+    if (rpc[1] === 'basta_start') return rpcBastaStart(route, request, backend);
     return json(route, 400, { code: 'P0001', message: `unknown rpc ${rpc[1]}`, details: null, hint: null });
   }
 

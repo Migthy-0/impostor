@@ -2,6 +2,7 @@
 import Layout from '../layouts/Layout.astro';
 import mask from 'lucide-static/icons/venetian-mask.svg?raw';
 import gavel from 'lucide-static/icons/gavel.svg?raw';
+import pencilLine from 'lucide-static/icons/pencil-line.svg?raw';
 import circleHelp from 'lucide-static/icons/circle-help.svg?raw';
 import arrowRight from 'lucide-static/icons/arrow-right.svg?raw';
 ---
@@ -112,9 +113,40 @@ import arrowRight from 'lucide-static/icons/arrow-right.svg?raw';
           </span>
         </a>
 
-        <!-- Basta card temporarily hidden while it is not ready. To restore it, add
-        `import pencilLine from 'lucide-static/icons/pencil-line.svg?raw';` at the top
-        and the `<a class="game-card" href="/basta/">…</a>` ticket here. -->
+        <a
+          class="game-card relative grid min-w-0 rotate-[-0.5deg] grid-cols-[minmax(0,1fr)_5.2rem] overflow-hidden rounded-ticket border-[1.5px] border-surface-3 bg-linear-to-b from-surface-2 to-surface text-text shadow-[0_10px_26px_rgb(0_0_0_/_0.5),inset_0_1px_0_rgb(255_255_255_/_0.06)] before:absolute before:top-[-9px] before:left-[calc(100%_-_5.2rem_-_9px)] before:z-[3] before:size-[18px] before:rounded-full before:bg-bg after:absolute after:bottom-[-9px] after:left-[calc(100%_-_5.2rem_-_9px)] after:z-[3] after:size-[18px] after:rounded-full after:bg-bg focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-accent-2 motion-safe:animate-fade-in-up motion-safe:animate-delay-400 motion-safe:transition-[top,box-shadow,border-color] motion-safe:duration-150 motion-safe:hover:-top-[3px] motion-safe:hover:border-[rgb(77_201_255_/_0.55)] motion-safe:hover:shadow-[0_0_18px_rgb(77_201_255_/_0.35),0_14px_30px_rgb(0_0_0_/_0.5),inset_0_1px_0_rgb(255_255_255_/_0.08)]"
+          href="/basta/"
+        >
+          <span
+            class="absolute inset-x-0 top-0 z-[1] h-[7px] bg-accent-2 bg-[repeating-linear-gradient(135deg,rgb(0_0_0_/_0.16)_0_6px,transparent_6px_12px)] shadow-[0_2px_16px_#4dc9ff]"
+            aria-hidden="true"></span>
+          <span
+            class="flex min-w-0 flex-col gap-[0.3rem] pt-[1.05rem] pr-[0.75rem] pb-[0.8rem] pl-[0.85rem]"
+          >
+            <span class="flex min-w-0 items-center gap-[0.55rem]">
+              <span
+                class="grid size-[2.35rem] flex-none place-items-center rounded-btn border-[1.5px] border-[rgb(77_201_255_/_0.55)] bg-[rgb(77_201_255_/_0.14)] text-accent-2 [&_svg]:size-[1.3rem]"
+                aria-hidden="true"
+                set:html={pencilLine}
+              />
+              <span
+                class="text-[1.4rem] leading-[0.95] font-black tracking-[-0.01em] text-shadow-neon-soft uppercase wrap-anywhere"
+                >Basta</span
+              >
+            </span>
+            <span class="text-[0.8rem] leading-[1.3] text-text-dim">Demuéstralo... basta</span>
+          </span>
+          <span
+            class="relative flex flex-col items-center justify-center gap-[0.28rem] border-l-2 border-dashed border-[rgb(216_180_254_/_0.3)] bg-[rgb(0_0_0_/_0.18)] px-[0.3rem] pt-[0.85rem] pb-[0.75rem]"
+          >
+            <span
+              class="mt-[0.1rem] inline-flex w-full items-center justify-center gap-[0.1rem] rounded-[8px] bg-accent-2 px-[0.15rem] py-[0.42rem] text-[0.64rem] font-black tracking-[0.04em] whitespace-nowrap text-bg uppercase shadow-[0_0_14px_rgb(77_201_255_/_0.55),inset_0_1px_0_rgb(255_255_255_/_0.35)] [&_svg]:size-[0.72rem] [&_svg]:[stroke-width:3]"
+            >
+              Jugar
+              <span class="inline-flex" set:html={arrowRight} />
+            </span>
+          </span>
+        </a>
 
         <div
           class="game-card pointer-events-none relative grid min-w-0 rotate-[0.8deg] grid-cols-[minmax(0,1fr)_5.2rem] overflow-hidden rounded-ticket border-[1.5px] border-surface-3 bg-surface text-text opacity-[0.62] shadow-[0_10px_26px_rgb(0_0_0_/_0.4)] before:absolute before:top-[-9px] before:left-[calc(100%_-_5.2rem_-_9px)] before:z-[3] before:size-[18px] before:rounded-full before:bg-bg after:absolute after:bottom-[-9px] after:left-[calc(100%_-_5.2rem_-_9px)] after:z-[3] after:size-[18px] after:rounded-full after:bg-bg motion-safe:animate-fade-in-up motion-safe:animate-delay-500"

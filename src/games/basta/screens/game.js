@@ -1,0 +1,475 @@
+import { registerScreen, go, el, topbar } from '../../../shared/ui.js';
+import { supabase, freshChannel } from '../../../shared/supabase.js';
+import { icons } from '../../../shared/icons.js';
+import {
+  state,
+  leaveRoom,
+  isRoomDeleted,
+  startRoomHeartbeat,
+  stopRoomHeartbeat,
+  startHostWatch,
+  stopHostWatch,
+} from '../../../shared/state.js';
+import { pageInterval, clearPageInterval, onPageLeave } from '../../../shared/lifecycle.js';
+import { MODES, DEFAULT_MODE, isMode } from '../modes.js';
+
+const POLL_MS = 6000;
+const ROLL_GENERIC_ERROR = 'No se pudo lanzar el dado. Intenta de nuevo.';
+const START_GENERIC_ERROR = 'No se pudo iniciar la partida. Intenta de nuevo.';
+const PROTOCOL_ERROR = 'Hay una versión nueva del juego. Recarga la página para entrar a la sala.';
+const KNOWN_SPANISH_ERRORS = new Set([
+  'No existe la sala',
+  'Solo el host puede lanzar el dado',
+  'La partida ya empezó',
+  PROTOCOL_ERROR,
+]);
+
+function normalizeLetter(value) {
+  if (typeof value !== 'string') return '';
+  const letter = value.trim().toUpperCase();
+  return /^[A-ZÑ]$/.test(letter) ? letter : '';
+}
+
+/** Known Spanish server messages pass through; technical errors fall back calmly. */
+function serverErrorMessage(message, fallback) {
+  const clean = String(message ?? '').trim();
+  if (/^Hay una versión nueva del juego/i.test(clean)) return PROTOCOL_ERROR;
+  if (KNOWN_SPANISH_ERRORS.has(clean)) return clean;
+  return fallback;
+}
+
+function setHidden(node, hidden) {
+  if (!node) return;
+  node.hidden = Boolean(hidden);
+  if (hidden) node.setAttribute?.('hidden', '');
+  else node.removeAttribute?.('hidden');
+}
+
+/**
+ * Basta in-game letter screen: follows rooms.config live (realtime + poll net).
+ * While the room is still in lobby the host can re-roll the letter as many
+ * times as they want or start the round; everyone else sees the shared letter
+ * and waits calmly. Once playing, the host actions disappear for good.
+ */
+registerScreen('basta-game', () => {
+  const code = state.roomCode;
+  let roomRow = state.room ?? null;
+  let roomState = roomRow?.state ?? null;
+  let gone = false;
+  let channel = null;
+  let pollTimer = null;
+  let busy = null; // null | 'roll' | 'start'
+
+  // ---- Topbar -------------------------------------------------------------
+
+  const bar = topbar(() => leaveToLobby(), 'Salir de la sala');
+  bar.insertBefore(el('span', { class: 'topbar-title' }, 'Basta'), bar.children[1] ?? null);
+
+  // ---- Letter reveal ------------------------------------------------------
+
+  const modeName = el('strong', { class: 'basta-game-mode-name' });
+  const head = el(
+    'section',
+    { class: 'basta-game-head', 'aria-labelledby': 'basta-letter-title' },
+    el('span', { class: 'basta-game-badge' }, icons.sparkles('ic'), 'Letra de la ronda'),
+    el('h1', { class: 'basta-game-title', id: 'basta-letter-title' }, 'La letra es…'),
+    el(
+      'p',
+      { class: 'basta-game-mode' },
+      el('span', { class: 'basta-game-mode-label' }, 'Modo'),
+      modeName,
+    ),
+  );
+
+  const dieLetter = el('span', { class: 'basta-die-letter' }, '…');
+  const dieFace = el(
+    'div',
+    {
+      class: 'basta-die-face',
+      role: 'img',
+      'aria-label': 'Esperando la letra de la ronda',
+    },
+    dieLetter,
+  );
+  const dieTicket = el(
+    'section',
+    {
+      class: 'basta-die-ticket',
+      'data-mode': DEFAULT_MODE,
+      'data-state': 'waiting',
+      'aria-labelledby': 'basta-letter-title',
+    },
+    el('span', { class: 'basta-die-band', 'aria-hidden': 'true' }),
+    dieFace,
+    el(
+      'div',
+      { class: 'basta-die-stub' },
+      el('span', { class: 'basta-die-caption' }, 'La letra de la ronda'),
+    ),
+  );
+
+  const readyCopy = el(
+    'p',
+    { class: 'basta-game-copy' },
+    'Cada palabra empieza con la letra del dado.',
+  );
+
+  const waitingText = el('span', {});
+  const waiting = el(
+    'p',
+    { class: 'basta-game-waiting', role: 'status', 'aria-live': 'polite' },
+    icons.timer('ic'),
+    waitingText,
+  );
+
+  // ---- Host actions (only while lobby + letter + host) --------------------
+
+  const rollHint = el(
+    'p',
+    { class: 'basta-game-hint' },
+    'Si la letra no les gusta, tiren de nuevo.',
+  );
+  const rerollLabel = el('span', {}, 'Tirar de nuevo');
+  const rerollBtn = el(
+    'button',
+    {
+      class: 'btn basta-game-reroll',
+      type: 'button',
+      onclick: () => reroll(),
+    },
+    icons.refresh('ic'),
+    rerollLabel,
+  );
+  const startLabel = el('span', {}, 'Iniciar partida');
+  const startBtn = el(
+    'button',
+    {
+      class: 'btn primary basta-game-start',
+      type: 'button',
+      onclick: () => startGame(),
+    },
+    icons.check('ic'),
+    startLabel,
+  );
+  const actionRow = el(
+    'div',
+    { class: 'basta-game-action-row' },
+    rerollBtn,
+    startBtn,
+  );
+  const actions = el('section', {
+    class: 'basta-game-actions',
+    'aria-label': 'Acciones del host',
+  });
+  let actionsMounted = false;
+
+  // ---- Status -------------------------------------------------------------
+
+  const statusText = el('span', {});
+  const statusLine = el(
+    'p',
+    { class: 'status-line basta-game-status', role: 'alert' },
+    icons.alert('ic'),
+    statusText,
+  );
+  setHidden(statusLine, true);
+
+  const statusMsg = el('p', {
+    class: 'sr-only',
+    role: 'status',
+    'aria-live': 'polite',
+  }, '');
+
+  // ---- Helpers ------------------------------------------------------------
+
+  function isHostNow() {
+    const hostId = roomRow?.host_id ?? state.room?.host_id;
+    if (hostId && state.playerId) return hostId === state.playerId;
+    return Boolean(state.isHost);
+  }
+
+  function setError(message, source = '') {
+    const text = message ?? '';
+    statusText.textContent = text;
+    setHidden(statusLine, !text);
+    statusLine.setAttribute('data-source', source || 'none');
+    if (text) statusMsg.textContent = text;
+  }
+
+  function syncActions(show) {
+    if (show && !actionsMounted) {
+      actions.replaceChildren(rollHint, actionRow);
+      actionsMounted = true;
+    } else if (!show && actionsMounted) {
+      actions.replaceChildren();
+      actionsMounted = false;
+    }
+    setHidden(actions, !show);
+  }
+
+  function paint() {
+    const config = roomRow?.config ?? state.room?.config ?? {};
+    const modeKey = isMode(config.basta_mode) ? config.basta_mode : DEFAULT_MODE;
+    const letter = normalizeLetter(config.basta_letter);
+    const host = isHostNow();
+    const inLobby = roomState === 'lobby';
+
+    modeName.textContent = MODES[modeKey].name;
+    dieTicket.setAttribute('data-mode', modeKey);
+    dieTicket.setAttribute('data-state', letter ? 'ready' : 'waiting');
+    dieLetter.textContent = letter || '…';
+    dieFace.setAttribute(
+      'aria-label',
+      letter ? `Letra de la ronda: ${letter}` : 'Esperando la letra de la ronda',
+    );
+
+    setHidden(readyCopy, !letter);
+    setHidden(statusLine, !statusText.textContent);
+
+    if (letter && inLobby) {
+      rerollLabel.textContent = busy === 'roll' ? 'Tirando…' : 'Tirar de nuevo';
+      startLabel.textContent = busy === 'start' ? 'Iniciando…' : 'Iniciar partida';
+      rerollBtn.disabled = Boolean(busy);
+      startBtn.disabled = Boolean(busy);
+      if (busy) {
+        rerollBtn.setAttribute('aria-busy', busy === 'roll' ? 'true' : 'false');
+        startBtn.setAttribute('aria-busy', busy === 'start' ? 'true' : 'false');
+      } else {
+        rerollBtn.removeAttribute('aria-busy');
+        startBtn.removeAttribute('aria-busy');
+      }
+      syncActions(Boolean(host && !gone));
+    } else {
+      syncActions(false);
+    }
+
+    if (!letter) {
+      waitingText.textContent = 'Esperando la letra de la ronda…';
+      setHidden(waiting, false);
+    } else if (inLobby && !host) {
+      waitingText.textContent = 'Esperando al host…';
+      setHidden(waiting, false);
+    } else {
+      waitingText.textContent = '';
+      setHidden(waiting, true);
+    }
+  }
+
+  function handleRoom(row) {
+    if (gone || !row) return;
+    const letter = normalizeLetter(row.config?.basta_letter);
+    if (row.state === 'lobby' && !letter) {
+      routeLobby();
+      return;
+    }
+    roomRow = { ...(roomRow ?? state.room ?? {}), ...row };
+    roomState = roomRow.state ?? roomState ?? 'lobby';
+    if (row.host_id && state.playerId) {
+      state.isHost = row.host_id === state.playerId;
+    }
+    state.room = { ...(state.room ?? {}), ...roomRow };
+    paint();
+  }
+
+  // ---- RPC actions --------------------------------------------------------
+
+  async function reroll() {
+    if (gone || busy) return;
+    if (!isHostNow()) return;
+    busy = 'roll';
+    setError('');
+    paint();
+    statusMsg.textContent = 'Tirando de nuevo…';
+    try {
+      const { data, error } = await supabase.rpc('basta_roll', { p_code: code });
+      if (gone) return;
+      if (error) {
+        busy = null;
+        paint();
+        setError(serverErrorMessage(error.message, ROLL_GENERIC_ERROR), 'roll');
+        return;
+      }
+      const letter = normalizeLetter(data);
+      const config = { ...(roomRow?.config ?? state.room?.config ?? {}) };
+      if (letter) {
+        config.basta_letter = letter;
+        config.basta_rolled_at = new Date().toISOString();
+      }
+      roomRow = { ...(roomRow ?? state.room ?? {}), config };
+      state.room = { ...(state.room ?? {}), ...roomRow };
+      busy = null;
+      paint();
+    } catch (err) {
+      if (gone) return;
+      busy = null;
+      paint();
+      setError(serverErrorMessage(err?.message ?? '', ROLL_GENERIC_ERROR), 'roll');
+    }
+  }
+
+  async function startGame() {
+    if (gone || busy) return;
+    if (!isHostNow()) return;
+    busy = 'start';
+    setError('');
+    paint();
+    statusMsg.textContent = 'Iniciando la partida…';
+    try {
+      const { error } = await supabase.rpc('basta_start', { p_code: code });
+      if (gone) return;
+      if (error) {
+        busy = null;
+        paint();
+        setError(serverErrorMessage(error.message, START_GENERIC_ERROR), 'start');
+        return;
+      }
+      roomRow = {
+        ...(roomRow ?? state.room ?? {}),
+        state: 'playing',
+        started_at: new Date().toISOString(),
+      };
+      roomState = 'playing';
+      state.room = { ...(state.room ?? {}), ...roomRow };
+      busy = null;
+      paint();
+    } catch (err) {
+      if (gone) return;
+      busy = null;
+      paint();
+      setError(serverErrorMessage(err?.message ?? '', START_GENERIC_ERROR), 'start');
+    }
+  }
+
+  // ---- Realtime, polling and cleanup --------------------------------------
+
+  function cleanup() {
+    if (pollTimer !== null) {
+      clearPageInterval(pollTimer);
+      pollTimer = null;
+    }
+    const ch = channel;
+    channel = null;
+    try {
+      ch?.unsubscribe?.();
+    } catch {
+      // A channel already torn down is fine.
+    }
+    if (state.channel === ch) state.channel = null;
+    stopRoomHeartbeat();
+    stopHostWatch();
+  }
+
+  function routeLobby() {
+    if (gone) return;
+    gone = true;
+    cleanup();
+    go('lobby');
+  }
+
+  function routeHomeGone() {
+    if (gone) return;
+    gone = true;
+    cleanup();
+    state.notice = 'El host salió de la sala.';
+    leaveRoom().finally(() => go('home'));
+  }
+
+  function leaveToLobby() {
+    if (gone) return;
+    gone = true;
+    cleanup();
+    leaveRoom().finally(() => go('home'));
+  }
+
+  async function pollRoom() {
+    if (gone) {
+      cleanup();
+      return;
+    }
+    const { data: row, error } = await supabase
+      .from('rooms')
+      .select('host_id, state, config')
+      .eq('id', code)
+      .maybeSingle();
+    if (gone) return;
+    if (error) return; // transient network failure: keep the screen alive
+    if (!row) {
+      routeHomeGone();
+      return;
+    }
+    handleRoom(row);
+  }
+
+  function startRealtime() {
+    if (!code) return;
+    try {
+      channel = freshChannel(`basta-game:${code}`)
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${code}` },
+          (payload) => {
+            if (gone) return;
+            if (isRoomDeleted(payload)) {
+              routeHomeGone();
+              return;
+            }
+            handleRoom(payload.new);
+          },
+        )
+        .subscribe();
+      state.channel = channel;
+    } catch {
+      // Poll fallback below keeps the letter in sync even without realtime.
+    }
+    if (state.isHost) {
+      startRoomHeartbeat(code);
+    } else {
+      startHostWatch(code, () => {
+        if (gone) return;
+        routeHomeGone();
+      });
+    }
+    pollTimer = pageInterval(pollRoom, POLL_MS);
+  }
+
+  async function init() {
+    if (!code) {
+      routeHomeGone();
+      return;
+    }
+    const { data: row, error } = await supabase
+      .from('rooms')
+      .select('host_id, state, config')
+      .eq('id', code)
+      .maybeSingle();
+    if (gone) return;
+    if (error) return;
+    if (!row) {
+      routeHomeGone();
+      return;
+    }
+    handleRoom(row);
+  }
+
+  onPageLeave(cleanup);
+  paint();
+  startRealtime();
+  init();
+
+  return el(
+    'main',
+    { class: 'screen basta-game', 'data-game': 'basta' },
+    bar,
+    el(
+      'div',
+      { class: 'stage basta-game-stage' },
+      head,
+      dieTicket,
+      waiting,
+      readyCopy,
+      actions,
+      statusLine,
+    ),
+    statusMsg,
+  );
+});

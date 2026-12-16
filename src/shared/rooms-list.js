@@ -274,9 +274,18 @@ export function demoTickets(game = 'impostor', now = Date.now()) {
       offsets: [3, 9, 4],
       minuteShift: 0.25,
     });
+    const basta = gameSet('basta', {
+      codes: ['B4ST', 'BL4Y', 'BF1LL'],
+      offsets: [5, 11, 6],
+      minuteShift: 0.5,
+    });
     return buildRoomTickets({
-      rooms: [...impostor.rooms, ...subasta.rooms],
-      playersByRoom: new Map([...impostor.byRoom, ...subasta.byRoom]),
+      rooms: [...impostor.rooms, ...subasta.rooms, ...basta.rooms],
+      playersByRoom: new Map([
+        ...impostor.byRoom,
+        ...subasta.byRoom,
+        ...basta.byRoom,
+      ]),
       now,
     });
   }

@@ -251,6 +251,10 @@
   background: var(--gold);
   box-shadow: 0 0 8px rgb(247 201 72 / 0.8);
 }
+.rooms-chip--basta .rooms-chip__dot {
+  background: var(--accent-2);
+  box-shadow: 0 0 8px rgb(77 201 255 / 0.8);
+}
 .rooms-chip__count {
   font-variant-numeric: tabular-nums;
   opacity: 0.85;

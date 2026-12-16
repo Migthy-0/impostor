@@ -495,11 +495,62 @@ test('global Salas abiertas list mixes Impostor and Subasta, labels each game an
   );
 
   const chips = filtersOf(tree);
-  assert.deepEqual(chips.map((c) => c.getAttribute('data-filter')), ['all', 'impostor', 'subasta']);
+  assert.deepEqual(chips.map((c) => c.getAttribute('data-filter')), ['all', 'impostor', 'subasta', 'basta']);
   assert.equal(chips[0].getAttribute('aria-pressed'), 'true');
   assert.match(textOf(chips[0]), /Todas\s*4/);
   assert.match(textOf(chips[1]), /Impostor\s*2/);
   assert.match(textOf(chips[2]), /Subasta\s*2/);
+  assert.match(textOf(chips[3]), /Basta\s*0/);
+});
+
+test('Basta rooms appear in the global cartelera with their chip, ticket style and /basta/ handoff', async () => {
+  m.supabase.store.rooms = [
+    room('IMP1', 'impostor', { last_seen: ago(1) }),
+    room('BAST', 'basta', { last_seen: ago(2) }),
+  ];
+  m.supabase.store.players = [
+    ...players('IMP1', ['Mari']),
+    ...players('BAST', ['Chuy']),
+  ];
+
+  const tree = mountSalas();
+  await settle();
+
+  const chips = filtersOf(tree);
+  assert.deepEqual(chips.map((c) => c.getAttribute('data-filter')), ['all', 'impostor', 'subasta', 'basta']);
+  assert.match(textOf(chips[3]), /Basta\s*1/);
+  assert.ok(hasClass(chips[3], 'rooms-chip--basta'), 'Basta chip carries its cyan dot style hook');
+
+  const ticket = ticketsOf(tree).find((t) => t.getAttribute('data-room') === 'BAST');
+  assert.ok(ticket, 'Basta room ticket missing from global list');
+  assert.ok(hasClass(ticket, 'ticket--basta'), 'Basta ticket keeps its existing color class');
+  assert.equal(ticket.getAttribute('data-game'), 'basta');
+  assert.match(wireText(ticket), /Basta/, 'Basta room identifies its game');
+  assert.match(ticket.getAttribute('aria-label'), /Basta/);
+
+  chips[3].dispatchEvent({ type: 'click' });
+  assert.equal(chips[3].getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(ticketsOf(tree).map((t) => t.getAttribute('data-room')), ['BAST']);
+
+  ticketsOf(tree)[0].dispatchEvent({ type: 'click' });
+  assert.deepEqual(m.navigateCalls, ['/basta/?sala=BAST']);
+  assert.equal(m.goCalls.length, 0, 'salas hands a Basta room to its own game page');
+});
+
+test('game home resolves #app[data-game="basta"] to Basta instead of falling back to Impostor', async () => {
+  const app = makeNode('div', { 'data-game': 'basta' });
+  const original = doc.querySelector;
+  doc.querySelector = (sel) => (sel === '#app' ? app : original.call(doc, sel));
+  try {
+    m.state.game = 'impostor';
+    const tree = m.screens['home']({});
+    assert.equal(m.state.game, 'basta', 'page game is authoritative for the Basta home');
+    assert.equal(tree.getAttribute('data-game'), 'basta');
+    assert.match(textOf(tree), /Salas de Basta/);
+    await settle();
+  } finally {
+    doc.querySelector = original;
+  }
 });
 
 test('filter chips switch between the global list and each per-game cartelera without refetching', async () => {
@@ -553,7 +604,7 @@ test('a filter with no matching rooms keeps the chips visible and explains the e
 
   assert.equal(ticketsOf(tree).length, 0);
   assert.match(textOf(tree), /No hay salas de Subasta/);
-  assert.equal(filtersOf(tree).length, 3, 'filters stay available to return to the full list');
+  assert.equal(filtersOf(tree).length, 4, 'filters stay available to return to the full list');
   assert.match(textOf(filtersOf(tree)[0]), /Todas\s*1/);
   assertNoBannedCopy(tree, 'filtered empty');
 });
@@ -662,12 +713,18 @@ test('salas page sends each open ticket to the join route of its own game in one
   m.supabase.store.rooms = [
     room('IMP1', 'impostor', { last_seen: ago(1) }),
     room('SUB1', 'subasta', { last_seen: ago(2) }),
+    room('BAST', 'basta', { last_seen: ago(3) }),
   ];
-  m.supabase.store.players = [...players('IMP1', ['Mari']), ...players('SUB1', ['Chuy'])];
+  m.supabase.store.players = [
+    ...players('IMP1', ['Mari']),
+    ...players('SUB1', ['Chuy']),
+    ...players('BAST', ['Pau']),
+  ];
 
   for (const [roomId, href] of [
     ['IMP1', '/impostor/?sala=IMP1'],
     ['SUB1', '/subasta/?sala=SUB1'],
+    ['BAST', '/basta/?sala=BAST'],
   ]) {
     m.navigateCalls.length = 0;
     const tree = mountSalas();

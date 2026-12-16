@@ -12,7 +12,7 @@ import { pageInterval, clearPageInterval, pageTimeout, clearPageTimeout, onPageL
 import { roomTicket } from '../components/room-ticket.js';
 import { savedIdentity } from '../saved-name.js';
 
-const ROOM_GAMES = ['impostor', 'subasta'];
+const ROOM_GAMES = ['impostor', 'subasta', 'basta'];
 
 /** The game page that owns the current #app (fallback: state.game). */
 function pageGame() {
@@ -150,7 +150,7 @@ function buildRoomsScreen({
   );
   const status = el('p', { class: 'sr-only', role: 'status', 'aria-live': 'polite' }, '');
 
-  // ---- Filtros de la cartelera global (Todas / Impostor / Subasta) ---------
+  // ---- Filtros de la cartelera global (Todas / Impostor / Subasta / Basta) --
   const chipState = new Map();
 
   const setFilter = (key) => {
@@ -192,12 +192,13 @@ function buildRoomsScreen({
         makeChip('all', 'Todas'),
         makeChip('impostor', 'Impostor', 'impostor'),
         makeChip('subasta', 'Subasta', 'subasta'),
+        makeChip('basta', 'Basta', 'basta'),
       )
     : null;
 
   const updateFilters = (tickets) => {
     if (!filters) return;
-    const counts = { all: tickets.length, impostor: 0, subasta: 0 };
+    const counts = { all: tickets.length, impostor: 0, subasta: 0, basta: 0 };
     for (const ticket of tickets) {
       if (Object.hasOwn(counts, ticket.game)) counts[ticket.game] += 1;
     }

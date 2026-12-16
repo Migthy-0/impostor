@@ -59,9 +59,9 @@ and only then drops its `game-shell.css` dependency.
 
 hub (`/`) → choose a game, or open the **Salas** tab in the hub header
 (`/salas/`). The Salas tab is the global cartelera: every live public room of
-every game mixed together, with Todas / Impostor / Subasta filters, the
+every game mixed together, with Todas / Impostor / Subasta / Basta filters, the
 «Toca para entrar» label, loading skeleton, empty state and error with «Reintentar».
-Each game home (`/impostor/`, `/subasta/`) keeps its own **Crear sala** button
+Each game home (`/impostor/`, `/subasta/`, `/basta/`) keeps its own **Crear sala** button
 and lists only that game's open rooms (no cross-game chips), plus a small
 «Ver todas las salas» link to `/salas/` (10 s poll via
 `src/shared/rooms-list.js`). Tapping an open room opens the confirmation sheet
@@ -99,10 +99,18 @@ lotes» sheet lets the host correct or remove any registration while the
 auction runs; the last player with free slots auto-receives the remaining lots
 at `$0`.
 
-Basta stays a local single-device game (no rooms). Its hub card is temporarily hidden
-while Basta is not ready, so the menu offers only Impostor and Subasta; `/basta/`
-still works directly. In dev, `?demo=rooms` fills
-the list with fake lobby/playing/full rooms without hitting Supabase.
+**Basta** (`/basta/`) is now an online room game like Impostor and Subasta,
+and the hub menu offers Impostor, Subasta and Basta. Creating or joining a Basta
+room goes name → lobby (realtime) → host setup: the host picks the Basta mode
+(Basta tradicional / Revoltijo) and presses «Lanzar dado», which calls the
+`basta_roll` RPC (migration `0030_basta_roll.sql`). The roll keeps the room in
+`lobby` and merges the rolled letter and timestamp into `config`, so the host
+can re-roll as many times as needed and then press «Iniciar partida»
+(`basta_start`, which flips the room to `playing`). Every client lands on the
+Basta letter screen showing the letter and mode. The round sheet, timer and
+scoring are not implemented yet, and the old local single-device flow is no
+longer mounted on `/basta/`. In dev, `?demo=rooms` fills the list with fake
+lobby/playing/full rooms without hitting Supabase.
 
 ## Testing
 
@@ -118,7 +126,7 @@ For a manual UI pass, run `pnpm dev` and open the demo cartelera — it is
 gated behind `import.meta.env.DEV` and never reaches Supabase:
 
 - `http://localhost:4321/impostor/?demo=rooms` — fake open/playing/full rooms.
-- `http://localhost:4321/salas/?demo=rooms` — global cartelera with both games.
+- `http://localhost:4321/salas/?demo=rooms` — global cartelera with every game.
 - `http://localhost:4321/impostor/?demo=rooms&lobby=blocked|ready|waiting|closed` — lobby states.
 
 The browser `e2e/` specs are safe too: they run against a local `pnpm dev`
@@ -128,10 +136,10 @@ are created or deleted (see `e2e/README.md`). `mobile.spec.mjs` uses local demo
 data. They still need Playwright and a running dev server; run them explicitly
 with the commands in `e2e/README.md`.
 
-## Basta (local)
+## Basta (online rooms)
 
-Local single-device slice of Basta at `/basta/` with two modes, chosen on a
-mode screen before each round (artboard
+Basta at `/basta/` uses the shared room flow (rooms, lobby, `/salas` cartelera)
+and has two modes, picked by the host in the Basta setup screen (artboard
 `design/basta-modos/02-selector-segmentado.html`):
 
 - **Basta tradicional** — the six fixed categories in order: Nombre, Apellido,
@@ -140,43 +148,49 @@ mode screen before each round (artboard
 - **Revoltijo** — 10 random categories drawn from the 612-entry pool. The 10
   chips shown in the live preview are exactly the categories played; «Otra
   muestra» redraws them and «Esta muestra es la que vas a jugar» confirms that
-  pressing «Jugar» keeps the sample in the same order. The mode screen warns
-  «La letra se sortea al empezar la ronda»; the letter is drawn when the round
-  starts.
+  pressing «Jugar» keeps the sample in the same order.
 
-The segmented control is an accessible radiogroup (roving tabindex, arrow keys,
-`aria-checked`), the last chosen mode is remembered in localStorage under
-`basta-mode` with a safe fallback to Tradicional, and «Otra ronda» at the end
-returns to the mode screen with the remembered mode (fresh Revoltijo sample).
-Answers validate live (trimmed, case- and accent-insensitive: «Álvaro» starts
-with A) with a warning on a wrong first letter; BASTA stays disabled until all
-categories of the round are filled and start with the round letter. Pressing it
-shows «Ronda terminada» with the answers and «Otra ronda». Multiplayer and
-scoring are out of scope: the other players are static UI state, and `?demo=1`
-shows the 10 s «¡Alguien gritó BASTA! Te quedan 10 s» banner on the first round.
+The host's primary action «Lanzar dado» calls `basta_roll`, a security-definer
+RPC that only the host of a lobby room can run. It draws one letter uniformly
+from the 27-letter Spanish alphabet (`A`–`Z` plus `Ñ`) and merges
+`basta_letter` and `basta_rolled_at` into `rooms.config` (keeping `game`,
+`basta_mode` and any other keys) while the room stays in `lobby`. As soon as a
+letter exists every client lands on the Basta letter screen: the host can
+«Tirar de nuevo» (`basta_roll` again, as many times as needed) or «Iniciar
+partida» (`basta_start`), while non-hosts wait calmly. `basta_start` requires
+the host, a lobby room and a rolled single letter, then sets `state = 'playing'`
+and `started_at`. **The answer sheet, round timer and scoring are not
+implemented yet**; the round ends there for now.
 
-- `src/pages/basta.astro` — `/basta/` page shell (no Supabase).
-- `src/games/basta/boot.js` — mount guard; boots the screen once per `#app[data-game="basta"]` on `astro:page-load`.
-- `src/games/basta/screen.js` — vanilla JS mode screen and paper-sheet round mounted into `#app`.
+`/basta/` is no longer a local single-device slice. The old local modules stay
+in the repository untouched: `screen.js` (mode screen + paper-sheet round) and
+its `tests/basta-screen.test.mjs` are no longer mounted by the page;
+`modes.js`, `categories.js` and `basta.js` remain and are reused by the online
+screens.
+
+- `src/pages/basta.astro` — `/basta/` online page shell (imports `rooms.css`, `basta.css` and the boot).
+- `src/games/basta/boot.js` — boot guard; registers shared screens and the Basta screens, consumes `?sala=CODE`, resumes the room on reload and boots once per `#app[data-game="basta"]` on `astro:page-load`.
+- `src/games/basta/screens/` — online Basta screens (`basta-config` host setup + letter die, `basta-game` rolled-letter view).
 - `src/games/basta/categories.js` — hand-written 612-entry category pool and `drawCategories`.
 - `src/games/basta/modes.js` — pure mode config, sample draw (`drawSample`) and safe `basta-mode` persistence.
 - `src/games/basta/basta.js` — pure round rules (classic categories, letter pick, validation, banner countdown).
-- `src/games/basta/basta.css` — mode-screen and answer-sheet styles imported by the page (shared tokens/components come from `src/shared/styles/game-shell.css`).
+- `src/games/basta/basta.css` — Basta styles imported by the page (shared tokens/components come from `src/shared/styles/game-shell.css`).
+- `src/games/basta/screen.js` — legacy local single-device screen, kept in the repo but no longer mounted.
 - `tests/basta.test.mjs` — unit tests for the pure round rules.
 - `tests/basta-categories.test.mjs` — category pool and draw tests.
 - `tests/basta-modes.test.mjs` — mode config, sample draw and persistence tests.
-- `tests/basta-screen.test.mjs` — mounted mode-screen and round tests (fake DOM).
+- `tests/basta-screen.test.mjs` — mounted local mode-screen and round tests (fake DOM).
 
 ## Layout
 
 - `src/pages/` — Astro routes: `index.astro` (`/`), `salas.astro` (`/salas/`), `impostor.astro` (`/impostor/`), `subasta.astro` (`/subasta/`) and `basta.astro` (`/basta/`).
 - `src/layouts/Layout.astro` — hub shell: imports `src/styles/tailwind.css` + `src/styles/global.css`, renders the header with the Salas tab (`aria-current` on `/salas/`), `<ClientRouter />`, and boots the hub widgets (music, version badge, install prompt) on first load and on `astro:page-load`.
-- `src/layouts/GameLayout.astro` — game shell: imports `src/shared/styles/game-shell.css`, renders `<ClientRouter />` and the empty `<div id="app" data-game="…">` that each game mounts into. Impostor and Subasta pages also import `src/shared/styles/rooms.css` (Basta does not).
+- `src/layouts/GameLayout.astro` — game shell: imports `src/shared/styles/game-shell.css`, renders `<ClientRouter />` and the empty `<div id="app" data-game="…">` that each game mounts into. Impostor, Subasta and Basta pages also import `src/shared/styles/rooms.css`.
 - `src/shared/` — shared game infrastructure: `ui.js` (screen registry, `go()`, `el()`), `state.js`, `supabase.js`, `lifecycle.js`, `rooms-list.js` (pure open-rooms mapping/query), room-flow screens (`screens/`), components (`components/room-ticket.js`, `room-sheet.js`) and styles.
 - `src/games/<game>/` — one folder per game:
   - `src/games/impostor/` — Impostor (`main.js` boot + `screens/`, word packs, wiki/description helpers).
   - `src/games/subasta/` — Subasta (`boot.js` + `screens/` and `components/`).
-  - `src/games/basta/` — Basta (`boot.js`, `screen.js`, `basta.js`, `modes.js`, `categories.js`, `basta.css`).
+  - `src/games/basta/` — Basta (`boot.js`, `screens/`, `screen.js`, `basta.js`, `modes.js`, `categories.js`, `basta.css`).
 - `src/styles/tailwind.css` — Tailwind 4 entry and `@theme` tokens (hub-only); `src/styles/global.css` — hub component styles Tailwind utilities do not express; `src/shared/styles/game-shell.css` — shared game tokens/components.
 - `src/shared/lifecycle.js` — ClientRouter lifecycle owner: `pageInterval`/`pageTimeout` track timers, `onPageLeave` registers cleanup, and `runPageLeave()` (wired to `astro:before-swap`) clears those timers, drops every realtime channel (`removeAllChannels`) and runs the leave callbacks.
 
@@ -242,7 +256,7 @@ so no `.env` file is committed. `dist/` is generated, never committed.
 
 ### Version
 
-The discreet footer version (`v2.13.0` on the hub and every game screen) is
+The discreet footer version (`v2.14.0` on the hub and every game screen) is
 read at build time from `package.json` (`"version"`): that file is the single
 source of truth, so there is nothing else to edit. The number changes only when
 asked; there is no automatic bump. To release a new version:

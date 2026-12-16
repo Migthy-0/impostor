@@ -20,7 +20,7 @@ function isDevDemo() {
 registerScreen('name', ({ mode, roomCode, returnTo } = {}) => {
   const isJoin = mode === 'join';
   const isEdit = mode === 'edit';
-  const game = state.game === 'subasta' ? 'subasta' : 'impostor';
+  const game = ['impostor', 'subasta', 'basta'].includes(state.game) ? state.game : 'impostor';
   const saved = isEdit ? savedIdentity() : null;
 
   const input = el('input', {
@@ -270,7 +270,7 @@ registerScreen('name', ({ mode, roomCode, returnTo } = {}) => {
           id: code,
           host_id: state.playerId,
           state: 'lobby',
-          config: { game: state.game ?? 'impostor' },
+          config: { game },
           // Rooms are public by default; the host flips it in Config.
           is_public: true,
         });

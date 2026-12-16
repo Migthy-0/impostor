@@ -7,6 +7,7 @@ import { gameIcon } from '../components/room-ticket.js';
 import { generatingOverlay } from '../components/generating-overlay.js';
 import { pageInterval, clearPageInterval, pageTimeout, onPageLeave } from '../lifecycle.js';
 import { catalogOverlayActive } from '../../games/subasta/config-rules.js';
+import { isMode } from '../../games/basta/modes.js';
 import {
   promptValid,
   configReady,
@@ -18,17 +19,42 @@ import { startRound } from '../../games/impostor/start-round.js';
 import { MAX_PLAYERS } from '../rooms-list.js';
 import { saveName, saveAvatar } from '../saved-name.js';
 
-const GAME_LABELS = { impostor: 'Impostor', subasta: 'Subasta' };
+const GAME_LABELS = { impostor: 'Impostor', subasta: 'Subasta', basta: 'Basta' };
 const MIN_TO_START = MIN_PLAYERS;
+const ROOM_GAMES = ['impostor', 'subasta', 'basta'];
 
-/** Guest waiting copy: Impostor avoids host wording; Subasta keeps its own. */
+/** Guest waiting copy: Impostor avoids host wording; Subasta and Basta keep their own. */
 function waitingCopy(game) {
   return game === 'impostor' ? 'Esperando a que empiece la partida…' : 'Esperando al host…';
 }
 
 function resolveGame(row) {
   const game = row?.config?.game ?? state.game;
-  return game === 'subasta' ? 'subasta' : 'impostor';
+  return ROOM_GAMES.includes(game) ? game : 'impostor';
+}
+
+function hasBastaLetter(row) {
+  const letter = String(row?.config?.basta_letter ?? '').trim();
+  return /^[A-ZÑ]$/i.test(letter);
+}
+
+/** Where a room row sends its clients: Basta also leaves the lobby for the
+ *  letter screen as soon as the host has rolled (the room stays in lobby). */
+function routeFromRoom(row) {
+  const game = row?.config?.game ?? 'impostor';
+  if (row?.state === 'playing') {
+    if (game === 'subasta') return { name: 'subasta-game', params: {} };
+    if (game === 'basta') return { name: 'basta-game', params: {} };
+    return { name: 'countdown', params: { startedAt: row.started_at } };
+  }
+  if (row?.state === 'result') {
+    if (game === 'subasta') return { name: 'subasta-end', params: {} };
+    return { name: 'result', params: {} };
+  }
+  if (game === 'basta' && row?.state === 'lobby' && hasBastaLetter(row)) {
+    return { name: 'basta-game', params: {} };
+  }
+  return null;
 }
 
 const RENAME_GENERIC_ERROR = 'No se pudo cambiar el nombre. Intenta de nuevo.';
@@ -59,7 +85,7 @@ function readDevDemo() {
   if (typeof location === 'undefined') return null;
   const params = new URLSearchParams(location.search);
   if (params.get('demo') !== 'rooms') return null;
-  const game = state.game === 'subasta' ? 'subasta' : 'impostor';
+  const game = ROOM_GAMES.includes(state.game) ? state.game : 'impostor';
   const modeName = params.get('lobby') || 'blocked';
   const full = [
     { id: 'demo-mari', name: 'Mari', avatar: 'star' },
@@ -114,7 +140,9 @@ registerScreen('lobby', () => {
 
   const goConfig = () => {
     const game = resolveGame(roomRow);
-    go(game === 'subasta' ? 'subasta-config' : 'config');
+    if (game === 'subasta') go('subasta-config');
+    else if (game === 'basta') go('basta-config');
+    else go('config');
   };
 
   const configTheme = state.isHost && isImpostor ? el('span', { class: 'lobby-config-theme' }, '') : null;
@@ -506,32 +534,56 @@ registerScreen('lobby', () => {
    */
   const ensureDefaultConfig = (row) => {
     if (defaultConfigAttempted || gone || starting) return;
-    if (!state.isHost || resolveGame(row) !== 'impostor') return;
+    if (!state.isHost) return;
     if (row?.state && row.state !== 'lobby') return;
-    if (promptValid(row?.config?.custom_category)) return;
-    defaultConfigAttempted = true;
-    const config = buildDefaultConfig({
-      lastTheme: loadLastTheme(),
-      recentWords: row?.config?.recent_words,
-      game: row?.config?.game ?? 'impostor',
-    });
-    (async () => {
-      try {
-        const { error } = await supabase
-          .from('rooms')
-          .update({ config })
-          .eq('id', code);
-        if (error || gone) return;
-        // The server row keeps the whole config; adopt it locally right away so
-        // the host does not wait for the realtime echo to enable Iniciar.
-        if (roomRow && !promptValid(roomRow.config?.custom_category)) {
-          roomRow = { ...roomRow, config };
-          render();
+    const game = resolveGame(row);
+    if (game === 'impostor') {
+      if (promptValid(row?.config?.custom_category)) return;
+      defaultConfigAttempted = true;
+      const config = buildDefaultConfig({
+        lastTheme: loadLastTheme(),
+        recentWords: row?.config?.recent_words,
+        game: row?.config?.game ?? 'impostor',
+      });
+      (async () => {
+        try {
+          const { error } = await supabase
+            .from('rooms')
+            .update({ config })
+            .eq('id', code);
+          if (error || gone) return;
+          // The server row keeps the whole config; adopt it locally right away so
+          // the host does not wait for the realtime echo to enable Iniciar.
+          if (roomRow && !promptValid(roomRow.config?.custom_category)) {
+            roomRow = { ...roomRow, config };
+            render();
+          }
+        } catch {
+          // Without a valid theme the start gate stays closed and explains it.
         }
-      } catch {
-        // Without a valid theme the start gate stays closed and explains it.
-      }
-    })();
+      })();
+      return;
+    }
+    if (game === 'basta') {
+      if (isMode(row?.config?.basta_mode)) return;
+      defaultConfigAttempted = true;
+      const config = { ...(row?.config ?? {}), game: 'basta', basta_mode: 'trad' };
+      (async () => {
+        try {
+          const { error } = await supabase
+            .from('rooms')
+            .update({ config })
+            .eq('id', code);
+          if (error || gone) return;
+          if (roomRow && !isMode(roomRow.config?.basta_mode)) {
+            roomRow = { ...roomRow, config };
+            render();
+          }
+        } catch {
+          // Without a saved mode the setup screen still defaults safely to trad.
+        }
+      })();
+    }
   };
 
   const updateDock = (count) => {
@@ -877,24 +929,14 @@ registerScreen('lobby', () => {
         // Any state beyond lobby means the room moved on (host started the
         // game or a tally landed): route ONE last time, then fully shut the
         // lobby down so stale events and the poll fallback never re-launch it.
-        if (roomRow.state === 'playing') {
+        const route = routeFromRoom(roomRow);
+        if (route) {
           gone = true;
           clearPageInterval(pollTimer);
           pollTimer = null;
           channel.unsubscribe();
           state.channel = null;
-          if ((roomRow.config?.game ?? 'impostor') === 'subasta') go('subasta-game');
-          else go('countdown', { startedAt: roomRow.started_at });
-          return;
-        }
-        if (roomRow.state === 'result') {
-          gone = true;
-          clearPageInterval(pollTimer);
-          pollTimer = null;
-          channel.unsubscribe();
-          state.channel = null;
-          if ((roomRow.config?.game ?? 'impostor') === 'subasta') go('subasta-end');
-          else go('result');
+          go(route.name, route.params);
           return;
         }
         // The host's heartbeat only touches last_seen every 30 s; repainting the
@@ -950,24 +992,14 @@ registerScreen('lobby', () => {
       return;
     }
     syncGenOverlay(row);
-    if (row.state === 'playing') {
+    const route = routeFromRoom(row);
+    if (route) {
       gone = true;
       clearPageInterval(pollTimer);
       pollTimer = null;
       channel.unsubscribe();
       state.channel = null;
-      if ((row.config?.game ?? 'impostor') === 'subasta') go('subasta-game');
-      else go('countdown', { startedAt: row.started_at });
-      return;
-    }
-    if (row.state === 'result') {
-      gone = true;
-      clearPageInterval(pollTimer);
-      pollTimer = null;
-      channel.unsubscribe();
-      state.channel = null;
-      if ((row.config?.game ?? 'impostor') === 'subasta') go('subasta-end');
-      else go('result');
+      go(route.name, route.params);
     }
   };
   pollTimer = pageInterval(pollRoom, 8000);
@@ -992,22 +1024,14 @@ registerScreen('lobby', () => {
     render();
     syncGenOverlay(room);
     ensureDefaultConfig(room);
-    if (room.state === 'playing') {
+    const route = routeFromRoom(room);
+    if (route) {
       gone = true;
       clearPageInterval(pollTimer);
       pollTimer = null;
       channel.unsubscribe();
       state.channel = null;
-      if ((room.config?.game ?? 'impostor') === 'subasta') go('subasta-game');
-      else go('countdown', { startedAt: room.started_at });
-    } else if (room.state === 'result') {
-      gone = true;
-      clearPageInterval(pollTimer);
-      pollTimer = null;
-      channel.unsubscribe();
-      state.channel = null;
-      if ((room.config?.game ?? 'impostor') === 'subasta') go('subasta-end');
-      else go('result');
+      go(route.name, route.params);
     }
   })();
 

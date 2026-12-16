@@ -383,7 +383,7 @@ test('fetchLiveRooms throws when either query reports an error', async () => {
 // ---- dev demo data ---------------------------------------------------------
 
 test('demoTickets provides one open lobby, one playing and one full ticket for the game', () => {
-  for (const game of ['impostor', 'subasta']) {
+  for (const game of ['impostor', 'subasta', 'basta']) {
     const tickets = demoTickets(game, NOW);
     assert.equal(tickets.length, 3);
     assert.ok(tickets.every((t) => t.game === game));
@@ -395,7 +395,7 @@ test('demoTickets provides one open lobby, one playing and one full ticket for t
 });
 
 test('cartelera ticket copy never mentions código or IA', () => {
-  for (const game of ['impostor', 'subasta']) {
+  for (const game of ['impostor', 'subasta', 'basta']) {
     for (const ticket of demoTickets(game, NOW)) {
       const copy = [ticket.gameLabel, ticket.stateLabel, ticket.stubText ?? '', ticket.host.name].join(' ');
       assert.doesNotMatch(copy, /código/i);
@@ -463,10 +463,11 @@ test('fetchLiveRooms without a game reads every fresh public room once (mixed im
   assert.deepEqual(onlySubasta.map((t) => t.id), ['SUBA']);
 });
 
-test('demoTickets("all") mixes Impostor and Subasta with unique room ids while per-game demos stay unchanged', () => {
+test('demoTickets("all") mixes Impostor, Subasta and Basta with unique room ids while per-game demos stay unchanged', () => {
   const mixed = demoTickets('all', NOW);
   assert.ok(mixed.some((t) => t.game === 'impostor'), 'missing impostor demo rooms');
   assert.ok(mixed.some((t) => t.game === 'subasta'), 'missing subasta demo rooms');
+  assert.ok(mixed.some((t) => t.game === 'basta'), 'missing basta demo rooms');
   assert.equal(new Set(mixed.map((t) => t.id)).size, mixed.length, 'demo room ids must be unique');
   assert.ok(mixed.some((t) => t.game === 'subasta' && t.state === 'open' && t.status === 'lobby'));
   assert.ok(mixed.some((t) => t.game === 'subasta' && t.state === 'locked' && t.status === 'playing'));
@@ -474,7 +475,7 @@ test('demoTickets("all") mixes Impostor and Subasta with unique room ids while p
   assert.equal(mixed[0].state, 'open', 'open rooms stay first');
   assert.equal(mixed.at(-1).state, 'locked', 'locked rooms stay last');
 
-  for (const game of ['impostor', 'subasta']) {
+  for (const game of ['impostor', 'subasta', 'basta']) {
     const perGame = demoTickets(game, NOW);
     assert.equal(perGame.length, 3);
     assert.ok(perGame.every((t) => t.game === game));

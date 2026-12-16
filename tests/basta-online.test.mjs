@@ -1,0 +1,791 @@
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+
+/**
+ * Mounts the real Basta online screens (basta-config + basta-game) in Node
+ * with a fake DOM, fake Supabase and mocked shared modules. Asserts the host
+ * mode picker / dice roll contract (S2, S4) and the in-game letter reveal
+ * (S3, no scoring or answer sheet yet).
+ */
+
+// ---- minimal fake DOM ------------------------------------------------------
+
+function flatten(kids) {
+  return kids.flat(Infinity).filter((k) => k !== null && k !== undefined && k !== false);
+}
+
+function makeNode(tag) {
+  let classSet = new Set();
+  const node = {
+    tag,
+    tagName: String(tag).toUpperCase(),
+    nodeType: 1,
+    children: [],
+    parentNode: null,
+    _attrs: new Map(),
+    _listeners: new Map(),
+    style: {},
+    value: '',
+    disabled: false,
+    hidden: false,
+    tabIndex: 0,
+    id: '',
+    dataset: {},
+    get textContent() {
+      return this.children.map((c) => (c && typeof c === 'object' ? c.textContent : String(c))).join('');
+    },
+    set textContent(v) {
+      this.children = [String(v ?? '')];
+    },
+    get className() {
+      return [...classSet].join(' ');
+    },
+    set className(v) {
+      classSet = new Set(String(v ?? '').split(/\s+/).filter(Boolean));
+    },
+    classList: {
+      add(...tokens) { for (const t of tokens) if (t) classSet.add(t); },
+      remove(...tokens) { for (const t of tokens) classSet.delete(t); },
+      toggle(token, force) {
+        const on = force === undefined ? !classSet.has(token) : Boolean(force);
+        if (on) classSet.add(token);
+        else classSet.delete(token);
+        return on;
+      },
+      contains(token) { return classSet.has(token); },
+    },
+    setAttribute(k, v) {
+      const key = String(k);
+      this._attrs.set(key, String(v));
+      if (key === 'class') this.className = v;
+      else if (key === 'id') this.id = String(v);
+      else if (key === 'hidden') this.hidden = true;
+      else if (key === 'disabled') this.disabled = true;
+      else if (key === 'tabindex') this.tabIndex = Number(v);
+      else if (key.startsWith('data-')) {
+        const prop = key.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+        this.dataset[prop] = String(v);
+      }
+    },
+    getAttribute(k) {
+      return this._attrs.has(k) ? this._attrs.get(k) : null;
+    },
+    hasAttribute(k) { return this._attrs.has(k); },
+    removeAttribute(k) {
+      this._attrs.delete(k);
+      if (k === 'hidden') this.hidden = false;
+      if (k === 'disabled') this.disabled = false;
+    },
+    addEventListener(type, fn) {
+      const arr = this._listeners.get(type) ?? [];
+      arr.push(fn);
+      this._listeners.set(type, arr);
+    },
+    removeEventListener(type, fn) {
+      const arr = this._listeners.get(type) ?? [];
+      this._listeners.set(type, arr.filter((f) => f !== fn));
+    },
+    dispatchEvent(event) {
+      const ev = typeof event === 'string' ? { type: event } : event;
+      ev.preventDefault ??= () => {};
+      for (const fn of [...(this._listeners.get(ev.type) ?? [])]) fn(ev);
+    },
+    focus() {
+      if (globalThis.document) globalThis.document.activeElement = this;
+    },
+    append(...kids) {
+      for (const kid of flatten(kids)) {
+        if (typeof kid === 'object') {
+          kid.parentNode = this;
+          this.children.push(kid);
+        } else {
+          this.children.push(String(kid));
+        }
+      }
+    },
+    prepend(...kids) {
+      this.children.unshift(...flatten(kids));
+    },
+    insertBefore(newNode, ref) {
+      const idx = ref == null ? -1 : this.children.indexOf(ref);
+      if (idx === -1) this.children.push(newNode);
+      else this.children.splice(idx, 0, newNode);
+      newNode.parentNode = this;
+      return newNode;
+    },
+    replaceChildren(...kids) {
+      this.children = flatten(kids);
+      for (const kid of this.children) {
+        if (kid && typeof kid === 'object') kid.parentNode = this;
+      }
+    },
+    remove() {
+      if (!this.parentNode) return;
+      this.parentNode.children = this.parentNode.children.filter((c) => c !== this);
+      this.parentNode = null;
+    },
+    contains(other) {
+      if (other === this) return true;
+      return this.children.some((c) => c && typeof c === 'object' && c.contains?.(other));
+    },
+    querySelector() { return null; },
+  };
+  return node;
+}
+
+function makeEl(tag, attrs = {}, ...children) {
+  const node = makeNode(tag);
+  for (const [k, v] of Object.entries(attrs ?? {})) {
+    if (k === 'class') node.className = v;
+    else if (k.startsWith('on') && typeof v === 'function') {
+      node.addEventListener(k.slice(2), v);
+    } else if (typeof v === 'boolean') {
+      if (v) node.setAttribute(k, '');
+    } else if (v !== null && v !== undefined) {
+      node.setAttribute(k, v);
+    }
+  }
+  node.append(...children);
+  return node;
+}
+
+function findAll(node, match, out = []) {
+  if (!node || typeof node !== 'object') return out;
+  if (match(node)) out.push(node);
+  for (const c of node.children ?? []) findAll(c, match, out);
+  return out;
+}
+
+const hasClass = (node, cls) => Boolean(node.classList?.contains?.(cls));
+const byClass = (root, cls) => findAll(root, (n) => hasClass(n, cls));
+const byRole = (root, role) => findAll(root, (n) => n.getAttribute?.('role') === role);
+const buttonWithText = (root, label) =>
+  findAll(root, (n) => n.tag === 'button' && textOf(n).includes(label));
+const radios = (root) => byRole(root, 'radio');
+const radioByMode = (root, mode) =>
+  radios(root).find((r) => r.getAttribute('data-mode') === mode);
+const click = (node) => {
+  assert.ok(node, 'clicked node is missing');
+  node.dispatchEvent({ type: 'click' });
+};
+const norm = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
+
+function textOf(node) {
+  if (node === null || node === undefined) return '';
+  if (typeof node !== 'object') return String(node);
+  return (node.children ?? []).map(textOf).join(' ');
+}
+
+// ---- fake Supabase ---------------------------------------------------------
+
+function makeSupabase() {
+  const client = {
+    room: null,
+    readError: null,
+    updates: [],
+    updateError: null,
+    rpcCalls: [],
+    rpcError: null,
+    rpcGate: null,
+    rollLetter: 'A',
+    rollQueue: [],
+    channels: [],
+    from(table) {
+      const q = { table, select: null, filters: [] };
+      const clone = (row) => (row
+        ? { ...row, config: row.config && typeof row.config === 'object' ? { ...row.config } : row.config }
+        : row);
+      const resolve = async () => {
+        if (table === 'rooms') return { data: clone(client.room), error: client.readError };
+        return { data: null, error: null };
+      };
+      const builder = {
+        select(cols) { q.select = cols; return builder; },
+        eq(col, val) { q.filters.push([col, val]); return builder; },
+        order() { return builder; },
+        maybeSingle() { return resolve(); },
+        single() { return resolve(); },
+        update(payload) {
+          const entry = { table, payload, filters: [] };
+          client.updates.push(entry);
+          return {
+            eq(col, val) {
+              entry.filters.push([col, val]);
+              if (client.updateError) return Promise.resolve({ data: null, error: client.updateError });
+              if (table === 'rooms' && client.room) {
+                client.room = {
+                  ...client.room,
+                  ...payload,
+                  ...(payload?.config && typeof payload.config === 'object'
+                    ? { config: { ...payload.config } }
+                    : {}),
+                };
+              }
+              return Promise.resolve({ data: null, error: null });
+            },
+          };
+        },
+      };
+      return builder;
+    },
+    async rpc(name, args) {
+      client.rpcCalls.push({ name, args });
+      if (client.rpcGate) await client.rpcGate;
+      if (client.rpcError) return { data: null, error: client.rpcError };
+      if (name === 'basta_roll') {
+        const letter = client.rollQueue.length
+          ? client.rollQueue.shift()
+          : (client.rollLetter ?? 'A');
+        if (client.room) {
+          client.room = {
+            ...client.room,
+            config: {
+              ...(client.room.config ?? {}),
+              basta_letter: letter,
+              basta_rolled_at: '2026-01-01T10:05:00.000Z',
+            },
+          };
+        }
+        return { data: letter, error: null };
+      }
+      if (name === 'basta_start') {
+        if (client.room) {
+          client.room = {
+            ...client.room,
+            state: 'playing',
+            started_at: '2026-01-01T10:05:00.000Z',
+          };
+        }
+        return { data: null, error: null };
+      }
+      return { data: null, error: null };
+    },
+    channel(name) {
+      const ch = {
+        name,
+        handlers: [],
+        unsubscribed: false,
+        on(type, filter, cb) { ch.handlers.push({ type, filter, cb }); return ch; },
+        subscribe() { return ch; },
+        unsubscribe() { ch.unsubscribed = true; return ch; },
+      };
+      client.channels.push(ch);
+      return ch;
+    },
+    auth: { getUser: async () => ({ data: { user: null } }) },
+  };
+  return client;
+}
+
+// ---- module mocks ----------------------------------------------------------
+
+const m = {
+  screens: {},
+  goCalls: [],
+  leaveCalls: 0,
+  heartbeats: 0,
+  heartbeatStops: 0,
+  watchStops: 0,
+  hostWatch: null,
+  intervals: [],
+  cleared: [],
+  timeouts: [],
+  clearedTimeouts: [],
+  pageLeave: [],
+  state: {
+    playerId: 'u1',
+    playerName: 'Mari',
+    playerAvatar: null,
+    roomCode: 'B4ST',
+    isHost: true,
+    game: 'basta',
+    room: null,
+    roomPlayers: [],
+    channel: null,
+  },
+  supabase: makeSupabase(),
+  el: makeEl,
+  musicButton: () => makeEl('button', { class: 'music-btn', type: 'button', 'aria-label': 'Música' }),
+  makeIcon: (name) => makeEl('svg', { class: 'ic', 'data-icon': name }),
+};
+globalThis.__bastaOnline = m;
+
+const SUPABASE_SRC = `
+const g = () => globalThis.__bastaOnline;
+export const supabase = new Proxy({}, {
+  get(_t, prop) { return g().supabase[prop]; },
+  set(_t, prop, v) { g().supabase[prop] = v; return true; },
+});
+export const freshChannel = (name) => g().supabase.channel(name);
+`;
+const UI_SRC = `
+const g = () => globalThis.__bastaOnline;
+export function registerScreen(name, render) { g().screens[name] = render; }
+export function go(name, params = {}) { g().goCalls.push({ name, params }); }
+export function el(tag, attrs, ...children) { return g().el(tag, attrs, ...children); }
+export function musicButton() { return g().musicButton(); }
+export function topbar(backTo, label = 'Volver') {
+  const nav = g().el('nav', { class: 'topbar' });
+  nav.append(g().el('button', { class: 'btn ghost back', type: 'button', onclick: backTo }, g().el('span', {}, label)));
+  nav.append(g().musicButton());
+  return nav;
+}
+`;
+const STATE_SRC = `
+const g = () => globalThis.__bastaOnline;
+export const state = g().state;
+export function saveSession() {}
+export async function leaveRoom() { g().leaveCalls += 1; }
+export function isRoomDeleted(payload) {
+  return payload?.eventType === 'DELETE' || (!!payload?.old && !payload?.new);
+}
+export function startRoomHeartbeat() { g().heartbeats += 1; }
+export function stopRoomHeartbeat() { g().heartbeatStops += 1; }
+export function startHostWatch(code, onGone) { g().hostWatch = onGone; }
+export function stopHostWatch() { g().watchStops += 1; }
+`;
+const ICONS_SRC = `
+const g = () => globalThis.__bastaOnline;
+export const icons = new Proxy({}, {
+  get(_t, prop) { return (cls) => g().el('svg', { class: cls || 'ic', 'data-icon': prop }); },
+});
+export const CATEGORY_ICONS = {};
+`;
+const LIFECYCLE_SRC = `
+const g = () => globalThis.__bastaOnline;
+let seq = 1;
+export function pageInterval(fn, ms) {
+  const id = seq++;
+  g().intervals.push({ id, fn, ms });
+  return id;
+}
+export function clearPageInterval(id) { g().cleared.push(id); }
+export function pageTimeout(fn, ms) {
+  const id = seq++;
+  g().timeouts.push({ id, fn, ms });
+  return id;
+}
+export function clearPageTimeout(id) { g().clearedTimeouts.push(id); }
+export function onPageLeave(fn) {
+  g().pageLeave.push(fn);
+  return () => {};
+}
+`;
+
+function pickMock(url) {
+  if (url.endsWith('/src/shared/supabase.js')) return SUPABASE_SRC;
+  if (url.endsWith('/src/shared/ui.js')) return UI_SRC;
+  if (url.endsWith('/src/shared/state.js')) return STATE_SRC;
+  if (url.endsWith('/src/shared/icons.js')) return ICONS_SRC;
+  if (url.endsWith('/src/shared/lifecycle.js')) return LIFECYCLE_SRC;
+  if (url.endsWith('/src/games/basta/basta.css')) return 'export {};';
+  return null;
+}
+registerHooks({
+  load(url, context, nextLoad) {
+    const source = pickMock(url);
+    if (source != null) return { format: 'module', shortCircuit: true, source };
+    return nextLoad(url, context);
+  },
+});
+
+const doc = {
+  activeElement: null,
+  createElement(tag) { return makeNode(tag); },
+  createTextNode(t) { return String(t); },
+  querySelector() { return null; },
+  addEventListener() {},
+  removeEventListener() {},
+  body: { append() {}, remove() {} },
+};
+Object.defineProperty(globalThis, 'document', { value: doc, configurable: true });
+Object.defineProperty(globalThis, 'window', {
+  value: { location: { href: '' }, scrollTo() {}, matchMedia: () => ({ matches: false }) },
+  configurable: true,
+});
+
+await import('../src/games/basta/screens/config.js');
+await import('../src/games/basta/screens/game.js');
+
+async function settle(rounds = 10) {
+  for (let i = 0; i < rounds; i += 1) {
+    await Promise.resolve();
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+}
+
+function resetState() {
+  m.state.playerId = 'u1';
+  m.state.playerName = 'Mari';
+  m.state.playerAvatar = null;
+  m.state.roomCode = 'B4ST';
+  m.state.isHost = true;
+  m.state.game = 'basta';
+  m.state.room = null;
+  m.state.roomPlayers = [];
+  m.state.channel = null;
+}
+
+const ROOM = (overrides = {}) => ({
+  id: 'B4ST',
+  host_id: 'u1',
+  state: 'lobby',
+  config: { game: 'basta', basta_mode: 'trad', keep_me: 'yes' },
+  started_at: null,
+  ...overrides,
+});
+
+beforeEach(() => {
+  m.goCalls.length = 0;
+  m.leaveCalls = 0;
+  m.heartbeats = 0;
+  m.heartbeatStops = 0;
+  m.watchStops = 0;
+  m.hostWatch = null;
+  m.intervals.length = 0;
+  m.cleared.length = 0;
+  m.timeouts.length = 0;
+  m.clearedTimeouts.length = 0;
+  m.pageLeave.length = 0;
+  m.supabase = makeSupabase();
+  resetState();
+  doc.activeElement = null;
+});
+
+// ---- basta-config ----------------------------------------------------------
+
+test('basta-config renders both Basta modes, the letter hint and the single Lanzar dado action', async () => {
+  m.supabase.room = ROOM();
+  const tree = m.screens['basta-config']();
+  await settle();
+
+  assert.equal(tree.getAttribute('data-game'), 'basta');
+  assert.ok(hasClass(tree, 'basta-config-screen'), 'root exposes the config screen scope');
+
+  const list = radios(tree);
+  assert.equal(list.length, 2, 'both modes render as radios');
+  assert.equal(radioByMode(tree, 'trad')?.getAttribute('aria-checked'), 'true');
+  assert.equal(radioByMode(tree, 'revoltijo')?.getAttribute('aria-checked'), 'false');
+  assert.match(textOf(radioByMode(tree, 'trad')), /Basta tradicional/);
+  assert.match(textOf(radioByMode(tree, 'trad')), /Las 6 de siempre/);
+  assert.match(textOf(radioByMode(tree, 'revoltijo')), /Revoltijo/);
+  assert.match(textOf(radioByMode(tree, 'revoltijo')), /10 categorías al azar de más de 600/);
+
+  const copy = norm(textOf(tree));
+  assert.match(copy, /La letra se sortea al empezar la ronda/);
+
+  const roll = buttonWithText(tree, 'Lanzar dado');
+  assert.equal(roll.length, 1, 'single primary roll action');
+  assert.equal(m.supabase.updates.length, 0, 'mounting reads the saved mode without rewriting config');
+  assert.equal(m.supabase.rpcCalls.length, 0, 'mounting never rolls the die');
+});
+
+test('basta-config changing the mode merges rooms.config without dropping existing keys', async () => {
+  m.supabase.room = ROOM({
+    config: { game: 'basta', basta_mode: 'trad', keep_me: 'yes', extra: { nested: true } },
+  });
+  const tree = m.screens['basta-config']();
+  await settle();
+
+  click(radioByMode(tree, 'revoltijo'));
+  await settle();
+
+  assert.equal(radioByMode(tree, 'trad')?.getAttribute('aria-checked'), 'false');
+  assert.equal(radioByMode(tree, 'revoltijo')?.getAttribute('aria-checked'), 'true');
+
+  const last = m.supabase.updates.at(-1);
+  assert.ok(last, 'mode change wrote the room config');
+  assert.equal(last.table, 'rooms');
+  assert.equal(last.filters.length, 1);
+  assert.deepEqual(last.filters[0], ['id', 'B4ST']);
+  assert.deepEqual(last.payload.config, {
+    game: 'basta',
+    basta_mode: 'revoltijo',
+    keep_me: 'yes',
+    extra: { nested: true },
+  });
+});
+
+test('basta-config Lanzar dado saves game+mode then calls basta_roll once even on double tap', async () => {
+  m.supabase.room = ROOM({
+    config: { basta_mode: 'revoltijo', keep_me: 'yes' },
+  });
+  const tree = m.screens['basta-config']();
+  await settle();
+
+  let release;
+  m.supabase.rpcGate = new Promise((resolve) => { release = resolve; });
+  m.supabase.rollLetter = 'R';
+
+  const roll = buttonWithText(tree, 'Lanzar dado')[0];
+  click(roll);
+  click(roll);
+  await settle();
+
+  assert.equal(m.supabase.rpcCalls.length, 1, 'double tap only rolls once');
+  assert.deepEqual(m.supabase.rpcCalls[0], {
+    name: 'basta_roll',
+    args: { p_code: 'B4ST' },
+  });
+  assert.match(norm(textOf(roll)), /Lanzando/, 'busy state names the pending roll');
+
+  const saved = m.supabase.updates.at(-1);
+  assert.deepEqual(saved.payload.config, {
+    game: 'basta',
+    basta_mode: 'revoltijo',
+    keep_me: 'yes',
+  }, 'game and current mode are saved merged before rolling');
+
+  release();
+  await settle();
+
+  assert.equal(m.supabase.rpcCalls.length, 1, 'still one roll after the RPC settles');
+  assert.deepEqual(m.goCalls, [{ name: 'basta-game', params: {} }]);
+  assert.equal(m.supabase.channels[0]?.unsubscribed, true, 'config watcher closes on success');
+});
+
+test('basta-config roll error shows calm Spanish copy and never renders raw server text', async () => {
+  m.supabase.room = ROOM();
+  m.supabase.rpcError = {
+    message: 'duplicate key value violates unique constraint "rooms_pkey" (SQLSTATE 23505)',
+  };
+  const tree = m.screens['basta-config']();
+  await settle();
+
+  click(buttonWithText(tree, 'Lanzar dado')[0]);
+  await settle();
+
+  assert.equal(m.supabase.rpcCalls.length, 1);
+  const copy = norm(textOf(tree));
+  assert.match(copy, /No se pudo lanzar el dado\. Intenta de nuevo\./);
+  assert.doesNotMatch(copy, /duplicate key|SQLSTATE|23505/i, 'technical server text never reaches the screen');
+  assert.equal(m.goCalls.length, 0, 'a failed roll stays on the config screen');
+});
+
+test('basta-config routes non-host away and sends a playing room to basta-game', async () => {
+  m.state.isHost = false;
+  m.supabase.room = ROOM();
+  m.screens['basta-config']();
+  await settle();
+  assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }], 'non-host returns to the lobby calmly');
+
+  m.goCalls.length = 0;
+  m.supabase = makeSupabase();
+  m.state.isHost = true;
+  m.supabase.room = ROOM({ state: 'playing' });
+  m.screens['basta-config']();
+  await settle();
+  assert.deepEqual(m.goCalls, [{ name: 'basta-game', params: {} }], 'non-lobby playing room routes to the game');
+});
+
+// ---- basta-game ------------------------------------------------------------
+
+test('basta-game renders the rolled letter big and the chosen mode for both modes, with no sheet or score yet', async () => {
+  m.supabase.room = ROOM({
+    state: 'playing',
+    config: { game: 'basta', basta_mode: 'trad', basta_letter: 'A', basta_rolled_at: '2026-01-01T10:05:00.000Z' },
+  });
+  const tree = m.screens['basta-game']();
+  await settle();
+
+  assert.equal(tree.getAttribute('data-game'), 'basta');
+  assert.ok(hasClass(tree, 'basta-game'), 'root exposes the game screen scope');
+  const letter = byClass(tree, 'basta-die-letter')[0];
+  assert.equal(norm(textOf(letter)), 'A', 'rolled letter is the hero');
+  assert.match(norm(textOf(tree)), /Basta tradicional/);
+  assert.match(norm(textOf(tree)), /La letra es/);
+
+  assert.equal(byClass(tree, 'basta-hoja').length, 0, 'no answer sheet yet');
+  assert.equal(byClass(tree, 'basta-row').length, 0);
+  assert.equal(byClass(tree, 'basta-answer').length, 0);
+  assert.equal(findAll(tree, (n) => n.tag === 'input' || n.tag === 'textarea').length, 0);
+  assert.equal(buttonWithText(tree, 'Otra ronda').length, 0);
+  assert.doesNotMatch(norm(textOf(tree)), /puntaje|marcador|\bscore\b/i);
+
+  // Revoltijo with Ñ from the Spanish alphabet.
+  resetState();
+  m.supabase = makeSupabase();
+  m.supabase.room = ROOM({
+    state: 'playing',
+    config: { game: 'basta', basta_mode: 'revoltijo', basta_letter: 'Ñ', basta_rolled_at: '2026-01-01T10:05:00.000Z' },
+  });
+  const tree2 = m.screens['basta-game']();
+  await settle();
+  assert.equal(norm(textOf(byClass(tree2, 'basta-die-letter')[0])), 'Ñ');
+  assert.match(norm(textOf(tree2)), /Revoltijo/);
+  assert.equal(byClass(tree2, 'basta-hoja').length, 0);
+  assert.equal(findAll(tree2, (n) => n.tag === 'input' || n.tag === 'textarea').length, 0);
+});
+
+test('basta-game shows a calm waiting state without a letter and follows the room live', async () => {
+  m.supabase.room = ROOM({
+    state: 'playing',
+    config: { game: 'basta', basta_mode: 'revoltijo' },
+  });
+  const tree = m.screens['basta-game']();
+  await settle();
+
+  const copy = norm(textOf(tree));
+  assert.match(copy, /Esperando/, 'waiting state is explicit and calm');
+  assert.match(copy, /Revoltijo/);
+  assert.equal(byClass(tree, 'basta-hoja').length, 0);
+
+  const channel = m.supabase.channels.find((ch) =>
+    ch.handlers.some((h) => h.filter?.table === 'rooms'));
+  assert.ok(channel, 'basta-game subscribes to the room');
+  const handler = channel.handlers.find((h) => h.filter?.table === 'rooms').cb;
+
+  handler({
+    eventType: 'UPDATE',
+    new: ROOM({
+      state: 'playing',
+      config: { game: 'basta', basta_mode: 'revoltijo', basta_letter: 'M', basta_rolled_at: '2026-01-01T10:05:00.000Z' },
+    }),
+  });
+
+  assert.equal(norm(textOf(byClass(tree, 'basta-die-letter')[0])), 'M');
+  assert.equal(byClass(tree, 'basta-game-waiting')[0]?.hidden, true, 'waiting notice hides once the letter lands');
+  assert.match(norm(textOf(tree)), /Revoltijo/);
+});
+
+test('basta-game host in lobby can re-roll safely and then start the round; actions disappear once playing', async () => {
+  m.supabase.room = ROOM({
+    state: 'lobby',
+    config: { game: 'basta', basta_mode: 'trad', basta_letter: 'A' },
+  });
+  const tree = m.screens['basta-game']();
+  await settle();
+
+  assert.equal(norm(textOf(byClass(tree, 'basta-die-letter')[0])), 'A');
+  const reroll = buttonWithText(tree, 'Tirar de nuevo');
+  const start = buttonWithText(tree, 'Iniciar partida');
+  assert.equal(reroll.length, 1, 'host in lobby sees Tirar de nuevo');
+  assert.equal(start.length, 1, 'host in lobby sees Iniciar partida');
+
+  // Re-roll: busy guard / double-tap safe, calls basta_roll again and stays in lobby.
+  let release;
+  m.supabase.rpcGate = new Promise((resolve) => { release = resolve; });
+  m.supabase.rollQueue = ['C'];
+  click(reroll[0]);
+  click(reroll[0]);
+  await settle();
+  assert.equal(m.supabase.rpcCalls.length, 1, 'double tap only re-rolls once');
+  assert.deepEqual(m.supabase.rpcCalls[0], { name: 'basta_roll', args: { p_code: 'B4ST' } });
+  assert.match(norm(textOf(reroll[0])), /Tirando/, 're-roll shows a busy state');
+  assert.equal(reroll[0].disabled, true);
+  release();
+  await settle();
+
+  assert.equal(m.supabase.rpcCalls.length, 1);
+  assert.equal(norm(textOf(byClass(tree, 'basta-die-letter')[0])), 'C', 'new rolled letter renders big');
+  assert.equal(buttonWithText(tree, 'Tirar de nuevo').length, 1, 'host can re-roll again while still in lobby');
+  assert.equal(buttonWithText(tree, 'Iniciar partida').length, 1);
+
+  // Start: calls basta_start, room flips to playing and host actions disappear.
+  click(buttonWithText(tree, 'Iniciar partida')[0]);
+  await settle();
+  assert.equal(m.supabase.rpcCalls.length, 2);
+  assert.deepEqual(m.supabase.rpcCalls[1], { name: 'basta_start', args: { p_code: 'B4ST' } });
+  assert.equal(norm(textOf(byClass(tree, 'basta-die-letter')[0])), 'C', 'letter stays as the round letter');
+  assert.equal(buttonWithText(tree, 'Tirar de nuevo').length, 0, 're-roll action disappears once playing');
+  assert.equal(buttonWithText(tree, 'Iniciar partida').length, 0, 'start action disappears once playing');
+  assert.equal(byClass(tree, 'basta-game-actions')[0].hidden, true);
+});
+
+test('basta-game non-host in lobby sees the letter and a calm waiting state with no host buttons', async () => {
+  m.state.isHost = false;
+  m.state.playerId = 'u2';
+  m.supabase.room = ROOM({
+    host_id: 'u1',
+    state: 'lobby',
+    config: { game: 'basta', basta_mode: 'revoltijo', basta_letter: 'Ñ' },
+  });
+  const tree = m.screens['basta-game']();
+  await settle();
+
+  assert.equal(norm(textOf(byClass(tree, 'basta-die-letter')[0])), 'Ñ');
+  assert.match(norm(textOf(tree)), /Revoltijo/);
+  const waiting = byClass(tree, 'basta-game-waiting')[0];
+  assert.equal(waiting.hidden, false);
+  assert.match(norm(textOf(waiting)), /Esperando al host/);
+  assert.equal(buttonWithText(tree, 'Tirar de nuevo').length, 0, 'non-host has no re-roll button');
+  assert.equal(buttonWithText(tree, 'Iniciar partida').length, 0, 'non-host has no start button');
+});
+
+test('basta-game host in a playing room has no re-roll/start buttons and keeps the letter', async () => {
+  m.supabase.room = ROOM({
+    state: 'playing',
+    config: { game: 'basta', basta_mode: 'trad', basta_letter: 'A' },
+  });
+  const tree = m.screens['basta-game']();
+  await settle();
+  assert.equal(norm(textOf(byClass(tree, 'basta-die-letter')[0])), 'A');
+  assert.equal(buttonWithText(tree, 'Tirar de nuevo').length, 0);
+  assert.equal(buttonWithText(tree, 'Iniciar partida').length, 0);
+});
+
+test('basta-game re-roll error shows calm Spanish copy and never renders raw server text', async () => {
+  m.supabase.room = ROOM({
+    state: 'lobby',
+    config: { game: 'basta', basta_mode: 'trad', basta_letter: 'A' },
+  });
+  m.supabase.rpcError = {
+    message: 'duplicate key value violates unique constraint "rooms_pkey" (SQLSTATE 23505)',
+  };
+  const tree = m.screens['basta-game']();
+  await settle();
+
+  click(buttonWithText(tree, 'Tirar de nuevo')[0]);
+  await settle();
+
+  const copy = norm(textOf(tree));
+  assert.match(copy, /No se pudo lanzar el dado\. Intenta de nuevo\./);
+  assert.doesNotMatch(copy, /duplicate key|SQLSTATE|23505/i);
+  assert.equal(norm(textOf(byClass(tree, 'basta-die-letter')[0])), 'A', 'a failed re-roll keeps the previous letter');
+  assert.equal(buttonWithText(tree, 'Tirar de nuevo').length, 1, 'host can try again');
+});
+
+test('basta-game leaving the screen (back action and page leave) clears timers and subscriptions', async () => {
+  m.supabase.room = ROOM({
+    state: 'playing',
+    config: { game: 'basta', basta_mode: 'trad', basta_letter: 'A' },
+  });
+  const tree = m.screens['basta-game']();
+  await settle();
+
+  const channel = m.supabase.channels[0];
+  assert.ok(channel && !channel.unsubscribed, 'room subscription started');
+  assert.ok(m.intervals.length >= 1, 'poll fallback timer started');
+  const timerId = m.intervals[0].id;
+
+  const back = buttonWithText(tree, 'Salir de la sala')[0];
+  assert.ok(back, 'room exit action exists in the topbar');
+  click(back);
+  await settle();
+
+  assert.equal(channel.unsubscribed, true, 'subscription cleaned on leaving');
+  assert.ok(m.cleared.includes(timerId), 'poll timer cleaned on leaving');
+  assert.equal(m.leaveCalls, 1, 'leaving the room removes the player');
+  assert.deepEqual(m.goCalls, [{ name: 'home', params: {} }]);
+
+  // Page leave (Astro before-swap) also tears down a mounted game screen.
+  m.goCalls.length = 0;
+  m.intervals.length = 0;
+  m.cleared.length = 0;
+  m.pageLeave.length = 0;
+  m.supabase = makeSupabase();
+  m.supabase.room = ROOM({
+    state: 'playing',
+    config: { game: 'basta', basta_mode: 'trad', basta_letter: 'B' },
+  });
+  m.screens['basta-game']();
+  await settle();
+  const secondChannel = m.supabase.channels[0];
+  const secondTimer = m.intervals[0].id;
+  const callbacks = [...m.pageLeave];
+  assert.ok(callbacks.length > 0, 'game screen registers a page-leave cleanup');
+  for (const fn of callbacks) fn();
+  assert.equal(secondChannel.unsubscribed, true, 'page leave unsubscribes');
+  assert.ok(m.cleared.includes(secondTimer), 'page leave clears the poll timer');
+});

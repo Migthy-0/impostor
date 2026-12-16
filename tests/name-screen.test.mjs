@@ -588,6 +588,56 @@ test('edit mode back returns home without overwriting the saved identity', async
   assert.equal(m.identityCalls, 0);
 });
 
+test('host name screen creates a Basta room with config { game: basta } and is_public true', async () => {
+  m.state.game = 'basta';
+  const tree = m.screens['name']({ mode: 'host' });
+  const input = findAll(tree, (n) => n.tag === 'input')[0];
+  input.value = 'Mari';
+  input.dispatchEvent({ type: 'input' });
+  const submit = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Continuar'))[0];
+  submit.dispatchEvent({ type: 'click' });
+  await settle();
+
+  assert.equal(m.supabase.rooms.inserts.length, 1);
+  assert.deepEqual(m.supabase.rooms.inserts[0].config, { game: 'basta' });
+  assert.equal(m.supabase.rooms.inserts[0].is_public, true);
+  assert.equal(m.supabase.rooms.inserts[0].state, 'lobby');
+  assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }]);
+});
+
+test('joining a room from the Basta page keeps state.game as basta even without config.game', async () => {
+  m.state.game = 'basta';
+  m.supabase.rooms.data = { host_id: 'p-host', state: 'lobby', config: {} };
+  m.supabase.players.data = [{ id: 'p-host', name: 'Mari' }];
+  const tree = m.screens['name']({ mode: 'join', roomCode: 'BAST' });
+  await settle();
+  const input = findAll(tree, (n) => n.tag === 'input')[0];
+  input.value = 'Alex';
+  input.dispatchEvent({ type: 'input' });
+  const submit = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Continuar'))[0];
+  submit.dispatchEvent({ type: 'click' });
+  await settle();
+
+  assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }]);
+  assert.equal(m.state.game, 'basta', 'name screen must not coerce Basta to Impostor');
+});
+
+test('joining a Basta room keeps state.game as basta', async () => {
+  m.supabase.rooms.data = { host_id: 'p-host', state: 'lobby', config: { game: 'basta' } };
+  m.supabase.players.data = [{ id: 'p-host', name: 'Mari' }];
+  const tree = m.screens['name']({ mode: 'join', roomCode: 'BAST' });
+  await settle();
+  const input = findAll(tree, (n) => n.tag === 'input')[0];
+  input.value = 'Alex';
+  input.dispatchEvent({ type: 'input' });
+  const submit = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Continuar'))[0];
+  submit.dispatchEvent({ type: 'click' });
+  await settle();
+
+  assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }]);
+  assert.equal(m.state.game, 'basta');
+});
+
 test('after editing, one-tap join uses the new name and icon', async () => {
   m.storedName = 'Mari';
   m.storedAvatar = 'cat';

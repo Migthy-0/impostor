@@ -1,11 +1,13 @@
 ---
-// Basta game page — local single-device slice (no rooms, no Supabase).
+// Basta game page — online rooms + shared letter die. Demo only via ?demo=rooms.
 import GameLayout from '../layouts/GameLayout.astro';
+import '../shared/styles/rooms.css';
 import '../games/basta/basta.css';
 ---
 
 <GameLayout title="Basta · Migthy Games" game="basta">
   <script>
+    import '../shared/ui.js';
     import '../games/basta/boot.js';
   </script>
 </GameLayout>

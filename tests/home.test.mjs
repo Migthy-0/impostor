@@ -514,12 +514,18 @@ test('game home lists only its own game rooms, keeps Crear sala, drops cross-gam
   m.supabase.store.rooms = [
     room('IMP1', { config: { game: 'impostor' }, last_seen: ago(1) }),
     room('SUB1', { config: { game: 'subasta' }, last_seen: ago(2) }),
+    room('BAST', { config: { game: 'basta' }, last_seen: ago(3) }),
   ];
-  m.supabase.store.players = [...players('IMP1', ['Mari']), ...players('SUB1', ['Chuy'])];
+  m.supabase.store.players = [
+    ...players('IMP1', ['Mari']),
+    ...players('SUB1', ['Chuy']),
+    ...players('BAST', ['Pau']),
+  ];
 
   for (const [game, label, ownRoom] of [
     ['impostor', 'Impostor', 'IMP1'],
     ['subasta', 'Subasta', 'SUB1'],
+    ['basta', 'Basta', 'BAST'],
   ]) {
     m.state.game = game;
     const tree = mountHome();
@@ -536,7 +542,7 @@ test('game home lists only its own game rooms, keeps Crear sala, drops cross-gam
     assert.doesNotMatch(textOf(tree), /Mesa global/, 'old global title is gone from the game home');
     assert.equal(filtersOf(tree).length, 0, 'game home has no cross-game filter chips');
     assert.equal(
-      findAll(tree, (n) => /Todas|Impostor|Subasta/.test(textOf(n)) && n.getAttribute('data-filter')).length,
+      findAll(tree, (n) => /Todas|Impostor|Subasta|Basta/.test(textOf(n)) && n.getAttribute('data-filter')).length,
       0,
     );
     const primaries = findAll(tree, (n) => n.tag === 'button' && hasClass(n, 'primary'));
