@@ -490,8 +490,6 @@ html, body {
 }
 .card.card-revealed { cursor: zoom-out; }
 .card .word { font-size: 1.9rem; font-weight: 900; padding: 1rem; text-align: center; text-shadow: var(--neon-soft); }
-.card .impostor-label { font-size: 1.7rem; font-weight: 900; letter-spacing: 0.12em; color: var(--text); text-shadow: var(--neon-soft); }
-.card .card-sub { font-size: 0.8rem; color: rgb(255 255 255 / 0.75); padding: 0 1.2rem; text-align: center; }
 .card .tap-hint { color: var(--lilac); font-size: 0.9rem; display: grid; place-items: center; gap: 0.6rem; }
 .card-eye { color: var(--lilac); }
 

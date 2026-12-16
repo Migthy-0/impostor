@@ -452,8 +452,7 @@
   }
   .card.card-revealed { cursor: zoom-out; }
   .card .word { font-size: 1.9rem; font-weight: 900; padding: 1rem; text-align: center; text-shadow: var(--neon-soft); }
-  .card .impostor-label { font-size: 1.7rem; font-weight: 900; letter-spacing: 0.12em; color: var(--text); text-shadow: var(--neon-soft); }
-  .card .card-sub { font-size: 0.8rem; color: rgb(255 255 255 / 0.75); padding: 0 1.2rem; text-align: center; }
+  .card-helper { margin: 0; min-height: 1.2em; font-size: 0.8rem; line-height: 1.2; color: var(--text-dim); text-align: center; }
   .card .tap-hint { color: var(--lilac); font-size: 0.9rem; display: grid; place-items: center; gap: 0.6rem; }
   .card-eye { color: var(--lilac); }
 
@@ -1280,7 +1279,7 @@
   <header class="ds-header">
     <span class="ds-eyebrow">gentle-design · system sync</span>
     <h1>Migthy Games — Design System</h1>
-    <p>Synced from <code>src/shared/styles/game-shell.css</code>, <code>src/shared/styles/rooms.css</code>, <code>src/games/impostor/config.css</code>, <code>src/games/impostor/mansion-clue.css</code>, <code>src/games/subasta/subasta-config.css</code>, <code>src/games/subasta/subasta-game.css</code>, <code>src/games/basta/basta.css</code>, <code>src/styles/tailwind.css</code> and <code>src/styles/global.css</code>, plus the layout and screens that render them. Every specimen below uses the real class names, tokens and values in the app today. App version <code>v2.11.1</code>.</p>
+    <p>Synced from <code>src/shared/styles/game-shell.css</code>, <code>src/shared/styles/rooms.css</code>, <code>src/games/impostor/config.css</code>, <code>src/games/impostor/mansion-clue.css</code>, <code>src/games/subasta/subasta-config.css</code>, <code>src/games/subasta/subasta-game.css</code>, <code>src/games/basta/basta.css</code>, <code>src/styles/tailwind.css</code> and <code>src/styles/global.css</code>, plus the layout and screens that render them. Every specimen below uses the real class names, tokens and values in the app today. App version <code>v2.11.2</code>.</p>
   </header>
 
   <!-- ============ COLORS ============ -->
@@ -1678,10 +1677,10 @@
               <button class="btn primary" type="button">Continuar</button>
               <p class="hint status-line" role="status"><svg class="ic-inline lucide lucide-triangle-alert" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> El host salió de la sala.</p>
             </div>
-            <div class="app-version" aria-hidden="true">v2.11.1</div>
+            <div class="app-version" aria-hidden="true">v2.11.2</div>
           </main>
         </div>
-        <p class="ds-note"><code>.screen.has-dock</code> owns exactly <code>var(--app-h, 100dvh)</code>; <code>.stage</code> scrolls in the remaining space (max-width 520px, auto-margins center while it fits); <code>.dock</code> stays on screen with <code>--panel</code>, violet top border, radius 16px top, dock shadow (desktop ≥760px turns it into a rounded floating panel). <code>.app-version</code> sits fixed bottom-center in mono 0.625rem <code>--text-dim</code> — here inside the frame, showing <code>v2.11.1</code>.</p>
+        <p class="ds-note"><code>.screen.has-dock</code> owns exactly <code>var(--app-h, 100dvh)</code>; <code>.stage</code> scrolls in the remaining space (max-width 520px, auto-margins center while it fits); <code>.dock</code> stays on screen with <code>--panel</code>, violet top border, radius 16px top, dock shadow (desktop ≥760px turns it into a rounded floating panel). <code>.app-version</code> sits fixed bottom-center in mono 0.625rem <code>--text-dim</code> — here inside the frame, showing <code>v2.11.2</code>.</p>
       </div>
 
       <div class="col-6 ds-stack">
@@ -1778,11 +1777,11 @@
           <div class="card revealed" tabindex="0" role="button" aria-label="Ocultar carta">
             <div>
               <div class="word">Guitarra</div>
-              <div class="card-sub" style="text-align:center;padding:0">Toca para ocultar</div>
             </div>
           </div>
         </div>
-        <p class="ds-note"><code>.card</code> 20px radius, <code>var(--panel)</code>, <code>1.5px solid var(--violet)</code>, <code>--halo</code> + inset sheen; face-down violet 45° stripes, revealed white 135° stripes. Impostor card is identical to every revealed card — only the words differ. Hover lift under <code>no-preference</code>; active scale 0.98; focus-visible lilac 2px offset 2px.</p>
+        <p class="card-helper">Describe sin decirla</p>
+        <p class="ds-note"><code>.card</code> 20px radius, <code>var(--panel)</code>, <code>1.5px solid var(--violet)</code>, <code>--halo</code> + inset sheen; face-down violet 45° stripes, revealed white 135° stripes. Crew and impostor cards share the same structure (label, <code>.word</code>, <code>.eye-btn</code>, stub) and height; the role helper lives outside the card in <code>.card-helper</code>. Hover lift under <code>no-preference</code>; active scale 0.98; focus-visible lilac 2px offset 2px.</p>
 
         <h3 class="ds-subhead" style="margin-top:1.25rem">Countdown</h3>
         <div class="count-stack">

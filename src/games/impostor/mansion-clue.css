@@ -546,6 +546,7 @@
 .screen.card-screen[data-game="impostor"] .card.card-ticket .t-main {
   gap: 0.7rem;
   padding: 1.5rem 1rem 1.2rem;
+  min-height: 13rem;
 }
 .screen.card-screen[data-game="impostor"] .card.card-ticket .t-stub {
   flex-direction: row;

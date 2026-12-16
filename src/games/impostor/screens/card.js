@@ -385,6 +385,11 @@ registerScreen('card', () => {
       el('span', { class: 't-stub-label' }, impostors === 1 ? 'impostor' : 'impostores'),
     );
     card.append(el('span', { class: 't-band', 'aria-hidden': 'true' }), main, stub);
+    // Role-neutral subtext lives outside the card so crew and impostor keep
+    // the same card silhouette; both lines are always present and reserve
+    // their height even while face-down.
+    const helper = el('p', { class: 'card-helper' });
+    const companions = el('p', { class: 'card-companions' });
     let revealed = false;
 
     const paint = () => {
@@ -398,33 +403,34 @@ registerScreen('card', () => {
             el('span', { class: 'env-seal' }, icons.secret('ic'))),
           el('span', { class: 'tap-hint' }, 'Toca para ver tu carta'),
         );
+        helper.textContent = '';
+        companions.textContent = '';
         return;
       }
-      if (hand.is_impostor) {
-        main.replaceChildren(
-          icons.secret('ic card-glyph'),
-          el('span', { class: 'impostor-label' }, 'IMPOSTOR'),
-          el('span', { class: 'card-sub' }, 'No tienes palabra — inventa y que no te descubran'),
-          ...(hand.companions?.length
-            ? [el('span', { class: 'card-companions' }, `${hand.companions.length > 1 ? 'Compañeros' : 'Compañero'}: ${hand.companions.join(', ')}`)]
-            : []),
-        );
-      } else {
-        main.replaceChildren(
-          el('span', { class: 't-title' }, 'Tu palabra'),
-          el('span', { class: 'word' }, hand.word),
-          el('button', {
-            class: 'eye-btn',
-            type: 'button',
-            'aria-label': 'Ver qué es esto',
-            onclick: (e) => {
-              e.stopPropagation();
-              openSheet(hand.word, hand.hint ?? '');
-            },
-            onkeydown: (e) => e.stopPropagation(),
-          }, icons.eye('ic')),
-        );
-      }
+      const isImpostor = Boolean(hand.is_impostor);
+      main.replaceChildren(
+        el('span', { class: 't-title' }, 'Tu palabra'),
+        el('span', { class: 'word' }, isImpostor ? 'IMPOSTOR' : hand.word),
+        el('button', {
+          class: 'eye-btn',
+          type: 'button',
+          'aria-label': isImpostor ? 'Ocultar carta' : 'Ver qué es esto',
+          onclick: isImpostor
+            ? (e) => {
+                e.stopPropagation();
+                flip();
+              }
+            : (e) => {
+                e.stopPropagation();
+                openSheet(hand.word, hand.hint ?? '');
+              },
+          onkeydown: (e) => e.stopPropagation(),
+        }, icons.eye('ic')),
+      );
+      helper.textContent = isImpostor ? 'Inventa y que no te descubran' : 'Describe sin decirla';
+      companions.textContent = isImpostor && hand.companions?.length
+        ? `${hand.companions.length > 1 ? 'Compañeros' : 'Compañero'}: ${hand.companions.join(', ')}`
+        : '';
     };
 
     const flip = () => {
@@ -485,6 +491,8 @@ registerScreen('card', () => {
           el('span', { class: 'orn', 'aria-hidden': 'true' }, el('i')),
         ),
         card,
+        helper,
+        companions,
         el('p', { class: 'hint center' }, `Carta de ${state.playerName ?? 'ti'}`),
       ),
       el('div', { class: 'dock' },

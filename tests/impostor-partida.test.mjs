@@ -116,6 +116,14 @@ function norm(s) {
   return String(s ?? '').replace(/\s+/g, ' ').trim();
 }
 
+/** Element-only structural signature: tags, class tokens and element children. */
+function shapeOf(node) {
+  if (!node || typeof node !== 'object') return '';
+  const cls = String(node.className ?? '').split(/\s+/).filter(Boolean).sort().join('.');
+  const kids = (node.children ?? []).filter((c) => c && typeof c === 'object');
+  return `<${node.tag}${cls ? `.${cls}` : ''}>[${kids.map(shapeOf).join('')}]`;
+}
+
 function el(tag, attrs = {}, ...children) {
   const node = makeNode(tag, attrs);
   for (const [k, v] of Object.entries(attrs ?? {})) {
@@ -370,6 +378,20 @@ test('reparto renders the cartelera count ticket with the preserved countdown ho
   assert.doesNotMatch(norm(shell.textContent), /\bIA\b|\bAI\b|inteligencia artificial/);
 });
 
+test('reparto has no role-dependent card copy or hooks', () => {
+  m.state.roomPlayers = [
+    { id: 'p1', name: 'Ana' },
+    { id: 'p2', name: 'Beto' },
+    { id: 'p3', name: 'Caro' },
+  ];
+  m.state.room = { config: { impostors: 1 } };
+  const shell = m.screens['countdown']({ startedAt: new Date(Date.now() + 2000).toISOString() });
+  for (const cls of ['card-helper', 'card-companions', 'word', 'impostor-label', 'card-glyph']) {
+    assert.equal(findByClass(shell, cls), undefined, `reparto must not render .${cls}`);
+  }
+  assert.doesNotMatch(norm(shell.textContent), /Tu palabra|IMPOSTOR|Compañero/);
+});
+
 // ---- Carta -----------------------------------------------------------------
 
 async function mountCard({ isImpostor = false, word = 'tacos', companions = null, playersCount = 5 } = {}) {
@@ -458,14 +480,85 @@ test('carta stub never leaks role or word state: identical for crew and impostor
   impostorCard.dispatch('click');
   const impostorStubRevealed = stubText(impostor);
   assert.equal(impostorStubRevealed, crewStub, 'impostor reveal changed the stub');
-  assert.equal(norm(findByClass(impostorCard, 'impostor-label')?.textContent), 'IMPOSTOR');
-  assert.equal(
-    norm(findByClass(impostorCard, 'card-sub')?.textContent),
-    'No tienes palabra — inventa y que no te descubran',
-  );
-  assert.equal(norm(findByClass(impostorCard, 'card-companions')?.textContent), 'Compañero: Beto');
-  assert.equal(findByClass(impostorCard, 'word'), undefined, 'impostor card must not render a word');
+  assert.equal(norm(findByClass(impostorCard, 'word')?.textContent), 'IMPOSTOR');
+  assert.equal(findByClass(impostorCard, 'impostor-label'), undefined, 'no role-specific label class');
+  assert.equal(findByClass(impostorCard, 'card-sub'), undefined, 'no role-specific sub class inside the card');
+  assert.equal(findByClass(impostorCard, 'card-glyph'), undefined, 'no mask glyph inside the card');
+  assert.equal(norm(findByClass(impostor, 'card-companions')?.textContent), 'Compañero: Beto');
+  assert.equal(norm(findByClass(impostor, 'card-helper')?.textContent), 'Inventa y que no te descubran');
   assert.doesNotMatch(norm(impostorCard.textContent), /[«»]/);
+});
+
+test('carta crew and impostor share the same card structure, class hooks and helper position', async () => {
+  const crew = await mountCard({ isImpostor: false, word: 'tacos' });
+  const impostor = await mountCard({ isImpostor: true, word: 'tacos', companions: null });
+  const crewCard = findByClass(crew, 'card');
+  const impostorCard = findByClass(impostor, 'card');
+
+  // Face-down: identical structure, classes and empty helper for both roles.
+  assert.equal(shapeOf(crewCard), shapeOf(impostorCard), 'face-down card shape differs by role');
+  assert.equal(shapeOf(findByClass(crew, 'stage')), shapeOf(findByClass(impostor, 'stage')), 'face-down screen shape differs by role');
+  assert.equal(norm(findByClass(crew, 'card-helper')?.textContent), '');
+  assert.equal(norm(findByClass(impostor, 'card-helper')?.textContent), '');
+
+  crewCard.dispatch('click');
+  impostorCard.dispatch('click');
+
+  // Revealed: same tags/classes/children, only text differs.
+  assert.equal(shapeOf(crewCard), shapeOf(impostorCard), 'revealed card shape differs by role');
+  assert.equal(shapeOf(findByClass(crew, 'stage')), shapeOf(findByClass(impostor, 'stage')), 'revealed screen shape differs by role');
+  assert.equal(crewCard.className, impostorCard.className, 'card classes differ by role');
+
+  const crewMain = findByClass(crewCard, 't-main');
+  const impostorMain = findByClass(impostorCard, 't-main');
+  assert.deepEqual(
+    crewMain.children.map((n) => [n.tag, n.className]),
+    impostorMain.children.map((n) => [n.tag, n.className]),
+    'revealed card main children differ by role',
+  );
+  assert.equal(norm(findByClass(crewCard, 't-title')?.textContent), 'Tu palabra');
+  assert.equal(norm(findByClass(impostorCard, 't-title')?.textContent), 'Tu palabra');
+  assert.equal(norm(findByClass(crewCard, 'word')?.textContent), 'tacos');
+  assert.equal(norm(findByClass(impostorCard, 'word')?.textContent), 'IMPOSTOR');
+  assert.ok(findByClass(crewCard, 'eye-btn'), 'crew eye button missing');
+  assert.ok(findByClass(impostorCard, 'eye-btn'), 'impostor eye button missing');
+  for (const cls of ['impostor-label', 'card-glyph', 'card-sub']) {
+    assert.equal(findByClass(impostorCard, cls), undefined, `impostor card kept role class .${cls}`);
+  }
+
+  // Helper lives outside the card at the same stage position for both roles.
+  const crewHelper = findByClass(crew, 'card-helper');
+  const impostorHelper = findByClass(impostor, 'card-helper');
+  assert.ok(crewHelper && impostorHelper, 'helper line missing');
+  assert.equal(findAllByClass(crewCard, 'card-helper').length, 0, 'helper must live outside the card');
+  assert.equal(findAllByClass(impostorCard, 'card-helper').length, 0, 'helper must live outside the card');
+  const crewStage = findByClass(crew, 'stage');
+  const impostorStage = findByClass(impostor, 'stage');
+  assert.equal(crewStage.children.indexOf(crewHelper), impostorStage.children.indexOf(impostorHelper), 'helper position differs by role');
+  assert.equal(norm(crewHelper.textContent), 'Describe sin decirla');
+  assert.equal(norm(impostorHelper.textContent), 'Inventa y que no te descubran');
+  const crewCaption = findAllByClass(crew, 'hint').find((n) => norm(n.textContent).startsWith('Carta de '));
+  const impostorCaption = findAllByClass(impostor, 'hint').find((n) => norm(n.textContent).startsWith('Carta de '));
+  assert.equal(norm(impostorCaption?.textContent), norm(crewCaption?.textContent), 'caption differs by role');
+
+  // Hide again: back to an identical face-down card and empty helper.
+  crewCard.dispatch('click');
+  impostorCard.dispatch('click');
+  assert.equal(shapeOf(crewCard), shapeOf(impostorCard), 'hidden card shape differs by role');
+  assert.equal(shapeOf(crewStage), shapeOf(findByClass(impostor, 'stage')), 'hidden screen shape differs by role');
+  assert.equal(norm(findByClass(crew, 'card-helper')?.textContent), '');
+  assert.equal(norm(findByClass(impostor, 'card-helper')?.textContent), '');
+});
+
+test('host dock is the same whether the host is crew or impostor', async () => {
+  m.state.isHost = true;
+  const crew = await mountCard({ isImpostor: false, word: 'tacos' });
+  const impostor = await mountCard({ isImpostor: true, word: 'tacos' });
+  const crewDock = findByClass(crew, 'dock');
+  const impostorDock = findByClass(impostor, 'dock');
+  assert.ok(crewDock && impostorDock, 'host dock missing');
+  assert.equal(shapeOf(crewDock), shapeOf(impostorDock), 'host dock structure differs by role');
+  assert.equal(norm(crewDock.textContent), norm(impostorDock.textContent), 'host dock copy differs by role');
 });
 
 // ---- Revelar impostor (host) ------------------------------------------------
@@ -731,6 +824,10 @@ test('partida.css scopes the new styles, disables motion and keeps the compact c
   assert.doesNotMatch(css, /\.config-screen|\.subasta/);
   assert.doesNotMatch(css, /\.vote-screen|\.vote-ticket|\.tally/);
   assert.doesNotMatch(css, /\bIA\b|\bAI\b|inteligencia artificial/);
+  assert.doesNotMatch(css, /\.impostor-label|\.card-glyph/, 'role-specific card classes must be gone');
+  assert.match(css, /\.card-helper[^{]*\{[^}]*min-height/, 'helper line must reserve its height');
+  const mansion = readFileSync(new URL('../src/games/impostor/mansion-clue.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(mansion, /\.impostor-label|\.card-glyph/, 'role-specific card classes must be gone from the mansion theme');
 });
 
 // ---- topbar labels ---------------------------------------------------------
