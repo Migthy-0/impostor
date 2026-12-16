@@ -74,6 +74,10 @@ only way in and the UI never shows an access code (the internal room id stays
 the database key; `join.js` keeps its join logic). Creating a room goes name →
 lobby (realtime) → host config → countdown 3-0 → card reveal (own card only) →
 IRL discussion/vote → host taps «Revelar impostor» → result (impostor + word).
+In the waiting lobby, tapping your own player card turns its name into an inline
+edit (max 16 characters, unique in the room, Enter confirms / Escape cancels)
+while the room stays in lobby; nobody else's card has the affordance and it
+disappears once the round starts.
 
 The **Impostor** host config (`src/games/impostor/screens/config.js`, artboard
 `03-config-impostor.html`) is one word-prompt ticket — «¿De qué quieres las
@@ -236,7 +240,7 @@ so no `.env` file is committed. `dist/` is generated, never committed.
 
 ### Version
 
-The discreet footer version (`v2.12.1` on the hub and every game screen) is
+The discreet footer version (`v2.13.0` on the hub and every game screen) is
 read at build time from `package.json` (`"version"`): that file is the single
 source of truth, so there is nothing else to edit. The number changes only when
 asked; there is no automatic bump. To release a new version:

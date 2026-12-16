@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "chosen": "03-inline-en-tu-carta.html",
+  "handoffs": {
+    "03-inline-en-tu-carta.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-12-16T21:09:10.509Z",
+      "startedAt": "2026-12-16T21:09:16.829Z",
+      "implementedAt": "2026-12-16T21:24:07.662Z",
+      "note": "Inline rename in the waiting lobby (v2.13.0): migration 0029 rename_player + shared lobby UI + Mansión Clue layout. Pending: push migration and deploy.",
+      "previewUrl": "http://localhost:4321/impostor/?demo=rooms&lobby=ready"
+    }
+  }
+}

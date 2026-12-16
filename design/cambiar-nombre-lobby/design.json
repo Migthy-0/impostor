@@ -1,0 +1,27 @@
+{
+  "title": "Impostor — cambiar nombre en el lobby (tres direcciones)",
+  "brief": "Tres direcciones de diseño para cambiar el nombre propio dentro del lobby de una sala de Impostor, solo mientras la sala está en espera. Las tres parten de la pantalla de lobby ya enviada con el tema Mansión Clue (v2.12.1, artboards design/rediseno-impostor/06..10): misma barra superior «Salir de la sala» / «Impostor» / música, placa «Sala de Impostor» con medallón, divisor dorado, sello de conteo «4 en sala» con chip «Sala en espera», las cuatro cartas de sospechoso (Mari —tú— con corona de host, Chuy, Pau y Alex) con sus colores de avatar, y el dock con «Configurar partida» y «4 en sala · mínimo 3». Cada artboard es un archivo autónomo de 390x844 con un alternador de estado en el marco (Lobby ↔ Editando; la dirección 01 añade «En ronda») y muestra la misma regla real en el copy: solo cambias tu propio nombre, solo mientras la sala espera, máximo 16 letras y sin nombres repetidos en la sala; el nombre repetido se avisa con el tono dorado de error del boleto de nombre, nunca en rojo. Solo diseño: no modifica código de la app.",
+  "artboards": [
+    {
+      "file": "01-lapiz-en-tu-carta.html",
+      "title": "Cambiar nombre · Lápiz en tu carta",
+      "tradeoff": "Un botón de lápiz discreto en tu propia carta abre la pantalla completa de nombre que ya existe (kicker «Cambias tu nombre», contador de 16, galería de íconos, «Guardar nombre») y deja el lobby intacto; el aviso de nombre repetido usa el borde y la banda dorada del boleto. A cambio, el cambio exige salir del lobby a otra pantalla y volver, dos pasos más que editar ahí mismo, y el estado «En ronda» recuerda que el lápiz desaparece cuando empieza la partida.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "02-hoja-desde-abajo.html",
+      "title": "Cambiar nombre · Hoja desde abajo",
+      "tradeoff": "Tocar tu propia carta abre una hoja inferior con el kicker dorado, el campo de nombre, una fila de íconos y «Guardar», reutilizando el lenguaje de hojas que la app ya usa; el lobby sigue visible y atenuado detrás y la hoja avisa que los demás ven tu nombre en cuanto guardas. A cambio, la hoja tapa parte de las cartas mientras editas y suma una capa modal que hay que cerrar o confirmar.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "03-inline-en-tu-carta.html",
+      "title": "Cambiar nombre · Inline en tu carta",
+      "tradeoff": "Tocar tu propia carta convierte su nombre en un campo editable con confirmar y cancelar en la misma carta, sin navegar ni abrir hojas, y el aviso de nombre repetido aparece dorado bajo el campo. Es el camino más corto y no tapa nada del lobby, pero la carta de edición ocupa las dos columnas y las demás cartas se compactan a tres columnas mientras editas.",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

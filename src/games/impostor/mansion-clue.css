@@ -391,6 +391,66 @@
   box-shadow: 0 0 8px rgb(247 201 72 / 0.6);
 }
 
+/* Inline rename: own card spans both columns and the rest compact to 3 columns. */
+.lobby-screen[data-game="impostor"] .ticket-rows--editing {
+  grid-template-columns: repeat(3, 1fr);
+}
+.lobby-screen[data-game="impostor"] .ticket-rows--editing > .player-ticket--editing {
+  grid-column: 1 / -1;
+  align-items: stretch;
+  gap: 0.4rem;
+  padding: 0;
+  text-align: left;
+}
+.lobby-screen[data-game="impostor"] .ticket-rows--editing > .player-ticket--editing .suspect-pip {
+  display: none;
+}
+.lobby-screen[data-game="impostor"] .player-ticket--editing .player-ticket__edit {
+  padding: 0.8rem 0.55rem 0.55rem;
+}
+.lobby-screen[data-game="impostor"] .player-ticket--editing .player-avatar,
+.lobby-screen[data-game="impostor"] .player-ticket--editing .player-dot {
+  width: 2.6rem;
+  height: 2.6rem;
+}
+.lobby-screen[data-game="impostor"] .player-ticket--editing .player-avatar .avatar-ic {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+.lobby-screen[data-game="impostor"] .ticket-rows--editing > .player-ticket:not(.player-ticket--editing) {
+  padding: 0.55rem 0.4rem 0.5rem;
+  gap: 0.2rem;
+}
+.lobby-screen[data-game="impostor"] .ticket-rows--editing > .player-ticket:not(.player-ticket--editing) .player-ticket__main {
+  gap: 0.2rem;
+  padding: 0.4rem 0.25rem 0.15rem;
+}
+.lobby-screen[data-game="impostor"] .ticket-rows--editing > .player-ticket:not(.player-ticket--editing) .player-ticket__name {
+  font-size: 0.86rem;
+}
+.lobby-screen[data-game="impostor"] .ticket-rows--editing > .player-ticket:not(.player-ticket--editing) .player-avatar,
+.lobby-screen[data-game="impostor"] .ticket-rows--editing > .player-ticket:not(.player-ticket--editing) .player-dot {
+  width: 1.95rem;
+  height: 1.95rem;
+}
+.lobby-screen[data-game="impostor"] .ticket-rows--editing > .player-ticket:not(.player-ticket--editing) .player-avatar .avatar-ic {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.lobby-screen[data-game="impostor"] .ticket-rows--editing > .player-ticket:not(.player-ticket--editing) .player-ticket__stub {
+  padding: 0;
+}
+.lobby-screen[data-game="impostor"] .player-ticket--editing[data-state="error"] {
+  border-color: rgb(247 201 72 / 0.65);
+  box-shadow: 0 0 0 1px rgb(247 201 72 / 0.2), 0 8px 20px rgb(0 0 0 / 0.45);
+}
+.lobby-screen[data-game="impostor"] .player-ticket--editing[data-state="error"] .player-ticket__band {
+  background:
+    repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 6px, transparent 6px 12px),
+    var(--gold);
+  box-shadow: 0 2px 16px rgb(247 201 72 / 0.35);
+}
+
 /* ---- Config ---- */
 .config-screen[data-game="impostor"] .stage { gap: 0.45rem; }
 .config-screen[data-game="impostor"] .head {

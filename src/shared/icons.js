@@ -32,6 +32,7 @@ import megaphone from 'lucide-static/icons/megaphone.svg?raw';
 import logOut from 'lucide-static/icons/log-out.svg?raw';
 import alertTriangle from 'lucide-static/icons/triangle-alert.svg?raw';
 import pencil from 'lucide-static/icons/pencil.svg?raw';
+import x from 'lucide-static/icons/x.svg?raw';
 import gavel from 'lucide-static/icons/gavel.svg?raw';
 // Salas cartelera: create arrow, ticket stub, loading spinner.
 import arrowRight from 'lucide-static/icons/arrow-right.svg?raw';
@@ -125,6 +126,7 @@ export const icons = {
   leave: (c) => icon(logOut, c),
   alert: (c) => icon(alertTriangle, c),
   edit: (c) => icon(pencil, c),
+  x: (c) => icon(x, c),
   gavel: (c) => icon(gavel, c),
   arrowRight: (c) => icon(arrowRight, c),
   arrowLeft: (c) => icon(arrowLeft, c),

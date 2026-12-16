@@ -16,6 +16,7 @@ import {
 import { loadLastTheme, saveLastTheme } from '../../games/impostor/last-theme.js';
 import { startRound } from '../../games/impostor/start-round.js';
 import { MAX_PLAYERS } from '../rooms-list.js';
+import { saveName, saveAvatar } from '../saved-name.js';
 
 const GAME_LABELS = { impostor: 'Impostor', subasta: 'Subasta' };
 const MIN_TO_START = MIN_PLAYERS;
@@ -28,6 +29,27 @@ function waitingCopy(game) {
 function resolveGame(row) {
   const game = row?.config?.game ?? state.game;
   return game === 'subasta' ? 'subasta' : 'impostor';
+}
+
+const RENAME_GENERIC_ERROR = 'No se pudo cambiar el nombre. Intenta de nuevo.';
+const RENAME_PROTOCOL_ERROR = 'Hay una versión nueva del juego. Recarga la página para entrar a la sala.';
+const RENAME_KNOWN_ERRORS = new Set([
+  'La partida ya empezó',
+  'No existe la sala',
+  'Escribe tu nombre para continuar',
+  'El nombre no puede tener más de 16 letras',
+  'No estás en esta sala',
+]);
+
+/** Only known Spanish server messages reach the UI; technical/English errors fall back. */
+function renameErrorMessage(message, attemptedName) {
+  const clean = String(message ?? '').trim();
+  if (/ya est[aá] en la sala/i.test(clean)) {
+    return `Ya hay un ${attemptedName} en la sala. Prueba con otro.`;
+  }
+  if (/^hay una versión nueva del juego/i.test(clean)) return RENAME_PROTOCOL_ERROR;
+  if (RENAME_KNOWN_ERRORS.has(clean)) return clean;
+  return RENAME_GENERIC_ERROR;
 }
 
 /** Dev-only (?demo=rooms&lobby=blocked|ready|waiting|closed) preview states so
@@ -64,6 +86,8 @@ registerScreen('lobby', () => {
     state.game = devDemo.game;
     state.isHost = devDemo.host;
     state.roomCode = 'D3MO';
+    state.playerId = 'demo-mari';
+    state.playerName = 'Mari';
   }
 
   const code = state.roomCode;
@@ -187,6 +211,11 @@ registerScreen('lobby', () => {
   let channel = null;
   let pollTimer = null;
   let closedNeedsLeave = false;
+  let editingName = null;
+  let editDraft = '';
+  let editError = '';
+  let editSaving = false;
+  let editInputEl = null;
 
   const banner = el(
     'section',
@@ -288,9 +317,115 @@ registerScreen('lobby', () => {
     );
   };
 
-  const playerRow = (p, hostId, game = currentGame) => {
+  const playerEditRow = (p, isHost, impostor) => {
+    const input = el('input', {
+      class: 'player-ticket__edit-input',
+      id: 'lobby-name-input',
+      type: 'text',
+      maxlength: 16,
+      placeholder: 'Tu nombre',
+      autocomplete: 'off',
+      autocapitalize: 'none',
+      autocorrect: 'off',
+      spellcheck: 'false',
+      enterkeyhint: 'done',
+      ...(editError ? { 'aria-invalid': 'true', 'aria-describedby': 'lobby-name-msg' } : {}),
+    });
+    input.value = editDraft;
+    const count = el(
+      'span',
+      { class: 'player-ticket__edit-count', id: 'lobby-name-count', 'aria-hidden': 'true' },
+      `${editDraft.length}/16`,
+    );
+    const msg = el(
+      'p',
+      {
+        class: 'status-line player-ticket__edit-msg',
+        id: 'lobby-name-msg',
+        role: 'status',
+        'aria-live': 'polite',
+      },
+      ...(editError ? [icons.alert('ic'), el('span', {}, editError)] : []),
+    );
+    const row = el(
+      'li',
+      {
+        class: `player-ticket player-ticket--mine player-ticket--editing${isHost ? ' player-ticket--host' : ''}`,
+        style: `--av:${colorFor(p.id)}`,
+        'data-state': editError ? 'error' : 'ok',
+      },
+      el('span', { class: 'player-ticket__band', 'aria-hidden': 'true' }),
+      el(
+        'div',
+        { class: 'player-ticket__edit' },
+        el(
+          'div',
+          { class: 'player-ticket__edit-row' },
+          playerBadge(p),
+          el(
+            'div',
+            { class: 'player-ticket__edit-main' },
+            el('label', { class: 'player-ticket__edit-label', for: 'lobby-name-input' }, 'Tu nombre'),
+            input,
+          ),
+          el(
+            'div',
+            { class: 'player-ticket__edit-acts' },
+            el(
+              'button',
+              {
+                class: 'player-ticket__edit-btn player-ticket__edit-btn--save',
+                type: 'button',
+                'aria-label': 'Guardar nombre',
+                onclick: () => submitRename(),
+              },
+              icons.check('ic'),
+            ),
+            el(
+              'button',
+              {
+                class: 'player-ticket__edit-btn player-ticket__edit-btn--cancel',
+                type: 'button',
+                'aria-label': 'Cancelar cambio',
+                onclick: () => cancelRename(),
+              },
+              icons.x('ic'),
+            ),
+          ),
+        ),
+        el('div', { class: 'player-ticket__edit-foot' }, count, msg),
+      ),
+      impostor ? el('span', { class: 'suspect-pip', 'aria-hidden': 'true' }) : null,
+    );
+    input.addEventListener('input', () => {
+      editDraft = input.value;
+      count.textContent = `${editDraft.length}/16`;
+      if (editError) {
+        editError = '';
+        input.removeAttribute('aria-invalid');
+        input.removeAttribute('aria-describedby');
+        row.setAttribute('data-state', 'ok');
+        msg.replaceChildren();
+      }
+    });
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault?.();
+        submitRename();
+      } else if (event.key === 'Escape') {
+        event.preventDefault?.();
+        cancelRename();
+      }
+    });
+    editInputEl = input;
+    return row;
+  };
+
+  const playerRow = (p, hostId, game = currentGame, canRename = false) => {
     const isHost = p.id === hostId;
     const impostor = game === 'impostor';
+    const mine = canRename && p.id === state.playerId;
+    if (mine && editingName === p.id) return playerEditRow(p, isHost, impostor);
     const stub = isHost
       ? el(
           'span',
@@ -307,19 +442,37 @@ registerScreen('lobby', () => {
           icons.users('ic'),
           impostor ? null : el('span', { class: 'sr-only' }, 'Jugador'),
         );
+    const main = mine
+      ? el(
+          'button',
+          {
+            class: 'player-ticket__main player-ticket__tap',
+            type: 'button',
+            'aria-label': `${p.name}, cambiar tu nombre`,
+            onclick: () => beginRename(p),
+          },
+          playerBadge(p),
+          el(
+            'span',
+            { class: 'player-ticket__name mine-name' },
+            p.name,
+            icons.edit('ic'),
+          ),
+        )
+      : el(
+          'span',
+          { class: 'player-ticket__main' },
+          playerBadge(p),
+          el('span', { class: 'player-ticket__name' }, p.name),
+        );
     return el(
       'li',
       {
-        class: `player-ticket${isHost ? ' player-ticket--host' : ''}`,
+        class: `player-ticket${isHost ? ' player-ticket--host' : ''}${mine ? ' player-ticket--mine' : ''}`,
         style: `--av:${colorFor(p.id)}`,
       },
       el('span', { class: 'player-ticket__band', 'aria-hidden': 'true' }),
-      el(
-        'span',
-        { class: 'player-ticket__main' },
-        playerBadge(p),
-        el('span', { class: 'player-ticket__name' }, p.name),
-      ),
+      main,
       stub,
       impostor ? el('span', { class: 'suspect-pip', 'aria-hidden': 'true' }) : null,
     );
@@ -486,15 +639,119 @@ registerScreen('lobby', () => {
     })();
   }
 
+  const beginRename = (p) => {
+    if (roomRow?.state !== 'lobby' || editSaving) return;
+    editingName = p.id;
+    editDraft = p.name ?? '';
+    editError = '';
+    editSaving = false;
+    render();
+    editInputEl?.focus?.();
+  };
+
+  const cancelRename = () => {
+    if (!editingName || editSaving) return;
+    editingName = null;
+    editDraft = '';
+    editError = '';
+    editSaving = false;
+    render();
+  };
+
+  const applyLocalRename = (oldId, name, avatar) => {
+    const own = playerRows.find((p) => p.id === oldId);
+    const nextAvatar = avatar ?? own?.avatar ?? null;
+    editSaving = false;
+    editingName = null;
+    editDraft = '';
+    editError = '';
+    state.playerName = name;
+    state.playerAvatar = nextAvatar;
+    saveName(name);
+    saveAvatar(nextAvatar);
+    playerRows = playerRows.map((p) => (p.id === oldId ? { ...p, name, avatar: nextAvatar } : p));
+    render();
+  };
+
+  const submitRename = async () => {
+    if (!editingName || editSaving) return;
+    const oldId = editingName;
+    const raw = String(editInputEl?.value ?? editDraft);
+    const name = raw.trim();
+    editDraft = raw;
+    if (!name) {
+      editError = 'Escribe tu nombre para continuar';
+      render();
+      editInputEl?.focus?.();
+      return;
+    }
+    if (name.length > 16) {
+      editError = 'El nombre no puede tener más de 16 letras';
+      render();
+      editInputEl?.focus?.();
+      return;
+    }
+    const own = playerRows.find((p) => p.id === oldId);
+    const currentAvatar = typeof own?.avatar === 'string' && own.avatar
+      ? own.avatar
+      : (typeof state.playerAvatar === 'string' && state.playerAvatar ? state.playerAvatar : null);
+    // Dev preview (?demo=rooms): apply locally so the artboard flow works offline.
+    if (devDemo) {
+      applyLocalRename(oldId, name, currentAvatar);
+      return;
+    }
+    editSaving = true;
+    let result;
+    try {
+      result = await supabase.rpc('rename_player', {
+        p_code: code,
+        p_name: name,
+        p_avatar: currentAvatar,
+      });
+    } catch {
+      if (gone) return;
+      editSaving = false;
+      editError = RENAME_GENERIC_ERROR;
+      render();
+      editInputEl?.focus?.();
+      return;
+    }
+    if (gone) return;
+    if (result?.error) {
+      editSaving = false;
+      editError = renameErrorMessage(result.error.message, name);
+      render();
+      editInputEl?.focus?.();
+      return;
+    }
+    applyLocalRename(oldId, name, currentAvatar);
+  };
+
   const render = () => {
     if (gone) return;
+    const canRename = roomRow?.state === 'lobby';
+    if (!canRename) {
+      editingName = null;
+      editDraft = '';
+      editError = '';
+      editSaving = false;
+    }
+    editInputEl = null;
     state.room = roomRow;
     state.roomPlayers = playerRows;
     const game = applyGame(roomRow);
     const count = playerRows.length;
     countNum.textContent = `${count} / ${MAX_PLAYERS}`;
     const hostId = roomRow?.host_id;
-    const rows = playerRows.map((p) => playerRow(p, hostId, game));
+    // While editing, keep the own card first so it spans the full width and the
+    // other players compact into one three-column row underneath.
+    const ordered = editingName
+      ? [...playerRows].sort((a, b) => (
+        a.id === editingName ? -1 : b.id === editingName ? 1 : 0
+      ))
+      : playerRows;
+    const rows = ordered.map((p) => playerRow(p, hostId, game, canRename));
+    list.className = editingName ? 'ticket-rows ticket-rows--editing' : 'ticket-rows';
     list.replaceChildren(...rows);
     updateDock(count);
   };
