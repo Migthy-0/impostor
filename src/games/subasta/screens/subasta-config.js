@@ -319,6 +319,25 @@ registerScreen('subasta-config', () => {
     }
   }
 
+  /** Best-effort marker clear on a fresh read: preserves whatever was written
+   *  meanwhile (including a catalog from a late edge-function success). */
+  async function clearGeneratingMarker() {
+    try {
+      const { data: room } = await supabase
+        .from('rooms')
+        .select('config')
+        .eq('id', state.roomCode)
+        .maybeSingle();
+      const config = room?.config;
+      if (!config || !Object.hasOwn(config, 'catalog_generating_since')) return;
+      const next = { ...config };
+      delete next.catalog_generating_since;
+      await supabase.from('rooms').update({ config: next }).eq('id', state.roomCode);
+    } catch {
+      // The lobby's 90 s staleness cutoff is the safety net if this fails.
+    }
+  }
+
   function cleanupOverlay() {
     clearGenerateTimer();
     if (activeOverlay) {
@@ -364,6 +383,7 @@ registerScreen('subasta-config', () => {
     errorMessage = '';
     phase = 'generating';
     paint();
+    let marked = false;
 
     // Blocking overlay: the catalog can take up to a minute; the page must say
     // so instead of looking frozen (a reload here orphans the room).
@@ -392,11 +412,17 @@ registerScreen('subasta-config', () => {
       const { error: cfgErr } = await supabase
         .from('rooms')
         .update({
-          config: { ...(room.config ?? {}), auction_theme: theme, game: 'subasta' },
+          config: {
+            ...(room.config ?? {}),
+            auction_theme: theme,
+            game: 'subasta',
+            catalog_generating_since: new Date().toISOString(),
+          },
         })
         .eq('id', state.roomCode);
       if (left) return;
       if (cfgErr) throw new Error('No se pudo guardar el tema');
+      marked = true;
 
       const request = supabase.functions.invoke('subasta-catalog', {
         body: { room_code: state.roomCode },
@@ -434,6 +460,7 @@ registerScreen('subasta-config', () => {
       cta.focus?.();
     } catch (error) {
       clearGenerateTimer();
+      if (marked) await clearGeneratingMarker();
       if (left) return;
       overlay.remove?.();
       if (activeOverlay === overlay) activeOverlay = null;

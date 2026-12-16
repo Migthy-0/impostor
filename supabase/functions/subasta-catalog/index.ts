@@ -10,6 +10,7 @@ import {
   publicCatalog,
   auctionScoreRows,
   normalizeCatalogKind,
+  mergeCatalogIntoConfig,
 } from '../_shared/auction-catalog.js';
 import { extractText } from '../_shared/custom-word.js';
 import {
@@ -124,14 +125,29 @@ Deno.serve(async (req) => {
       .insert(auctionScoreRows(room_code, stored));
     if (scoresErr) throw scoresErr;
 
+    // Re-read the room right before publishing: generation took ~40-55 s and
+    // the host (or another run) may have written config meanwhile. Merging
+    // into the stale start snapshot would wipe those keys, and a stale client
+    // write could wipe this catalog; only the catalog fields are ours.
+    const { data: freshRoom, error: freshErr } = await admin
+      .from('rooms')
+      .select('config')
+      .eq('id', room_code)
+      .maybeSingle();
+    if (freshErr) throw freshErr;
+    if (!freshRoom) throw new Error('room not found');
+    room.config = mergeCatalogIntoConfig(freshRoom.config, {
+      catalog,
+      auctionItems: size.items,
+    });
     const { error: updateErr } = await admin
       .from('rooms')
       .update({
         config: {
           ...room.config,
           catalog,
-          recent_catalog: catalog.map((i) => i.name),
-          auction_items: size.items,
+          recent_catalog: room.config.recent_catalog,
+          auction_items: room.config.auction_items,
         },
       })
       .eq('id', room_code);

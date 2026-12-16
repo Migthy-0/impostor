@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 import {
   catalogSizeFor,
   normalizeTheme,
@@ -8,6 +9,7 @@ import {
   buildCatalogPrompt,
   parseCatalog,
   assignTiers,
+  mergeCatalogIntoConfig,
 } from '../supabase/functions/_shared/auction-catalog.js';
 
 const CRITERIA = [
@@ -274,4 +276,156 @@ test('the catalog top-up asks only for the items still missing', () => {
   );
   assert.match(fn, /size\.items - picked\.items\.length \+ 2/);
   assert.ok(!/size\.items - picked\.items \+/.test(fn), 'la cuenta usa la longitud, no el arreglo');
+});
+
+
+test('mergeCatalogIntoConfig publishes only catalog fields into the freshest config and clears the marker', () => {
+  const fresh = {
+    game: 'subasta',
+    auction_theme: 'Tacos mexicanos',
+    catalog_generating_since: '2026-01-01T00:00:00.000Z',
+    recent_catalog: ['Viejo'],
+    concurrent_key: { keep: true },
+  };
+  const snapshot = structuredClone(fresh);
+  const catalog = [
+    { name: 'Taco al pastor', note: 'Icono.', tier: 'popular' },
+    { name: 'Guacamole', note: 'Nadie lo rechaza.', tier: 'medio' },
+  ];
+
+  const merged = mergeCatalogIntoConfig(fresh, { catalog, auctionItems: 14 });
+
+  assert.deepEqual(merged, {
+    game: 'subasta',
+    auction_theme: 'Tacos mexicanos',
+    recent_catalog: ['Taco al pastor', 'Guacamole'],
+    catalog,
+    concurrent_key: { keep: true },
+    auction_items: 14,
+  });
+  assert.ok(!('catalog_generating_since' in merged), 'success must clear the generating marker');
+  assert.deepEqual(fresh, snapshot, 'the freshest config input is not mutated');
+});
+
+test('mergeCatalogIntoConfig replaces a stale catalog and tolerates a missing fresh config', () => {
+  const next = mergeCatalogIntoConfig(
+    { game: 'subasta', catalog: [{ name: 'Viejo' }], catalog_generating_since: 'x', custom: 'y' },
+    { catalog: [{ name: 'Nuevo' }], auctionItems: 18 },
+  );
+  assert.deepEqual(next.catalog, [{ name: 'Nuevo' }]);
+  assert.deepEqual(next.recent_catalog, ['Nuevo']);
+  assert.equal(next.auction_items, 18);
+  assert.equal(next.custom, 'y');
+  assert.ok(!('catalog_generating_since' in next));
+
+  assert.deepEqual(mergeCatalogIntoConfig(null, { catalog: [], auctionItems: 14 }), {
+    catalog: [],
+    recent_catalog: [],
+    auction_items: 14,
+  });
+});
+
+
+// ---- edge function wiring: fresh config merge ------------------------------
+
+const edgeEnv = {
+  SUPABASE_URL: 'http://local',
+  SUPABASE_SERVICE_ROLE_KEY: 'service',
+  GEMINI_API_KEY: 'test-key',
+};
+let edgeCatalogHandler = null;
+globalThis.Deno = {
+  serve(fn) { edgeCatalogHandler = fn; },
+  env: { get: (key) => edgeEnv[key] },
+};
+registerHooks({
+  load(url, context, nextLoad) {
+    if (url.includes('supabase-js')) {
+      return {
+        format: 'module',
+        shortCircuit: true,
+        source: 'export function createClient() { return globalThis.__auctionCatalogAdmin; }',
+      };
+    }
+    return nextLoad(url, context);
+  },
+});
+await import('../supabase/functions/subasta-catalog/index.ts');
+
+test('subasta-catalog publishes into the freshest config, preserving concurrent keys and clearing the marker', async () => {
+  const staleConfig = {
+    game: 'subasta',
+    auction_theme: 'Tacos mexicanos',
+    catalog_generating_since: '2026-01-01T00:00:00.000Z',
+  };
+  const freshConfig = {
+    ...staleConfig,
+    recent_catalog: ['Viejo'],
+    concurrent_key: 'keep-me',
+  };
+  const updates = [];
+  globalThis.__auctionCatalogAdmin = {
+    from(table) {
+      const q = { table, selectCols: null };
+      const result = async () => {
+        if (table === 'rooms') {
+          if (q.selectCols === 'id, config') return { data: { id: 'ABCD', config: staleConfig }, error: null };
+          return { data: { id: 'ABCD', config: freshConfig }, error: null };
+        }
+        if (table === 'players') {
+          return { data: [{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }], error: null };
+        }
+        return { data: null, error: null };
+      };
+      const node = {
+        select(cols) { q.selectCols = cols; return node; },
+        update(payload) { updates.push(payload); return node; },
+        insert() { return node; },
+        delete() { return node; },
+        eq() { return node; },
+        order() { return node; },
+        limit() { return node; },
+        maybeSingle() { return result(); },
+        single() { return result(); },
+        then(onFulfilled, onRejected) { return result().then(onFulfilled, onRejected); },
+      };
+      return node;
+    },
+  };
+
+  const items = Array.from({ length: 14 }, (_, i) => ({
+    nombre: `Personaje ${i + 1}`,
+    nota: `Nota del personaje ${i + 1}.`,
+    puntos: { aura: 5, trayectoria: 5, utilidad: 5, quimica: 5, legado: 5 },
+  }));
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    status: 200,
+    ok: true,
+    json: async () => ({
+      candidates: [{ content: { parts: [{ text: JSON.stringify(items) }] } }],
+    }),
+  });
+  try {
+    const res = await edgeCatalogHandler(
+      new Request('http://local/subasta-catalog', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ room_code: 'ABCD' }),
+      }),
+    );
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { ok: true, count: 14 });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  assert.equal(updates.length, 1, 'one room config write');
+  const saved = updates[0].config;
+  assert.equal(saved.concurrent_key, 'keep-me', 'stale start snapshot must not wipe concurrent keys');
+  assert.equal(saved.auction_theme, 'Tacos mexicanos');
+  assert.equal('catalog_generating_since' in saved, false, 'success must clear the marker');
+  assert.equal(saved.catalog.length, 14);
+  assert.equal(saved.recent_catalog.length, 14);
+  assert.equal(saved.auction_items, 14);
 });

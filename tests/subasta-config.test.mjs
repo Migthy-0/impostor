@@ -306,6 +306,9 @@ function makeSupabase() {
         },
         update(payload) {
           client.roomUpdates.push({ table, payload });
+          if (table === 'rooms' && client.initialRoom) {
+            client.initialRoom = { ...client.initialRoom, ...payload };
+          }
           const done = client.updateGate
             ? client.updateGate.then(() => ({ data: null, error: client.updateError }))
             : Promise.resolve({ data: null, error: client.updateError });
@@ -652,13 +655,11 @@ test('catalog request sends only room_code (no kind field) and saves the theme',
   assert.deepEqual(Object.keys(body), ['room_code']);
   assert.equal('kind' in body, false);
   const save = m.supabase.roomUpdates.find((u) => u.table === 'rooms');
-  assert.deepEqual(save.payload, {
-    config: {
-      game: 'subasta',
-      recent_catalog: ['Goku'],
-      auction_theme: 'Tacos mexicanos',
-    },
-  });
+  assert.equal(save.payload.config.game, 'subasta');
+  assert.deepEqual(save.payload.config.recent_catalog, ['Goku']);
+  assert.equal(save.payload.config.auction_theme, 'Tacos mexicanos');
+  assert.equal(typeof save.payload.config.catalog_generating_since, 'string');
+  assert.ok(!Number.isNaN(Date.parse(save.payload.config.catalog_generating_since)));
 });
 
 // ---- generating state, ready state & entering the auction ------------------
@@ -688,13 +689,11 @@ test('generate saves the theme into the fresh room config, shows the overlay, th
   // Theme saved before invoking; config merge preserves existing keys.
   const save = m.supabase.roomUpdates.find((u) => u.table === 'rooms');
   assert.ok(save, 'rooms.update was not called');
-  assert.deepEqual(save.payload, {
-    config: {
-      game: 'subasta',
-      recent_catalog: ['Goku'],
-      auction_theme: 'Personajes de Dragon Ball',
-    },
-  });
+  assert.equal(save.payload.config.game, 'subasta');
+  assert.deepEqual(save.payload.config.recent_catalog, ['Goku']);
+  assert.equal(save.payload.config.auction_theme, 'Personajes de Dragon Ball');
+  assert.equal(typeof save.payload.config.catalog_generating_since, 'string');
+  assert.ok(!Number.isNaN(Date.parse(save.payload.config.catalog_generating_since)));
   assert.deepEqual(m.supabase.invokeCalls, [
     { name: 'subasta-catalog', opts: { body: { room_code: 'ABCD' } } },
   ]);
@@ -954,4 +953,68 @@ test('catalog timeout restores the form with friendly copy, keeps the theme and 
   assert.equal(byId(root, 'stage-form').hidden, false);
   assert.equal(norm(textOf(byId(root, 'cta-label'))), 'Generar catálogo');
   assert.equal(norm(textOf(byId(root, 'status-line'))), timeoutCopy);
+});
+
+
+// ---- generating marker lifecycle -------------------------------------------
+
+test('a failed generation clears the generating marker from the fresh config without dropping a catalog written meanwhile', async () => {
+  const root = await mount();
+  setInput(byId(root, 'tema'), 'Tacos mexicanos');
+  const catalog = [{ name: 'Goku', note: 'El protagonista.', tier: 'popular' }];
+  m.supabase.invokeResult = async () => {
+    // Something else published a catalog while this attempt was failing.
+    m.supabase.initialRoom = {
+      ...m.supabase.initialRoom,
+      config: {
+        ...(m.supabase.initialRoom.config ?? {}),
+        catalog,
+        recent_catalog: ['Goku'],
+        auction_items: 14,
+      },
+    };
+    return { data: { ok: false, error: 'El generador de catálogos no dio suficientes ítems; intenta de nuevo.' }, error: null };
+  };
+
+  byId(root, 'generar').dispatchEvent({ type: 'click' });
+  await flush();
+
+  const updates = m.supabase.roomUpdates.filter((u) => u.table === 'rooms');
+  assert.equal(updates.length, 2, 'theme+marker write, then marker-clear write');
+  assert.equal(typeof updates[0].payload.config.catalog_generating_since, 'string');
+  const cleared = updates[1].payload.config;
+  assert.equal('catalog_generating_since' in cleared, false, 'failure must clear the marker');
+  assert.deepEqual(cleared.catalog, catalog, 'clearing must preserve a concurrent catalog');
+  assert.deepEqual(cleared.recent_catalog, ['Goku']);
+  assert.equal(cleared.auction_theme, 'Tacos mexicanos');
+  assert.equal(byId(root, 'ready').hidden, true);
+  assert.equal(m.overlays[0].removed, true);
+});
+
+test('a timed-out generation clears the generating marker from the fresh config without dropping a catalog written meanwhile', async (t) => {
+  t.after(() => mock.timers.reset());
+  mock.timers.enable({ apis: ['Date', 'setInterval', 'setTimeout'], now: 0 });
+  const root = await mount();
+  setInput(byId(root, 'tema'), 'Personajes de Dragon Ball');
+  const catalog = [{ name: 'Goku', note: 'El protagonista.', tier: 'popular' }];
+  m.supabase.invokeResult = () => new Promise(() => {});
+
+  byId(root, 'generar').dispatchEvent({ type: 'click' });
+  await flush();
+  assert.equal(typeof m.supabase.roomUpdates.find((u) => u.table === 'rooms').payload.config.catalog_generating_since, 'string');
+
+  // The edge function succeeded after all while the client is still waiting.
+  m.supabase.initialRoom = {
+    ...m.supabase.initialRoom,
+    config: { ...(m.supabase.initialRoom.config ?? {}), catalog, recent_catalog: ['Goku'], auction_items: 14 },
+  };
+  mock.timers.tick(75_000);
+  await flush();
+
+  const updates = m.supabase.roomUpdates.filter((u) => u.table === 'rooms');
+  assert.equal(updates.length, 2, 'theme+marker write, then marker-clear write');
+  const cleared = updates[1].payload.config;
+  assert.equal('catalog_generating_since' in cleared, false, 'timeout must clear the marker');
+  assert.deepEqual(cleared.catalog, catalog, 'timeout clearing must preserve the fresh catalog');
+  assert.equal(cleared.auction_theme, 'Personajes de Dragon Ball');
 });

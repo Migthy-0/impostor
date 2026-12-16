@@ -284,3 +284,23 @@ export function auctionScoreRows(roomCode, items) {
   }
   return rows;
 }
+
+/**
+ * Build the rooms.config that publishes a finished catalog into the FRESHEST
+ * room row (re-read right before writing). Only the fields the generator owns
+ * are replaced, so anything written while Gemini was running survives and a
+ * concurrent host/joiner write can never be clobbered. The generating marker
+ * is cleared in the same write so the lobby overlay disappears for everyone.
+ */
+export function mergeCatalogIntoConfig(freshConfig, { catalog, auctionItems }) {
+  const base =
+    freshConfig && typeof freshConfig === 'object' && !Array.isArray(freshConfig)
+      ? { ...freshConfig }
+      : {};
+  const list = Array.isArray(catalog) ? catalog : [];
+  base.catalog = list;
+  base.recent_catalog = list.map((item) => item?.name).filter(Boolean);
+  base.auction_items = auctionItems;
+  delete base.catalog_generating_since;
+  return base;
+}

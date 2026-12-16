@@ -7,10 +7,29 @@ export const MIN_THEME = 3;
 export const MAX_THEME = 60;
 export const ERROR_COPY = 'Escribe un tema de al menos 3 letras.';
 export const CATALOG_TIMEOUT_MS = 75_000;
+/** Lobby overlay lifetime: slightly above the 75 s client timeout so a dead
+ *  or abandoned generation can never block joiners behind it forever. */
+export const CATALOG_GENERATING_MAX_MS = 90_000;
 export const CATALOG_TIMEOUT_COPY = 'Tardó demasiado en armar el catálogo. Intenta de nuevo.';
 export const THEME_HELP = 'Un tema claro da mejores ítems.';
 export const THEME_HELP_STRONG = 'Máx. 60 caracteres.';
 export const THEME_HELP_ERROR = 'Escribe al menos 3 letras para armar el catálogo.';
+
+/** True only while a Subasta catalog generation is genuinely in progress:
+ *  lobby + subasta + theme + no catalog + a fresh generating marker written
+ *  by the host before invoking the edge function. Missing/failed/stale markers
+ *  hide the overlay so nobody is blocked behind it. */
+export function catalogOverlayActive(row, now = Date.now()) {
+  const config = row?.config;
+  if (!row || row.state !== 'lobby') return false;
+  if ((config?.game ?? 'impostor') !== 'subasta') return false;
+  if (!config?.auction_theme || config?.catalog) return false;
+  const started = typeof config?.catalog_generating_since === 'string'
+    ? Date.parse(config.catalog_generating_since)
+    : NaN;
+  if (!Number.isFinite(started) || started > now + 10_000) return false;
+  return now - started < CATALOG_GENERATING_MAX_MS;
+}
 
 /** A theme is valid with at least 3 non-space letters. */
 export function themeValid(value) {

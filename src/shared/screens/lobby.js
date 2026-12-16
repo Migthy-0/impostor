@@ -6,6 +6,7 @@ import { colorFor } from '../avatar.js';
 import { gameIcon } from '../components/room-ticket.js';
 import { generatingOverlay } from '../components/generating-overlay.js';
 import { pageInterval, clearPageInterval, pageTimeout, onPageLeave } from '../lifecycle.js';
+import { catalogOverlayActive } from '../../games/subasta/config-rules.js';
 
 const GAME_LABELS = { impostor: 'Impostor', subasta: 'Subasta' };
 const MIN_TO_START = 3;
@@ -189,15 +190,11 @@ registerScreen('lobby', () => {
   );
 
   /** Joiners must see the same "creating" animation as the host: while the
-   *  room sits in lobby with an auction theme but no catalog yet, the catalog
-   *  is being built — cover the lobby with the blocking overlay for EVERYONE. */
+   *  room sits in lobby with an ongoing catalog generation (fresh marker),
+   *  cover the lobby with the blocking overlay for EVERYONE. The marker's
+   *  bounded lifetime guarantees a failed/abandoned attempt never blocks. */
   const syncGenOverlay = (row) => {
-    const generating =
-      row &&
-      row.state === 'lobby' &&
-      (row.config?.game ?? 'impostor') === 'subasta' &&
-      row.config?.auction_theme &&
-      !row.config?.catalog;
+    const generating = catalogOverlayActive(row);
     const existing = document.querySelector?.('.gen-overlay');
     if (generating && !existing) {
       document.body.append(generatingOverlay('Creando el catálogo…'));
