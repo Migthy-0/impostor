@@ -575,3 +575,41 @@ test('without a saved name a ticket goes straight to the ONE name screen with th
   assert.deepEqual(m.goCalls, [{ name: 'name', params: { mode: 'join', roomCode: 'MARI' } }]);
   assert.equal(m.cleared.length, 1);
 });
+
+test('home shows the saved identity chip only when a name is saved, with avatar, «Jugando como» and Cambiar', async () => {
+  let tree = mountHome();
+  await settle();
+  assert.equal(findAll(tree, (n) => hasClass(n, 'rooms-identity')).length, 0, 'no chip without a saved name');
+  assert.equal(buttonWithText(tree, 'Cambiar').length, 0, 'no Cambiar without a saved name');
+
+  globalThis.localStorage.setItem('impostor:name', 'Mari');
+  globalThis.localStorage.setItem('impostor:avatar', 'cat');
+  tree = mountHome();
+  await settle();
+
+  const chip = findAll(tree, (n) => hasClass(n, 'rooms-identity'))[0];
+  assert.ok(chip, 'identity chip missing with a saved name');
+  assert.match(textOf(chip), /Jugando como\s+Mari/);
+  const avatar = findAll(chip, (n) => hasClass(n, 'player-avatar'))[0];
+  assert.ok(avatar, 'saved avatar icon missing from the chip');
+  assert.ok(findAll(avatar, (n) => n.tag === 'svg').length > 0, 'avatar icon must render an svg');
+  const change = buttonWithText(chip, 'Cambiar')[0];
+  assert.ok(change, 'Cambiar button missing from the chip');
+  assert.ok(hasClass(change, 'rooms-identity__change'), 'Cambiar needs its compact pill class');
+  assertNoBannedCopy(tree, 'home identity chip');
+});
+
+test('Cambiar opens the prefilled name screen in edit mode without joining or creating a room', async () => {
+  globalThis.localStorage.setItem('impostor:name', 'Mari');
+  m.supabase.store.rooms = [room('MARI')];
+  m.supabase.store.players = players('MARI', ['Ana']);
+
+  const tree = mountHome();
+  await settle();
+  const change = buttonWithText(tree, 'Cambiar')[0];
+  change.dispatchEvent({ type: 'click' });
+
+  assert.deepEqual(m.goCalls, [{ name: 'name', params: { mode: 'edit' } }], 'Cambiar opens the name screen in edit mode');
+  assert.equal(m.cleared.length, 1, 'leaving home to edit clears the poll interval');
+  assert.equal(m.identityCalls, 1, 'opening edit must not touch Supabase again');
+});

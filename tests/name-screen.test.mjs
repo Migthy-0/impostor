@@ -61,6 +61,7 @@ function makeNode(tag, attrs = {}) {
     if (k === 'hidden') node.hidden = true;
     node._attrs.set(k, String(v));
     if (k === 'class') node.className = v;
+    if (k === 'value') node.value = String(v);
   };
   node.getAttribute = (k) => (node._attrs.has(k) ? node._attrs.get(k) : null);
   node.hasAttribute = (k) => node._attrs.has(k);
@@ -143,6 +144,7 @@ Object.defineProperty(globalThis, 'localStorage', {
 const m = {
   screens: {},
   goCalls: [],
+  navigateCalls: [],
   identityCalls: 0,
   saveSessionCalls: 0,
   savedNames: [],
@@ -189,6 +191,7 @@ const m = {
   },
   registerScreen(name, render) { m.screens[name] = render; },
   go(name, params = {}) { m.goCalls.push({ name, params }); },
+  navigateTo(href) { m.navigateCalls.push(href); },
   el: makeEl,
   musicButton: () => makeNode('button', { class: 'music-btn', 'aria-label': 'Música' }),
   makeIcon: (name) => makeNode('svg', { class: 'ic', 'data-icon': name }),
@@ -208,6 +211,7 @@ const UI_SRC = `
 const g = () => globalThis.__nameMocks;
 export function registerScreen(name, render) { g().registerScreen(name, render); }
 export function go(name, params) { g().go(name, params); }
+export function navigateTo(href) { g().navigateTo(href); }
 export function el(tag, attrs, ...children) { return g().el(tag, attrs, ...children); }
 export function musicButton() { return g().musicButton(); }
 export function topbar() { return g().el('nav', { class: 'topbar' }); }
@@ -260,6 +264,7 @@ const settle = async () => {
 
 beforeEach(() => {
   m.goCalls.length = 0;
+  m.navigateCalls.length = 0;
   m.identityCalls = 0;
   m.saveSessionCalls = 0;
   m.savedNames.length = 0;
@@ -509,4 +514,106 @@ test('a raw server failure never leaks IA/AI wording to the player', async () =>
   assert.equal(m.goCalls.length, 0);
   assert.equal(submit.disabled, false);
   assert.match(textOf(submit), /Continuar/);
+});
+
+test('edit mode opens prefilled with the saved name and icon; CONTINUAR saves and returns home without joining or creating', async () => {
+  m.storedName = 'Mari';
+  m.storedAvatar = 'skull';
+  const tree = m.screens['name']({ mode: 'edit' });
+
+  const input = findAll(tree, (n) => n.tag === 'input')[0];
+  assert.equal(input.value, 'Mari', 'name input must be prefilled with the saved name');
+  const options = findAll(tree, (n) => n.tag === 'button' && n.getAttribute('role') === 'radio');
+  const skull = options.find((b) => b.getAttribute('data-avatar') === 'skull');
+  assert.ok(skull, 'saved icon missing from the gallery');
+  assert.equal(skull.getAttribute('aria-checked'), 'true', 'saved icon must be preselected');
+  assert.doesNotMatch(textOf(tree), /código/i);
+  assert.doesNotMatch(textOf(tree), /\bIA\b|inteligencia artificial/i);
+
+  input.value = 'Mari2';
+  input.dispatchEvent({ type: 'input' });
+  const cat = options.find((b) => b.getAttribute('data-avatar') === 'cat');
+  cat.dispatchEvent({ type: 'click' });
+  const submit = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Continuar'))[0];
+  submit.dispatchEvent({ type: 'click' });
+  await settle();
+
+  assert.deepEqual(m.savedNames, ['Mari2']);
+  assert.equal(m.storedName, 'Mari2');
+  assert.equal(m.storedAvatar, 'cat');
+  assert.equal(m.state.playerName, 'Mari2');
+  assert.equal(m.state.playerAvatar, 'cat');
+  assert.equal(m.identityCalls, 0, 'editing must not touch Supabase identity');
+  assert.equal(m.supabase.rooms.inserts.length, 0, 'editing must not create a room');
+  assert.equal(m.supabase.players.inserts.length, 0, 'editing must not insert a player');
+  assert.equal(m.supabase.rpcCalls.length, 0, 'editing must not join a room');
+  assert.equal(m.saveSessionCalls, 0, 'editing must not write a room session');
+  assert.deepEqual(m.goCalls, [{ name: 'home', params: {} }]);
+});
+
+test('edit mode opened from /salas saves and returns to /salas', async () => {
+  m.storedName = 'Mari';
+  m.storedAvatar = 'cat';
+  const tree = m.screens['name']({ mode: 'edit', returnTo: 'salas' });
+  const input = findAll(tree, (n) => n.tag === 'input')[0];
+  assert.equal(input.value, 'Mari');
+  input.value = 'Mari3';
+  input.dispatchEvent({ type: 'input' });
+  const submit = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Continuar'))[0];
+  submit.dispatchEvent({ type: 'click' });
+  await settle();
+
+  assert.equal(m.storedName, 'Mari3');
+  assert.deepEqual(m.navigateCalls, ['/salas/']);
+  assert.deepEqual(m.goCalls, []);
+  assert.equal(m.identityCalls, 0);
+  assert.equal(m.supabase.rooms.inserts.length, 0);
+  assert.equal(m.supabase.rpcCalls.length, 0);
+});
+
+test('edit mode back returns home without overwriting the saved identity', async () => {
+  m.storedName = 'Mari';
+  m.storedAvatar = 'cat';
+  const tree = m.screens['name']({ mode: 'edit' });
+  const input = findAll(tree, (n) => n.tag === 'input')[0];
+  input.value = 'Otro';
+  input.dispatchEvent({ type: 'input' });
+  const back = findAll(tree, (n) => n.tag === 'button' && hasClass(n, 'back'))[0];
+  back.dispatchEvent({ type: 'click' });
+  await settle();
+
+  assert.deepEqual(m.savedNames, []);
+  assert.equal(m.storedName, 'Mari');
+  assert.deepEqual(m.goCalls, [{ name: 'home', params: {} }]);
+  assert.equal(m.identityCalls, 0);
+});
+
+test('after editing, one-tap join uses the new name and icon', async () => {
+  m.storedName = 'Mari';
+  m.storedAvatar = 'cat';
+  const tree = m.screens['name']({ mode: 'edit' });
+  const input = findAll(tree, (n) => n.tag === 'input')[0];
+  input.value = 'Nuevo';
+  input.dispatchEvent({ type: 'input' });
+  const options = findAll(tree, (n) => n.tag === 'button' && n.getAttribute('role') === 'radio');
+  options.find((b) => b.getAttribute('data-avatar') === 'crown').dispatchEvent({ type: 'click' });
+  const submit = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Continuar'))[0];
+  submit.dispatchEvent({ type: 'click' });
+  await settle();
+
+  m.goCalls.length = 0;
+  m.savedNames.length = 0;
+  m.supabase.rooms = { data: { id: 'ABCD', state: 'lobby', config: { game: 'impostor' } }, error: null, insertError: null, inserts: [] };
+  m.supabase.players = { data: [], error: null, insertError: null, inserts: [] };
+  m.supabase.rpcCalls.length = 0;
+
+  m.screens['join']({ roomCode: 'ABCD' });
+  await settle();
+
+  assert.equal(m.supabase.rpcCalls.length, 1);
+  assert.deepEqual(m.supabase.rpcCalls[0], {
+    name: 'join_room',
+    args: { p_code: 'ABCD', p_name: 'Nuevo', p_avatar: 'crown' },
+  });
+  assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }]);
 });

@@ -40,23 +40,39 @@ export function joinDestination(roomCode) {
   return { name: 'name', params: { mode: 'join', roomCode: code } };
 }
 
-/**
- * Consume a pending room join from /salas (`?sala=CODE`) and clean it from the
- * URL so a reload resumes normally. Returns the uppercase room code, or null.
- */
-export function consumeJoinRoomCode() {
+function consumeQueryParam(key) {
   if (typeof location === 'undefined') return null;
   const params = new URLSearchParams(location.search);
-  const raw = params.get('sala');
+  const raw = params.get(key);
   if (!raw) return null;
-  const code = raw.trim().toUpperCase();
-  params.delete('sala');
+  params.delete(key);
   const query = params.toString();
   const next = `${location.pathname}${query ? `?${query}` : ''}${location.hash ?? ''}`;
   if (typeof history !== 'undefined' && typeof history.replaceState === 'function') {
     history.replaceState(history.state ?? null, '', next);
   }
+  return raw;
+}
+
+/**
+ * Consume a pending room join from /salas (`?sala=CODE`) and clean it from the
+ * URL so a reload resumes normally. Returns the uppercase room code, or null.
+ */
+export function consumeJoinRoomCode() {
+  const raw = consumeQueryParam('sala');
+  if (!raw) return null;
+  const code = raw.trim().toUpperCase();
   return code || null;
+}
+
+/**
+ * Consume a /salas identity edit handoff (`?editar=salas`): the shared name
+ * screen opens in edit mode and saves back to the page that sent the player.
+ */
+export function consumeEditRequest() {
+  const raw = consumeQueryParam('editar');
+  if (!raw) return null;
+  return raw === 'salas' ? 'salas' : 'home';
 }
 
 function buildRoomsScreen({
@@ -70,11 +86,49 @@ function buildRoomsScreen({
   sub = 'Toca una sala para entrar.',
   onJoin,
   onCreate,
+  onEdit,
 } = {}) {
   const gameLabel = game ? (GAME_LABELS[game] ?? game) : null;
   // One-shot message (e.g. the host left): show it once, then clear it.
   const notice = state.notice;
   state.notice = null;
+
+  // The saved identity is only shown when this device already has a name; the
+  // chip is the way back to the name/icon screen without adding a join step.
+  const identity = savedIdentity();
+  const identityRow = identity
+    ? el(
+        'div',
+        { class: 'rooms-identity' },
+        el(
+          'span',
+          { class: 'rooms-identity__who' },
+          el(
+            'span',
+            { class: 'player-avatar rooms-identity__avatar', 'aria-hidden': 'true' },
+            icons.avatar(identity.avatar, 'ic'),
+          ),
+          el(
+            'span',
+            { class: 'rooms-identity__copy' },
+            el('span', { class: 'rooms-identity__label' }, 'Jugando como'),
+            el('strong', { class: 'rooms-identity__name' }, identity.name),
+          ),
+        ),
+        el(
+          'button',
+          {
+            type: 'button',
+            class: 'rooms-identity__change',
+            onclick: () => {
+              stop();
+              onEdit?.();
+            },
+          },
+          'Cambiar',
+        ),
+      )
+    : null;
 
   let alive = true;
   let pollTimer = null;
@@ -390,6 +444,7 @@ function buildRoomsScreen({
     el(
       'div',
       { class: 'rooms-stage' },
+      identityRow,
       el(
         'section',
         { class: 'rooms-head', 'aria-labelledby': 'rooms-title' },
@@ -438,6 +493,7 @@ registerScreen('home', () => {
       go(destination.name, destination.params);
     },
     onCreate: () => go('name', { mode: 'host' }),
+    onEdit: () => go('name', { mode: 'edit' }),
   });
 });
 
@@ -446,6 +502,7 @@ export function mountSalas(root) {
   const screen = buildRoomsScreen({
     scope: 'global',
     heading: ['¿A qué', el('br'), 'jugamos?'],
+    onEdit: () => navigateTo('/impostor/?editar=salas'),
     onJoin: (room) => {
       const params = new URLSearchParams();
       params.set('sala', room.id);

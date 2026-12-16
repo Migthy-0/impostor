@@ -1,8 +1,8 @@
-import { registerScreen, go, el, musicButton } from '../ui.js';
+import { registerScreen, go, el, musicButton, navigateTo } from '../ui.js';
 import { supabase, ensurePlayerIdentity } from '../supabase.js';
 import { state, saveSession } from '../state.js';
 import { icons } from '../icons.js';
-import { loadName, saveName, loadAvatar, saveAvatar } from '../saved-name.js';
+import { loadName, saveName, loadAvatar, saveAvatar, savedIdentity } from '../saved-name.js';
 import { normalizeAvatar } from '../avatars.js';
 import { avatarPicker } from '../components/avatar-picker.js';
 import { isOutdated, OUTDATED_MSG } from '../version.js';
@@ -17,9 +17,11 @@ function isDevDemo() {
   return new URLSearchParams(location.search).get('demo') === 'rooms';
 }
 
-registerScreen('name', ({ mode, roomCode } = {}) => {
+registerScreen('name', ({ mode, roomCode, returnTo } = {}) => {
   const isJoin = mode === 'join';
+  const isEdit = mode === 'edit';
   const game = state.game === 'subasta' ? 'subasta' : 'impostor';
+  const saved = isEdit ? savedIdentity() : null;
 
   const input = el('input', {
     class: 'name-input',
@@ -29,7 +31,7 @@ registerScreen('name', ({ mode, roomCode } = {}) => {
     placeholder: 'Tu nombre',
     autocomplete: 'off',
     enterkeyhint: 'go',
-    value: state.playerName || loadName(),
+    value: isEdit ? (saved?.name ?? loadName()) : state.playerName || loadName(),
   });
 
   const count = el('span', { class: 'name-count' }, '');
@@ -57,7 +59,9 @@ registerScreen('name', ({ mode, roomCode } = {}) => {
 
   // The icon is optional: picking none keeps the classic colored dot in the
   // rooms. The choice is remembered on this phone, like the name.
-  const remembered = normalizeAvatar(state.playerAvatar ?? loadAvatar());
+  const remembered = normalizeAvatar(
+    isEdit ? (saved?.avatar ?? loadAvatar()) : (state.playerAvatar ?? loadAvatar()),
+  );
   const sticker = el('span', { class: 'name-av-sticker', 'aria-hidden': 'true' });
   const paintSticker = (id) => {
     const svg = id ? icons.avatar(id, 'ic name-av-sticker__ic') : null;
@@ -78,12 +82,16 @@ registerScreen('name', ({ mode, roomCode } = {}) => {
   const kicker = el(
     'span',
     { class: 'name-kicker' },
-    isJoin ? (roomCode ? 'Entras a la sala' : 'Vas a entrar a una sala') : 'Vas a crear una sala',
+    isEdit
+      ? 'Cambias tu nombre'
+      : isJoin
+        ? (roomCode ? 'Entras a la sala' : 'Vas a entrar a una sala')
+        : 'Vas a crear una sala',
   );
   const sub = el(
     'p',
     { class: 'name-sub' },
-    isJoin ? 'Vas a entrar a la sala.' : 'Crea tu sala.',
+    isEdit ? 'Solo cambias tu nombre y tu ícono.' : isJoin ? 'Vas a entrar a la sala.' : 'Crea tu sala.',
   );
 
   // Joiners see who they are joining and how many spots are left (artboard
@@ -163,6 +171,19 @@ registerScreen('name', ({ mode, roomCode } = {}) => {
     if (!name) {
       fail('Escribe tu nombre para continuar', true);
       input.focus();
+      return;
+    }
+
+    // Editing the saved identity: only the name/icon storage changes; no
+    // room is created or joined and no session is written.
+    if (isEdit) {
+      const avatar = normalizeAvatar(state.playerAvatar ?? remembered ?? loadAvatar());
+      saveName(name);
+      if (avatar) saveAvatar(avatar);
+      state.playerName = name;
+      state.playerAvatar = avatar;
+      if (returnTo === 'salas') navigateTo('/salas/');
+      else go('home');
       return;
     }
 
@@ -308,7 +329,14 @@ registerScreen('name', ({ mode, roomCode } = {}) => {
       { class: 'topbar' },
       el(
         'button',
-        { class: 'btn ghost back', type: 'button', onclick: () => go('home') },
+        {
+          class: 'btn ghost back',
+          type: 'button',
+          onclick: () => {
+            if (isEdit && returnTo === 'salas') navigateTo('/salas/');
+            else go('home');
+          },
+        },
         icons.leave(),
         el('span', {}, 'Volver'),
       ),

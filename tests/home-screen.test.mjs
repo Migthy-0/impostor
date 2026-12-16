@@ -631,3 +631,55 @@ test('salas page sends each open ticket to the join route of its own game in one
     assert.equal(m.navigateCalls.at(-1), href, `room ${roomId} must join inside its own game`);
   }
 });
+
+test('salas shows the saved identity chip only with a saved name and Cambiar opens the edit route', async () => {
+  m.supabase.store.rooms = [];
+  let tree = mountSalas();
+  await settle();
+  assert.equal(findAll(tree, (n) => hasClass(n, 'rooms-identity')).length, 0, 'no chip without a saved name');
+  assert.equal(findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Cambiar')).length, 0);
+
+  globalThis.localStorage.setItem('impostor:name', 'Mari');
+  globalThis.localStorage.setItem('impostor:avatar', 'skull');
+  tree = mountSalas();
+  await settle();
+  const chip = findAll(tree, (n) => hasClass(n, 'rooms-identity'))[0];
+  assert.ok(chip, 'salas identity chip missing with a saved name');
+  assert.match(textOf(chip), /Jugando como\s+Mari/);
+  assert.ok(findAll(chip, (n) => hasClass(n, 'player-avatar'))[0], 'saved avatar icon missing from the salas chip');
+  const change = findAll(chip, (n) => n.tag === 'button' && textOf(n).includes('Cambiar'))[0];
+  assert.ok(change, 'Cambiar button missing from the salas chip');
+  assertNoBannedCopy(tree, 'salas identity chip');
+
+  change.dispatchEvent({ type: 'click' });
+  assert.deepEqual(m.navigateCalls, ['/impostor/?editar=salas'], 'salas hands editing to the shared name screen');
+  assert.equal(m.goCalls.length, 0, 'salas edit must not try the in-page router');
+});
+
+test('consumeEditRequest reads ?editar=salas and removes only that param from the URL', () => {
+  const previousLocation = Object.getOwnPropertyDescriptor(globalThis, 'location');
+  const previousHistory = Object.getOwnPropertyDescriptor(globalThis, 'history');
+  const calls = [];
+  Object.defineProperty(globalThis, 'location', {
+    value: { search: '?editar=salas&demo=rooms', pathname: '/impostor/', hash: '#x' },
+    configurable: true,
+  });
+  Object.defineProperty(globalThis, 'history', {
+    value: { state: null, replaceState(...args) { calls.push(args); } },
+    configurable: true,
+  });
+  try {
+    assert.equal(homeModule.consumeEditRequest(), 'salas');
+    assert.deepEqual(calls, [[null, '', '/impostor/?demo=rooms#x']]);
+    Object.defineProperty(globalThis, 'location', {
+      value: { search: '?demo=rooms', pathname: '/impostor/', hash: '' },
+      configurable: true,
+    });
+    assert.equal(homeModule.consumeEditRequest(), null);
+  } finally {
+    if (previousLocation) Object.defineProperty(globalThis, 'location', previousLocation);
+    else Reflect.deleteProperty(globalThis, 'location');
+    if (previousHistory) Object.defineProperty(globalThis, 'history', previousHistory);
+    else Reflect.deleteProperty(globalThis, 'history');
+  }
+});

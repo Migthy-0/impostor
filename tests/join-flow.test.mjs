@@ -366,5 +366,6 @@ test('a taken name in the ticket flow shows the rename box and retries the same 
   assert.equal(m.state.roomCode, 'WXYZ');
   assert.equal(m.state.playerName, 'Mari2');
   assert.ok(m.savedNames.includes('Mari2'), 'the replacement name is remembered for next time');
+  assert.equal(m.savedName, 'Mari2', 'the saved identity itself is updated to the new name');
   assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }]);
 });

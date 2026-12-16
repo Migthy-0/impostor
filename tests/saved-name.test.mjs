@@ -112,3 +112,12 @@ test('savedIdentity keeps a remembered avatar and ignores an invalid one', () =>
   s.setItem('impostor:avatar', 'unicornio');
   assert.deepEqual(savedIdentity(s), { name: 'Ale', avatar: AVATAR_IDS[0] });
 });
+
+test('saving a new name and icon updates the identity used for one-tap joins', () => {
+  const s = memory();
+  saveName('Mari', s);
+  saveAvatar('cat', s);
+  saveName('Nuevo', s);
+  saveAvatar('skull', s);
+  assert.deepEqual(savedIdentity(s), { name: 'Nuevo', avatar: 'skull' });
+});
