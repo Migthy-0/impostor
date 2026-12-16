@@ -1,0 +1,111 @@
+{
+  "title": "Impostor — tres direcciones de misterio",
+  "brief": "Rediseño visual de Impostor con aire de misterio / Clue para que se sienta de la misma familia que Subasta: tres direcciones distintas (Expediente noir, Mansión Clue y Tablero de evidencias) sobre la base morada oscura de Migthy Games, con los tokens de design/system.md y el lenguaje de componentes de la cartelera de boletos (boleto con muescas y talón, banda de juego a rayas, póster con titular degradado, kicker rotado, CTA gigante con teja de icono, dock inferior, topbar con «Juegos» / «Salir de la sala» y botón de música). Cada dirección tiene cinco artboards móviles 390x844: cartelera de salas (home del juego), lobby, configuración, carta (boca abajo + revelada con alternador) y resultado «El impostor era…». Se conserva el copy real de la app (credencial «Jugando como Mari · Cambiar», chips de tema, botón de host «Revelar impostor», «Jugar otra ronda», sala XCNF con Mari, Chuy, Pau y Alex, tema «Personajes de Dragon Ball», palabra «Goku», 1 impostor, 4 en sala) y los jugadores reales de prueba. Solo diseño: no modifica código de la app.",
+  "artboards": [
+    {
+      "file": "01-expediente-cartelera.html",
+      "title": "Expediente noir · Cartelera de salas",
+      "tradeoff": "Cada sala es un expediente con número de caso, sello «Confidencial» y talón de conteo; la metáfora policiaca es inmediata y muy legible, pero el sello y los números de caso añaden ruido que la cartelera actual no tiene.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "02-expediente-lobby.html",
+      "title": "Expediente noir · Lobby de sala",
+      "tradeoff": "La sala es una carpeta con la ficha de cada sospechoso en fila y su talón de rol; el sello verde de conteo y la credencial se leen al instante, pero cuatro filas con banda de color se sienten más administrativas que festivas.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "03-expediente-config.html",
+      "title": "Expediente noir · Configuración",
+      "tradeoff": "Los tres boletos de ajuste se leen como formularios de expediente con sello verde de conteo; conserva chips de tema, dificultad e impostores, pero el formulario mecanografiado pide más scroll que la versión actual.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "04-expediente-carta.html",
+      "title": "Expediente noir · Carta (boca abajo y revelada)",
+      "tradeoff": "La carta es un expediente sellado con lacre que se abre a la palabra «Goku»; es la pantalla más atmosférica de la dirección, aunque el sello de cera compite un poco con el ojo de información y el alternador de estado es un añadido del mockup.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "05-expediente-resultado.html",
+      "title": "Expediente noir · Resultado «El impostor era…»",
+      "tradeoff": "El resultado se entrega como informe final con sello «Caso cerrado» y la ficha del acusado; cierra la metáfora con fuerza, pero el sello y la línea de Archivo añaden texto decorativo que la pantalla real no necesita.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "06-mansion-clue-cartelera.html",
+      "title": "Mansión Clue · Cartelera de salas",
+      "tradeoff": "Sobres con talón inferior, titular centrado y adornos dorados de tablero: se siente juego de mesa de misterio y muy cercano a Subasta; el talón inferior hace cada boleto más alto y el dorado compite con el rojo de Impostor.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "07-mansion-clue-lobby.html",
+      "title": "Mansión Clue · Lobby de sala",
+      "tradeoff": "Los cuatro jugadores son cartas de sospechoso 2x2 con banda de color y la sala es una placa con medallón; es la dirección más festiva de tablero, pero las cartas ocupan más alto que las filas actuales y el rol de «Jugador» se repite en tres tarjetas.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "08-mansion-clue-config.html",
+      "title": "Mansión Clue · Configuración",
+      "tradeoff": "Los ajustes son sobres con talón inferior y la sala se muestra en fichas de sospechoso compactas; gana calidez de juego de mesa, pero el sobre de palabras es largo y obliga a desplazar bastante para llegar a la sala.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "09-mansion-clue-carta.html",
+      "title": "Mansión Clue · Carta (boca abajo y revelada)",
+      "tradeoff": "La carta es el sobre lacrado del juego y al abrirse se vuelve la carta de personaje con «Goku» en grande; es la pantalla más icónica de la dirección, pero el sobre ilustrado añade peso visual que la carta real (más sobria) no tiene.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "10-mansion-clue-resultado.html",
+      "title": "Mansión Clue · Resultado «El impostor era…»",
+      "tradeoff": "El veredicto se revela como la carta acusada con su talón de impostor: muy claro y festivo, pero sin un gesto de apertura de sobre se parece bastante a la carta ya revelada.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "11-tablero-evidencias-cartelera.html",
+      "title": "Tablero de evidencias · Cartelera de salas",
+      "tradeoff": "Las salas son fichas clavadas con chinche e hilo rojo entre ellas, sobre un tablero punteado neón; es la dirección más moderna y nocturna, pero el hilo rojo es decorativo y desaparece si el artboard se abre sin JavaScript.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "12-tablero-evidencias-lobby.html",
+      "title": "Tablero de evidencias · Lobby de sala",
+      "tradeoff": "Los jugadores son notas 2x2 clavadas con chinche e hilo rojo, y la sala es una ficha con cinta adhesiva; se lee moderno y lúdico, aunque las notas ocupan más alto y el rol de Jugador se repite en tres notas.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "13-tablero-evidencias-config.html",
+      "title": "Tablero de evidencias · Configuración",
+      "tradeoff": "Los ajustes son boletos con banda y las etiquetas de tema llevan agujero de etiqueta de evidencia; mantiene todo el formulario real y su claridad, pero suma un poco de scroll como la pantalla actual.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "14-tablero-evidencias-carta.html",
+      "title": "Tablero de evidencias · Carta (boca abajo y revelada)",
+      "tradeoff": "La carta es una tarjeta de evidencia clavada con cinta de precaución que se revela a «Goku»; es la versión más neón y juvenil, pero la cinta de precaución puede leerse como alerta donde no la hay.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "15-tablero-evidencias-resultado.html",
+      "title": "Tablero de evidencias · Resultado «El impostor era…»",
+      "tradeoff": "El tablero se resuelve con el boleto del veredicto colgado del hilo rojo y el acusado en su ficha dorada; cierra la narrativa de investigación, pero el hilo y el pin del encabezado son puro adorno y añaden tensión visual a una pantalla que en la app es sobria.",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}
