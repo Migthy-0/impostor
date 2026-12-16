@@ -1,4 +1,4 @@
-import { test, beforeEach } from 'node:test';
+import { test, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 
@@ -232,6 +232,7 @@ export const state = g().state;
 export function isRoomDeleted(payload) {
   return payload?.eventType === 'DELETE' || (!!payload?.old && !payload?.new);
 }
+export function startRoomHeartbeat(code) { g().heartbeatStarts.push(code); }
 `;
 
 const ICONS_SRC = `
@@ -360,6 +361,7 @@ const m = {
   goCalls: [],
   appended: [],
   overlays: [],
+  heartbeatStarts: [],
   el: makeEl,
   state: {
     roomCode: null,
@@ -433,6 +435,7 @@ function reset() {
   m.goCalls.length = 0;
   m.appended.length = 0;
   m.overlays.length = 0;
+  m.heartbeatStarts.length = 0;
   for (const key of Object.keys(m.screens)) if (key !== 'subasta-config') delete m.screens[key];
   m.supabase = makeSupabase();
   globalThis.document.activeElement = null;
@@ -891,3 +894,64 @@ test('rules line uses the real player count with singular/plural', async () => {
   assert.match(norm(textOf(byClass(root3, 'rules-copy')[0])), /\(3 jugadores\)/);
 });
 
+// ---- room heartbeat ---------------------------------------------------------
+
+test('host config screen starts the room heartbeat; a joiner does not', async () => {
+  await mount();
+  assert.deepEqual(m.heartbeatStarts, ['ABCD']);
+
+  reset();
+  m.state.isHost = false;
+  m.state.playerId = 'p2';
+  await mount();
+  assert.deepEqual(m.heartbeatStarts, []);
+});
+
+// ---- catalog timeout --------------------------------------------------------
+
+test('catalog timeout restores the form with friendly copy, keeps the theme and ignores a late success', async (t) => {
+  t.after(() => mock.timers.reset());
+  mock.timers.enable({ apis: ['Date', 'setInterval', 'setTimeout'], now: 0 });
+  const root = await mount();
+  const input = byId(root, 'tema');
+  setInput(input, 'Personajes de Dragon Ball');
+  let releaseInvoke;
+  m.supabase.invokeResult = () =>
+    new Promise((resolve) => {
+      releaseInvoke = resolve;
+    });
+
+  byId(root, 'generar').dispatchEvent({ type: 'click' });
+  await flush();
+  assert.equal(m.overlays.length, 1);
+  assert.equal(norm(textOf(byId(root, 'cta-label'))), 'Generando…');
+
+  // Still generating just before the 75 s limit.
+  mock.timers.tick(74_999);
+  await flush();
+  assert.equal(norm(textOf(byId(root, 'cta-label'))), 'Generando…');
+  assert.equal(byId(root, 'ready').hidden, true);
+
+  mock.timers.tick(1);
+  await flush();
+
+  const timeoutCopy = 'Tardó demasiado en armar el catálogo. Intenta de nuevo.';
+  assert.equal(m.overlays[0].removed, true);
+  assert.equal(byId(root, 'ready').hidden, true);
+  assert.equal(byId(root, 'stage-form').hidden, false);
+  assert.equal(input.value, 'Personajes de Dragon Ball');
+  const line = byId(root, 'status-line');
+  assert.equal(line.hidden, false);
+  assert.equal(norm(textOf(line)), timeoutCopy);
+  assert.doesNotMatch(norm(textOf(line)), /\bIA\b|\bAI\b|inteligencia artificial/i);
+  assert.equal(norm(textOf(byId(root, 'cta-label'))), 'Generar catálogo');
+  assert.equal(byId(root, 'generar').disabled, false);
+
+  // A late response after the timeout must never flip the form to ready.
+  releaseInvoke({ data: { ok: true, count: 18 }, error: null });
+  await flush();
+  assert.equal(byId(root, 'ready').hidden, true);
+  assert.equal(byId(root, 'stage-form').hidden, false);
+  assert.equal(norm(textOf(byId(root, 'cta-label'))), 'Generar catálogo');
+  assert.equal(norm(textOf(byId(root, 'status-line'))), timeoutCopy);
+});

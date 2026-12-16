@@ -215,3 +215,10 @@ test('subasta-catalog user-visible failure copy is free of IA/AI and still maps 
     });
   }
 });
+
+test('catalog timeout maps to friendly Spanish copy without IA or AI wording', () => {
+  const timeoutCopy = 'Tardó demasiado en armar el catálogo. Intenta de nuevo.';
+  assert.equal(friendlyCatalogError('timeout'), timeoutCopy);
+  assert.equal(friendlyCatalogError(timeoutCopy), timeoutCopy);
+  assert.doesNotMatch(friendlyCatalogError('timeout'), /\bIA\b|\bAI\b|inteligencia artificial/i);
+});

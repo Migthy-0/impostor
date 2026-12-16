@@ -1,11 +1,14 @@
 import { registerScreen, go, el, topbar } from '../../../shared/ui.js';
 import { supabase, freshChannel } from '../../../shared/supabase.js';
 import { icons } from '../../../shared/icons.js';
-import { state, isRoomDeleted } from '../../../shared/state.js';
+import { state, isRoomDeleted, startRoomHeartbeat } from '../../../shared/state.js';
+import { pageTimeout, clearPageTimeout } from '../../../shared/lifecycle.js';
 import { generatingOverlay } from '../../../shared/components/generating-overlay.js';
 import {
   MAX_THEME,
   ERROR_COPY,
+  CATALOG_TIMEOUT_MS,
+  CATALOG_TIMEOUT_COPY,
   THEME_HELP,
   THEME_HELP_STRONG,
   THEME_HELP_ERROR,
@@ -39,6 +42,7 @@ registerScreen('subasta-config', () => {
   let generatedCount = 0;
   let activeOverlay = null;
   let watcher = null;
+  let generateTimer = null;
 
   // ---- Head ---------------------------------------------------------------
 
@@ -308,7 +312,15 @@ registerScreen('subasta-config', () => {
     input.focus?.();
   }
 
+  function clearGenerateTimer() {
+    if (generateTimer !== null) {
+      clearPageTimeout(generateTimer);
+      generateTimer = null;
+    }
+  }
+
   function cleanupOverlay() {
+    clearGenerateTimer();
     if (activeOverlay) {
       activeOverlay.remove?.();
       activeOverlay = null;
@@ -386,10 +398,24 @@ registerScreen('subasta-config', () => {
       if (left) return;
       if (cfgErr) throw new Error('No se pudo guardar el tema');
 
-      const { data, error: fnErr } = await supabase.functions.invoke('subasta-catalog', {
+      const request = supabase.functions.invoke('subasta-catalog', {
         body: { room_code: state.roomCode },
       });
+      const timeout = new Promise((_, reject) => {
+        clearGenerateTimer();
+        generateTimer = pageTimeout(() => {
+          generateTimer = null;
+          reject(new Error(CATALOG_TIMEOUT_COPY));
+        }, CATALOG_TIMEOUT_MS);
+      });
+      let result;
+      try {
+        result = await Promise.race([request, timeout]);
+      } finally {
+        clearGenerateTimer();
+      }
       if (left) return;
+      const { data, error: fnErr } = result;
       if (fnErr) throw new Error(await functionErrorText(fnErr));
       if (data?.error) throw new Error(data.error);
       if (!data?.ok) throw new Error('No se pudo armar el catálogo');
@@ -407,6 +433,7 @@ registerScreen('subasta-config', () => {
       paint();
       cta.focus?.();
     } catch (error) {
+      clearGenerateTimer();
       if (left) return;
       overlay.remove?.();
       if (activeOverlay === overlay) activeOverlay = null;
@@ -505,6 +532,7 @@ registerScreen('subasta-config', () => {
     )
     .subscribe();
   state.channel = watcher;
+  if (state.isHost) startRoomHeartbeat(state.roomCode);
 
   const bar = topbar(() => leaveToLobby(), 'Volver');
   bar.insertBefore(el('span', { class: 'topbar-title' }, 'Subasta'), bar.children[1] ?? null);

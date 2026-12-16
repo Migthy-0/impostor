@@ -6,6 +6,8 @@
 export const MIN_THEME = 3;
 export const MAX_THEME = 60;
 export const ERROR_COPY = 'Escribe un tema de al menos 3 letras.';
+export const CATALOG_TIMEOUT_MS = 75_000;
+export const CATALOG_TIMEOUT_COPY = 'Tardó demasiado en armar el catálogo. Intenta de nuevo.';
 export const THEME_HELP = 'Un tema claro da mejores ítems.';
 export const THEME_HELP_STRONG = 'Máx. 60 caracteres.';
 export const THEME_HELP_ERROR = 'Escribe al menos 3 letras para armar el catálogo.';
@@ -37,6 +39,7 @@ export function catalogCount(data) {
 export function friendlyCatalogError(raw) {
   const text = typeof raw === 'string' ? raw : '';
   if (!text.trim()) return 'Algo salió mal. Intenta de nuevo.';
+  if (/tard[oó]|timeout|timed out|abort/i.test(text)) return CATALOG_TIMEOUT_COPY;
   if (/al menos 3 letras/i.test(text)) return ERROR_COPY;
   if (/l[íi]mite|ocupad|429/i.test(text)) {
     return 'El generador de catálogos está ocupado. Intenta de nuevo.';
