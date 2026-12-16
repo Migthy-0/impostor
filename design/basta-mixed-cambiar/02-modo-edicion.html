@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Basta · Mixed — 02 · Modo edición del bocado</title>
+<style>
+:root {
+  --bg: #0d0b1e; --surface: #16122e; --surface-2: #1f1a45; --surface-3: #2a2358;
+  --accent: #ff4d6d; --accent-deep: #c9184a; --accent-2: #4dc9ff; --gold: #f7c948;
+  --win: #4ade80; --text: #f4f2ff; --text-dim: #9b94c0; --violet: #a855f7; --lilac: #d8b4fe;
+  --magenta: #e879f9; --violet-lit: #c084fc;
+  --line: rgb(168 85 247 / 0.5);
+  --line-soft: rgb(168 85 247 / 0.28);
+  --radius: 16px; --radius-sticker: 12px; --radius-btn: 10px;
+  --panel: linear-gradient(180deg, var(--surface-2), var(--surface));
+  --glow-v: 0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3);
+  --glow-r: 0 0 16px rgb(255 77 109 / 0.55), 0 0 36px rgb(255 77 109 / 0.3);
+  --neon-soft: 0 0 10px rgb(216 180 254 / 0.55), 0 0 26px rgb(168 85 247 / 0.55);
+  --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; min-height: 100dvh; }
+body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1000px 520px at 50% -12%, rgb(168 85 247 / 0.2), transparent 62%),
+    radial-gradient(800px 400px at 85% 112%, rgb(232 121 249 / 0.08), transparent 55%),
+    linear-gradient(transparent, rgb(0 0 0 / 0.4));
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  overflow-x: hidden;
+}
+button { font-family: inherit; cursor: pointer; }
+svg.ic { width: 1.15rem; height: 1.15rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ---- Marco de la vista + alternador de estados (fuera del teléfono) ---- */
+.canvas { position: relative; width: 100%; max-width: 390px; padding-top: 3.5rem; }
+.viewer-tools {
+  position: absolute; top: .45rem; left: 50%; transform: translateX(-50%); z-index: 90;
+  display: flex; align-items: center; gap: .2rem; padding: .2rem;
+  border-radius: 999px; border: 1.5px dashed var(--line);
+  background: rgb(13 11 30 / 0.92); backdrop-filter: blur(8px);
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.45); white-space: nowrap;
+}
+.viewer-tools .seg {
+  min-height: 2.5rem; padding: 0 .7rem; border-radius: 999px;
+  border: 1.5px solid transparent; background: transparent; color: var(--text-dim);
+  font-family: var(--mono); font-size: .58rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+  transition: color .15s ease, border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+.viewer-tools .seg:hover { color: var(--text); border-color: var(--line); }
+.viewer-tools .seg[aria-pressed="true"] { color: var(--text); border-color: var(--lilac); background: rgb(168 85 247 / 0.22); box-shadow: 0 0 14px rgb(168 85 247 / 0.45); }
+
+.phone { position: relative; width: 100%; max-width: 390px; height: calc(100dvh - 3.5rem); display: flex; flex-direction: column; overflow: hidden; }
+@media (min-width: 480px) {
+  body { align-items: center; padding: 1.25rem 0; }
+  .phone {
+    height: min(844px, calc(100dvh - 6rem));
+    border-radius: 26px; border: 1.5px solid var(--surface-3);
+    box-shadow: 0 18px 40px rgb(0 0 0 / 0.45), 0 0 26px rgb(168 85 247 / 0.2), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  }
+}
+
+.screen { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+/* ---- Topbar enviada de Basta ---- */
+.topbar {
+  flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .5rem;
+  min-height: 3.3rem;
+  padding: calc(.45rem + env(safe-area-inset-top, 0px)) max(.75rem, env(safe-area-inset-right, 0px)) .2rem max(.75rem, env(safe-area-inset-left, 0px));
+  background: rgb(13 11 30 / 0.88); backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line-soft);
+  box-shadow: 0 4px 24px rgb(168 85 247 / 0.14);
+  z-index: 5;
+}
+.btn-back {
+  justify-self: start; display: inline-flex; align-items: center; gap: .35rem;
+  min-height: 2.75rem; padding: 0 .55rem; border: 0; border-radius: var(--radius-btn);
+  background: transparent; color: var(--lilac); font-size: .95rem; font-weight: 700; white-space: nowrap;
+}
+.btn-back:hover { color: var(--text); text-shadow: 0 0 12px rgb(168 85 247 / 0.8); }
+.topbar-title { margin: 0; text-align: center; font-size: .9rem; font-weight: 800; text-transform: uppercase; letter-spacing: .12em; text-shadow: var(--neon-soft); }
+.music-btn {
+  justify-self: end; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0;
+  border-radius: 50%; border: 1.5px solid rgb(168 85 247 / 0.4); background: rgb(0 0 0 / 0.35);
+  color: var(--text-dim); transition: color .15s ease, border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.music-btn:hover { color: var(--text); border-color: var(--lilac); }
+.music-btn[aria-pressed="true"] { color: var(--lilac); border-color: var(--violet); background: rgb(168 85 247 / 0.18); box-shadow: var(--glow-v); }
+.music-btn .ic { width: 1.2rem; height: 1.2rem; }
+.music-btn__on { display: none; }
+.music-btn[aria-pressed="true"] .music-btn__on { display: block; }
+.music-btn[aria-pressed="true"] .music-btn__off { display: none; }
+
+/* ---- Escenario desplazable ---- */
+.stage {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: .65rem;
+  padding: .35rem max(1rem, env(safe-area-inset-right, 0px)) .9rem max(1rem, env(safe-area-inset-left, 0px));
+  scrollbar-width: thin; scrollbar-color: var(--surface-3) transparent;
+}
+.stage > * { flex: none; min-width: 0; }
+
+/* ---- Cabecera póster ---- */
+.head { display: flex; flex-direction: column; gap: .25rem; }
+.kicker {
+  align-self: flex-start; display: inline-flex; padding: .25rem .65rem; border-radius: 999px;
+  border: 1.5px solid var(--accent); color: var(--accent); background: rgb(255 77 109 / 0.08);
+  font-size: .68rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
+  transform: rotate(-2deg);
+}
+.heading {
+  margin: 0; font-size: clamp(1.7rem, 8.4vw, 2.35rem); line-height: .9; font-weight: 900;
+  letter-spacing: -.025em; text-transform: uppercase;
+  background: linear-gradient(95deg, var(--text) 22%, var(--lilac) 66%, var(--accent) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.head-sub { margin: 0; font-size: .85rem; font-weight: 600; line-height: 1.25; color: var(--text-dim); }
+
+/* ---- Tarjeta Mixed enviada (misma estructura y look del config) ---- */
+.preview {
+  position: relative; display: flex; flex-direction: column; gap: .3rem; width: 100%; overflow: hidden;
+  padding: .95rem .85rem .8rem; border-radius: var(--radius);
+  border: 1.5px solid var(--surface-3); background: var(--panel);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transition: border-color .15s ease;
+}
+.preview::before {
+  content: ""; position: absolute; inset: 0 0 auto 0; height: 7px;
+  background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 6px, transparent 6px 12px), var(--violet);
+  box-shadow: 0 2px 16px var(--violet);
+}
+.preview.is-editing { border-color: var(--line); }
+.p-top { display: flex; align-items: center; gap: .5rem; margin-top: .15rem; }
+.p-kicker { font-size: .64rem; font-weight: 800; text-transform: uppercase; letter-spacing: .12em; color: var(--text-dim); }
+.p-pill {
+  margin-left: auto; display: inline-flex; align-items: center; padding: .16rem .5rem; border-radius: 999px;
+  border: 1.5px solid var(--line-soft); background: rgb(0 0 0 / 0.35);
+  color: var(--lilac); font-size: .58rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; white-space: nowrap;
+}
+.p-title { margin: 0; font-size: 1.25rem; font-weight: 900; line-height: .95; text-transform: uppercase; letter-spacing: -.01em; text-shadow: var(--neon-soft); }
+.p-line { margin: 0; font-size: .8rem; font-weight: 700; line-height: 1.25; color: var(--text); }
+.sample-line { margin: 0; font-size: .74rem; font-weight: 800; line-height: 1.25; color: var(--lilac); }
+.p-body { display: flex; flex-direction: column; gap: .45rem; margin-top: .35rem; }
+.cat-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: .3rem; }
+.cat-list > li { min-width: 0; display: flex; }
+.cat-chip {
+  display: flex; align-items: center; gap: .25rem; min-width: 0; width: 100%; min-height: 2.1rem; padding: .3rem .45rem;
+  border-radius: 8px; border: 1px solid var(--line-soft); background: rgb(0 0 0 / 0.3);
+  color: var(--text); font-size: .7rem; font-weight: 600; line-height: 1.15;
+}
+.cat-chip > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.p-note { margin: 0; font-size: .72rem; font-weight: 600; line-height: 1.25; color: var(--text-dim); }
+.shuffle-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .4rem; width: 100%; min-height: 2.75rem;
+  padding: .5rem .9rem; border-radius: 999px; border: 1.5px solid var(--line);
+  background: rgb(0 0 0 / 0.35); color: var(--lilac); font-size: .82rem; font-weight: 700;
+  transition: color .15s ease, border-color .15s ease, box-shadow .15s ease, transform .12s ease;
+}
+.shuffle-btn:hover { color: var(--text); border-color: var(--lilac); box-shadow: var(--glow-v); }
+.shuffle-btn:active { transform: scale(.98); }
+.shuffle-btn .ic { width: 1rem; height: 1rem; }
+
+/* ---- Dirección 02: modo edición del bocado ---- */
+.edit-bar { display: flex; align-items: center; justify-content: flex-end; gap: .45rem; min-height: 2.75rem; }
+.edit-help { margin: 0; flex: 1; min-width: 0; font-size: .66rem; font-weight: 600; line-height: 1.25; color: var(--text-dim); }
+.edit-toggle {
+  display: inline-flex; align-items: center; justify-content: center; gap: .35rem; flex: none;
+  min-height: 2.75rem; padding: 0 .8rem; border-radius: 999px;
+  border: 1.5px solid var(--line); background: rgb(0 0 0 / 0.35);
+  color: var(--lilac); font-size: .76rem; font-weight: 700; white-space: nowrap;
+  transition: color .15s ease, border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+.edit-toggle:hover { color: var(--text); border-color: var(--lilac); box-shadow: var(--glow-v); }
+.edit-toggle:active { transform: scale(.98); }
+.edit-toggle .ic { width: .95rem; height: .95rem; }
+.edit-toggle[aria-pressed="true"] {
+  color: var(--text); border-color: var(--lilac); background: rgb(168 85 247 / 0.2);
+  box-shadow: 0 0 14px rgb(168 85 247 / 0.4);
+}
+.edit-toggle[aria-pressed="true"] .ic { color: var(--win); }
+.cat-chip--edit {
+  min-height: 2.75rem; padding: 0 .35rem 0 .55rem; justify-content: space-between; gap: .3rem;
+  border: 1.5px dashed var(--line); background: rgb(0 0 0 / 0.3); color: var(--text);
+  font-size: .7rem; font-weight: 600; line-height: 1.15; text-align: left;
+  transition: border-color .15s ease, color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.cat-chip--edit:hover { border-color: var(--lilac); color: var(--text); box-shadow: 0 0 14px rgb(168 85 247 / 0.35); }
+.cat-chip--edit:active { transform: scale(.98); }
+.cat-chip--edit .edit-cue {
+  display: grid; place-items: center; width: 1.5rem; height: 1.5rem; flex: none;
+  border-radius: 50%; border: 1px solid var(--line-soft); background: rgb(0 0 0 / 0.35); color: var(--lilac);
+}
+.cat-chip--edit .edit-cue .ic { width: .8rem; height: .8rem; }
+.cat-chip.is-changed { border-color: var(--lilac); background: rgb(168 85 247 / 0.18); box-shadow: 0 0 14px rgb(168 85 247 / 0.35); color: var(--text); }
+
+/* Confirmación calma bajo la muestra */
+.change-status {
+  margin: 0; display: flex; align-items: flex-start; gap: .35rem;
+  padding: .4rem .55rem; border-radius: 8px;
+  border: 1.5px solid var(--line-soft); background: rgb(0 0 0 / 0.25);
+  color: var(--lilac); font-size: .72rem; font-weight: 700; line-height: 1.25;
+}
+.change-status .ic { width: .95rem; height: .95rem; color: var(--win); margin-top: .05rem; }
+
+/* ---- Dock de config: pista + botón gigante ---- */
+.dock {
+  flex: none; width: 100%; display: grid; gap: .55rem; justify-items: center;
+  padding: .8rem max(1rem, env(safe-area-inset-right, 0px)) calc(1.2rem + max(.55rem, env(safe-area-inset-bottom, 0px))) max(1rem, env(safe-area-inset-left, 0px));
+  background: var(--panel); border-top: 1.5px solid var(--violet);
+  border-radius: var(--radius) var(--radius) 0 0;
+  box-shadow: 0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35);
+  z-index: 4;
+}
+.start-hint {
+  margin: 0; min-height: 1.2em; display: flex; align-items: center; justify-content: center; gap: .4rem;
+  font-size: .88rem; font-weight: 600; line-height: 1.3; color: var(--text-dim); text-align: center; padding: 0 .25rem;
+}
+.start-btn {
+  width: 100%; display: flex; align-items: center; gap: .7rem; min-height: 3.9rem;
+  padding: .55rem .75rem; border-radius: var(--radius); border: 2px solid var(--accent-deep);
+  background: linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--accent);
+  color: var(--bg);
+  box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2);
+  transition: transform .12s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.start-btn:hover { border-color: var(--accent); }
+.start-btn:active { transform: scale(.97); }
+.start-ic {
+  display: grid; place-items: center; width: 2.75rem; height: 2.75rem; flex: none;
+  border-radius: var(--radius-sticker); background: rgb(13 11 30 / 0.2); border: 1.5px solid rgb(13 11 30 / 0.35);
+  color: var(--bg);
+}
+.start-ic .ic { width: 1.45rem; height: 1.45rem; stroke-width: 2.6; }
+.start-copy { font-size: 1.15rem; font-weight: 900; text-transform: uppercase; letter-spacing: .04em; line-height: 1; text-align: left; }
+.start-go { margin-left: auto; width: 1.4rem; height: 1.4rem; stroke-width: 3; opacity: .85; }
+
+.ver {
+  position: absolute; left: 50%; bottom: max(.3rem, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  z-index: 6; font-family: var(--mono); font-size: .625rem; line-height: 1; letter-spacing: .04em;
+  color: var(--text-dim); white-space: nowrap; pointer-events: none; user-select: none;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .start-btn { animation: cta-pulse 2.8s ease-in-out infinite; }
+  .cat-chip.is-changed { animation: chip-changed .28s ease both; }
+  @keyframes cta-pulse {
+    0%, 100% { box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 0 rgb(255 77 109 / 0.55); }
+    50% { box-shadow: 0 0 26px rgb(255 77 109 / 0.85), 0 0 64px rgb(255 77 109 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 4px rgb(255 77 109 / 0.18); }
+  }
+  @keyframes chip-changed {
+    from { opacity: .75; transform: scale(.97); }
+    to { opacity: 1; transform: none; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+@media (max-width: 360px) {
+  .topbar { padding-inline: .55rem; }
+  .stage { padding-inline: .75rem; }
+  .preview { padding-inline: .65rem; }
+  .cat-chip { font-size: .66rem; }
+  .edit-toggle { padding-inline: .6rem; font-size: .72rem; }
+  .dock { padding-inline: .75rem; }
+  .viewer-tools .seg { padding-inline: .5rem; font-size: .54rem; }
+}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="ic-log-out" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></symbol>
+    <symbol id="ic-volume-on" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></symbol>
+    <symbol id="ic-volume-off" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="m16.5 14.5 5-5"/><path d="m16.5 9.5 5 5"/></symbol>
+    <symbol id="ic-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+    <symbol id="ic-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="ic-pencil" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/><path d="m15 5 3 3"/></symbol>
+    <symbol id="ic-sparkles" viewBox="0 0 24 24"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-5.558-1.051a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/></symbol>
+    <symbol id="ic-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+  </defs>
+</svg>
+
+<div class="canvas">
+  <div class="viewer-tools" role="group" aria-label="Estados de la muestra de Mixed">
+    <button class="seg" type="button" data-state="antes" aria-pressed="true">Antes</button>
+    <button class="seg" type="button" data-state="cambiando" aria-pressed="false">Cambiando Karate</button>
+    <button class="seg" type="button" data-state="sinrepetir" aria-pressed="false">Sin repetir</button>
+  </div>
+
+  <main class="phone">
+    <div class="screen">
+      <header class="topbar">
+        <button class="btn-back" type="button">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-log-out"/></svg>
+          <span>Volver</span>
+        </button>
+        <span class="topbar-title">Basta</span>
+        <button class="music-btn" type="button" aria-pressed="false" aria-label="Música">
+          <svg class="ic music-btn__on" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-volume-on"/></svg>
+          <svg class="ic music-btn__off" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-volume-off"/></svg>
+        </button>
+      </header>
+
+      <div class="stage">
+        <section class="head" aria-labelledby="sample-title">
+          <span class="kicker">Modo de juego</span>
+          <h1 class="heading" id="sample-title">Tu muestra</h1>
+          <p class="head-sub">Un modo de edición para cambiar solo la categoría que no quieras.</p>
+        </section>
+
+        <section class="preview" id="preview" aria-labelledby="card-title">
+          <div class="p-top">
+            <span class="p-kicker">Así se juega la ronda</span>
+            <span class="p-pill">Al azar</span>
+          </div>
+          <h2 class="p-title" id="card-title">Mixed</h2>
+          <p class="p-line">10 categorías al azar de más de 600</p>
+          <p class="sample-line">Esta muestra es la que vas a jugar</p>
+          <div class="p-body">
+            <div class="edit-bar">
+              <p class="edit-help" id="edit-help" hidden></p>
+              <button class="edit-toggle" id="edit-toggle" type="button" aria-pressed="false">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use id="edit-toggle-icon" href="#ic-pencil"/></svg>
+                <span id="edit-toggle-label">Cambiar categorías</span>
+              </button>
+            </div>
+            <ul class="cat-list" id="cat-list" aria-label="Muestra de 10 categorías"></ul>
+            <p class="change-status" id="change-status" role="status" aria-live="polite" hidden>
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg>
+              <span id="change-status-text"></span>
+            </p>
+            <button class="shuffle-btn" id="shuffle-btn" type="button">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-refresh"/></svg>
+              <span>Otra muestra</span>
+            </button>
+            <p class="p-note">La misma muestra para toda la sala.</p>
+          </div>
+        </section>
+      </div>
+
+      <footer class="dock">
+        <p class="start-hint">Listo: Mixed</p>
+        <button class="start-btn" type="button">
+          <span class="start-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-sparkles"/></svg></span>
+          <span class="start-copy">Lanzar dado</span>
+          <svg class="ic start-go" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-arrow-right"/></svg>
+        </button>
+      </footer>
+
+      <p class="ver" aria-hidden="true">v2.16.0</p>
+    </div>
+  </main>
+</div>
+
+<script>
+(function () {
+  var BASE = [
+    'Personaje de Stranger Things',
+    'Apellido',
+    'Excusa de niño',
+    'Fantasma famoso',
+    'Marca de refrescos',
+    'Juego de niños',
+    'Profesión',
+    'Vampiro famoso',
+    'Karate',
+    'App de fotos'
+  ];
+  var KARATE_INDEX = 8;
+  var REPLACEMENT = 'Instrumento musical';
+  var REPLACEMENTS = ['Instrumento musical', 'Deporte', 'Superhéroe', 'Postre', 'Planeta', 'Animal marino', 'Flor'];
+  var ALT_SAMPLES = [
+    ['Nombre', 'Ciudad o país', 'Color', 'Fruta o verdura', 'Objeto de la casa', 'Deporte', 'Postre', 'Planeta', 'Animal marino', 'Superhéroe'],
+    ['Nombre', 'Apellido', 'Lugar', 'Flor o fruto', 'Animal', 'Cosa', 'Instrumento musical', 'Postre', 'Planeta', 'Superhéroe']
+  ];
+  var EDIT_HELP = 'Toca una categoría para cambiarla sola.';
+  var RULE_HELP = 'Nunca se repite una categoría de la muestra.';
+
+  var preview = document.getElementById('preview');
+  var list = document.getElementById('cat-list');
+  var status = document.getElementById('change-status');
+  var statusText = document.getElementById('change-status-text');
+  var editHelp = document.getElementById('edit-help');
+  var editToggle = document.getElementById('edit-toggle');
+  var editToggleLabel = document.getElementById('edit-toggle-label');
+  var editToggleIcon = document.getElementById('edit-toggle-icon');
+  var shuffleBtn = document.getElementById('shuffle-btn');
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.viewer-tools .seg'));
+
+  var sample = BASE.slice();
+  var changed = new Map();
+  var editing = false;
+  var altIndex = 0;
+
+  function withChange(index, label) {
+    var next = BASE.slice();
+    next[index] = label;
+    return next;
+  }
+
+  function setStatus(message) {
+    if (!message) {
+      status.hidden = true;
+      statusText.textContent = '';
+      return;
+    }
+    statusText.textContent = message;
+    status.hidden = false;
+  }
+
+  function setHelper(message) {
+    if (!message) {
+      editHelp.hidden = true;
+      editHelp.textContent = '';
+      return;
+    }
+    editHelp.textContent = message;
+    editHelp.hidden = false;
+  }
+
+  function pickReplacement(index) {
+    var used = {};
+    sample.forEach(function (label, i) {
+      if (i !== index) used[label] = true;
+    });
+    var old = sample[index];
+    for (var i = 0; i < REPLACEMENTS.length; i += 1) {
+      var candidate = REPLACEMENTS[i];
+      if (candidate !== old && !used[candidate]) return candidate;
+    }
+    return REPLACEMENTS[0];
+  }
+
+  function paintControls() {
+    editToggle.setAttribute('aria-pressed', String(editing));
+    preview.classList.toggle('is-editing', editing);
+    editToggleLabel.textContent = editing ? 'Listo' : 'Cambiar categorías';
+    editToggleIcon.setAttribute('href', editing ? '#ic-check' : '#ic-pencil');
+  }
+
+  function render(focusSlot) {
+    paintControls();
+    list.textContent = '';
+    sample.forEach(function (label, index) {
+      var li = document.createElement('li');
+      var chip;
+      if (editing) {
+        chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'cat-chip cat-chip--edit' + (changed.has(index) ? ' is-changed' : '');
+        chip.setAttribute('aria-label', 'Cambiar ' + label);
+        chip.setAttribute('data-slot', String(index));
+        var cue = document.createElement('span');
+        cue.className = 'edit-cue';
+        cue.setAttribute('aria-hidden', 'true');
+        cue.innerHTML = '<svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-pencil"/></svg>';
+        chip.appendChild(cue);
+        chip.addEventListener('click', function () { changeOne(index); });
+      } else {
+        chip = document.createElement('div');
+        chip.className = 'cat-chip';
+        chip.setAttribute('data-slot', String(index));
+      }
+      var text = document.createElement('span');
+      text.textContent = label;
+      chip.insertBefore(text, chip.firstChild);
+      li.appendChild(chip);
+      list.appendChild(li);
+    });
+
+    if (focusSlot !== undefined && focusSlot !== null) {
+      var target = list.querySelector('[data-slot="' + focusSlot + '"]');
+      if (target && typeof target.focus === 'function') target.focus();
+    }
+  }
+
+  function changeOne(index) {
+    if (!editing) return;
+    var old = sample[index];
+    var next = pickReplacement(index);
+    sample[index] = next;
+    changed.set(index, { from: old, to: next });
+    setHelper(EDIT_HELP);
+    setStatus('Cambiaste ' + old + ' por ' + next);
+    render(index);
+  }
+
+  function applyState(name) {
+    tabs.forEach(function (tab) {
+      tab.setAttribute('aria-pressed', String(tab.getAttribute('data-state') === name));
+    });
+    changed.clear();
+    if (name === 'cambiando') {
+      editing = true;
+      sample = withChange(KARATE_INDEX, REPLACEMENT);
+      changed.set(KARATE_INDEX, { from: 'Karate', to: REPLACEMENT });
+      setHelper(EDIT_HELP);
+      setStatus('Cambiaste Karate por ' + REPLACEMENT);
+    } else if (name === 'sinrepetir') {
+      editing = true;
+      sample = withChange(KARATE_INDEX, REPLACEMENT);
+      changed.set(KARATE_INDEX, { from: 'Karate', to: REPLACEMENT });
+      setHelper(RULE_HELP);
+      setStatus('Cambiaste Karate por ' + REPLACEMENT);
+    } else {
+      editing = false;
+      sample = BASE.slice();
+      setHelper('');
+      setStatus('');
+    }
+    render();
+  }
+
+  editToggle.addEventListener('click', function () {
+    editing = !editing;
+    if (editing) {
+      setHelper(EDIT_HELP);
+      setStatus('');
+    } else {
+      changed.clear();
+      setHelper('');
+      setStatus('');
+    }
+    render();
+  });
+
+  tabs.forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      applyState(tab.getAttribute('data-state'));
+    });
+  });
+
+  shuffleBtn.addEventListener('click', function () {
+    sample = ALT_SAMPLES[altIndex % ALT_SAMPLES.length].slice();
+    altIndex += 1;
+    changed.clear();
+    setHelper(editing ? EDIT_HELP : '');
+    setStatus('Cambiaron las 10 categorías para toda la sala');
+    render();
+  });
+
+  Array.prototype.slice.call(document.querySelectorAll('.music-btn')).forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var on = btn.getAttribute('aria-pressed') === 'true';
+      btn.setAttribute('aria-pressed', on ? 'false' : 'true');
+    });
+  });
+
+  applyState('antes');
+})();
+</script>
+</body>
+</html>

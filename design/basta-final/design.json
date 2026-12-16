@@ -1,0 +1,28 @@
+{
+  "title": "Basta — tabla de puntos y salida de ronda (tres direcciones)",
+  "feature": "odd/tasks/basta-partida.md",
+  "brief": "Tres direcciones de diseño para la pantalla de puntos de Basta (basta-result, sala en estado result) y su salida, antes de implementar. La partida mostrada es real: sala de 4 jugadores (Mari, Pepe, Chuy y Pau; Mari marcada como host), modo «Basta clásico» con sus 6 categorías fijas (Nombre, Apellido, Lugar, Flor o fruto, Animal, Cosa), ronda con la letra M visible en grande y respuestas de ejemplo con el puntaje real (solo vale si empieza con la letra: palabra repetida 25 pts, única 50 pts, vacía o inválida 0 pts; hay respuestas repetidas, únicas, vacías y una inválida). Cada artboard es un archivo autónomo de 390x844 construido solo con tokens de design/system.md, tipografía de sistema, sin URLs externas y con copy en español, foco visible, contraste AA y prefers-reduced-motion. Cada uno lleva un alternador de estado fuera del marco del teléfono: «Host» muestra la acción primaria «Jugar otra ronda» y la secundaria «Salir de la sala»; «Invitado» quita el botón de ronda, muestra la nota calmada «Esperando al host…» y deja «Salir de la sala». La salida acordada (S9) es que el host vuelva al lobby con los mismos jugadores limpiando respuestas, «Terminé» y la letra, manteniendo el modo; los invitados esperan y se les enruta automáticamente. Las tres direcciones se diferencian en estructura, no solo en color: tarjetas de podio, tabla apilada que cabe sin scroll horizontal y acordeón por jugador. Solo diseño: no modifica código de la app.",
+  "artboards": [
+    {
+      "file": "01-tarjetas-de-podio.html",
+      "title": "Tarjetas de podio",
+      "tradeoff": "Una tarjeta por jugador ordenada por puntaje, con el total grande y las seis categorías desglosadas (respuesta y puntos) dentro de cada tarjeta; el mejor puntaje se destaca arriba y el host se marca en la tarjeta de Mari. Se entiende completo por jugador y cabe sin scroll horizontal, pero las cuatro tarjetas ocupan más alto y obligan a desplazarse para ver a todos.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "02-tabla-que-cabe.html",
+      "title": "Tabla que cabe",
+      "tradeoff": "Tabla apilada con las categorías como filas y los cuatro jugadores como columnas de celdas numéricas compactas, las respuestas en una línea pequeña bajo cada categoría y la fila de totales pegada al fondo. Todo el resultado se compara de un vistazo sin scroll horizontal a 390 px, pero las respuestas van en letra más pequeña y el puntaje de cada jugador pesa menos que el desglose.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "03-acordeon-por-jugador.html",
+      "title": "Acordeón por jugador",
+      "tradeoff": "Lista de jugadores con su total; al expandir uno se ven sus seis categorías, la respuesta y un chip de puntos 50/25/0 codificado por color, con una clave siempre visible. Es el más compacto y el que mejor explica cada puntaje, pero comparar a dos jugadores exige abrir y cerrar secciones.",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

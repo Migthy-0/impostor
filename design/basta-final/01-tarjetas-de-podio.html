@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Basta · Resultado — 01 · Tarjetas de podio</title>
+<style>
+:root {
+  --bg: #0d0b1e; --surface: #16122e; --surface-2: #1f1a45; --surface-3: #2a2358;
+  --accent: #ff4d6d; --accent-deep: #c9184a; --accent-2: #4dc9ff; --gold: #f7c948;
+  --win: #4ade80; --text: #f4f2ff; --text-dim: #9b94c0; --violet: #a855f7; --lilac: #d8b4fe;
+  --magenta: #e879f9; --violet-lit: #c084fc;
+  --line: rgb(168 85 247 / 0.5);
+  --line-soft: rgb(168 85 247 / 0.28);
+  --radius: 16px; --radius-sticker: 12px; --radius-btn: 10px;
+  --panel: linear-gradient(180deg, var(--surface-2), var(--surface));
+  --glow-v: 0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3);
+  --glow-r: 0 0 16px rgb(255 77 109 / 0.55), 0 0 36px rgb(255 77 109 / 0.3);
+  --neon-soft: 0 0 10px rgb(216 180 254 / 0.55), 0 0 26px rgb(168 85 247 / 0.55);
+  --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; min-height: 100dvh; }
+body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1000px 520px at 50% -12%, rgb(168 85 247 / 0.2), transparent 62%),
+    radial-gradient(800px 400px at 85% 112%, rgb(232 121 249 / 0.08), transparent 55%),
+    linear-gradient(transparent, rgb(0 0 0 / 0.4));
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  overflow-x: hidden;
+}
+button { font-family: inherit; cursor: pointer; }
+svg.ic { width: 1.15rem; height: 1.15rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ---- Marco de la vista + control del mock (fuera del teléfono) ---- */
+.canvas { position: relative; width: 100%; max-width: 390px; padding-top: 3.5rem; }
+.viewer-tools {
+  position: absolute; top: .45rem; left: 50%; transform: translateX(-50%); z-index: 90;
+  display: flex; align-items: center; gap: .3rem; padding: .22rem .3rem .22rem .55rem;
+  border-radius: 999px; border: 1.5px dashed var(--line);
+  background: rgb(13 11 30 / 0.92); backdrop-filter: blur(8px);
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.45); white-space: nowrap;
+}
+.viewer-tag { font-family: var(--mono); font-size: .54rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--text-dim); }
+.viewer-tools .seg {
+  min-height: 2.5rem; padding: 0 .85rem; border-radius: 999px;
+  border: 1.5px solid transparent; background: transparent; color: var(--text-dim);
+  font-family: var(--mono); font-size: .64rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+  transition: color .15s ease, border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+.viewer-tools .seg:hover { color: var(--text); border-color: var(--line); }
+.viewer-tools .seg[aria-pressed="true"] { color: var(--text); border-color: var(--lilac); background: rgb(168 85 247 / 0.22); box-shadow: 0 0 14px rgb(168 85 247 / 0.45); }
+
+/* ---- Teléfono 390 x 844 ---- */
+.phone {
+  position: relative; width: 100%; max-width: 390px; height: calc(100dvh - 3.5rem);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+@media (min-width: 480px) {
+  body { align-items: center; padding: 1.25rem 0; }
+  .phone {
+    height: min(844px, calc(100dvh - 6rem));
+    border-radius: 26px; border: 1.5px solid var(--surface-3);
+    box-shadow: 0 18px 40px rgb(0 0 0 / 0.45), 0 0 26px rgb(168 85 247 / 0.2), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  }
+}
+
+.screen { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+/* ---- Topbar enviada de Basta ---- */
+.topbar {
+  flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .5rem;
+  min-height: 3.3rem;
+  padding: calc(.45rem + env(safe-area-inset-top, 0px)) max(.75rem, env(safe-area-inset-right, 0px)) .2rem max(.75rem, env(safe-area-inset-left, 0px));
+  background: rgb(13 11 30 / 0.88); backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line-soft);
+  box-shadow: 0 4px 24px rgb(168 85 247 / 0.14);
+  z-index: 5;
+}
+.btn-back {
+  justify-self: start; display: inline-flex; align-items: center; gap: .35rem;
+  min-height: 2.75rem; padding: 0 .55rem; border: 0; border-radius: var(--radius-btn);
+  background: transparent; color: var(--lilac); font-size: .95rem; font-weight: 700; white-space: nowrap;
+}
+.btn-back:hover { color: var(--text); text-shadow: 0 0 12px rgb(168 85 247 / 0.8); }
+.topbar-title { margin: 0; text-align: center; font-size: .9rem; font-weight: 800; text-transform: uppercase; letter-spacing: .12em; text-shadow: var(--neon-soft); }
+.music-btn {
+  justify-self: end; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0;
+  border-radius: 50%; border: 1.5px solid rgb(168 85 247 / 0.4); background: rgb(0 0 0 / 0.35);
+  color: var(--text-dim); transition: color .15s ease, border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.music-btn:hover { color: var(--text); border-color: var(--lilac); }
+.music-btn[aria-pressed="true"] { color: var(--lilac); border-color: var(--violet); background: rgb(168 85 247 / 0.18); box-shadow: var(--glow-v); }
+.music-btn .ic { width: 1.2rem; height: 1.2rem; }
+.music-btn__on { display: none; }
+.music-btn[aria-pressed="true"] .music-btn__on { display: block; }
+.music-btn[aria-pressed="true"] .music-btn__off { display: none; }
+
+/* ---- Escenario desplazable ---- */
+.stage {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: .7rem;
+  padding: .35rem max(1rem, env(safe-area-inset-right, 0px)) .9rem max(1rem, env(safe-area-inset-left, 0px));
+  scrollbar-width: thin; scrollbar-color: var(--surface-3) transparent;
+}
+.stage > * { flex: none; min-width: 0; }
+
+/* ---- Cabecera póster ---- */
+.head { display: flex; flex-direction: column; gap: .25rem; }
+.kicker {
+  align-self: flex-start; display: inline-flex; padding: .25rem .65rem; border-radius: 999px;
+  border: 1.5px solid var(--accent); color: var(--accent); background: rgb(255 77 109 / 0.08);
+  font-size: .68rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
+  transform: rotate(-2deg);
+}
+.heading {
+  margin: 0; font-size: clamp(1.7rem, 8.4vw, 2.35rem); line-height: .9; font-weight: 900;
+  letter-spacing: -.025em; text-transform: uppercase;
+  background: linear-gradient(95deg, var(--text) 22%, var(--lilac) 66%, var(--accent-2) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.head-sub { margin: 0; font-size: .85rem; font-weight: 600; line-height: 1.25; color: var(--text-dim); }
+
+/* ---- Ronda: letra grande + modo ---- */
+.round {
+  display: flex; align-items: center; gap: .75rem; min-width: 0;
+  padding: .7rem .75rem; border-radius: var(--radius);
+  border: 1.5px solid var(--surface-3); background: var(--panel);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.stamp {
+  flex: none; width: 4.2rem; height: 4.2rem; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border-radius: var(--radius-sticker); border: 2px solid var(--gold); background: var(--panel);
+  color: var(--gold); transform: rotate(-3deg);
+  box-shadow: 0 0 26px rgb(168 85 247 / 0.2), 0 10px 22px rgb(0 0 0 / 0.45),
+    inset 0 0 0 2px var(--surface), inset 0 0 0 3.5px rgb(216 180 254 / 0.6);
+}
+.stamp-lab { font-family: var(--mono); font-size: .48rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--lilac); line-height: 1; }
+.stamp-letter { font-size: 2.35rem; font-weight: 900; line-height: .95; text-shadow: 0 0 14px rgb(247 201 72 / 0.4), var(--neon-soft); }
+.round-meta { display: flex; flex-direction: column; gap: .3rem; min-width: 0; }
+.round-mode { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; font-size: .74rem; font-weight: 700; color: var(--text-dim); line-height: 1.2; }
+.mode-chip {
+  display: inline-flex; align-items: center; padding: .18rem .5rem; border-radius: 6px;
+  border: 1.5px solid rgb(77 201 255 / 0.55); background: rgb(77 201 255 / 0.14);
+  color: var(--accent-2); font-size: .66rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase;
+}
+.round-line { margin: 0; font-size: .76rem; line-height: 1.3; color: var(--text-dim); }
+.round-line strong { color: var(--text); font-weight: 800; }
+
+/* ---- Tarjetas de podio ---- */
+.cards { display: flex; flex-direction: column; gap: .7rem; }
+.card {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; gap: .35rem;
+  padding: .85rem .8rem .6rem; border-radius: var(--radius);
+  border: 1.5px solid var(--surface-3); background: var(--panel);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.card::before {
+  content: ""; position: absolute; inset: 0 0 auto 0; height: 5px;
+  background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 6px, transparent 6px 12px), var(--av, var(--accent-2));
+  box-shadow: 0 2px 14px var(--av, var(--accent-2));
+}
+.card--top {
+  border-color: rgb(77 201 255 / 0.55);
+  box-shadow: 0 0 0 1px rgb(77 201 255 / 0.18), 0 0 22px rgb(77 201 255 / 0.16), 0 10px 26px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.card-head { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: .5rem; }
+.rank {
+  display: grid; place-items: center; width: 1.5rem; height: 1.5rem; flex: none;
+  border-radius: 50%; border: 1px solid var(--line-soft); background: rgb(0 0 0 / 0.3);
+  font-size: .62rem; font-weight: 900; color: var(--lilac); font-variant-numeric: tabular-nums;
+}
+.rank--top { border-color: rgb(77 201 255 / 0.55); background: rgb(77 201 255 / 0.14); color: var(--accent-2); }
+.pav {
+  display: grid; place-items: center; width: 2rem; height: 2rem; flex: none; border-radius: 50%;
+  background: radial-gradient(circle at 50% 30%, rgb(232 121 249 / 0.32), rgb(168 85 247 / 0.14));
+  border: 1px solid var(--line-soft); box-shadow: 0 0 10px rgb(168 85 247 / 0.4); color: var(--lilac);
+}
+.pav .ic { width: 1.1rem; height: 1.1rem; }
+.name-wrap { display: flex; flex-direction: column; gap: .12rem; min-width: 0; }
+.name { margin: 0; font-size: 1rem; font-weight: 900; line-height: 1.05; letter-spacing: -.01em; text-transform: uppercase; overflow-wrap: anywhere; }
+.tag {
+  display: inline-flex; align-items: center; gap: .2rem; align-self: flex-start;
+  font-family: var(--mono); font-size: .54rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; line-height: 1.2;
+}
+.tag .ic { width: .75rem; height: .75rem; }
+.tag--top { color: var(--accent-2); }
+.tag--host { color: var(--gold); }
+.total { margin: 0; display: flex; align-items: baseline; gap: .15rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.total strong { font-size: 1.5rem; font-weight: 900; line-height: 1; color: var(--text); }
+.total span { font-size: .62rem; font-weight: 800; color: var(--text-dim); }
+.lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.line {
+  display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) auto; align-items: center; gap: .4rem;
+  padding: .32rem 0; border-top: 1px solid rgb(168 85 247 / 0.16); min-width: 0;
+}
+.line:first-child { border-top: 0; }
+.cat { font-size: .68rem; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; color: var(--lilac); line-height: 1.15; overflow-wrap: anywhere; }
+.ans { font-size: .8rem; font-weight: 600; line-height: 1.2; color: var(--text); overflow-wrap: anywhere; min-width: 0; }
+.ans--empty { color: var(--text-dim); }
+.ans--invalid { text-decoration: underline dotted var(--gold); text-underline-offset: .18rem; }
+.pts { font-size: .72rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pts-50 { color: var(--win); }
+.pts-25 { color: var(--gold); }
+.pts-0 { color: var(--text-dim); }
+
+/* ---- Dock ---- */
+.dock {
+  flex: none; display: grid; gap: .55rem; justify-items: center;
+  padding: .8rem max(1rem, env(safe-area-inset-right, 0px)) calc(1.35rem + max(.55rem, env(safe-area-inset-bottom, 0px))) max(1rem, env(safe-area-inset-left, 0px));
+  background: var(--panel); border-top: 1.5px solid var(--violet);
+  border-radius: var(--radius) var(--radius) 0 0;
+  box-shadow: 0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35);
+  z-index: 4;
+}
+.dock-host { display: grid; gap: .55rem; width: 100%; }
+.dock-hint { margin: 0; text-align: center; font-size: .8rem; font-weight: 600; line-height: 1.3; color: var(--text-dim); }
+.cta {
+  width: 100%; display: flex; align-items: center; gap: .7rem; min-height: 3.9rem;
+  padding: .55rem .75rem; border-radius: var(--radius); border: 2px solid var(--accent-2);
+  background: linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--accent-2);
+  color: var(--bg);
+  box-shadow: 0 0 16px rgb(77 201 255 / 0.5), 0 0 36px rgb(77 201 255 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.2);
+  transition: transform .12s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.cta:hover { border-color: var(--text); box-shadow: 0 0 22px rgb(77 201 255 / 0.75), 0 0 48px rgb(77 201 255 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.2); }
+.cta:active { transform: scale(.97); }
+.cta-ic {
+  display: grid; place-items: center; width: 2.75rem; height: 2.75rem; flex: none;
+  border-radius: var(--radius-sticker); background: rgb(13 11 30 / 0.2); border: 1.5px solid rgb(13 11 30 / 0.35);
+  color: var(--bg);
+}
+.cta-ic .ic { width: 1.45rem; height: 1.45rem; stroke-width: 2.4; }
+.cta-copy { font-size: 1.08rem; font-weight: 900; text-transform: uppercase; letter-spacing: .04em; line-height: 1; text-align: left; }
+.cta .go { margin-left: auto; width: 1.35rem; height: 1.35rem; stroke-width: 3; opacity: .85; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem; width: 100%;
+  min-height: 3.1rem; padding: .7rem 1.1rem; border-radius: var(--radius-btn);
+  border: 1.5px solid var(--line); background: linear-gradient(rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.12)), var(--surface);
+  color: var(--text); font-size: 1rem; font-weight: 700;
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transition: transform .12s ease, box-shadow .15s ease, border-color .15s ease, color .15s ease;
+}
+.btn:hover { border-color: var(--lilac); box-shadow: var(--glow-v); }
+.btn:active { transform: scale(.97); }
+.btn--ghost { background: transparent; border-color: var(--line-soft); color: var(--lilac); box-shadow: none; }
+.btn--ghost:hover { border-color: var(--lilac); color: var(--text); box-shadow: var(--glow-v); }
+.waiting-note {
+  display: flex; align-items: center; gap: .65rem; width: 100%;
+  padding: .85rem .9rem; border-radius: var(--radius);
+  border: 1.5px dashed var(--line); background: rgb(0 0 0 / 0.3); color: var(--lilac);
+}
+.waiting-note .ic { width: 1.35rem; height: 1.35rem; }
+.waiting-copy { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.waiting-copy strong { font-size: 1rem; font-weight: 800; line-height: 1.2; color: var(--text); }
+.waiting-copy small { font-size: .78rem; font-weight: 600; line-height: 1.3; color: var(--text-dim); }
+
+.ver {
+  position: absolute; left: 50%; bottom: max(.1rem, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  z-index: 6; font-family: var(--mono); font-size: .625rem; line-height: 1; letter-spacing: .04em;
+  color: var(--text-dim); white-space: nowrap; pointer-events: none; user-select: none;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cta { animation: cta-pulse 2.8s ease-in-out infinite; }
+  .waiting-note .ic { animation: soft-pulse 1.6s ease-in-out infinite; }
+  .card { animation: card-in .3s ease both; }
+  .card:nth-child(2) { animation-delay: .05s; }
+  .card:nth-child(3) { animation-delay: .1s; }
+  .card:nth-child(4) { animation-delay: .15s; }
+  @keyframes cta-pulse {
+    0%, 100% { box-shadow: 0 0 16px rgb(77 201 255 / 0.5), 0 0 36px rgb(77 201 255 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 0 rgb(77 201 255 / 0.5); }
+    50% { box-shadow: 0 0 24px rgb(77 201 255 / 0.8), 0 0 58px rgb(77 201 255 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 4px rgb(77 201 255 / 0.16); }
+  }
+  @keyframes soft-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+  @keyframes card-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+@media (max-width: 360px) {
+  .topbar { padding-inline: .55rem; }
+  .btn-back { font-size: .82rem; padding: 0 .35rem; gap: .25rem; }
+  .topbar-title { font-size: .78rem; letter-spacing: .08em; }
+  .stage { padding-inline: .75rem; }
+  .stamp { width: 3.8rem; height: 3.8rem; }
+  .stamp-letter { font-size: 2.1rem; }
+  .card { padding: .8rem .65rem .55rem; }
+  .line { grid-template-columns: 4.7rem minmax(0, 1fr) auto; gap: .3rem; }
+  .cat { font-size: .62rem; }
+  .ans { font-size: .74rem; }
+  .pts { font-size: .66rem; }
+  .total strong { font-size: 1.3rem; }
+  .cta-copy { font-size: .98rem; }
+  .dock { padding-inline: .75rem; }
+}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="ic-log-out" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></symbol>
+    <symbol id="ic-volume-on" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></symbol>
+    <symbol id="ic-volume-off" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="m16.5 14.5 5-5"/><path d="m16.5 9.5 5 5"/></symbol>
+    <symbol id="ic-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+    <symbol id="ic-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+    <symbol id="ic-clock" viewBox="0 0 24 24"><path d="M10 2h4"/><path d="M12 14v-4"/><circle cx="12" cy="14" r="8"/></symbol>
+    <symbol id="ic-crown" viewBox="0 0 24 24"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/></symbol>
+    <symbol id="ic-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></symbol>
+    <symbol id="ic-flame" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></symbol>
+    <symbol id="ic-paw" viewBox="0 0 24 24"><circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z"/></symbol>
+    <symbol id="ic-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  </defs>
+</svg>
+
+<div class="canvas">
+  <div class="viewer-tools" role="group" aria-label="Vista del diseño: cambia entre Host e Invitado">
+    <span class="viewer-tag" aria-hidden="true">Vista</span>
+    <button class="seg" type="button" data-role="host" aria-pressed="true">Host</button>
+    <button class="seg" type="button" data-role="guest" aria-pressed="false">Invitado</button>
+  </div>
+
+  <main class="phone">
+    <div class="screen">
+      <header class="topbar">
+        <button class="btn-back" type="button">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-log-out"/></svg>
+          <span>Salir de la sala</span>
+        </button>
+        <span class="topbar-title">Basta</span>
+        <button class="music-btn" type="button" aria-pressed="false" aria-label="Música">
+          <svg class="ic music-btn__on" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-volume-on"/></svg>
+          <svg class="ic music-btn__off" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-volume-off"/></svg>
+        </button>
+      </header>
+
+      <div class="stage">
+        <section class="head" aria-labelledby="res-title">
+          <span class="kicker">Puntos</span>
+          <h1 class="heading" id="res-title">Fin de la partida</h1>
+          <p class="head-sub">Así quedaron los puntos de la ronda.</p>
+        </section>
+
+        <section class="round" aria-label="Ronda jugada">
+          <div class="stamp" role="img" aria-label="Letra de la ronda: M">
+            <span class="stamp-lab" aria-hidden="true">Letra</span>
+            <span class="stamp-letter" aria-hidden="true">M</span>
+          </div>
+          <div class="round-meta">
+            <p class="round-mode"><span class="mode-chip">Basta clásico</span><span>6 categorías</span></p>
+            <p class="round-line">Empieza con <strong>M</strong>: si la palabra se repite vale <strong>25 pts</strong>; si es única, <strong>50 pts</strong>.</p>
+          </div>
+        </section>
+
+        <section class="cards" aria-label="Puntajes por jugador">
+          <article class="card card--top" style="--av:#6ee7a0" aria-labelledby="p-chuy">
+            <div class="card-head">
+              <span class="rank rank--top" aria-label="1.er lugar">1.º</span>
+              <span class="pav" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-paw"/></svg></span>
+              <div class="name-wrap">
+                <h2 class="name" id="p-chuy">Chuy</h2>
+                <span class="tag tag--top">Mejor puntaje</span>
+              </div>
+              <p class="total"><strong>250</strong><span>pts</span></p>
+            </div>
+            <ul class="lines" aria-label="Desglose de Chuy">
+              <li class="line"><span class="cat">Nombre</span><span class="ans">Mateo</span><span class="pts pts-50">50 pts</span></li>
+              <li class="line"><span class="cat">Apellido</span><span class="ans">Mendoza</span><span class="pts pts-50">50 pts</span></li>
+              <li class="line"><span class="cat">Lugar</span><span class="ans">México</span><span class="pts pts-25">25 pts</span></li>
+              <li class="line"><span class="cat">Flor o fruto</span><span class="ans">Manzana</span><span class="pts pts-50">50 pts</span></li>
+              <li class="line"><span class="cat">Animal</span><span class="ans">Murciélago</span><span class="pts pts-50">50 pts</span></li>
+              <li class="line"><span class="cat">Cosa</span><span class="ans">Mochila</span><span class="pts pts-25">25 pts</span></li>
+            </ul>
+          </article>
+
+          <article class="card" style="--av:#5fd4ff" aria-labelledby="p-pepe">
+            <div class="card-head">
+              <span class="rank" aria-label="2.º lugar">2.º</span>
+              <span class="pav" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-flame"/></svg></span>
+              <div class="name-wrap">
+                <h2 class="name" id="p-pepe">Pepe</h2>
+              </div>
+              <p class="total"><strong>225</strong><span>pts</span></p>
+            </div>
+            <ul class="lines" aria-label="Desglose de Pepe">
+              <li class="line"><span class="cat">Nombre</span><span class="ans">Mario</span><span class="pts pts-25">25 pts</span></li>
+              <li class="line"><span class="cat">Apellido</span><span class="ans">Morales</span><span class="pts pts-50">50 pts</span></li>
+              <li class="line"><span class="cat">Lugar</span><span class="ans">Monterrey</span><span class="pts pts-50">50 pts</span></li>
+              <li class="line"><span class="cat">Flor o fruto</span><span class="ans">Mango</span><span class="pts pts-25">25 pts</span></li>
+              <li class="line"><span class="cat">Animal</span><span class="ans">Mono</span><span class="pts pts-25">25 pts</span></li>
+              <li class="line"><span class="cat">Cosa</span><span class="ans">Mesa</span><span class="pts pts-50">50 pts</span></li>
+            </ul>
+          </article>
+
+          <article class="card" style="--av:#ffcc66" aria-labelledby="p-mari">
+            <div class="card-head">
+              <span class="rank" aria-label="3.er lugar">3.º</span>
+              <span class="pav" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-star"/></svg></span>
+              <div class="name-wrap">
+                <h2 class="name" id="p-mari">Mari</h2>
+                <span class="tag tag--host"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-crown"/></svg><span>Host</span></span>
+              </div>
+              <p class="total"><strong>175</strong><span>pts</span></p>
+            </div>
+            <ul class="lines" aria-label="Desglose de Mari">
+              <li class="line"><span class="cat">Nombre</span><span class="ans">Mario</span><span class="pts pts-25">25 pts</span></li>
+              <li class="line"><span class="cat">Apellido</span><span class="ans">Martínez</span><span class="pts pts-25">25 pts</span></li>
+              <li class="line"><span class="cat">Lugar</span><span class="ans">México</span><span class="pts pts-25">25 pts</span></li>
+              <li class="line"><span class="cat">Flor o fruto</span><span class="ans">Mango</span><span class="pts pts-25">25 pts</span></li>
+              <li class="line"><span class="cat">Animal</span><span class="ans">Mapache</span><span class="pts pts-50">50 pts</span></li>
+              <li class="line"><span class="cat">Cosa</span><span class="ans">Mochila</span><span class="pts pts-25">25 pts</span></li>
+            </ul>
+          </article>
+
+          <article class="card" style="--av:#c49bff" aria-labelledby="p-pau">
+            <div class="card-head">
+              <span class="rank" aria-label="4.º lugar">4.º</span>
+              <span class="pav" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-moon"/></svg></span>
+              <div class="name-wrap">
+                <h2 class="name" id="p-pau">Pau</h2>
+              </div>
+              <p class="total"><strong>100</strong><span>pts</span></p>
+            </div>
+            <ul class="lines" aria-label="Desglose de Pau">
+              <li class="line"><span class="cat">Nombre</span><span class="ans ans--empty" title="Sin respuesta">—</span><span class="pts pts-0">0 pts</span></li>
+              <li class="line"><span class="cat">Apellido</span><span class="ans">Martínez</span><span class="pts pts-25">25 pts</span></li>
+              <li class="line"><span class="cat">Lugar</span><span class="ans ans--invalid" title="No empieza con M">Barcelona</span><span class="pts pts-0">0 pts</span></li>
+              <li class="line"><span class="cat">Flor o fruto</span><span class="ans">Melón</span><span class="pts pts-50">50 pts</span></li>
+              <li class="line"><span class="cat">Animal</span><span class="ans">Mono</span><span class="pts pts-25">25 pts</span></li>
+              <li class="line"><span class="cat">Cosa</span><span class="ans ans--empty" title="Sin respuesta">—</span><span class="pts pts-0">0 pts</span></li>
+            </ul>
+          </article>
+        </section>
+      </div>
+
+      <footer class="dock">
+        <div class="dock-host" data-role-panel="host">
+          <p class="dock-hint">Se limpian respuestas, «Terminé» y la letra; el modo se queda.</p>
+          <button class="cta" type="button">
+            <span class="cta-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-refresh"/></svg></span>
+            <span class="cta-copy">Jugar otra ronda</span>
+            <svg class="ic go" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-arrow-right"/></svg>
+          </button>
+        </div>
+        <p class="waiting-note" data-role-panel="guest" role="status" hidden>
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-clock"/></svg>
+          <span class="waiting-copy">
+            <strong>Esperando al host…</strong>
+            <small>Te llevamos a la sala en cuanto inicie otra ronda.</small>
+          </span>
+        </p>
+        <button class="btn btn--ghost" type="button">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-log-out"/></svg>
+          <span>Salir de la sala</span>
+        </button>
+      </footer>
+
+      <p class="ver" aria-hidden="true">v2.15.1</p>
+      <p class="sr-only" role="status" aria-live="polite" id="live-status"></p>
+    </div>
+  </main>
+</div>
+
+<script>
+(function () {
+  var segs = Array.prototype.slice.call(document.querySelectorAll('.viewer-tools .seg'));
+  var panels = Array.prototype.slice.call(document.querySelectorAll('[data-role-panel]'));
+  var live = document.getElementById('live-status');
+  var TEXT = {
+    host: 'Vista como host: puedes jugar otra ronda o salir de la sala.',
+    guest: 'Vista como invitado: esperando al host; puedes salir de la sala.'
+  };
+
+  function setRole(role) {
+    segs.forEach(function (btn) {
+      btn.setAttribute('aria-pressed', String(btn.getAttribute('data-role') === role));
+    });
+    panels.forEach(function (panel) {
+      panel.hidden = panel.getAttribute('data-role-panel') !== role;
+    });
+    if (live) live.textContent = TEXT[role] || '';
+  }
+
+  segs.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      setRole(btn.getAttribute('data-role'));
+    });
+  });
+
+  Array.prototype.slice.call(document.querySelectorAll('.music-btn')).forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var on = btn.getAttribute('aria-pressed') === 'true';
+      btn.setAttribute('aria-pressed', on ? 'false' : 'true');
+    });
+  });
+})();
+</script>
+</body>
+</html>

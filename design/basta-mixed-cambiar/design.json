@@ -1,0 +1,28 @@
+{
+  "title": "Basta — cambiar una sola categoría de la muestra Mixed (tres direcciones)",
+  "feature": "odd/tasks/basta-partida.md",
+  "brief": "Tres direcciones de diseño para una nueva acción en la configuración de la partida de Basta en modo Mixed: quien creó la sala puede cambiar UNA sola categoría de la muestra de 10 sin tocar las otras nueve. La muestra mostrada es la de la captura de Ale, en este orden y con las etiquetas exactas de categories.js: Personaje de Stranger Things, Apellido, Excusa de niño, Fantasma famoso, Marca de refrescos, Juego de niños, Profesión, Vampiro famoso, Karate, App de fotos. El ejemplo guía es cambiar solo «Karate» por «Instrumento musical» (etiqueta real verificada en el pozo de 612), dejando las otras nueve exactamente igual; «Otra muestra» sigue sorteando las 10. Cada artboard es un archivo autónomo de 390x844 construido solo con tokens de design/system.md, tipografía de sistema, sin URLs externas, con copy en español, foco visible, contraste AA y prefers-reduced-motion. Cada uno retoma la tarjeta enviada de Mixed (cabecera «Así se juega la ronda», título «Mixed», «10 categorías al azar de más de 600», «Esta muestra es la que vas a jugar», cuadrícula de 10 chips en dos columnas, «Otra muestra» y la nota «La misma muestra para toda la sala.») dentro de la pantalla de configuración con la topbar enviada de Basta y el botón «Lanzar dado». Cada artboard trae un alternador externo, fuera del marco del teléfono, con tres estados: «Antes» (la muestra como hoy, con la acción visible), «Cambiando Karate» (solo esa casilla muestra «Instrumento musical», las otras nueve intactas y una confirmación calma «Cambiaste Karate por Instrumento musical») y «Sin repetir» (la regla de que la categoría nueva nunca duplica una de las nueve restantes). La copy usa siempre español claro («quien creó la sala» / «Creador» cuando hace falta) y la versión al pie es v2.16.0. Las tres direcciones se diferencian en estructura, no solo en color: botón de cambio en cada chip, modo edición activado desde la tarjeta, y quitar con «×» + hueco «Toca para otra». Solo diseño: no modifica código de la app.",
+  "artboards": [
+    {
+      "file": "01-boton-en-cada-chip.html",
+      "title": "Botón en cada chip",
+      "tradeoff": "Cada chip conserva su etiqueta y suma a la derecha un botón redondo de cambio con icono de refrescar (44 px, enfocable, aria-label «Cambiar <categoría>»); un toque reemplaza solo esa casilla y muestra la confirmación calma. Es la acción más directa y descubrible, sin pasos previos, pero los diez botones repetidos hacen los chips más altos y la cuadrícula de dos columnas más ruidosa, con más saltos de línea en etiquetas largas.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "02-modo-edicion.html",
+      "title": "Modo edición del bocado",
+      "tradeoff": "La tarjeta normal queda limpia como hoy; un interruptor «Cambiar categorías» en la propia tarjeta convierte cada chip en un botón editable con marco punteado y lápiz, y tocar uno redibuja solo ese; «Listo» devuelve la tarjeta a su estado calmo. Es la que menos ruido añade al estado normal, pero exige dos toques (entrar al modo edición y luego tocar la categoría) y agrega una barra de edición que alarga la tarjeta mientras está activo.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "03-chip-quitar-reponer.html",
+      "title": "Chip con quitar y reponer",
+      "tradeoff": "Cada chip trae una «×» discreta (44 px, aria-label «Quitar <categoría>») para soltar la categoría no deseada; la casilla queda como un chip punteado «Toca para otra» que, al tocarse, sortea la nueva categoría y deja las otras nueve intactas. Los dos pasos hacen visibles quitar y reponer, pero cada cambio cuesta dos toques y la muestra queda temporalmente con 9 categorías y un hueco.",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

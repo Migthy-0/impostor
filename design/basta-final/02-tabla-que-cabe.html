@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Basta · Resultado — 02 · Tabla que cabe</title>
+<style>
+:root {
+  --bg: #0d0b1e; --surface: #16122e; --surface-2: #1f1a45; --surface-3: #2a2358;
+  --accent: #ff4d6d; --accent-deep: #c9184a; --accent-2: #4dc9ff; --gold: #f7c948;
+  --win: #4ade80; --text: #f4f2ff; --text-dim: #9b94c0; --violet: #a855f7; --lilac: #d8b4fe;
+  --magenta: #e879f9; --violet-lit: #c084fc;
+  --line: rgb(168 85 247 / 0.5);
+  --line-soft: rgb(168 85 247 / 0.28);
+  --radius: 16px; --radius-sticker: 12px; --radius-btn: 10px;
+  --panel: linear-gradient(180deg, var(--surface-2), var(--surface));
+  --glow-v: 0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3);
+  --glow-r: 0 0 16px rgb(255 77 109 / 0.55), 0 0 36px rgb(255 77 109 / 0.3);
+  --neon-soft: 0 0 10px rgb(216 180 254 / 0.55), 0 0 26px rgb(168 85 247 / 0.55);
+  --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; min-height: 100dvh; }
+body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1000px 520px at 50% -12%, rgb(168 85 247 / 0.2), transparent 62%),
+    radial-gradient(800px 400px at 85% 112%, rgb(232 121 249 / 0.08), transparent 55%),
+    linear-gradient(transparent, rgb(0 0 0 / 0.4));
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  overflow-x: hidden;
+}
+button { font-family: inherit; cursor: pointer; }
+svg.ic { width: 1.15rem; height: 1.15rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ---- Marco de la vista + control del mock (fuera del teléfono) ---- */
+.canvas { position: relative; width: 100%; max-width: 390px; padding-top: 3.5rem; }
+.viewer-tools {
+  position: absolute; top: .45rem; left: 50%; transform: translateX(-50%); z-index: 90;
+  display: flex; align-items: center; gap: .3rem; padding: .22rem .3rem .22rem .55rem;
+  border-radius: 999px; border: 1.5px dashed var(--line);
+  background: rgb(13 11 30 / 0.92); backdrop-filter: blur(8px);
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.45); white-space: nowrap;
+}
+.viewer-tag { font-family: var(--mono); font-size: .54rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--text-dim); }
+.viewer-tools .seg {
+  min-height: 2.5rem; padding: 0 .85rem; border-radius: 999px;
+  border: 1.5px solid transparent; background: transparent; color: var(--text-dim);
+  font-family: var(--mono); font-size: .64rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+  transition: color .15s ease, border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+.viewer-tools .seg:hover { color: var(--text); border-color: var(--line); }
+.viewer-tools .seg[aria-pressed="true"] { color: var(--text); border-color: var(--lilac); background: rgb(168 85 247 / 0.22); box-shadow: 0 0 14px rgb(168 85 247 / 0.45); }
+
+.phone {
+  position: relative; width: 100%; max-width: 390px; height: calc(100dvh - 3.5rem);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+@media (min-width: 480px) {
+  body { align-items: center; padding: 1.25rem 0; }
+  .phone {
+    height: min(844px, calc(100dvh - 6rem));
+    border-radius: 26px; border: 1.5px solid var(--surface-3);
+    box-shadow: 0 18px 40px rgb(0 0 0 / 0.45), 0 0 26px rgb(168 85 247 / 0.2), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  }
+}
+
+.screen { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+/* ---- Topbar enviada de Basta ---- */
+.topbar {
+  flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .5rem;
+  min-height: 3.3rem;
+  padding: calc(.45rem + env(safe-area-inset-top, 0px)) max(.75rem, env(safe-area-inset-right, 0px)) .2rem max(.75rem, env(safe-area-inset-left, 0px));
+  background: rgb(13 11 30 / 0.88); backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line-soft);
+  box-shadow: 0 4px 24px rgb(168 85 247 / 0.14);
+  z-index: 5;
+}
+.btn-back {
+  justify-self: start; display: inline-flex; align-items: center; gap: .35rem;
+  min-height: 2.75rem; padding: 0 .55rem; border: 0; border-radius: var(--radius-btn);
+  background: transparent; color: var(--lilac); font-size: .95rem; font-weight: 700; white-space: nowrap;
+}
+.btn-back:hover { color: var(--text); text-shadow: 0 0 12px rgb(168 85 247 / 0.8); }
+.topbar-title { margin: 0; text-align: center; font-size: .9rem; font-weight: 800; text-transform: uppercase; letter-spacing: .12em; text-shadow: var(--neon-soft); }
+.music-btn {
+  justify-self: end; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0;
+  border-radius: 50%; border: 1.5px solid rgb(168 85 247 / 0.4); background: rgb(0 0 0 / 0.35);
+  color: var(--text-dim); transition: color .15s ease, border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.music-btn:hover { color: var(--text); border-color: var(--lilac); }
+.music-btn[aria-pressed="true"] { color: var(--lilac); border-color: var(--violet); background: rgb(168 85 247 / 0.18); box-shadow: var(--glow-v); }
+.music-btn .ic { width: 1.2rem; height: 1.2rem; }
+.music-btn__on { display: none; }
+.music-btn[aria-pressed="true"] .music-btn__on { display: block; }
+.music-btn[aria-pressed="true"] .music-btn__off { display: none; }
+
+/* ---- Escenario desplazable ---- */
+.stage {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: .65rem;
+  padding: .35rem max(1rem, env(safe-area-inset-right, 0px)) .9rem max(1rem, env(safe-area-inset-left, 0px));
+  scrollbar-width: thin; scrollbar-color: var(--surface-3) transparent;
+}
+.stage > * { flex: none; min-width: 0; }
+
+/* ---- Cabecera póster ---- */
+.head { display: flex; flex-direction: column; gap: .25rem; }
+.kicker {
+  align-self: flex-start; display: inline-flex; padding: .25rem .65rem; border-radius: 999px;
+  border: 1.5px solid var(--accent); color: var(--accent); background: rgb(255 77 109 / 0.08);
+  font-size: .68rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
+  transform: rotate(-2deg);
+}
+.heading {
+  margin: 0; font-size: clamp(1.7rem, 8.4vw, 2.35rem); line-height: .9; font-weight: 900;
+  letter-spacing: -.025em; text-transform: uppercase;
+  background: linear-gradient(95deg, var(--text) 22%, var(--lilac) 66%, var(--accent-2) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.head-sub { margin: 0; font-size: .85rem; font-weight: 600; line-height: 1.25; color: var(--text-dim); }
+
+/* ---- Ronda: letra grande + modo ---- */
+.round {
+  display: flex; align-items: center; gap: .75rem; min-width: 0;
+  padding: .65rem .75rem; border-radius: var(--radius);
+  border: 1.5px solid var(--surface-3); background: var(--panel);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.stamp {
+  flex: none; width: 4rem; height: 4rem; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border-radius: var(--radius-sticker); border: 2px solid var(--gold); background: var(--panel);
+  color: var(--gold); transform: rotate(-3deg);
+  box-shadow: 0 0 26px rgb(168 85 247 / 0.2), 0 10px 22px rgb(0 0 0 / 0.45),
+    inset 0 0 0 2px var(--surface), inset 0 0 0 3.5px rgb(216 180 254 / 0.6);
+}
+.stamp-lab { font-family: var(--mono); font-size: .46rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--lilac); line-height: 1; }
+.stamp-letter { font-size: 2.2rem; font-weight: 900; line-height: .95; text-shadow: 0 0 14px rgb(247 201 72 / 0.4), var(--neon-soft); }
+.round-meta { display: flex; flex-direction: column; gap: .28rem; min-width: 0; }
+.round-mode { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; font-size: .74rem; font-weight: 700; color: var(--text-dim); line-height: 1.2; }
+.mode-chip {
+  display: inline-flex; align-items: center; padding: .18rem .5rem; border-radius: 6px;
+  border: 1.5px solid rgb(77 201 255 / 0.55); background: rgb(77 201 255 / 0.14);
+  color: var(--accent-2); font-size: .66rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase;
+}
+.round-line { margin: 0; font-size: .76rem; line-height: 1.3; color: var(--text-dim); }
+.round-line strong { color: var(--text); font-weight: 800; }
+
+/* ---- Tabla que cabe: categorías por fila, 4 jugadores por columna ---- */
+.board {
+  width: 100%; border-radius: var(--radius);
+  border: 1.5px solid var(--surface-3); background: var(--panel);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.fits { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; color: var(--text); }
+.fits col.c-cat { width: 4.3rem; }
+.fits th, .fits td { min-width: 0; }
+.fits thead th {
+  padding: .55rem .18rem .4rem; background: rgb(0 0 0 / 0.25); border-bottom: 1px solid var(--line-soft);
+  vertical-align: bottom; text-align: center;
+}
+.fits thead th:first-child { border-top-left-radius: calc(var(--radius) - 2px); }
+.fits thead th:last-child { border-top-right-radius: calc(var(--radius) - 2px); }
+.th-cat {
+  padding-left: .55rem !important; text-align: left !important;
+  font-family: var(--mono); font-size: .54rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--text-dim); line-height: 1.15;
+}
+.ph-top { display: flex; align-items: center; justify-content: center; gap: .22rem; min-width: 0; }
+.pdot { width: .5rem; height: .5rem; flex: none; border-radius: 50%; background: var(--av, var(--lilac)); box-shadow: 0 0 8px var(--av, var(--lilac)); }
+.ph-name { font-size: .7rem; font-weight: 900; line-height: 1.1; text-transform: uppercase; letter-spacing: -.01em; color: var(--text); overflow-wrap: anywhere; }
+.ph-tag {
+  display: inline-flex; align-items: center; justify-content: center; gap: .15rem;
+  min-height: 1rem; margin-top: .15rem;
+  font-family: var(--mono); font-size: .52rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; line-height: 1;
+  color: var(--gold);
+}
+.ph-tag .ic { width: .68rem; height: .68rem; }
+.ph-tag--top { color: var(--accent-2); }
+.ph-tag--empty { visibility: hidden; }
+
+.cat-row th, .cat-row td { padding-top: .44rem; padding-bottom: .08rem; }
+.cat-row th {
+  padding-left: .55rem; text-align: left; font-size: .7rem; font-weight: 800; line-height: 1.12;
+  color: var(--lilac); overflow-wrap: anywhere;
+}
+.cat-row td {
+  text-align: center; font-size: .9rem; font-weight: 900; line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.cat-row th, .cat-row td { border-top: 1px solid rgb(168 85 247 / 0.16); }
+.cat-row:first-child th, .cat-row:first-child td { border-top: 0; }
+.ans-row td {
+  padding: 0 .16rem .42rem; text-align: center;
+  font-size: .59rem; font-weight: 600; line-height: 1.12; color: var(--text-dim);
+  overflow-wrap: anywhere; border-bottom: 1px solid rgb(168 85 247 / 0.16);
+}
+.ans-row .ans-blank { color: var(--text-dim); }
+.pt-50 { color: var(--win); }
+.pt-25 { color: var(--gold); }
+.pt-0 { color: var(--text-dim); }
+.ans-invalid { text-decoration: underline dotted var(--gold); text-underline-offset: .16rem; }
+
+/* Fila de totales pegada al fondo del escenario */
+.total-row th, .total-row td {
+  position: sticky; bottom: 0; z-index: 3;
+  padding-top: .52rem; padding-bottom: .52rem;
+  background: var(--surface); border-top: 1.5px solid var(--violet);
+  box-shadow: 0 -8px 18px rgb(0 0 0 / 0.4);
+}
+.total-row th {
+  padding-left: .55rem; text-align: left;
+  font-family: var(--mono); font-size: .56rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--text-dim);
+}
+.total-row th:first-child { border-bottom-left-radius: calc(var(--radius) - 2px); }
+.total-row td { text-align: center; font-size: .84rem; font-weight: 900; font-variant-numeric: tabular-nums; color: var(--lilac); white-space: nowrap; }
+.total-row td small { font-size: .52rem; font-weight: 800; color: var(--text-dim); margin-left: .08rem; }
+.total-row td:last-child { border-bottom-right-radius: calc(var(--radius) - 2px); }
+
+.table-note { margin: .1rem 0 0; font-size: .72rem; font-weight: 600; line-height: 1.3; color: var(--text-dim); text-align: center; }
+.table-note strong { color: var(--lilac); font-weight: 800; }
+
+/* ---- Dock ---- */
+.dock {
+  flex: none; display: grid; gap: .55rem; justify-items: center;
+  padding: .8rem max(1rem, env(safe-area-inset-right, 0px)) calc(1.35rem + max(.55rem, env(safe-area-inset-bottom, 0px))) max(1rem, env(safe-area-inset-left, 0px));
+  background: var(--panel); border-top: 1.5px solid var(--violet);
+  border-radius: var(--radius) var(--radius) 0 0;
+  box-shadow: 0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35);
+  z-index: 4;
+}
+.dock-host { display: grid; gap: .55rem; width: 100%; }
+.dock-hint { margin: 0; text-align: center; font-size: .8rem; font-weight: 600; line-height: 1.3; color: var(--text-dim); }
+.cta {
+  width: 100%; display: flex; align-items: center; gap: .7rem; min-height: 3.9rem;
+  padding: .55rem .75rem; border-radius: var(--radius); border: 2px solid var(--accent-2);
+  background: linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--accent-2);
+  color: var(--bg);
+  box-shadow: 0 0 16px rgb(77 201 255 / 0.5), 0 0 36px rgb(77 201 255 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.2);
+  transition: transform .12s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.cta:hover { border-color: var(--text); box-shadow: 0 0 22px rgb(77 201 255 / 0.75), 0 0 48px rgb(77 201 255 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.2); }
+.cta:active { transform: scale(.97); }
+.cta-ic {
+  display: grid; place-items: center; width: 2.75rem; height: 2.75rem; flex: none;
+  border-radius: var(--radius-sticker); background: rgb(13 11 30 / 0.2); border: 1.5px solid rgb(13 11 30 / 0.35);
+  color: var(--bg);
+}
+.cta-ic .ic { width: 1.45rem; height: 1.45rem; stroke-width: 2.4; }
+.cta-copy { font-size: 1.08rem; font-weight: 900; text-transform: uppercase; letter-spacing: .04em; line-height: 1; text-align: left; }
+.cta .go { margin-left: auto; width: 1.35rem; height: 1.35rem; stroke-width: 3; opacity: .85; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem; width: 100%;
+  min-height: 3.1rem; padding: .7rem 1.1rem; border-radius: var(--radius-btn);
+  border: 1.5px solid var(--line); background: linear-gradient(rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.12)), var(--surface);
+  color: var(--text); font-size: 1rem; font-weight: 700;
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transition: transform .12s ease, box-shadow .15s ease, border-color .15s ease, color .15s ease;
+}
+.btn:hover { border-color: var(--lilac); box-shadow: var(--glow-v); }
+.btn:active { transform: scale(.97); }
+.btn--ghost { background: transparent; border-color: var(--line-soft); color: var(--lilac); box-shadow: none; }
+.btn--ghost:hover { border-color: var(--lilac); color: var(--text); box-shadow: var(--glow-v); }
+.waiting-note {
+  display: flex; align-items: center; gap: .65rem; width: 100%;
+  padding: .85rem .9rem; border-radius: var(--radius);
+  border: 1.5px dashed var(--line); background: rgb(0 0 0 / 0.3); color: var(--lilac);
+}
+.waiting-note .ic { width: 1.35rem; height: 1.35rem; }
+.waiting-copy { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.waiting-copy strong { font-size: 1rem; font-weight: 800; line-height: 1.2; color: var(--text); }
+.waiting-copy small { font-size: .78rem; font-weight: 600; line-height: 1.3; color: var(--text-dim); }
+
+.ver {
+  position: absolute; left: 50%; bottom: max(.1rem, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  z-index: 6; font-family: var(--mono); font-size: .625rem; line-height: 1; letter-spacing: .04em;
+  color: var(--text-dim); white-space: nowrap; pointer-events: none; user-select: none;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cta { animation: cta-pulse 2.8s ease-in-out infinite; }
+  .waiting-note .ic { animation: soft-pulse 1.6s ease-in-out infinite; }
+  .board { animation: board-in .3s ease both; }
+  @keyframes cta-pulse {
+    0%, 100% { box-shadow: 0 0 16px rgb(77 201 255 / 0.5), 0 0 36px rgb(77 201 255 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 0 rgb(77 201 255 / 0.5); }
+    50% { box-shadow: 0 0 24px rgb(77 201 255 / 0.8), 0 0 58px rgb(77 201 255 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 4px rgb(77 201 255 / 0.16); }
+  }
+  @keyframes soft-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+  @keyframes board-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+@media (max-width: 360px) {
+  .topbar { padding-inline: .55rem; }
+  .btn-back { font-size: .82rem; padding: 0 .35rem; gap: .25rem; }
+  .topbar-title { font-size: .78rem; letter-spacing: .08em; }
+  .stage { padding-inline: .75rem; }
+  .stamp { width: 3.6rem; height: 3.6rem; }
+  .stamp-letter { font-size: 1.95rem; }
+  .fits col.c-cat { width: 3.7rem; }
+  .fits thead th { padding-inline: .1rem; }
+  .ph-name { font-size: .64rem; }
+  .th-cat { font-size: .5rem; padding-left: .4rem !important; }
+  .cat-row th { font-size: .64rem; padding-left: .4rem; }
+  .cat-row td { font-size: .82rem; }
+  .ans-row td { font-size: .54rem; padding-inline: .1rem; }
+  .total-row th { font-size: .5rem; padding-left: .4rem; }
+  .total-row td { font-size: .76rem; }
+  .cta-copy { font-size: .98rem; }
+  .dock { padding-inline: .75rem; }
+}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="ic-log-out" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></symbol>
+    <symbol id="ic-volume-on" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></symbol>
+    <symbol id="ic-volume-off" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="m16.5 14.5 5-5"/><path d="m16.5 9.5 5 5"/></symbol>
+    <symbol id="ic-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+    <symbol id="ic-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+    <symbol id="ic-clock" viewBox="0 0 24 24"><path d="M10 2h4"/><path d="M12 14v-4"/><circle cx="12" cy="14" r="8"/></symbol>
+    <symbol id="ic-crown" viewBox="0 0 24 24"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/></symbol>
+  </defs>
+</svg>
+
+<div class="canvas">
+  <div class="viewer-tools" role="group" aria-label="Vista del diseño: cambia entre Host e Invitado">
+    <span class="viewer-tag" aria-hidden="true">Vista</span>
+    <button class="seg" type="button" data-role="host" aria-pressed="true">Host</button>
+    <button class="seg" type="button" data-role="guest" aria-pressed="false">Invitado</button>
+  </div>
+
+  <main class="phone">
+    <div class="screen">
+      <header class="topbar">
+        <button class="btn-back" type="button">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-log-out"/></svg>
+          <span>Salir de la sala</span>
+        </button>
+        <span class="topbar-title">Basta</span>
+        <button class="music-btn" type="button" aria-pressed="false" aria-label="Música">
+          <svg class="ic music-btn__on" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-volume-on"/></svg>
+          <svg class="ic music-btn__off" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-volume-off"/></svg>
+        </button>
+      </header>
+
+      <div class="stage">
+        <section class="head" aria-labelledby="res-title">
+          <span class="kicker">Puntos</span>
+          <h1 class="heading" id="res-title">Fin de la partida</h1>
+          <p class="head-sub">Así quedaron los puntos de la ronda.</p>
+        </section>
+
+        <section class="round" aria-label="Ronda jugada">
+          <div class="stamp" role="img" aria-label="Letra de la ronda: M">
+            <span class="stamp-lab" aria-hidden="true">Letra</span>
+            <span class="stamp-letter" aria-hidden="true">M</span>
+          </div>
+          <div class="round-meta">
+            <p class="round-mode"><span class="mode-chip">Basta clásico</span><span>6 categorías</span></p>
+            <p class="round-line">Empieza con <strong>M</strong>: repetida <strong>25 pts</strong>, única <strong>50 pts</strong>.</p>
+          </div>
+        </section>
+
+        <div class="board">
+          <table class="fits">
+            <caption class="sr-only">Puntos por categoría y jugador. Basta clásico, letra M. Mari es la host.</caption>
+            <colgroup><col class="c-cat"><col><col><col><col></colgroup>
+            <thead>
+              <tr>
+                <th class="th-cat" scope="col">Categoría</th>
+                <th class="ph" scope="col">
+                  <span class="ph-top"><span class="pdot" style="--av:#ffcc66" aria-hidden="true"></span><span class="ph-name">Mari</span></span>
+                  <span class="ph-tag"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-crown"/></svg><span>Host</span></span>
+                </th>
+                <th class="ph" scope="col">
+                  <span class="ph-top"><span class="pdot" style="--av:#5fd4ff" aria-hidden="true"></span><span class="ph-name">Pepe</span></span>
+                  <span class="ph-tag ph-tag--empty" aria-hidden="true">&nbsp;</span>
+                </th>
+                <th class="ph" scope="col">
+                  <span class="ph-top"><span class="pdot" style="--av:#6ee7a0" aria-hidden="true"></span><span class="ph-name">Chuy</span></span>
+                  <span class="ph-tag ph-tag--top">1.º</span>
+                </th>
+                <th class="ph" scope="col">
+                  <span class="ph-top"><span class="pdot" style="--av:#c49bff" aria-hidden="true"></span><span class="ph-name">Pau</span></span>
+                  <span class="ph-tag ph-tag--empty" aria-hidden="true">&nbsp;</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="cat-row">
+                <th scope="row">Nombre</th>
+                <td class="pt-25" title="Mario · 25 pts" aria-label="Mari: Mario, 25 puntos">25</td>
+                <td class="pt-25" title="Mario · 25 pts" aria-label="Pepe: Mario, 25 puntos">25</td>
+                <td class="pt-50" title="Mateo · 50 pts" aria-label="Chuy: Mateo, 50 puntos">50</td>
+                <td class="pt-0" title="Sin respuesta · 0 pts" aria-label="Pau: sin respuesta, 0 puntos">0</td>
+              </tr>
+              <tr class="ans-row" aria-hidden="true">
+                <td></td>
+                <td>Mario</td>
+                <td>Mario</td>
+                <td>Mateo</td>
+                <td class="ans-blank">—</td>
+              </tr>
+
+              <tr class="cat-row">
+                <th scope="row">Apellido</th>
+                <td class="pt-25" title="Martínez · 25 pts" aria-label="Mari: Martínez, 25 puntos">25</td>
+                <td class="pt-50" title="Morales · 50 pts" aria-label="Pepe: Morales, 50 puntos">50</td>
+                <td class="pt-50" title="Mendoza · 50 pts" aria-label="Chuy: Mendoza, 50 puntos">50</td>
+                <td class="pt-25" title="Martínez · 25 pts" aria-label="Pau: Martínez, 25 puntos">25</td>
+              </tr>
+              <tr class="ans-row" aria-hidden="true">
+                <td></td>
+                <td>Martínez</td>
+                <td>Morales</td>
+                <td>Mendoza</td>
+                <td>Martínez</td>
+              </tr>
+
+              <tr class="cat-row">
+                <th scope="row">Lugar</th>
+                <td class="pt-25" title="México · 25 pts" aria-label="Mari: México, 25 puntos">25</td>
+                <td class="pt-50" title="Monterrey · 50 pts" aria-label="Pepe: Monterrey, 50 puntos">50</td>
+                <td class="pt-25" title="México · 25 pts" aria-label="Chuy: México, 25 puntos">25</td>
+                <td class="pt-0" title="Barcelona · no empieza con M · 0 pts" aria-label="Pau: Barcelona, no empieza con M, 0 puntos">0</td>
+              </tr>
+              <tr class="ans-row" aria-hidden="true">
+                <td></td>
+                <td>México</td>
+                <td>Monterrey</td>
+                <td>México</td>
+                <td class="ans-invalid" title="No empieza con M">Barcelona</td>
+              </tr>
+
+              <tr class="cat-row">
+                <th scope="row">Flor o fruto</th>
+                <td class="pt-25" title="Mango · 25 pts" aria-label="Mari: Mango, 25 puntos">25</td>
+                <td class="pt-25" title="Mango · 25 pts" aria-label="Pepe: Mango, 25 puntos">25</td>
+                <td class="pt-50" title="Manzana · 50 pts" aria-label="Chuy: Manzana, 50 puntos">50</td>
+                <td class="pt-50" title="Melón · 50 pts" aria-label="Pau: Melón, 50 puntos">50</td>
+              </tr>
+              <tr class="ans-row" aria-hidden="true">
+                <td></td>
+                <td>Mango</td>
+                <td>Mango</td>
+                <td>Manzana</td>
+                <td>Melón</td>
+              </tr>
+
+              <tr class="cat-row">
+                <th scope="row">Animal</th>
+                <td class="pt-50" title="Mapache · 50 pts" aria-label="Mari: Mapache, 50 puntos">50</td>
+                <td class="pt-25" title="Mono · 25 pts" aria-label="Pepe: Mono, 25 puntos">25</td>
+                <td class="pt-50" title="Murciélago · 50 pts" aria-label="Chuy: Murciélago, 50 puntos">50</td>
+                <td class="pt-25" title="Mono · 25 pts" aria-label="Pau: Mono, 25 puntos">25</td>
+              </tr>
+              <tr class="ans-row" aria-hidden="true">
+                <td></td>
+                <td>Mapache</td>
+                <td>Mono</td>
+                <td>Murciélago</td>
+                <td>Mono</td>
+              </tr>
+
+              <tr class="cat-row">
+                <th scope="row">Cosa</th>
+                <td class="pt-25" title="Mochila · 25 pts" aria-label="Mari: Mochila, 25 puntos">25</td>
+                <td class="pt-50" title="Mesa · 50 pts" aria-label="Pepe: Mesa, 50 puntos">50</td>
+                <td class="pt-25" title="Mochila · 25 pts" aria-label="Chuy: Mochila, 25 puntos">25</td>
+                <td class="pt-0" title="Sin respuesta · 0 pts" aria-label="Pau: sin respuesta, 0 puntos">0</td>
+              </tr>
+              <tr class="ans-row" aria-hidden="true">
+                <td></td>
+                <td>Mochila</td>
+                <td>Mesa</td>
+                <td>Mochila</td>
+                <td class="ans-blank">—</td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr class="total-row">
+                <th scope="row">Total</th>
+                <td aria-label="Mari: 175 puntos">175<small>pts</small></td>
+                <td aria-label="Pepe: 225 puntos">225<small>pts</small></td>
+                <td aria-label="Chuy: 250 puntos">250<small>pts</small></td>
+                <td aria-label="Pau: 100 puntos">100<small>pts</small></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <p class="table-note">Cada número es el puntaje de esa categoría; <strong>la línea pequeña</strong> guarda la respuesta.</p>
+      </div>
+
+      <footer class="dock">
+        <div class="dock-host" data-role-panel="host">
+          <p class="dock-hint">Se limpian respuestas, «Terminé» y la letra; el modo se queda.</p>
+          <button class="cta" type="button">
+            <span class="cta-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-refresh"/></svg></span>
+            <span class="cta-copy">Jugar otra ronda</span>
+            <svg class="ic go" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-arrow-right"/></svg>
+          </button>
+        </div>
+        <p class="waiting-note" data-role-panel="guest" role="status" hidden>
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-clock"/></svg>
+          <span class="waiting-copy">
+            <strong>Esperando al host…</strong>
+            <small>Te llevamos a la sala en cuanto inicie otra ronda.</small>
+          </span>
+        </p>
+        <button class="btn btn--ghost" type="button">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-log-out"/></svg>
+          <span>Salir de la sala</span>
+        </button>
+      </footer>
+
+      <p class="ver" aria-hidden="true">v2.15.1</p>
+      <p class="sr-only" role="status" aria-live="polite" id="live-status"></p>
+    </div>
+  </main>
+</div>
+
+<script>
+(function () {
+  var segs = Array.prototype.slice.call(document.querySelectorAll('.viewer-tools .seg'));
+  var panels = Array.prototype.slice.call(document.querySelectorAll('[data-role-panel]'));
+  var live = document.getElementById('live-status');
+  var TEXT = {
+    host: 'Vista como host: puedes jugar otra ronda o salir de la sala.',
+    guest: 'Vista como invitado: esperando al host; puedes salir de la sala.'
+  };
+
+  function setRole(role) {
+    segs.forEach(function (btn) {
+      btn.setAttribute('aria-pressed', String(btn.getAttribute('data-role') === role));
+    });
+    panels.forEach(function (panel) {
+      panel.hidden = panel.getAttribute('data-role-panel') !== role;
+    });
+    if (live) live.textContent = TEXT[role] || '';
+  }
+
+  segs.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      setRole(btn.getAttribute('data-role'));
+    });
+  });
+
+  Array.prototype.slice.call(document.querySelectorAll('.music-btn')).forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var on = btn.getAttribute('aria-pressed') === 'true';
+      btn.setAttribute('aria-pressed', on ? 'false' : 'true');
+    });
+  });
+})();
+</script>
+</body>
+</html>
