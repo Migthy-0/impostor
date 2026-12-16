@@ -203,8 +203,20 @@ keep running. Every game therefore has a small boot module
 
 ## Deploy
 
-Production runs on Vercel at <https://gaming-migthy.vercel.app>
-(alias of the production deployment; also `migthy-gaming` and `migthy-playground`).
+Production runs on Vercel. The primary domain is <https://play.migthy.dev>.
+`vercel.json` declares permanent (308) host-aware redirects from `migthy.dev`
+and `www.migthy.dev` to `https://play.migthy.dev`, preserving the path and query
+string. Because the rules match only those two hosts, `play.migthy.dev` itself,
+Vercel preview deployment URLs and localhost are unaffected.
+
+Project-level domain settings are outside this repository: in Vercel, attach
+`play.migthy.dev`, `migthy.dev` and `www.migthy.dev` to the project and set
+`play.migthy.dev` as the production domain (the legacy two must be attached for
+their redirects to take effect).
+
+The production deployment is also reachable through its Vercel aliases:
+<https://gaming-migthy.vercel.app>, <https://migthy-gaming.vercel.app> and
+<https://migthy-playground.vercel.app>.
 
 ```bash
 ./scripts/deploy.sh    # pull env, build locally, deploy prebuilt to production
@@ -216,7 +228,7 @@ so no `.env` file is committed. `dist/` is generated, never committed.
 
 ### Version
 
-The discreet footer version (`v2.3.3` on the hub and every game screen) is
+The discreet footer version (`v2.4.0` on the hub and every game screen) is
 read at build time from `package.json` (`"version"`): that file is the single
 source of truth, so there is nothing else to edit. The number changes only when
 asked; there is no automatic bump. To release a new version:

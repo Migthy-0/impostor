@@ -4,6 +4,20 @@
   "outputDirectory": "dist",
   "framework": "astro",
   "cleanUrls": true,
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "migthy.dev" }],
+      "destination": "https://play.migthy.dev/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "www.migthy.dev" }],
+      "destination": "https://play.migthy.dev/:path*",
+      "permanent": true
+    }
+  ],
   "headers": [
     {
       "source": "/sw.js",
