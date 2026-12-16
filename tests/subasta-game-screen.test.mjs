@@ -312,9 +312,11 @@ export const gameIcons = new Proxy({}, {
 `;
 const LOTERIA_SRC = `
 const g = () => globalThis.__gameScreen;
-export const loteriaCards = (teams, scores) => {
-  g().loteria = { teams, scores };
-  return g().el('div', { class: 'loteria' });
+export const loteriaCards = (teams, scores, options = {}) => {
+  g().loteria = { teams, scores, options };
+  const node = g().el('div', { class: 'loteria' });
+  if (options.actions) node.append(options.actions);
+  return node;
 };
 `;
 const REGISTER_SHEET_SRC = `
@@ -443,6 +445,8 @@ function fullAndBrokeFixture() {
 const liveValue = (screen) => text(firstClass(screen, 'live-value'));
 const targetRow = (screen, id) =>
   findAll(screen, (n) => hasClass(n, 'target-row') && n.getAttribute('data-player') === id)[0];
+const roRow = (screen, id) =>
+  findAll(screen, (n) => hasClass(n, 'ro-row') && n.getAttribute('data-player') === id)[0];
 
 beforeEach(() => {
   m.goCalls.length = 0;
@@ -774,7 +778,7 @@ test('Quitar registro asks inline for confirmation, can be cancelled, and return
 
 test('a rejected correction upsert keeps the correction sheet open and shows the warning', async () => {
   const room = baseRoomFixture();
-  const screen = await mountRoom({ host: false, room, playerId: 'p2' });
+  const screen = await mountRoom({ host: true, room, playerId: 'p1' });
   await flushAll(4);
   const fixA = byClass(screen, 'hist-fix').find((b) => b.getAttribute('data-lot') === '0');
   assert.ok(fixA, 'Corregir for lot A is missing');
@@ -792,9 +796,9 @@ test('a rejected correction upsert keeps the correction sheet open and shows the
   assert.match(text(warning), /No se pudo guardar/);
 });
 
-test('a rejected removal keeps the correction sheet open and shows the warning', async () => {
+test('a rejected host removal keeps the correction sheet open and shows the warning', async () => {
   const room = baseRoomFixture();
-  const screen = await mountRoom({ host: false, room, playerId: 'p2' });
+  const screen = await mountRoom({ host: true, room, playerId: 'p1' });
   await flushAll(4);
   const fixA = byClass(screen, 'hist-fix').find((b) => b.getAttribute('data-lot') === '0');
   assert.ok(fixA, 'Corregir for lot A is missing');
@@ -802,7 +806,7 @@ test('a rejected removal keeps the correction sheet open and shows the warning',
   click(byId(screen, 'fix-remove-btn'));
   assert.equal(byId(screen, 'fix-confirm').hidden, false);
 
-  m.supabase.regDeleteError = { message: 'row level security' };
+  m.supabase.rpcError = { message: 'not the host of this room' };
   click(byId(screen, 'fix-confirm-yes'));
   await flushAll(5);
 
@@ -1050,7 +1054,7 @@ test('a joiner sees a correction and a removal arriving over the rooms realtime 
   handler({ eventType: 'UPDATE', new: { ...corrected } });
   assert.match(text(byClass(screen, 'hist-row')[0]), /Ana/);
   assert.match(text(byClass(screen, 'hist-row')[0]), /\$3/);
-  assert.equal(text(firstClass(targetRow(screen, 'p1'), 'mr-left')), 'Le queda$15');
+  assert.equal(text(firstClass(roRow(screen, 'p1'), 'mr-left')), 'Le queda$15');
 
   // Removal from the host: lot B returns to pending, so the current lot is B.
   const removed = structuredClone(corrected);
@@ -1193,61 +1197,73 @@ test('host item-clear clears every phone row for that item through the scoped RP
   assert.deepEqual(saved.players.find((p) => p.id === 'p2').items, []);
 });
 
-test('a joiner removal deletes only its own row via DELETE and never calls item-clear', async () => {
-  const items = itemsOf(['A', 'B', 'C']);
-  const room = {
-    id: 'CODE',
-    state: 'playing',
-    config: {
-      game: 'subasta',
-      auction_theme: 'Dragon Ball',
-      catalog: items,
-      game_state: {
-        item_index: 2,
-        players: [
-          { id: 'p1', name: 'Ana', money: 18, items: [{ name: 'A', cost: 2 }], slots: 4 },
-          { id: 'p2', name: 'Beto', money: 17, items: [{ name: 'B', cost: 3 }], slots: 4 },
-        ],
-        order: [0, 1],
-        starter_index: 0,
-        lots: [
-          { index: 0, name: 'A', winner_id: 'p1', price: 2, auto: false },
-          { index: 1, name: 'B', winner_id: 'p2', price: 3, auto: false },
-          { index: 2, name: 'C', winner_id: null, price: 0, auto: false },
-        ],
-      },
-    },
-  };
+test('a non-host room player gets the read-only live board and never writes registrations', async () => {
+  const room = baseRoomFixture();
   m.supabase.registrations = [
     { room_code: 'CODE', item_index: 1, player_id: 'p1', winner_id: 'p2', price: 3, confirmed: true, created_at: '2026-01-01T00:00:01Z' },
-    { room_code: 'CODE', item_index: 1, player_id: 'p2', winner_id: 'p2', price: 3, confirmed: true, created_at: '2026-01-01T00:00:02Z' },
   ];
   const screen = await mountRoom({ host: false, room, playerId: 'p2' });
   await flushAll(8);
 
-  const fixB = byClass(screen, 'hist-fix').find((b) => b.getAttribute('data-lot') === '1');
-  click(fixB);
-  click(byId(screen, 'fix-remove-btn'));
-  click(byId(screen, 'fix-confirm-yes'));
-  await flushAll(20);
-
+  // Same board information: header, lot card, players with money and slots,
+  // and «Últimos lotes» — but no controls at all.
+  assert.equal(text(firstClass(screen, 'item-name')), 'C');
+  assert.equal(text(firstClass(screen, 'lote-progress__num')), '3');
+  assert.equal(byClass(screen, 'target-row').length, 0, 'no target buttons for a guest');
+  assert.equal(byClass(screen, 'inline-step').length, 0, 'no live price stepper for a guest');
+  assert.equal(byAttr(screen, 'aria-label', 'Sumar 1 al precio vivo').length, 0);
+  assert.equal(byAttr(screen, 'aria-label', 'Restar 1 al precio vivo').length, 0);
+  assert.equal(byClass(screen, 'hist-fix').length, 0, 'no Corregir buttons for a guest');
+  assert.equal(byId(screen, 'fix-layer'), undefined, 'no correction sheet for a guest');
+  assert.doesNotMatch(text(screen), /Corregir|Quitar/);
   assert.equal(
-    m.supabase.rpcCalls.filter((c) => c.name === 'subasta_clear_item').length,
-    0,
-    'a joiner is not allowed to run the host item-clear RPC',
+    text(firstClass(screen, 'ro-hint')),
+    'El host anota quién se queda cada lote',
   );
-  const filters = m.supabase.regDeleteFilters.at(-1) ?? [];
-  assert.ok(filters.some(([col, val]) => col === 'room_code' && val === 'CODE'));
-  assert.ok(filters.some(([col, val]) => col === 'item_index' && val === 1));
-  assert.ok(
-    filters.some(([col, val]) => col === 'player_id' && val === 'p2'),
-    'joiner removal must be scoped to its own player_id',
+
+  const ana = roRow(screen, 'p1');
+  assert.ok(ana, 'the read-only player row is missing');
+  assert.equal(text(firstClass(ana, 'mr-name')), 'Ana');
+  assert.equal(text(firstClass(ana, 'mr-left')), 'Le queda$18');
+  assert.equal(byClass(ana, 'slot').filter((n) => hasClass(n, 'full')).length, 1);
+  assert.equal(
+    byClass(screen, 'hist-row').some((r) => text(firstClass(r, 'hist-item')) === 'B'),
+    true,
+    'the read-only history still shows recorded lots',
   );
-  assert.deepEqual(
-    m.supabase.registrations.map((r) => [r.item_index, r.player_id]),
-    [[1, 'p1']],
-    'the other phone registration must survive an own-row removal',
-  );
+
+  // Nothing on a guest phone ever writes registrations, the room or RPCs.
+  assert.equal(m.supabase.regUpserts.length, 0);
+  assert.equal(m.supabase.regDeletes, 0);
+  assert.equal(m.supabase.rpcCalls.length, 0);
+  assert.equal(m.supabase.roomUpdates.length, 0);
+
+  // A registration realtime event only refreshes the shared board for a guest.
+  const regHandler = channelHandler('subasta_registrations');
+  assert.ok(regHandler, 'the guest subscribed to registration changes');
+  regHandler({ eventType: 'INSERT', new: { room_code: 'CODE', item_index: 2 } });
+  await flushAll(8);
+  assert.equal(m.supabase.regUpserts.length, 0, 'a guest never upserts a registration');
+  assert.equal(m.supabase.regDeletes, 0, 'a guest never deletes a registration');
+});
+
+test('in room mode the host keeps every control and plays as a normal target', async () => {
+  const room = baseRoomFixture();
+  const screen = await mountRoom({ host: true, room, playerId: 'p1' });
+  await flushAll(8);
+
+  const rows = byClass(screen, 'target-row');
+  assert.equal(rows.length, 2, 'every player is a target, the host included');
+  assert.ok(rows.some((r) => r.getAttribute('data-player') === 'p1'), 'the host is a normal target');
+  assert.ok(byClass(screen, 'inline-step').length >= 2, 'the host keeps the live price stepper');
+  assert.ok(byClass(screen, 'hist-fix').length > 0, 'the host keeps Corregir');
+  assert.ok(byId(screen, 'fix-layer'), 'the host keeps the correction sheet');
+  assert.equal(firstClass(screen, 'ro-hint'), undefined, 'the guest hint is not shown to the host');
+
+  click(targetRow(screen, 'p1'));
+  await flushAll(20);
+  assert.equal(m.supabase.regUpserts.length, 1);
+  assert.equal(m.supabase.regUpserts[0].winner_id, 'p1');
 });
 
 test('a failed host item-clear keeps the correction sheet open, keeps rows and shows the error', async () => {

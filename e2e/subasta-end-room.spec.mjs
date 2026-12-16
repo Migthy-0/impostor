@@ -115,16 +115,27 @@ test('host "Volver a la sala" brings both players back to the room lobby', async
     expect(patched.status, `room PATCH: ${patched.body}`).toBeLessThan(300);
     step(`PATCH ${patched.status}: ambas pantallas al juego`);
 
-    for (const p of players) {
-      await expect(p.page.locator('.item-name')).toHaveText(CATALOG[0].name, { timeout: 40_000 });
-      // The shared snapshot has landed: both players are on this table.
-      await expect(p.page.locator('.lote-head')).toBeVisible({ timeout: 40_000 });
-      await expect(p.page.locator('.target-row')).toHaveCount(2, { timeout: 40_000 });
-    }
+    // Both phones see the same live board. Host has the controls (and plays
+    // like everyone else); the guest phone is read-only.
+    await expect(host.page.locator('.lote-head')).toBeVisible({ timeout: 40_000 });
+    await expect(guest.page.locator('.lote-head')).toBeVisible({ timeout: 40_000 });
+    await expect(host.page.locator('.item-name')).toHaveText(CATALOG[0].name, { timeout: 40_000 });
+    await expect(guest.page.locator('.item-name')).toHaveText(CATALOG[0].name, { timeout: 40_000 });
+    await expect(host.page.locator('.target-row')).toHaveCount(2, { timeout: 40_000 });
+    await expect(host.page.getByRole('button', { name: 'Sumar 1 al precio vivo' })).toBeVisible();
+    await expect(host.page.locator('.target-row', { hasText: HOST })).toBeVisible();
+    await expect(guest.page.locator('.target-row')).toHaveCount(0);
+    await expect(guest.page.locator('.ro-row')).toHaveCount(2, { timeout: 40_000 });
+    await expect(guest.page.getByRole('button', { name: 'Sumar 1 al precio vivo' })).toHaveCount(0);
+    await expect(guest.page.getByRole('button', { name: /Corregir/ })).toHaveCount(0);
+    await expect(guest.page.getByText('El host anota quién se queda cada lote')).toBeVisible();
+    step('tablero en vivo: host con controles, invitado solo lectura');
+    await host.page.screenshot({ path: 'e2e/shots/subasta-game-host.png', fullPage: true });
+    await guest.page.screenshot({ path: 'e2e/shots/subasta-game-guest-readonly.png', fullPage: true });
 
-    // ---- play the two items through the Registro D one-tap flow ----------
-    // One phone saves the winner at the live price ($1) and the host mirrors
-    // the shared snapshot; both phones must move to the next lot together.
+    // ---- play the two items through the host-only Registro D flow --------
+    // Only the host registers each winner at the live price; both phones
+    // follow the shared snapshot to the next lot.
     const tapWinner = async (p, winner) => {
       const row = p.page.locator('.target-row', { hasText: winner });
       await expect(row).toBeVisible({ timeout: 30_000 });
@@ -136,20 +147,31 @@ test('host "Volver a la sala" brings both players back to the room lobby', async
     for (const p of players) {
       await expect(p.page.locator('.item-name')).toHaveText(CATALOG[1].name, { timeout: 60_000 });
     }
-    step('ítem 2: el invitado registra a QaDos (fin del juego)');
-    await tapWinner(guest, GUEST);
+    step('ítem 2: el host registra a QaDos (fin del juego)');
+    await tapWinner(host, GUEST);
 
-    // ---- the shared end screen («Las mesas») -----------------------------
+    // ---- reveal mesa por mesa, then the closing line and actions ---------
+    step('pantalla final: revelación mesa por mesa');
+    await expect(host.page.getByText('Y el ganador es…')).toBeVisible({ timeout: 60_000 });
+    await expect(host.page.locator('.mesa')).toHaveCount(1, { timeout: 20_000 });
+    await host.page.screenshot({ path: 'e2e/shots/subasta-reveal-first-table.png', fullPage: true });
+    await expect(host.page.locator('.mesa')).toHaveCount(2, { timeout: 20_000 });
+    await expect(host.page.locator('.mesa-name')).toHaveText([HOST, GUEST]);
+    await expect(host.page.getByRole('heading', { name: '¡Lo deciden ustedes!' })).toBeVisible({ timeout: 20_000 });
+    await host.page.waitForTimeout(600);
+    await host.page.screenshot({ path: 'e2e/shots/subasta-reveal-final.png', fullPage: true });
+
     for (const p of players) {
       await expect(p.page.getByRole('button', { name: 'Volver a la sala' })).toBeVisible({ timeout: 60_000 });
       await expect(p.page.getByText('Y el ganador es…')).toBeVisible();
-      await expect(p.page.getByRole('heading', { name: '¡Que empiece el debate!' })).toBeVisible();
-      // One table per player with the characters they won.
+      await expect(p.page.getByRole('heading', { name: '¡Lo deciden ustedes!' })).toBeVisible();
+      await expect(p.page.getByRole('heading', { name: '¡Que empiece el debate!' })).toHaveCount(0);
+      // One table per player with the characters they won, in room order.
       await expect(p.page.locator('.mesa-name')).toHaveText([HOST, GUEST]);
       await expect(p.page.locator('.mesa-count')).toHaveText(['1 personaje', '1 personaje']);
       // The private scores come from the T11 RPC: every note is a number with
       // one decimal or a «—» when there is no score row. A money amount or a
-      // total is not accepted (the debate decides, not the sum).
+      // total is not accepted (the criteria open the conversation, not a sum).
       const notes = p.page.locator('.mesa td.note');
       await expect(notes).toHaveCount(10, { timeout: 20_000 });
       for (const value of await notes.allTextContents()) {

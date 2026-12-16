@@ -201,11 +201,6 @@ const g = () => globalThis.__endMocks;
 export const showRegisterSheet = (players) => g().showRegisterSheet(players);
 `;
 
-const LOTERIA_SRC = `
-const g = () => globalThis.__endMocks;
-export const loteriaCards = (teams, scores) => g().loteriaCards(teams, scores);
-`;
-
 const GAME_ICONS_SRC = `
 const g = () => globalThis.__endMocks;
 export const gameIcons = new Proxy({}, {
@@ -219,7 +214,6 @@ function pickMock(url) {
   if (url.endsWith('/src/shared/icons.js')) return ICONS_SRC;
   if (url.endsWith('/src/shared/avatar.js')) return AVATAR_SRC;
   if (url.endsWith('/src/games/subasta/components/register-sheet.js')) return REGISTER_SHEET_SRC;
-  if (url.endsWith('/src/games/subasta/components/loteria-cards.js')) return LOTERIA_SRC;
   if (url.endsWith('/src/games/subasta/game-icons.js')) return GAME_ICONS_SRC;
   if (url.endsWith('/src/games/subasta/subasta-game.css')) return 'export {};';
   return null;
@@ -282,6 +276,7 @@ registerHooks({
 });
 
 const { state } = await import('../src/shared/state.js');
+const { clearPageTimers } = await import('../src/shared/lifecycle.js');
 const { endAction, endRoute, resetRoomConfig } = await import('../src/games/subasta/screens/subasta.js');
 
 // ---- helpers ---------------------------------------------------------------
@@ -352,6 +347,10 @@ function roomsHandler() {
 const primaryButton = (screen) => descendants(screen).find((n) => n.tag === 'button' && n.className.includes('primary'));
 
 const statusLine = (screen) => findByClass(screen, 'status-line');
+const findAllByClass = (root, cls) =>
+  descendants(root).filter((n) => (String(n.className || '')).split(/\s+/).includes(cls));
+const mesaNames = (screen) => findAllByClass(screen, 'mesa-name').map((n) => n.textContent);
+const noteValues = (screen) => findAllByClass(screen, 'note').map((n) => n.textContent);
 
 beforeEach(() => {
   m.goCalls.length = 0;
@@ -360,11 +359,13 @@ beforeEach(() => {
   m.showRegisterSheet = async () => null;
   m.supabase = makeSupabase();
   resetState();
+  window.matchMedia = (query) => ({ matches: true, media: query });
   mock.timers.reset();
   mock.timers.enable({ apis: ['Date', 'setInterval', 'setTimeout'], now: 0 });
 });
 
 afterEach(() => {
+  clearPageTimers();
   mock.timers.reset();
 });
 
@@ -404,7 +405,7 @@ test('host "Volver a la sala" rewinds the room to the lobby and stays in it', as
   const button = primaryButton(screen);
   assert.equal(label(button), 'Volver a la sala');
   // The summary still names both players before acting.
-  assert.deepEqual(m.loteriaTeams.map((t) => t.name), ['Hosta', 'Beto']);
+  assert.deepEqual(mesaNames(screen), ['Hosta', 'Beto']);
 
   button.onclick();
   await flushAll(6);
@@ -502,6 +503,38 @@ test('topbar "Salir" keeps today\'s behaviour: the host destroys the room and go
   assert.deepEqual(m.goCalls, [{ name: 'home', params: {} }]);
 });
 
+// ---- suspense reveal «mesa por mesa» --------------------------------------
+
+test('the end screen reveals one table at a time in room order, then the closing line and actions', async () => {
+  window.matchMedia = () => ({ matches: false });
+  const screen = await mountEnd({ host: true });
+
+  assert.equal(findByClass(screen, 'headline-kicker').textContent, 'Y el ganador es…');
+  assert.equal(findAllByClass(screen, 'mesa').length, 0, 'no table is shown before its moment');
+  assert.equal(findByClass(screen, 'headline-title'), undefined, 'the closing line waits for the last table');
+  assert.equal(primaryButton(screen), undefined, 'the actions wait for the last table');
+  assert.doesNotMatch(screen.textContent, /Que empiece el debate/i);
+
+  mock.timers.tick(2500);
+  assert.deepEqual(mesaNames(screen), ['Hosta'], 'first table in room order');
+  assert.equal(findByClass(screen, 'headline-title'), undefined);
+  assert.equal(primaryButton(screen), undefined);
+
+  mock.timers.tick(2500);
+  assert.deepEqual(mesaNames(screen), ['Hosta', 'Beto'], 'last table in room order');
+  assert.equal(findByClass(screen, 'headline-title').textContent, '¡Lo deciden ustedes!');
+  assert.equal(label(primaryButton(screen)), 'Volver a la sala');
+});
+
+test('the end screen respects prefers-reduced-motion: all tables at once, no delays', async () => {
+  window.matchMedia = () => ({ matches: true });
+  const screen = await mountEnd({ host: true });
+  assert.deepEqual(mesaNames(screen), ['Hosta', 'Beto']);
+  assert.equal(findByClass(screen, 'headline-title').textContent, '¡Lo deciden ustedes!');
+  assert.equal(label(primaryButton(screen)), 'Volver a la sala');
+  assert.doesNotMatch(screen.textContent, /Que empiece el debate/i);
+});
+
 // ---- local / offline mode is untouched ------------------------------------
 
 test('local game over keeps "Volver al inicio" and goes home without touching the room', async () => {
@@ -531,14 +564,23 @@ const SCORE_ROWS = [
 
 test('the end screen asks for the private scores once and hands the rows to the mesas', async () => {
   m.supabase.rpcRows = SCORE_ROWS;
-  await mountEnd({ host: true });
+  const screen = await mountEnd({ host: true });
 
   assert.deepEqual(
     m.supabase.rpcCalls,
     [{ name: 'subasta_scores', args: { p_code: 'CODE' } }],
     'the room code travels as p_code',
   );
-  assert.deepEqual(m.loteriaScores, SCORE_ROWS, 'the fetched rows never reach the tables');
+  assert.deepEqual(
+    noteValues(screen).slice(0, 5),
+    ['9.1', '9.4', '8.6', '7.9', '9.5'],
+    'the fetched rows reach the Hosta table',
+  );
+  assert.deepEqual(
+    noteValues(screen).slice(5, 10),
+    ['8.2', '8.6', '8.4', '7.0', '8.8'],
+    'the fetched rows reach the Beto table',
+  );
 
   // Fetched once at mount: the 6 s poll only follows the room state.
   mock.timers.tick(6000);
@@ -552,7 +594,8 @@ test('an RPC error shows dashes, never an error asserting on screen', async () =
   m.supabase.rpcError = { message: 'function public.subasta_scores does not exist' };
   const screen = await mountEnd({ host: true });
 
-  assert.deepEqual(m.loteriaScores, [], 'a missing score is simply absent');
+  assert.ok(noteValues(screen).length > 0, 'the tables are painted');
+  assert.ok(noteValues(screen).every((v) => v === '—'), 'a missing score is simply a dash');
   assert.ok(primaryButton(screen), 'the end screen still works');
   assert.equal(statusLine(screen), undefined, 'no notice, no error look');
   assert.doesNotMatch(screen.textContent, /error|no se pudo|falló|sin datos/i);
@@ -569,10 +612,11 @@ test('a rejected RPC request cannot take the end screen down', async () => {
 });
 
 test('a local game never asks for scores: its mesas are all dashes', async () => {
-  await mountEnd({ host: true, room: null, params: { fromRoom: false } });
+  const screen = await mountEnd({ host: true, room: null, params: { fromRoom: false } });
 
   assert.deepEqual(m.supabase.rpcCalls, [], 'a local game has no room to score');
-  assert.deepEqual(m.loteriaScores, [], 'no score rows reach the tables');
+  assert.equal(findAllByClass(screen, 'mesa').length, 0, 'no room means no tables here');
+  assert.equal(findByClass(screen, 'headline-title').textContent, '¡Lo deciden ustedes!');
 });
 
 test('demo game over paints the same mesas and goes home without the RPC', async () => {
@@ -592,9 +636,11 @@ test('demo game over paints the same mesas and goes home without the RPC', async
   await flushAll(6);
 
   assert.deepEqual(m.supabase.rpcCalls, [], 'the demo game asks nobody for scores');
-  assert.equal(m.loteriaScores, undefined);
-  assert.deepEqual(m.loteriaTeams.map((t) => t.name), ['Yo'], 'the same mesas component');
-  assert.equal(m.loteriaTeams[0].items.length, 4);
+  assert.deepEqual(mesaNames(screen), ['Yo'], 'the same mesas component');
+  assert.equal(findAllByClass(screen, 'cname').length, 4, 'all four won characters are listed');
+  assert.ok(noteValues(screen).every((v) => v === '—'), 'a demo game has no scores');
+  assert.equal(findByClass(screen, 'headline-title').textContent, '¡Lo deciden ustedes!');
+  assert.doesNotMatch(screen.textContent, /Que empiece el debate/i);
 
   const home = primaryButton(screen);
   assert.equal(label(home), 'Volver al inicio');

@@ -138,7 +138,8 @@ const ROWS = [
   { name: 'Bastón de Yajirobe', aura: 5.9, trayectoria: 6.4, utilidad: 7.8, quimica: 6.2, legado: 5.5 },
 ];
 
-const render = (teams = TEAMS, rows = ROWS) => loteriaCards(teams, rows);
+const ALL = { reducedMotion: true };
+const render = (teams = TEAMS, rows = ROWS) => loteriaCards(teams, rows, ALL);
 
 // ---- hero: the handoff copy, minus the two removed lines -------------------
 
@@ -150,8 +151,9 @@ test('the hero is exactly Ale\'s kicker and title, with no IA subtitle', () => {
   assert.equal(text(kicker), 'Y el ganador es…');
 
   const title = findByClass(root, 'headline-title');
-  assert.ok(title, 'the title is missing');
-  assert.equal(text(title), '¡Que empiece el debate!');
+  assert.ok(title, 'the closing line is missing');
+  assert.equal(text(title), '¡Lo deciden ustedes!');
+  assert.doesNotMatch(text(root), /Que empiece el debate/i, 'the old debate headline must be gone');
 
   // Canvas comment yov2ujs9: «Los puntos son de la IA. El veredicto es suyo.»
   assert.doesNotMatch(text(root), /Los puntos son de la IA/);
@@ -217,7 +219,7 @@ test('one table per player: avatar, name, character count and their characters',
 });
 
 test('the single-player count reads «1 personaje»', () => {
-  const root = loteriaCards([{ id: 'me', name: 'Yo', avatar: null, items: [{ name: 'Vegeta' }] }], ROWS);
+  const root = loteriaCards([{ id: 'me', name: 'Yo', avatar: null, items: [{ name: 'Vegeta' }] }], ROWS, ALL);
   assert.equal(text(findByClass(root, 'mesa-count')), '1 personaje');
 });
 
@@ -225,7 +227,7 @@ test('the single-player count reads «1 personaje»', () => {
 
 test('notes are formatted with exactly one decimal', () => {
   const scores = [{ name: 'Vegeta', aura: 10, trayectoria: 7, utilidad: 9.14, quimica: 0, legado: 8.96 }];
-  const root = loteriaCards([{ id: 'me', name: 'Yo', items: [{ name: 'Vegeta' }] }], scores);
+  const root = loteriaCards([{ id: 'me', name: 'Yo', items: [{ name: 'Vegeta' }] }], scores, ALL);
   const row = findAllByTag(findByTag(root, 'tbody'), 'tr')[0];
   assert.deepEqual(notes(row), ['10.0', '7.0', '9.1', '0.0', '9.0']);
 });
@@ -239,7 +241,7 @@ test('a score row matches its character ignoring case, accents and padding', () 
     { id: 'host', name: 'Hosta', items: [{ name: 'Vegeta' }] },
     { id: 'p2', name: 'Beto', items: [{ name: 'Cápsula Hoi-Poi' }] },
   ];
-  const root = loteriaCards(teams, scores);
+  const root = loteriaCards(teams, scores, ALL);
   const rows = findAllByTag(root, 'tr').filter((r) => findByClass(r, 'cname'));
   assert.deepEqual(notes(rows[0]), ['9.1', '9.4', '8.6', '7.9', '9.5']);
   assert.deepEqual(notes(rows[1]), ['8.2', '8.6', '8.4', '7.0', '8.8']);
@@ -252,7 +254,7 @@ test('missing scores are dashes, never an error', () => {
     name: 'Yo',
     items: [{ name: 'Vegeta' }, { name: 'Radar del dragón' }],
   }];
-  const root = loteriaCards(teams, scores);
+  const root = loteriaCards(teams, scores, ALL);
   const rows = findAllByTag(findByTag(root, 'tbody'), 'tr');
   assert.deepEqual(notes(rows[0]), ['9.1', '—', '—', '—', '—']);
   assert.deepEqual(notes(rows[1]), ['—', '—', '—', '—', '—'], 'no row at all is all dashes');
@@ -260,7 +262,7 @@ test('missing scores are dashes, never an error', () => {
 });
 
 test('no scores at all (demo game) still paints every table with dashes', () => {
-  const root = loteriaCards(TEAMS);
+  const root = loteriaCards(TEAMS, [], ALL);
   assert.equal(findAllByClass(root, 'mesa').length, 2);
   const rows = findAllByTag(root, 'tr').filter((r) => findByClass(r, 'cname'));
   assert.equal(rows.length, 8);
@@ -279,6 +281,7 @@ test('no money, no sums, no ranking and no winner', () => {
   assert.doesNotMatch(all, /total|suma|sumé|promedio|acumulad|puntos totales/i);
   assert.doesNotMatch(all, /ranking|puesto|podio|primer lugar|#1/i);
   assert.doesNotMatch(all, /puja/i, 'Ale\'s nephews laugh at «puja»');
+  assert.doesNotMatch(all, /debate/i, 'the old debate copy must be gone');
   // The only mention of a winner is Ale's kicker.
   assert.equal((all.match(/ganador/gi) ?? []).length, 1);
 
@@ -292,7 +295,7 @@ test('no money, no sums, no ranking and no winner', () => {
     { name: 'Vegeta', aura: 1, trayectoria: 1, utilidad: 1, quimica: 1, legado: 1 },
     { name: 'Radar del dragón', aura: 10, trayectoria: 10, utilidad: 10, quimica: 10, legado: 10 },
   ];
-  const ordered = loteriaCards(lopsided, scores);
+  const ordered = loteriaCards(lopsided, scores, ALL);
   assert.deepEqual(
     findAllByClass(ordered, 'mesa-name').map(text),
     ['Primero', 'Segundo'],
@@ -300,9 +303,112 @@ test('no money, no sums, no ranking and no winner', () => {
   );
 });
 
-test('a game with no characters still renders the hero and the key card', () => {
+test('a game with no characters still renders the hero, the final line and the key card', () => {
   const root = loteriaCards([]);
-  assert.equal(text(findByClass(root, 'headline-title')), '¡Que empiece el debate!');
+  assert.equal(text(findByClass(root, 'headline-kicker')), 'Y el ganador es…');
+  assert.equal(text(findByClass(root, 'headline-title')), '¡Lo deciden ustedes!');
   assert.ok(findByClass(root, 'key-card'));
   assert.equal(findAllByClass(root, 'mesa').length, 0);
+  assert.doesNotMatch(text(root), /Que empiece el debate/i);
+});
+
+// ---- suspense reveal, table by table --------------------------------------
+
+/** Deterministic scheduler: records delays and runs callbacks on demand. */
+function makeScheduler() {
+  let next = 1;
+  const queue = new Map();
+  return {
+    delays: [],
+    pending: () => queue.size,
+    schedule(fn, ms) {
+      const id = next++;
+      queue.set(id, fn);
+      this.delays.push(ms);
+      return id;
+    },
+    cancel(id) { queue.delete(id); },
+    runNext() {
+      const entry = queue.entries().next();
+      if (entry.done) return false;
+      queue.delete(entry.value[0]);
+      entry.value[1]();
+      return true;
+    },
+  };
+}
+
+test('the reveal shows one table at a time in room order, then «¡Lo deciden ustedes!» and the actions', () => {
+  const scheduler = makeScheduler();
+  const actions = el('div', { class: 'end-actions' });
+  const root = loteriaCards(TEAMS, ROWS, {
+    schedule: (fn, ms) => scheduler.schedule(fn, ms),
+    cancel: (id) => scheduler.cancel(id),
+    actions,
+  });
+
+  // Kicker first, no tables, no closing line and no actions yet.
+  assert.equal(text(findByClass(root, 'headline-kicker')), 'Y el ganador es…');
+  assert.equal(findAllByClass(root, 'mesa').length, 0);
+  assert.equal(findByClass(root, 'headline-title'), undefined);
+  assert.equal(findByClass(root, 'end-actions'), undefined);
+  assert.equal(scheduler.pending(), 1);
+  assert.deepEqual(scheduler.delays, [2500]);
+
+  // First table arrives with its 5-criteria notes; the closing line waits.
+  assert.equal(scheduler.runNext(), true);
+  let mesas = findAllByClass(root, 'mesa');
+  assert.equal(mesas.length, 1);
+  assert.equal(text(findByClass(mesas[0], 'mesa-name')), 'Hosta');
+  const hostRow = findAllByTag(findByTag(mesas[0], 'tbody'), 'tr')[0];
+  assert.deepEqual(notes(hostRow), ['9.1', '9.4', '8.6', '7.9', '9.5']);
+  assert.equal(findByClass(root, 'headline-title'), undefined);
+  assert.equal(findByClass(root, 'end-actions'), undefined);
+  assert.equal(scheduler.pending(), 1);
+
+  // Last table: now the closing line and the exit actions appear.
+  assert.equal(scheduler.runNext(), true);
+  mesas = findAllByClass(root, 'mesa');
+  assert.deepEqual(mesas.map((m) => text(findByClass(m, 'mesa-name'))), ['Hosta', 'Beto']);
+  assert.equal(text(findByClass(root, 'headline-title')), '¡Lo deciden ustedes!');
+  assert.ok(findByClass(root, 'end-actions'), 'the exit actions appear after the last table');
+  assert.equal(scheduler.pending(), 0);
+  assert.doesNotMatch(text(root), /Que empiece el debate/i);
+});
+
+test('the reveal keeps room order, never sorting tables by score', () => {
+  const scheduler = makeScheduler();
+  const teams = [
+    { id: 'a', name: 'Primero', items: [{ name: 'Vegeta' }] },
+    { id: 'b', name: 'Segundo', items: [{ name: 'Radar del dragón' }] },
+  ];
+  const scores = [
+    { name: 'Vegeta', aura: 1, trayectoria: 1, utilidad: 1, quimica: 1, legado: 1 },
+    { name: 'Radar del dragón', aura: 10, trayectoria: 10, utilidad: 10, quimica: 10, legado: 10 },
+  ];
+  const root = loteriaCards(teams, scores, {
+    schedule: (fn, ms) => scheduler.schedule(fn, ms),
+    cancel: (id) => scheduler.cancel(id),
+  });
+  const seen = [];
+  while (scheduler.runNext()) {
+    const mesas = findAllByClass(root, 'mesa');
+    seen.push(text(findByClass(mesas.at(-1), 'mesa-name')));
+  }
+  assert.deepEqual(seen, ['Primero', 'Segundo']);
+});
+
+test('prefers-reduced-motion shows every table and the closing line at once with no timers', () => {
+  let scheduled = 0;
+  const actions = el('div', { class: 'end-actions' });
+  const root = loteriaCards(TEAMS, ROWS, {
+    reducedMotion: true,
+    schedule: () => { scheduled += 1; },
+    cancel: () => {},
+    actions,
+  });
+  assert.equal(scheduled, 0, 'reduced motion must not schedule any delay');
+  assert.equal(findAllByClass(root, 'mesa').length, 2);
+  assert.equal(text(findByClass(root, 'headline-title')), '¡Lo deciden ustedes!');
+  assert.ok(findByClass(root, 'end-actions'));
 });

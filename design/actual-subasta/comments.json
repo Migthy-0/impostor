@@ -20,9 +20,10 @@
       "excerpt": "Salir SUBASTA 1 TOQUE · recomendado TEMA Personajes de Dragon Ball REGISTRO D · RECOMENDADO ¿QUIÉN SE LO QUEDA? 1 DE 12 Al Alex Ma Mari Ch Chuy Pa Pau SUBASTA EN JUEGO ANDROIDE 18 − $1 + ARRANCA CON ALEX TOCA AL GANADOR Al ALEX LE QUEDA $20 Máx $20 Ma MARI LE QUEDA $20 Máx $20 Ch CHUY LE QUEDA $20 M",
       "comment": "ademas hay un bug que encontre anoche, jugue yo solo para ver como funcionaba, se reparten se crea el catalago y se subasta el primero, cuando yo unico jugador estaba el resto de items no salia se repartian en automatico",
       "createdAt": "2026-12-16T15:20:40.333Z",
-      "status": "open",
+      "status": "resolved",
       "sentAt": "2026-12-16T15:20:44.332Z",
-      "resolvedAt": null
+      "resolvedAt": "2026-12-16T15:52:01.038Z",
+      "resolution": "Revisado: el reparto automático solo ocurre con un jugador; con 3 o más solo regala el último lote. Se deja como está."
     }
   ]
 }

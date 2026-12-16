@@ -526,6 +526,42 @@ test('joiner keeps its known catalog when a realtime rooms UPDATE arrives withou
   assert.equal(itemName(screen), 'Vegeta', 'joiner blanked the catalog on a catalog-less update');
 });
 
+test('a non-host phone renders the read-only live board and never writes registrations', async () => {
+  const room = { id: 'CODE', state: 'playing', config: { game: 'subasta', catalog: CATALOG, game_state: snap() } };
+  const screen = mountSubasta({
+    host: false,
+    stateRoom: { config: { game: 'subasta' } },
+    room,
+  });
+  await flush();
+  await flush();
+
+  assert.equal(itemName(screen), 'Goku', 'the guest sees the same live lot');
+  assert.equal(findByClass(screen, 'ro-hint')?.textContent, 'El host anota quién se queda cada lote');
+  assert.equal(buttonsByClass(screen, 'target-row').length, 0, 'no target buttons on a guest phone');
+  assert.equal(buttonsByClass(screen, 'inline-step').length, 0, 'no price stepper on a guest phone');
+  assert.equal(buttonsByClass(screen, 'hist-fix').length, 0, 'no Corregir buttons on a guest phone');
+  assert.equal(findByClass(screen, 'fix-layer'), undefined, 'no correction sheet on a guest phone');
+  assert.equal(buttonsByClass(screen, 'ro-row').length, 2, 'players, money and slots stay visible');
+  assert.doesNotMatch(screen.textContent, /Corregir|Quitar/);
+
+  // A registration event and the 6 s poll only refresh the shared board; the
+  // guest never writes a registration row or the room.
+  m.supabase.pollRoom = { state: 'playing', config: room.config };
+  const reg = m.supabase.channels
+    .flatMap((c) => c.handlers)
+    .find((h) => h.filter?.table === 'subasta_registrations');
+  assert.ok(reg, 'the guest subscribed to registration changes');
+  reg.cb({ eventType: 'INSERT', new: { room_code: 'CODE', item_index: 4 } });
+  mock.timers.tick(6000);
+  await flush();
+  await flush();
+
+  assert.equal(m.supabase.regUpserts.length, 0, 'a guest never upserts registrations');
+  assert.equal(m.supabase.regDeletes, 0, 'a guest never deletes registrations');
+  assert.equal(m.supabase.roomUpdates.filter((p) => p.config).length, 0, 'a guest never mirrors the snapshot');
+});
+
 // ---- finished save keeps its exact contract --------------------------------
 
 test('finished saveRemote sets rooms.state=result with the current snapshot', async () => {

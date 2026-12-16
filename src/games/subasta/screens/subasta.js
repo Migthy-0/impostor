@@ -39,6 +39,19 @@ function goHome() {
   window.location.href = '/';
 }
 
+/** True when the phone asks for reduced motion: skip every reveal delay. */
+function prefersReducedMotion() {
+  try {
+    return (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches === true
+    );
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Main action of the shared end screen.
  * A local/offline game has nowhere to go but home; in a room the HOST brings
@@ -148,6 +161,9 @@ function lotsFromPlayers(items, players) {
  */
 registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = {}) => {
   const isRoomMode = !players && !items && state.roomCode;
+  // The host is the single writer of the auction board; every other phone in
+  // the room only mirrors rooms.config live, with no bidding/editing controls.
+  const readOnly = isRoomMode && !state.isHost;
   const code = roomCode ?? state.roomCode ?? 'DEMO';
   const demoTheme = typeof theme === 'string' ? theme : '';
 
@@ -385,6 +401,8 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
 
   async function writeRegistration(index, winnerId, price) {
     if (!isRoomMode) return true;
+    // Only the host registers/corrects lots; a guest never writes.
+    if (!state.isHost) return false;
     const { error } = await supabase
       .from('subasta_registrations')
       .upsert({
@@ -405,6 +423,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
 
   async function removeOwnRegistration(index) {
     if (!isRoomMode) return true;
+    if (!state.isHost) return false;
     const { error } = await supabase
       .from('subasta_registrations')
       .delete()
@@ -637,38 +656,44 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
   // ---- Local/demo game over ----------------------------------------------
 
   const showLocalGameOver = () => {
+    const actions = el(
+      'div',
+      { class: 'end-actions' },
+      el(
+        'button',
+        {
+          class: 'btn primary',
+          onclick: () => {
+            if (isRoomMode) {
+              saveRemote(true).then(() => {
+                routeToEnd();
+              });
+            } else {
+              goHome();
+            }
+          },
+        },
+        'Volver al inicio',
+      ),
+    );
     screen.replaceChildren(
       backdropEl,
       topbar(() => {
         goHome();
       }, 'Salir'),
-      loteriaCards(gameState.players),
-      el(
-        'div',
-        { class: 'end-actions' },
-        el(
-          'button',
-          {
-            class: 'btn primary',
-            onclick: () => {
-              if (isRoomMode) {
-                saveRemote(true).then(() => {
-                  routeToEnd();
-                });
-              } else {
-                goHome();
-              }
-            },
-          },
-          'Volver al inicio',
-        ),
-      ),
+      loteriaCards(gameState.players, [], {
+        reducedMotion: prefersReducedMotion(),
+        schedule: pageTimeout,
+        cancel: clearPageTimeout,
+        actions,
+      }),
     );
   };
 
   // ---- Registro D: save / undo / correction -------------------------------
 
   async function saveTap(index, player, price) {
+    if (readOnly) return;
     const itemName = lots[index]?.name ?? itemsOf()[index]?.name ?? '';
     const beforePrice = price;
     if (!isRoomMode) {
@@ -734,7 +759,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
   }
 
   async function tapPlayer(player) {
-    if (isFinished(lots, gameState.players)) return;
+    if (readOnly || isFinished(lots, gameState.players)) return;
     const stats = playerStats(lots, gameState.players);
     if (blockedReason(stats, player.id)) return;
     const index = pendingLotIndex();
@@ -752,6 +777,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
   }
 
   function stepLive(delta) {
+    if (readOnly) return;
     const stats = playerStats(lots, gameState.players);
     const max = maxLivePrice(stats);
     const next = Math.max(MIN_PRICE, Math.min(max, livePrice + delta));
@@ -762,6 +788,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
   }
 
   function openFix(index) {
+    if (readOnly) return;
     const lot = lots[index];
     if (!lot || !lot.winner_id) return;
     if (isFinished(lots, gameState.players) || currentLotIndex(lots) === -1) return;
@@ -869,7 +896,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
   }
 
   async function saveFix() {
-    if (fix.index < 0) return;
+    if (readOnly || fix.index < 0) return;
     const index = fix.index;
     const winnerId = fix.winnerId;
     const price = fix.price;
@@ -924,7 +951,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
   }
 
   async function quitFix() {
-    if (fix.index < 0) return;
+    if (readOnly || fix.index < 0) return;
     const index = fix.index;
     const itemName = lots[index]?.name ?? '';
     const beforeCurrent = currentLotIndex(lots);
@@ -1204,7 +1231,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
     );
   }
 
-  function renderLotTicket(lot, starter, maxPrice) {
+  function renderLotTicket(lot, starter, maxPrice, guestView = false) {
     const minusDisabled = livePrice <= MIN_PRICE;
     const plusDisabled = livePrice >= maxPrice;
     return el(
@@ -1230,42 +1257,44 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
             ),
           ),
           el('h2', { class: 'item-name', id: 'item-name' }, lot?.name ?? '—'),
-          el(
-            'div',
-            { class: 'live-price', role: 'group', 'aria-label': 'Precio actual' },
-            el(
-              'div',
-              { class: 'live-controls' },
-              el(
-                'button',
-                {
-                  type: 'button',
-                  class: 'inline-step minus',
-                  'aria-label': 'Restar 1 al precio vivo',
-                  disabled: minusDisabled,
-                  onclick: () => stepLive(-1),
-                },
-                '−',
+          guestView
+            ? null
+            : el(
+                'div',
+                { class: 'live-price', role: 'group', 'aria-label': 'Precio actual' },
+                el(
+                  'div',
+                  { class: 'live-controls' },
+                  el(
+                    'button',
+                    {
+                      type: 'button',
+                      class: 'inline-step minus',
+                      'aria-label': 'Restar 1 al precio vivo',
+                      disabled: minusDisabled,
+                      onclick: () => stepLive(-1),
+                    },
+                    '−',
+                  ),
+                  el('span', { class: 'live-value', 'aria-live': 'polite' }, `$${livePrice}`),
+                  el(
+                    'button',
+                    {
+                      type: 'button',
+                      class: 'inline-step',
+                      'aria-label': 'Sumar 1 al precio vivo',
+                      disabled: plusDisabled,
+                      onclick: () => stepLive(1),
+                    },
+                    '+',
+                  ),
+                ),
+                el(
+                  'p',
+                  { class: 'live-msg', role: 'status', 'aria-live': 'polite' },
+                  liveMsg,
+                ),
               ),
-              el('span', { class: 'live-value', 'aria-live': 'polite' }, `$${livePrice}`),
-              el(
-                'button',
-                {
-                  type: 'button',
-                  class: 'inline-step',
-                  'aria-label': 'Sumar 1 al precio vivo',
-                  disabled: plusDisabled,
-                  onclick: () => stepLive(1),
-                },
-                '+',
-              ),
-            ),
-            el(
-              'p',
-              { class: 'live-msg', role: 'status', 'aria-live': 'polite' },
-              liveMsg,
-            ),
-          ),
         ),
         el(
           'div',
@@ -1282,14 +1311,47 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
     return el(
       'section',
       { class: 'lista d-pick', 'aria-labelledby': 'mesa-d-title' },
-      el('h2', { class: 'lista-title', id: 'mesa-d-title' }, 'Toca al ganador'),
+      el(
+        'h2',
+        { class: 'lista-title', id: 'mesa-d-title' },
+        readOnly ? 'Jugadores' : 'Toca al ganador',
+      ),
+      readOnly
+        ? el('p', { class: 'ro-hint' }, 'El host anota quién se queda cada lote')
+        : null,
       el(
         'ul',
-        { class: 'target-list' },
+        { class: readOnly ? 'target-list ro-list' : 'target-list' },
         ...gameState.players.map((p) => {
           const st = stats[p.id] ?? { money: BASE_MONEY, used: 0 };
           const reason = blockedReason(stats, p.id);
           const disabled = reason !== '';
+          const head = el(
+            'span',
+            { class: 'mr-head' },
+            avNode(p),
+            el(
+              'span',
+              { class: 'mr-id' },
+              el('span', { class: 'mr-name' }, p.name),
+              slotsNode(st.used),
+              el('span', { class: 'target-state', hidden: !reason }, reason),
+            ),
+            el(
+              'span',
+              { class: 'mr-cash' },
+              el(
+                'span',
+                { class: 'mr-left' },
+                el('span', { class: 'mr-lab' }, 'Le queda'),
+                el('strong', { class: st.money < 0 ? 'is-over' : '' }, moneyText(st.money)),
+              ),
+              el('span', { class: 'd-max' }, `Máx $${Math.max(0, st.money)}`),
+            ),
+          );
+          if (readOnly) {
+            return el('li', {}, el('div', { class: 'ro-row', 'data-player': p.id }, head));
+          }
           return el(
             'li',
             {},
@@ -1303,29 +1365,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
                 disabled,
                 onclick: () => tapPlayer(p),
               },
-              el(
-                'span',
-                { class: 'mr-head' },
-                avNode(p),
-                el(
-                  'span',
-                  { class: 'mr-id' },
-                  el('span', { class: 'mr-name' }, p.name),
-                  slotsNode(st.used),
-                  el('span', { class: 'target-state', hidden: !reason }, reason),
-                ),
-                el(
-                  'span',
-                  { class: 'mr-cash' },
-                  el(
-                    'span',
-                    { class: 'mr-left' },
-                    el('span', { class: 'mr-lab' }, 'Le queda'),
-                    el('strong', { class: st.money < 0 ? 'is-over' : '' }, moneyText(st.money)),
-                  ),
-                  el('span', { class: 'd-max' }, `Máx $${Math.max(0, st.money)}`),
-                ),
-              ),
+              head,
             ),
           );
         }),
@@ -1371,7 +1411,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
               const winner = gameState.players.find((p) => p.id === entry.winner_id);
               return el(
                 'li',
-                { class: 'hist-row' },
+                { class: readOnly ? 'hist-row hist-row--readonly' : 'hist-row' },
                 el(
                   'span',
                   { class: 'hist-info' },
@@ -1386,24 +1426,28 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
                   el('span', { class: 'hist-dot', 'aria-hidden': 'true' }, '·'),
                   el('span', { class: 'hist-price' }, `$${entry.price}`),
                 ),
-                el(
-                  'button',
-                  {
-                    type: 'button',
-                    class: 'hist-fix',
-                    'data-lot': String(entry.index),
-                    'aria-label': `Corregir lote ${entry.name}`,
-                    disabled: finished || entry.auto,
-                    title: finished ? 'La subasta ya terminó' : '',
-                    onclick: () => openFix(entry.index),
-                  },
-                  icons.edit('ic'),
-                  el('span', {}, 'Corregir'),
-                ),
+                readOnly
+                  ? null
+                  : el(
+                      'button',
+                      {
+                        type: 'button',
+                        class: 'hist-fix',
+                        'data-lot': String(entry.index),
+                        'aria-label': `Corregir lote ${entry.name}`,
+                        disabled: finished || entry.auto,
+                        title: finished ? 'La subasta ya terminó' : '',
+                        onclick: () => openFix(entry.index),
+                      },
+                      icons.edit('ic'),
+                      el('span', {}, 'Corregir'),
+                    ),
               );
             })),
       ),
-      el('p', { class: 'hist-hint' }, 'Corrige o quita lotes hasta que termine la subasta.'),
+      readOnly
+        ? null
+        : el('p', { class: 'hist-hint' }, 'Corrige o quita lotes hasta que termine la subasta.'),
     );
   }
 
@@ -1545,14 +1589,21 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
         )
       : el(
           'main',
-          { class: 'stage stage--toast stage--d' },
+          { class: readOnly ? 'stage stage--d' : 'stage stage--toast stage--d' },
           renderLoteHead(index),
-          renderLotTicket(lot, starter, maxPrice),
+          renderLotTicket(lot, starter, maxPrice, readOnly),
           renderTargetList(stats),
           renderHistory(finished),
         );
 
-    screen.replaceChildren(backdropEl, topbarEl, stage, fixUi.layer, toastEl, statusMsg);
+    screen.replaceChildren(
+      backdropEl,
+      topbarEl,
+      stage,
+      fixUi ? fixUi.layer : null,
+      toastEl,
+      statusMsg,
+    );
   }
 
   // ---- Topbar + wiring ----------------------------------------------------
@@ -1594,7 +1645,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
     });
   }
 
-  buildFixSheet();
+  if (!readOnly) buildFixSheet();
   render();
 
   (async () => {
@@ -1768,8 +1819,9 @@ registerScreen('subasta-end', ({ fromRoom } = {}) => {
   );
 
   const note = el('p', { class: 'status-line', role: 'status' });
-  // The evidence opens the debate; the way out lives in the screen's own dock:
-  // «Volver a la sala» (primary) and, in the topbar, the discreet «Salir».
+  // The way out lives in the screen's own dock and appears with the closing
+  // line after the last table: «Volver a la sala» (or «Volver al inicio») plus
+  // the discreet «Salir» in the topbar.
   const actions = el('div', { class: 'end-actions' }, button);
 
   (async () => {
@@ -1797,6 +1849,12 @@ registerScreen('subasta-end', ({ fromRoom } = {}) => {
     // The private scores, once: they are what this screen is about.
     const scores = await loadScores();
     if (gone) return;
+    const reveal = loteriaCards(teams, scores, {
+      reducedMotion: prefersReducedMotion(),
+      schedule: pageTimeout,
+      cancel: clearPageTimeout,
+      actions,
+    });
     screen.replaceChildren(
       ...(roomMode ? [topbar(() => {
         gone = true;
@@ -1804,8 +1862,7 @@ registerScreen('subasta-end', ({ fromRoom } = {}) => {
         document.querySelector('.gen-overlay')?.remove();
         leaveRoom().finally(() => go('home'));
       }, 'Salir')] : []),
-      loteriaCards(teams, scores),
-      actions,
+      reveal,
     );
     if (!roomMode) return;
 
