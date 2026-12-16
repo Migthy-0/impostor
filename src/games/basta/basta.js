@@ -2,16 +2,16 @@
  * Basta — pure round rules. No DOM, no network, no timers: the local slice
  * (src/games/basta/screen.js) and the unit tests drive the same functions.
  */
+import { ALL, ROUND_CATEGORY_COUNT, drawCategories } from './categories.js';
 
-/** The six classic categories, fixed order and words (S1). */
-export const CATEGORIES = Object.freeze([
-  Object.freeze({ key: 'nombre', label: 'Nombre' }),
-  Object.freeze({ key: 'apellido', label: 'Apellido' }),
-  Object.freeze({ key: 'lugar', label: 'Lugar' }),
-  Object.freeze({ key: 'fruto', label: 'Flor o fruto' }),
-  Object.freeze({ key: 'animal', label: 'Animal' }),
-  Object.freeze({ key: 'cosa', label: 'Cosa' }),
-]);
+export { ROUND_CATEGORY_COUNT, drawCategories };
+
+/**
+ * The six classic categories, kept in their original order and words as the
+ * documented classic set (and default list for direct helper calls). A real
+ * round draws ROUND_CATEGORY_COUNT random categories from categories.js.
+ */
+export const CATEGORIES = Object.freeze(ALL.slice(0, 6));
 
 /**
  * Round letters: the Spanish alphabet minus the hard initials.
@@ -63,13 +63,15 @@ export function startsWithLetter(answer, letter) {
 }
 
 /**
- * Validate every category for the round letter. Accepts an object keyed by
- * CATEGORIES key (what the screen uses) or an array in CATEGORIES order.
- * Returns { [key]: { ok, empty, wrongLetter } } for all six categories.
+ * Validate every category of the round for the round letter. Accepts an
+ * object keyed by category key (what the screen uses) or an array in the same
+ * order as `categories`. Returns { [key]: { ok, empty, wrongLetter } } for
+ * every category in the list.
  */
-export function validateAnswers(answers, letter) {
+export function validateAnswers(answers, letter, categories = CATEGORIES) {
   const report = {};
-  CATEGORIES.forEach((category, index) => {
+  const list = Array.isArray(categories) ? categories : [];
+  list.forEach((category, index) => {
     const raw = Array.isArray(answers) ? answers[index] : answers?.[category.key];
     const text = raw === null || raw === undefined ? '' : String(raw).trim();
     const empty = text.length === 0;
@@ -79,10 +81,12 @@ export function validateAnswers(answers, letter) {
   return report;
 }
 
-/** BASTA is allowed only when all six answers are filled and valid (S3). */
-export function canCallBasta(answers, letter) {
-  const report = validateAnswers(answers, letter);
-  return CATEGORIES.every((category) => report[category.key].ok);
+/** BASTA is allowed only when all round categories are filled and valid. */
+export function canCallBasta(answers, letter, categories = CATEGORIES) {
+  const list = Array.isArray(categories) ? categories : [];
+  if (list.length === 0) return false;
+  const report = validateAnswers(answers, letter, list);
+  return list.every((category) => report[category.key].ok);
 }
 
 /**

@@ -3,7 +3,8 @@ import { navigate } from 'astro:transitions/client';
 import { pageInterval, clearPageInterval } from '../../shared/lifecycle.js';
 import { icons } from '../../shared/icons.js';
 import {
-  CATEGORIES,
+  ROUND_CATEGORY_COUNT,
+  drawCategories,
   BANNER_SECONDS,
   BANNER_MESSAGE,
   pickLetter,
@@ -18,6 +19,7 @@ import mapPinSvg from 'lucide-static/icons/map-pin.svg?raw';
 import flowerSvg from 'lucide-static/icons/flower-2.svg?raw';
 import pawSvg from 'lucide-static/icons/paw-print.svg?raw';
 import bagSvg from 'lucide-static/icons/shopping-bag.svg?raw';
+import tagsSvg from 'lucide-static/icons/tags.svg?raw';
 
 const ROUND_SECONDS = 42;
 
@@ -30,6 +32,11 @@ const CATEGORY_SVGS = {
   cosa: bagSvg,
 };
 
+/** The six classic keys keep their icon; every other category gets one neutral tag icon. */
+function categorySvg(category) {
+  return CATEGORY_SVGS[category.key] ?? tagsSvg;
+}
+
 /** Tiny DOM builder (same shape as ui.js's el, without pulling Supabase). */
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
@@ -39,7 +46,7 @@ function el(tag, attrs = {}, ...children) {
     else if (typeof value === 'boolean') {
       if (value) node.setAttribute(key, '');
     } else if (value !== null && value !== undefined) {
-      node.setAttribute(key === 'for' ? 'htmlFor' : key, value);
+      node.setAttribute(key, value);
     }
   }
   for (const child of children.flat()) {
@@ -69,7 +76,7 @@ function iconNode(svg, cls = 'ic') {
  * ?demo=1 simulates "another player shouted BASTA": the 10 s warning banner
  * and 0:10 urgent clock show up (and the chip says 4 de 5).
  */
-export function mountBasta(root, { demo = false, now = () => Date.now() } = {}) {
+export function mountBasta(root, { demo = false, now = () => Date.now(), rng = Math.random } = {}) {
   if (!root) return null;
 
   let state = createState({ demo });
@@ -77,12 +84,14 @@ export function mountBasta(root, { demo = false, now = () => Date.now() } = {}) 
   let refs = null;
   let rows = new Map();
 
-  function createState({ demo: isDemo = false, letter } = {}) {
+  function createState({ demo: isDemo = false, letter, categories } = {}) {
+    const drawn = categories ?? drawCategories(ROUND_CATEGORY_COUNT, rng);
     const answers = {};
-    for (const category of CATEGORIES) answers[category.key] = '';
+    for (const category of drawn) answers[category.key] = '';
     const at = now();
     return {
-      letter: letter ?? pickLetter(),
+      letter: letter ?? pickLetter(rng),
+      categories: drawn,
       answers,
       finished: isDemo ? 4 : 3,
       totalPlayers: 5,
@@ -161,7 +170,7 @@ export function mountBasta(root, { demo = false, now = () => Date.now() } = {}) 
     }, 250);
   }
 
-  function buildAnswerRow(category, index) {
+  function buildAnswerRow(category, index, categories) {
     const inputId = `f-${category.key}`;
     const hintId = `hint-${category.key}`;
     const input = el('input', {
@@ -174,7 +183,7 @@ export function mountBasta(root, { demo = false, now = () => Date.now() } = {}) 
       autocomplete: 'off',
       autocapitalize: 'words',
       spellcheck: 'false',
-      enterkeyhint: index === CATEGORIES.length - 1 ? 'done' : 'next',
+      enterkeyhint: index === categories.length - 1 ? 'done' : 'next',
       'aria-describedby': hintId,
       oninput: () => {
         state.answers[category.key] = input.value;
@@ -183,7 +192,7 @@ export function mountBasta(root, { demo = false, now = () => Date.now() } = {}) 
       onkeydown: (event) => {
         if (event.key !== 'Enter') return;
         event.preventDefault();
-        const next = CATEGORIES[index + 1];
+        const next = categories[index + 1];
         if (next) rows.get(next.key)?.input.focus();
         else input.blur();
       },
@@ -201,7 +210,7 @@ export function mountBasta(root, { demo = false, now = () => Date.now() } = {}) 
       el(
         'label',
         { class: 'basta-cat', for: inputId },
-        iconNode(CATEGORY_SVGS[category.key]),
+        iconNode(categorySvg(category)),
         el('span', {}, category.label),
       ),
       el('div', { class: 'basta-cell' }, input, hint),
@@ -257,7 +266,7 @@ export function mountBasta(root, { demo = false, now = () => Date.now() } = {}) 
     const sheet = el(
       'div',
       { class: 'basta-hoja', role: 'group', 'aria-label': 'Hoja de respuestas' },
-      CATEGORIES.map((category, index) => buildAnswerRow(category, index)),
+      state.categories.map((category, index) => buildAnswerRow(category, index, state.categories)),
     );
 
     const dockHint = el('p', { class: 'dock-hint', role: 'status' }, '');
@@ -268,7 +277,7 @@ export function mountBasta(root, { demo = false, now = () => Date.now() } = {}) 
         type: 'button',
         disabled: true,
         onclick: () => {
-          if (!canCallBasta(state.answers, state.letter)) return;
+          if (!canCallBasta(state.answers, state.letter, state.categories)) return;
           state.finalSeconds = currentSeconds();
           state.ended = true;
           stopTimer();
@@ -298,9 +307,9 @@ export function mountBasta(root, { demo = false, now = () => Date.now() } = {}) 
 
   function update() {
     if (!refs?.rows) return;
-    const report = validateAnswers(state.answers, state.letter);
+    const report = validateAnswers(state.answers, state.letter, state.categories);
     let missing = 0;
-    for (const category of CATEGORIES) {
+    for (const category of state.categories) {
       const entry = refs.rows.get(category.key);
       if (!entry) continue;
       const result = report[category.key];
@@ -310,7 +319,7 @@ export function mountBasta(root, { demo = false, now = () => Date.now() } = {}) 
       if (result.wrongLetter) entry.input.setAttribute('aria-invalid', 'true');
       else entry.input.removeAttribute('aria-invalid');
     }
-    const ready = canCallBasta(state.answers, state.letter);
+    const ready = canCallBasta(state.answers, state.letter, state.categories);
     refs.bastaBtn.disabled = !ready;
     if (ready) refs.dockHint.textContent = '¡Todo listo! Grita BASTA';
     else if (missing === 1) refs.dockHint.textContent = 'Te falta 1 categoría';
@@ -330,7 +339,7 @@ export function mountBasta(root, { demo = false, now = () => Date.now() } = {}) 
     const sheet = el(
       'div',
       { class: 'basta-hoja', role: 'group', 'aria-label': 'Respuestas de la ronda' },
-      CATEGORIES.map((category) => {
+      state.categories.map((category) => {
         const answer = String(state.answers[category.key] ?? '').trim();
         return el(
           'div',
@@ -338,7 +347,7 @@ export function mountBasta(root, { demo = false, now = () => Date.now() } = {}) 
           el(
             'div',
             { class: 'basta-cat' },
-            iconNode(CATEGORY_SVGS[category.key]),
+            iconNode(categorySvg(category)),
             el('span', {}, category.label),
           ),
           el('p', { class: 'basta-end-answer' }, answer || '—'),
@@ -352,10 +361,10 @@ export function mountBasta(root, { demo = false, now = () => Date.now() } = {}) 
         type: 'button',
         onclick: () => {
           stopTimer();
-          let next = pickLetter();
+          let next = pickLetter(rng);
           let guard = 0;
           while (next === state.letter && guard < 10) {
-            next = pickLetter();
+            next = pickLetter(rng);
             guard += 1;
           }
           state = createState({ demo: false, letter: next });

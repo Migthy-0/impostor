@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CATEGORIES,
+  ROUND_CATEGORY_COUNT,
   LETTERS,
   BANNER_SECONDS,
   BANNER_MESSAGE,
@@ -14,6 +15,7 @@ import {
   bannerRemaining,
   formatClock,
 } from '../src/games/basta/basta.js';
+import { drawCategories } from '../src/games/basta/categories.js';
 
 const M_ANSWERS = {
   nombre: 'Mariana',
@@ -146,6 +148,30 @@ test('validateAnswers accepts an array in CATEGORIES order', () => {
     'M',
   );
   for (const category of CATEGORIES) assert.equal(array[category.key].ok, true);
+});
+
+test('validateAnswers and canCallBasta take the round category list (10 drawn categories)', () => {
+  assert.equal(ROUND_CATEGORY_COUNT, 10);
+  const round = drawCategories(ROUND_CATEGORY_COUNT, () => 0.5);
+  const answers = Object.fromEntries(round.map((category, index) => [category.key, `M${index}`]));
+
+  const report = validateAnswers(answers, 'M', round);
+  assert.equal(Object.keys(report).length, 10);
+  for (const category of round) {
+    assert.deepEqual(report[category.key], { ok: true, empty: false, wrongLetter: false });
+  }
+  assert.equal(canCallBasta(answers, 'M', round), true);
+
+  const oneMissing = { ...answers, [round[9].key]: '' };
+  assert.equal(canCallBasta(oneMissing, 'M', round), false, '9/10 filled');
+  assert.equal(validateAnswers(oneMissing, 'M', round)[round[9].key].empty, true);
+
+  const oneWrong = { ...answers, [round[4].key]: 'Casa' };
+  assert.equal(canCallBasta(oneWrong, 'M', round), false, 'one starts with the wrong letter');
+  assert.equal(validateAnswers(oneWrong, 'M', round)[round[4].key].wrongLetter, true);
+
+  const asArray = validateAnswers(round.map((_, index) => `M${index}`), 'M', round);
+  for (const category of round) assert.equal(asArray[category.key].ok, true);
 });
 
 test('canCallBasta requires all six filled and starting with the round letter', () => {
