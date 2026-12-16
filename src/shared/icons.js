@@ -36,6 +36,7 @@ import pencil from 'lucide-static/icons/pencil.svg?raw';
 import gavel from 'lucide-static/icons/gavel.svg?raw';
 // Salas cartelera: create arrow, ticket stub, loading spinner.
 import arrowRight from 'lucide-static/icons/arrow-right.svg?raw';
+import arrowLeft from 'lucide-static/icons/arrow-left.svg?raw';
 import ticket from 'lucide-static/icons/ticket.svg?raw';
 import loader from 'lucide-static/icons/loader.svg?raw';
 // Music on/off toggle (topbar speaker button).
@@ -128,6 +129,7 @@ export const icons = {
   edit: (c) => icon(pencil, c),
   gavel: (c) => icon(gavel, c),
   arrowRight: (c) => icon(arrowRight, c),
+  arrowLeft: (c) => icon(arrowLeft, c),
   ticket: (c) => icon(ticket, c),
   loader: (c) => icon(loader, c),
   volumeOn: (c) => icon(volume2, c),

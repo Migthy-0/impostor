@@ -33,6 +33,15 @@ registerScreen('config', () => {
     { id: 'hard', label: 'Difícil' },
   ];
 
+  const THEME_CHIPS = [
+    'Personajes de Dragon Ball',
+    'Animales',
+    'Comida mexicana',
+    'Superhéroes',
+    'Películas de Disney',
+  ];
+  let selectedTheme = null;
+
   // ---- Ticket de palabras -------------------------------------------------
 
   const promptInput = el('input', {
@@ -46,6 +55,24 @@ registerScreen('config', () => {
   });
   const promptLabel = el('label', { class: 'prompt-label' }, '¿De qué quieres las palabras?');
   promptLabel.setAttribute('for', 'prompt-input');
+  const chipButtons = THEME_CHIPS.map((tema) =>
+    el(
+      'button',
+      {
+        class: 'chip',
+        type: 'button',
+        'data-tema': tema,
+        'aria-pressed': 'false',
+        onclick: () => applyThemeChip(tema),
+      },
+      tema,
+    ),
+  );
+  const themeChips = el(
+    'div',
+    { class: 'ejemplos', role: 'group', 'aria-label': 'Ejemplos de tema' },
+    ...chipButtons,
+  );
   const promptError = el(
     'p',
     { class: 'hint warn', id: 'prompt-error', role: 'alert', hidden: true },
@@ -127,7 +154,7 @@ registerScreen('config', () => {
       'div',
       { class: 't-main' },
       el('h2', { class: 't-title', id: 'lbl-word' }, icons.sparkles('ic-inline'), 'Palabras de la ronda'),
-      el('div', { class: 'prompt-field' }, promptLabel, promptInput, promptError),
+      el('div', { class: 'prompt-field' }, promptLabel, promptInput, themeChips, promptError),
       el(
         'div',
         { class: 'diff-row', id: 'summary-level' },
@@ -247,7 +274,26 @@ registerScreen('config', () => {
     if (promptTouched) promptInput.setAttribute('aria-invalid', String(showErr));
   }
 
+  function paintChips() {
+    for (const button of chipButtons) {
+      const selected = button.getAttribute('data-tema') === selectedTheme;
+      button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+    }
+  }
+
+  function applyThemeChip(tema) {
+    selectedTheme = tema;
+    promptInput.value = tema;
+    paintChips();
+    promptTouched = true;
+    syncPrompt();
+    refreshStartState();
+    promptInput.focus?.();
+  }
+
   promptInput.addEventListener('input', () => {
+    selectedTheme = null;
+    paintChips();
     promptTouched = true;
     syncPrompt();
     refreshStartState();

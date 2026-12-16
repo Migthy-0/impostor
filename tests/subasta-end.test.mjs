@@ -489,18 +489,18 @@ test('host keeps the end screen with a gold retry note when the room update fail
   assert.ok(primaryButton(screen), 'the host must be able to try again');
 });
 
-test('topbar "Salir" keeps today\'s behaviour: the host destroys the room and goes home', async () => {
+test('topbar "Salir de la sala" keeps today\'s behaviour: the host destroys the room and goes home', async () => {
   const screen = await mountEnd({ host: true });
   const back = findByClass(screen, 'back');
-  assert.equal(label(back), 'Salir');
+  assert.equal(label(back), 'Salir de la sala');
   back.onclick();
   await flushAll(6);
 
-  assert.equal(m.supabase.roomDeletes, 1, 'Salir still deletes the host room');
+  assert.equal(m.supabase.roomDeletes, 1, 'Salir de la sala still deletes the host room');
   assert.deepEqual(
     m.supabase.roomUpdates.filter((p) => 'state' in p),
     [],
-    'Salir must not rewind anything',
+    'Salir de la sala must not rewind anything',
   );
   assert.deepEqual(m.goCalls, [{ name: 'home', params: {} }]);
 });
@@ -704,6 +704,9 @@ test('demo game over paints the same mesas and goes home without the RPC', async
   assert.equal(findByClass(screen, 'headline-title'), undefined);
   assert.doesNotMatch(screen.textContent, /Que empiece el debate/i);
 
+  const topbarBack = findByClass(screen, 'back');
+  assert.ok(topbarBack, 'demo game-over topbar missing');
+  assert.equal(label(topbarBack), 'Juegos', 'offline game over returns to the hub');
   const home = primaryButton(screen);
   assert.equal(label(home), 'Volver al inicio');
   home.onclick();

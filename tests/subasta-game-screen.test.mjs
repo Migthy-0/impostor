@@ -272,7 +272,11 @@ const m = {
   screens: {},
   goCalls: [],
   el: makeEl,
-  topbar: () => makeEl('nav', { class: 'topbar' }),
+  topbar: (backTo, label = 'Volver') => {
+    const nav = makeEl('nav', { class: 'topbar' });
+    nav.append(makeEl('button', { class: 'btn ghost back', onclick: backTo }, makeEl('span', {}, label)));
+    return nav;
+  },
   supabase: makeSupabase(),
 };
 globalThis.__gameScreen = m;
@@ -290,13 +294,13 @@ const g = () => globalThis.__gameScreen;
 export function registerScreen(name, render) { g().screens[name] = render; }
 export function go(name, params = {}) { g().goCalls.push({ name, params }); }
 export function el(tag, attrs, ...children) { return g().el(tag, attrs, ...children); }
-export function topbar(backTo, label) { return g().topbar(backTo, label); }
+export function topbar(backTo, label = 'Volver', icon) { return g().topbar(backTo, label, icon); }
 export function musicButton() { return g().el('button', { class: 'music-btn', type: 'button', 'aria-label': 'Música' }); }
 `;
 const ICONS_SRC = `
 const g = () => globalThis.__gameScreen;
 export const icons = new Proxy({}, {
-  get() { return (cls) => g().el('svg', { class: cls || 'ic' }); },
+  get(_t, prop) { return (cls) => g().el('svg', { class: cls || 'ic', 'data-icon': prop }); },
 });
 export const CATEGORY_ICONS = {};
 `;
@@ -1541,4 +1545,25 @@ test('the host keeps its success toast and shows a conflict status for another r
   assert.equal(firstClass(screen, 'toast').hidden, false, 'the host write still shows success');
   assert.match(text(firstClass(firstClass(screen, 'toast'), 'toast-text')), /B → Hosta por \$1/);
   assert.equal(text(firstClass(screen, 'live-msg')), 'Registro en conflicto descartado: C.');
+});
+
+test('in-game topbar names «Salir de la sala» for room games and «Juegos» for offline games', async () => {
+  const demo = mountDemo({ players: PLAYERS.slice(0, 2), items: itemsOf(['Goku']) });
+  const demoBack = firstClass(demo, 'back');
+  assert.ok(demoBack, 'offline game topbar back missing');
+  assert.equal(text(demoBack).trim(), 'Juegos');
+  const demoAria = demoBack.getAttribute('aria-label');
+  assert.ok(demoAria === null || demoAria === 'Juegos', 'accessible name must match visible text');
+  assert.ok(byAttr(demoBack, 'data-icon', 'arrowLeft').length === 1, 'hub exit uses the back arrow');
+  click(demoBack);
+  assert.equal(globalThis.window.location.href, '/');
+
+  const room = baseRoomFixture();
+  const screen = await mountRoom({ host: true, room, playerId: 'p1' });
+  const roomBack = firstClass(screen, 'back');
+  assert.ok(roomBack, 'room game topbar back missing');
+  assert.equal(text(roomBack).trim(), 'Salir de la sala');
+  const roomAria = roomBack.getAttribute('aria-label');
+  assert.ok(roomAria === null || roomAria === 'Salir de la sala', 'accessible name must match visible text');
+  assert.ok(byAttr(roomBack, 'data-icon', 'leave').length === 1, 'room exit keeps the log-out icon');
 });

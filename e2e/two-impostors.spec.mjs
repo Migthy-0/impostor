@@ -107,7 +107,7 @@ test('five phones, two impostors: one host reveal shows both impostors and the w
     await expect(players[1].page.getByText('Esperando al host para otra ronda…')).toBeVisible();
 
     // Host leaves: the room is deleted.
-    await host.page.getByRole('button', { name: 'Salir' }).first().click();
+    await host.page.getByRole('button', { name: 'Salir de la sala' }).first().click();
     await expect(host.page.getByRole('button', { name: 'Crear sala' })).toBeVisible({ timeout: 20_000 });
   } finally {
     for (const p of players) await p.ctx.close();

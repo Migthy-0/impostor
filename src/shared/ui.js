@@ -86,14 +86,14 @@ export function musicButton(extraClass = '') {
 }
 
 /** Fixed top bar with a back affordance and the music toggle; spawned once per screen. */
-export function topbar(backTo, label = 'Volver') {
+export function topbar(backTo, label = 'Volver', icon = icons.leave) {
   return el(
     'nav',
     { class: 'topbar' },
     el(
       'button',
       { class: 'btn ghost back', onclick: backTo },
-      icons.leave(),
+      icon('ic'),
       el('span', {}, label),
     ),
     musicButton(),

@@ -150,13 +150,18 @@ Object.defineProperty(globalThis, 'localStorage', {
 const m = {
   screens: {},
   goCalls: [],
+  leaveCalls: 0,
   channels: [],
   tables: {},
   players: [],
   state: {},
   supabase: null,
   el,
-  topbar: () => el('nav', { class: 'topbar' }),
+  topbar: (backTo, label = 'Volver') => {
+    const nav = el('nav', { class: 'topbar' });
+    nav.append(el('button', { class: 'btn ghost back', onclick: backTo, 'aria-label': label }, el('span', {}, label)));
+    return nav;
+  },
   musicButton: () => el('button', { class: 'music-btn', type: 'button', 'aria-label': 'Música' }),
   avatarBadge: (p) => el('span', { class: p?.avatar ? 'player-avatar' : 'player-dot', 'aria-hidden': 'true' }),
   registerScreen(name, render) { m.screens[name] = render; },
@@ -177,7 +182,7 @@ const g = () => globalThis.__partidaMocks;
 export function registerScreen(name, render) { g().registerScreen(name, render); }
 export function go(name, params) { g().go(name, params); }
 export function el(tag, attrs, ...children) { return g().el(tag, attrs, ...children); }
-export function topbar() { return g().topbar(); }
+export function topbar(backTo, label) { return g().topbar(backTo, label); }
 export function musicButton(cls) { return g().musicButton(cls); }
 `;
 const STATE_SRC = `
@@ -186,7 +191,7 @@ export const state = new Proxy({}, {
   get(_t, prop) { return g().state[prop]; },
   set(_t, prop, v) { g().state[prop] = v; return true; },
 });
-export const leaveRoom = async () => {};
+export const leaveRoom = async () => { g().leaveCalls += 1; };
 export const isRoomDeleted = () => false;
 export const startRoomHeartbeat = () => {};
 export const startHostWatch = () => {};
@@ -295,6 +300,7 @@ const flush = async () => {
 
 beforeEach(() => {
   m.goCalls.length = 0;
+  m.leaveCalls = 0;
   m.channels.length = 0;
   m.tables = {
     players: { data: [], count: 0, error: null },
@@ -661,4 +667,39 @@ test('partida.css scopes the new styles, disables motion and keeps the compact c
   assert.doesNotMatch(css, /\.config-screen|\.subasta/);
   assert.doesNotMatch(css, /\.vote-screen|\.vote-ticket|\.tally/);
   assert.doesNotMatch(css, /\bIA\b|\bAI\b|inteligencia artificial/);
+});
+
+// ---- topbar labels ---------------------------------------------------------
+
+test('carta y resultado label the room exit «Salir de la sala» and keep leaving the room for home', async () => {
+  const cardShell = await mountCard();
+  const cardBack = findByClass(cardShell, 'back');
+  assert.ok(cardBack, 'carta topbar back button missing');
+  assert.equal(norm(cardBack.textContent), 'Salir de la sala');
+  assert.equal(cardBack.getAttribute('aria-label'), 'Salir de la sala');
+  cardBack.dispatch('click');
+  await flush();
+  assert.equal(m.leaveCalls, 1, 'carta leave still leaves the room');
+  assert.deepEqual(m.goCalls.at(-1), { name: 'home', params: {} });
+
+  m.goCalls.length = 0;
+  m.leaveCalls = 0;
+  const resultShell = await mountResult({
+    isHost: true,
+    result: {
+      phase: 'reveal',
+      impostors: ['Beto'],
+      impostor_players: [{ id: 'p2', name: 'Beto', avatar: 'cat' }],
+      word: 'Tacos',
+      votes: [],
+    },
+  });
+  const resultBack = findByClass(resultShell, 'back');
+  assert.ok(resultBack, 'resultado topbar back button missing');
+  assert.equal(norm(resultBack.textContent), 'Salir de la sala');
+  assert.equal(resultBack.getAttribute('aria-label'), 'Salir de la sala');
+  resultBack.dispatch('click');
+  await flush();
+  assert.equal(m.leaveCalls, 1, 'resultado leave still leaves the room');
+  assert.deepEqual(m.goCalls.at(-1), { name: 'home', params: {} });
 });

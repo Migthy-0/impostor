@@ -84,7 +84,7 @@ test('a taken name is refused and the player picks another one in place', async 
     await expect(host.page.getByText('QaDos', { exact: true })).toBeVisible({ timeout: 20_000 });
 
     // Host leaves: the room is deleted.
-    await host.page.getByRole('button', { name: 'Salir' }).first().click();
+    await host.page.getByRole('button', { name: 'Salir de la sala' }).first().click();
     await expect(host.page.getByRole('button', { name: 'Crear sala' })).toBeVisible({
       timeout: 20_000,
     });

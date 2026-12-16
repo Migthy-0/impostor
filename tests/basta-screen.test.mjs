@@ -149,8 +149,8 @@ registerHooks({
         format: 'module',
         shortCircuit: true,
         source: `
-          const fake = (cls) => ({ tag: 'svg', classList: { add() {}, contains() { return false; } }, children: [], setAttribute() {}, append() {} });
-          export const icons = new Proxy({}, { get: () => (cls) => fake(cls) });
+          const fake = (cls, icon) => ({ tag: 'svg', icon, classList: { add() {}, contains() { return false; } }, children: [], setAttribute() {}, append() {} });
+          export const icons = new Proxy({}, { get: (_t, prop) => (cls) => fake(cls, prop) });
         `,
       };
     }
@@ -615,4 +615,21 @@ test('round player copy contains no IA/AI mention', () => {
   const { root } = mount();
   startRound(root);
   assert.doesNotMatch(root.textContent, /\b(ia|ai)\b/i);
+});
+
+test('topbar back action says «Juegos» with a back arrow on the mode and round screens', () => {
+  const { root } = mount();
+  const modeBack = byClass(root, 'back')[0];
+  assert.ok(modeBack, 'mode topbar back missing');
+  assert.equal(textOf(modeBack).trim(), 'Juegos');
+  const modeAria = modeBack.getAttribute('aria-label');
+  assert.ok(modeAria === null || modeAria === 'Juegos', 'accessible name matches visible text');
+  assert.ok(findAll(modeBack, (n) => n.icon === 'arrowLeft').length === 1, 'hub exit uses the back arrow');
+  assert.doesNotMatch(root.textContent, /\bSalir\b/);
+
+  startRound(root);
+  const roundBack = byClass(root, 'back')[0];
+  assert.ok(roundBack, 'round topbar back missing');
+  assert.equal(textOf(roundBack).trim(), 'Juegos');
+  assert.ok(findAll(roundBack, (n) => n.icon === 'arrowLeft').length === 1);
 });

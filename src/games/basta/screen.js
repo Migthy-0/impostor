@@ -173,8 +173,8 @@ export function mountBasta(root, { demo = false, now = () => Date.now(), rng = M
             navigate('/');
           },
         },
-        icons.leave(),
-        el('span', {}, 'Salir'),
+        icons.arrowLeft(),
+        el('span', {}, 'Juegos'),
       ),
       el('span', { class: 'topbar-title' }, 'Basta'),
       clock,
@@ -196,8 +196,8 @@ export function mountBasta(root, { demo = false, now = () => Date.now(), rng = M
             navigate('/');
           },
         },
-        icons.leave(),
-        el('span', {}, 'Salir'),
+        icons.arrowLeft(),
+        el('span', {}, 'Juegos'),
       ),
       el('span', { class: 'topbar-title' }, 'Basta'),
       el('span', { class: 'basta-topbar-gap', 'aria-hidden': 'true' }),

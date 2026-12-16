@@ -429,8 +429,8 @@ function buildRoomsScreen({
               navigateTo('/');
             },
           },
-          icons.leave(),
-          el('span', {}, 'Salir'),
+          icons.arrowLeft(),
+          el('span', {}, 'Juegos'),
         ),
         el('span', { class: 'topbar-title' }, topbarTitle),
         musicButton(),

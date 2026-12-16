@@ -474,7 +474,7 @@ registerScreen('card', () => {
     }
 
     container.replaceChildren(...[
-      withTopbarTitle(topbar(leave, 'Salir'), 'Carta'),
+      withTopbarTitle(topbar(leave, 'Salir de la sala'), 'Carta'),
       el('div', { class: 'stage' },
         el('header', { class: 'head' },
           el('span', { class: 'kicker' }, kickerText),

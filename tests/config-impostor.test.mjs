@@ -468,6 +468,8 @@ test('config screen renders the cartelera layout with the exact copy and no dead
 
   const topbar = findOne(root, (n) => n.classList?.contains('topbar'));
   assert.equal(norm(textOf(findOne(topbar, (n) => n.classList?.contains('topbar-title')))), 'Impostor');
+  const topbarBack = findOne(topbar, (n) => n.classList?.contains('back'));
+  assert.equal(norm(textOf(topbarBack)), 'Volver', 'host config returns to the lobby, not out of the room');
 
   const titles = byClass(root, 't-title').map((n) => norm(textOf(n)));
   assert.deepEqual(titles, [
@@ -782,4 +784,70 @@ test('saved custom prompt and settings restore on mount, ignoring dead vote sett
   assert.equal(norm(textOf(byId(root, 'imp-gauge'))), '2');
   assert.equal(byId(root, 'cfg-reveal'), null);
   assert.equal(byId(root, 'vote-input'), null);
+});
+
+// ---- quick theme chips ------------------------------------------------------
+
+test('quick theme chips render under the prompt with 3-5 party themes and start unselected', async () => {
+  const root = await mount();
+  const group = byRole(root, 'group').find((g) => g.getAttribute('aria-label') === 'Ejemplos de tema');
+  assert.ok(group, 'quick theme chip group missing');
+
+  const promptField = byClass(root, 'prompt-field')[0];
+  assert.ok(findAll(promptField, (n) => n === group).length === 1, 'chips live under the prompt input');
+
+  const chips = byClass(root, 'chip');
+  assert.ok(chips.length >= 3 && chips.length <= 5, `expected 3-5 quick themes, got ${chips.length}`);
+  assert.equal(chips.length, 5);
+  const labels = chips.map((chip) => norm(textOf(chip)));
+  assert.deepEqual(labels, [
+    'Personajes de Dragon Ball',
+    'Animales',
+    'Comida mexicana',
+    'Superhéroes',
+    'Películas de Disney',
+  ]);
+  assert.deepEqual(
+    chips.map((chip) => chip.getAttribute('data-tema')),
+    labels,
+    'each chip carries the theme it fills',
+  );
+  assert.ok(chips.every((chip) => chip.tag === 'button' && chip.getAttribute('type') === 'button'));
+  assert.ok(chips.every((chip) => chip.getAttribute('aria-pressed') === 'false'));
+  assert.equal(byId(root, 'prompt-input').getAttribute('placeholder'), 'Personajes de Dragon Ball');
+});
+
+test('tapping a quick theme fills the input, marks it selected with aria-pressed, and typing manually clears it', async () => {
+  const root = await mount();
+  const input = byId(root, 'prompt-input');
+  const err = byId(root, 'prompt-error');
+  const start = byId(root, 'start-btn');
+  const chips = byClass(root, 'chip');
+
+  // Validation behavior stays intact before the chip tap.
+  setInput(input, 'ab');
+  assert.equal(err.hidden, false);
+
+  chips[1].dispatchEvent({ type: 'click' });
+  assert.equal(input.value, 'Animales');
+  assert.equal(err.hidden, true, 'a valid chip clears the 3-letter error');
+  assert.equal(input.getAttribute('aria-invalid'), 'false');
+  assert.equal(start.disabled, false, 'a chip makes the start payload valid without touching the flow');
+  assert.equal(chips[1].getAttribute('aria-pressed'), 'true');
+  assert.ok(chips.every((chip, i) => chip.getAttribute('aria-pressed') === (i === 1 ? 'true' : 'false')));
+  assert.equal(globalThis.document.activeElement, input);
+  assert.equal(m.supabase.invokeCalls.length, 0, 'tapping a chip only fills the field');
+  assert.equal(m.goCalls.length, 0);
+
+  // Tapping another chip moves the selection.
+  chips[3].dispatchEvent({ type: 'click' });
+  assert.equal(input.value, 'Superhéroes');
+  assert.equal(chips[1].getAttribute('aria-pressed'), 'false');
+  assert.equal(chips[3].getAttribute('aria-pressed'), 'true');
+
+  // Typing manually clears the selected chip; length and validation stay untouched.
+  assert.equal(input.getAttribute('maxlength'), '40');
+  setInput(input, 'Animales de la selva');
+  assert.ok(chips.every((chip) => chip.getAttribute('aria-pressed') === 'false'));
+  assert.equal(input.value, 'Animales de la selva');
 });

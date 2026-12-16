@@ -429,6 +429,24 @@ test('home renders the loading skeleton, then exactly ONE primary Crear sala but
   assert.equal(m.cleared.length, 1, 'leaving home with Crear sala must clear the poll interval');
 });
 
+test('game home topbar sends the player back to the hub with an honest «Juegos» label and back icon', async () => {
+  m.state.game = 'impostor';
+  const tree = mountHome();
+  await settle();
+  const bar = findAll(tree, (n) => n.classList?.contains('topbar'))[0];
+  assert.ok(bar, 'game home topbar missing');
+  const back = findAll(bar, (n) => n.tag === 'button' && n.classList?.contains('back'))[0];
+  assert.ok(back, 'game home back button missing');
+  assert.equal(textOf(back).trim(), 'Juegos');
+  const aria = back.getAttribute('aria-label');
+  assert.ok(aria === null || aria === 'Juegos', 'accessible name must match visible text');
+  const icon = findAll(back, (n) => n.tag === 'svg')[0];
+  assert.equal(icon?.getAttribute('data-icon'), 'arrowLeft', 'hub exit uses a back arrow, not log-out');
+  back.dispatchEvent({ type: 'click' });
+  assert.deepEqual(m.navigateCalls, ['/']);
+  assert.equal(m.goCalls.length, 0, 'leaving the game home returns to the hub');
+});
+
 test('game home lists only its own game rooms, keeps Crear sala, drops cross-game chips and links to all salas', async () => {
   m.supabase.store.rooms = [
     room('IMP1', { config: { game: 'impostor' }, last_seen: ago(1) }),

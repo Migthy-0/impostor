@@ -195,8 +195,8 @@ test('host "Volver a la sala" brings both players back to the room lobby', async
         expect(value, `end-screen note «${value}»`).toMatch(/^(\d+\.\d|—)$/);
       }
       await expect(p.page.locator('.subasta-end-main')).not.toContainText('$');
-      // «Salir» stays as the less prominent way to leave for good.
-      await expect(p.page.getByRole('button', { name: 'Salir' })).toBeVisible();
+      // «Salir de la sala» stays as the less prominent way to leave for good.
+      await expect(p.page.getByRole('button', { name: 'Salir de la sala' })).toBeVisible();
     }
     step('pantalla final en ambos');
     await phoneCheck(host.page, 'subasta-end-host');
@@ -246,7 +246,7 @@ test('host "Volver a la sala" brings both players back to the room lobby', async
     step('el host sale: la sala se borra');
     await host.page.getByRole('button', { name: 'Volver' }).click(CLICK);
     await expect(host.page.getByRole('button', { name: 'Configurar partida' })).toBeVisible({ timeout: 20_000 });
-    await host.page.getByRole('button', { name: 'Salir' }).click(CLICK);
+    await host.page.getByRole('button', { name: 'Salir de la sala' }).click(CLICK);
     await expect(host.page.getByRole('button', { name: 'Crear sala' })).toBeVisible({ timeout: 20_000 });
     const afterExit = await roomRow(host.page, api, code, 'id');
     expect(afterExit?.rows, 'the throwaway room is gone').toEqual([]);

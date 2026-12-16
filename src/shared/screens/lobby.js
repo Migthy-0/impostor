@@ -141,7 +141,7 @@ registerScreen('lobby', () => {
         'button',
         { class: 'btn ghost back', type: 'button', onclick: () => leave() },
         icons.leave(),
-        el('span', {}, 'Salir'),
+        el('span', {}, 'Salir de la sala'),
       ),
       topbarTitle,
       musicButton(),

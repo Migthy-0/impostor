@@ -709,7 +709,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
       backdropEl,
       topbar(() => {
         goHome();
-      }, 'Salir'),
+      }, 'Juegos', icons.arrowLeft),
       loteriaCards(gameState.players, [], {
         revealAt: new Date(Date.now() + REVEAL_COUNTDOWN_MS).toISOString(),
         reducedMotion: prefersReducedMotion(),
@@ -1655,8 +1655,8 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
           goHome();
         },
       },
-      icons.leave(),
-      el('span', {}, 'Salir'),
+      isRoomMode ? icons.leave() : icons.arrowLeft(),
+      el('span', {}, isRoomMode ? 'Salir de la sala' : 'Juegos'),
     ),
     el('span', { class: 'topbar-title' }, 'Subasta'),
     musicButton(),
@@ -1734,7 +1734,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
  * the room in on its own — realtime, with the same read-only poll the Subasta
  * screens keep under the channel. A guest that taps first is never sent home
  * and never deletes anything: it waits here until the host reopens the room.
- * «Salir» in the topbar stays the way to leave for good (leaveRoom: the host
+ * «Salir de la sala» in the topbar stays the way to leave for good (leaveRoom: the host
  * deletes the room, a joiner only removes its own row). */
 registerScreen('subasta-end', ({ fromRoom } = {}) => {
   const roomMode = !!(fromRoom && state.roomCode);
@@ -1859,7 +1859,7 @@ registerScreen('subasta-end', ({ fromRoom } = {}) => {
   const note = el('p', { class: 'status-line', role: 'status' });
   // The way out lives in the screen's own dock and appears with the tables at
   // reveal time: «Volver a la sala» (or «Volver al inicio») plus the discreet
-  // «Salir» in the topbar.
+  // «Salir de la sala» in the topbar.
   const actions = el('div', { class: 'end-actions' }, button);
   const topbarEl = roomMode
     ? topbar(() => {
@@ -1867,7 +1867,7 @@ registerScreen('subasta-end', ({ fromRoom } = {}) => {
         stopWatch();
         document.querySelector('.gen-overlay')?.remove();
         leaveRoom().finally(() => go('home'));
-      }, 'Salir')
+      }, 'Salir de la sala')
     : null;
 
   const renderReveal = (revealAt) => {

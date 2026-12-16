@@ -150,7 +150,7 @@ test('four phones: IRL vote, host reveals in one tap and every phone shows the r
     }
 
     // Host leaves: the room is deleted, so every phone is sent home.
-    await host.page.getByRole('button', { name: 'Salir' }).first().click();
+    await host.page.getByRole('button', { name: 'Salir de la sala' }).first().click();
     await expect(host.page.getByRole('button', { name: 'Crear sala' })).toBeVisible({ timeout: 20_000 });
     for (const p of players.slice(1, 4)) {
       await expect(p.page.getByRole('heading', { name: 'Sala cerrada' })).toBeVisible({ timeout: 30_000 });

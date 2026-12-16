@@ -237,7 +237,7 @@ registerScreen('result', () => {
   return el(
     'main',
     { class: 'screen result-screen has-dock partida-screen' },
-    withTopbarTitle(topbar(leave, 'Salir'), 'Resultado'),
+    withTopbarTitle(topbar(leave, 'Salir de la sala'), 'Resultado'),
     el('div', { class: 'stage' }, resultHead(), box),
     el('div', { class: 'dock' }, controls),
   );

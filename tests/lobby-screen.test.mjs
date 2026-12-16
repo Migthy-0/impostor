@@ -510,3 +510,23 @@ test('host watch shows the Sala cerrada sheet instead of dropping the player hom
   assert.equal(m.leaveCalls, 1, 'dismissing leaves the room on the server');
   assert.deepEqual(m.goCalls, [{ name: 'home', params: {} }]);
 });
+
+test('lobby topbar names the room exit «Salir de la sala» and still leaves the room for game home', async () => {
+  m.supabase.initialRoom = ROOM();
+  m.supabase.initialPlayers = [{ id: 'p1', name: 'Mari', avatar: 'star' }];
+  const tree = mountLobby();
+  await settle();
+  const bar = findAll(tree, (n) => hasClass(n, 'topbar'))[0];
+  assert.ok(bar, 'lobby topbar missing');
+  const back = findAll(bar, (n) => n.tag === 'button' && hasClass(n, 'back'))[0];
+  assert.ok(back, 'lobby back button missing');
+  assert.equal(textOf(back).trim(), 'Salir de la sala');
+  const aria = back.getAttribute('aria-label');
+  assert.ok(aria === null || aria === 'Salir de la sala', 'accessible name must match visible text');
+  const icon = findAll(back, (n) => n.tag === 'svg')[0];
+  assert.equal(icon?.getAttribute('data-icon'), 'leave', 'leaving a room keeps the log-out icon');
+  back.dispatchEvent({ type: 'click' });
+  await settle();
+  assert.equal(m.leaveCalls, 1, 'the button still leaves the room');
+  assert.deepEqual(m.goCalls, [{ name: 'home', params: {} }]);
+});
