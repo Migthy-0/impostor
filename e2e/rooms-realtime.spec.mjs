@@ -56,6 +56,12 @@ test('a room created in the fake backend appears in a second page list without w
     );
     expect(backend.rooms.has(code), 'fake backend has the new room').toBe(true);
 
+    // The empty room auto-saved the default config and the dock shows the theme.
+    await expect(host.page.getByRole('button', { name: /Configurar/ })).toContainText(
+      'Configurar · Personajes de Dragon Ball',
+      { timeout: 20_000 },
+    );
+
     // Realtime must deliver it far sooner than the 30 s fallback poll.
     await expect(
       viewer.page.getByRole('button', { name: /Entrar a la sala de QaHost/ }),

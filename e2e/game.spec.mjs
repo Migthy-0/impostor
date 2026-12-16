@@ -4,7 +4,7 @@
 // impostor(s) and secret word. The host leaves at the end, which deletes that
 // room. No request leaves the machine.
 import { test, expect, chromium } from '@playwright/test';
-import { phoneCheck } from './phone-check.mjs';
+import { phoneCheck, dockCheck } from './phone-check.mjs';
 import { createFakeSupabaseBackend, installSafeNetwork } from './support/fake-supabase.mjs';
 
 const BASE = process.env.E2E_URL ?? 'http://localhost:4321/impostor/';
@@ -77,20 +77,19 @@ test('four phones: IRL vote, host reveals in one tap and every phone shows the r
       await expect(p.page.getByText('Esperando a que empiece la partida…')).toBeVisible({ timeout: 20_000 });
     }
 
-    // Host configures the theme, saves back to the lobby with Iniciar enabled,
-    // then starts the round from the lobby.
+    // The host lobby opens with a default theme saved, so with 3+ players the
+    // primary action is enabled and one tap starts the round.
     await expect(host.page.getByText(NAMES[3], { exact: true })).toBeVisible({ timeout: 20_000 });
-    await host.page.getByRole('button', { name: 'Configurar', exact: true }).click();
-    await expect(host.page.getByRole('button', { name: 'Guardar y volver' })).toBeVisible();
-    await expect(host.page.getByLabel('Tiempo para votar en segundos')).toHaveCount(0);
-    await host.page.getByPlaceholder('Personajes de Dragon Ball').fill('Personajes de prueba');
-    await phoneCheck(host.page, 'config-host');
-    await host.page.getByRole('button', { name: 'Guardar y volver' }).click();
-    await expect(host.page.getByRole('button', { name: 'Iniciar partida' })).toBeVisible({ timeout: 20_000 });
-    await expect(host.page.getByRole('button', { name: 'Iniciar partida' })).not.toHaveAttribute('aria-disabled', 'true');
+    const dockConfig = host.page.getByRole('button', { name: /Configurar/ });
+    await expect(dockConfig).toContainText('Configurar · ');
+    await expect(dockConfig).toContainText('Personajes de Dragon Ball');
+    const startBtn = host.page.getByRole('button', { name: 'Iniciar partida' });
+    await expect(startBtn).not.toHaveAttribute('aria-disabled', 'true', { timeout: 20_000 });
+    await dockCheck(host.page, 'lobby-host-dock');
+    await phoneCheck(host.page, 'impostor-lobby-dock');
     await phoneCheck(host.page, 'impostor-lobby-ready');
     await fitsWidths(host.page, 'lobby-host-ready');
-    await host.page.getByRole('button', { name: 'Iniciar partida' }).click();
+    await startBtn.click();
 
     // Reparto (countdown) and every following screen must fit the three phone widths.
     await expect(host.page.locator('.countdown-screen')).toBeVisible({ timeout: 20_000 });

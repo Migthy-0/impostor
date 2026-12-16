@@ -12,6 +12,8 @@ import {
   friendlyRoundError,
   configReady,
   MIN_PLAYERS,
+  QUICK_THEMES,
+  buildDefaultConfig,
 } from '../src/games/impostor/config-rules.js';
 
 // Mount the real start-round edge function offline: Deno.serve is captured and
@@ -146,6 +148,50 @@ test('buildConfig maps the single prompt to the custom category path', () => {
   assert.equal(fallback.category, 'custom');
   assert.equal(fallback.custom_category.length, 40);
   assert.equal(fallback.custom_level, 'easy');
+});
+
+test('QUICK_THEMES is the single shared chip list used by the config screen and default config', () => {
+  assert.deepEqual(QUICK_THEMES, [
+    'Personajes de Dragon Ball',
+    'Animales',
+    'Comida mexicana',
+    'Superhéroes',
+    'Películas de Disney',
+  ]);
+});
+
+test('buildDefaultConfig fills the host last theme or the first quick chip with easy level and one impostor', () => {
+  assert.deepEqual(buildDefaultConfig(), {
+    category: 'custom',
+    impostors: 1,
+    custom_category: 'Personajes de Dragon Ball',
+    custom_level: 'easy',
+  });
+  assert.deepEqual(
+    buildDefaultConfig({ lastTheme: '  Animales  ' }).custom_category,
+    'Animales',
+    'a remembered theme wins over the first chip',
+  );
+  assert.equal(
+    buildDefaultConfig({ lastTheme: 'ab' }).custom_category,
+    'Personajes de Dragon Ball',
+    'an invalid remembered theme falls back to the first chip',
+  );
+  assert.equal(buildDefaultConfig({ lastTheme: null }).custom_category, 'Personajes de Dragon Ball');
+  const withContext = buildDefaultConfig({
+    lastTheme: 'Animales',
+    recentWords: ['Goku'],
+    game: 'impostor',
+  });
+  assert.deepEqual(withContext, {
+    game: 'impostor',
+    recent_words: ['Goku'],
+    category: 'custom',
+    impostors: 1,
+    custom_category: 'Animales',
+    custom_level: 'easy',
+  });
+  assert.equal(configReady(buildDefaultConfig(), 4), true, 'the default config makes a room ready by default');
 });
 
 test('friendlyRoundError never surfaces IA/AI copy', () => {

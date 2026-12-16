@@ -477,9 +477,9 @@
   box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2);
   transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease;
 }
-.config-screen .start-btn:hover:not(:disabled) { border-color: var(--accent); }
-.config-screen .start-btn:active:not(:disabled) { transform: scale(0.97); }
-.config-screen .start-btn:disabled { cursor: not-allowed; opacity: 0.55; box-shadow: none; filter: saturate(0.7); }
+.config-screen .start-btn:hover:not([aria-disabled="true"]) { border-color: var(--accent); }
+.config-screen .start-btn:active:not([aria-disabled="true"]) { transform: scale(0.97); }
+.config-screen .start-btn[aria-disabled="true"] { cursor: not-allowed; opacity: 0.55; box-shadow: none; filter: saturate(0.7); }
 .config-screen .start-ic {
   display: grid;
   place-items: center;
@@ -509,9 +509,9 @@
 
 /* ---- Movimiento ---- */
 @media (prefers-reduced-motion: no-preference) {
-  .config-screen .start-btn:not(:disabled) { animation: config-start-pulse 2.8s ease-in-out infinite; }
+  .config-screen .start-btn:not([aria-disabled="true"]) { animation: config-start-pulse 2.8s ease-in-out infinite; }
   .config-screen .live-dot { animation: config-pulse-soft 1.6s ease-in-out infinite; }
-  .config-screen .start-btn:hover:not(:disabled) {
+  .config-screen .start-btn:hover:not([aria-disabled="true"]) {
     box-shadow: 0 0 22px rgb(255 77 109 / 0.75), 0 0 48px rgb(255 77 109 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.2);
   }
   @keyframes config-start-pulse {

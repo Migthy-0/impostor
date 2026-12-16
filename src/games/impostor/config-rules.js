@@ -5,6 +5,15 @@ export const MIN_PROMPT = 3;
 export const MAX_PROMPT = 40;
 export const MIN_PLAYERS = 3;
 
+/** Quick theme chips shared by the config screen and the room default config. */
+export const QUICK_THEMES = [
+  'Personajes de Dragon Ball',
+  'Animales',
+  'Comida mexicana',
+  'Superhéroes',
+  'Películas de Disney',
+];
+
 /** A prompt is valid with at least 3 non-space letters. */
 export function promptValid(value) {
   return typeof value === 'string' && value.trim().length >= MIN_PROMPT;
@@ -66,6 +75,21 @@ export function buildConfig({
     impostors: n,
     custom_category: category,
     custom_level: normalizeLevel(level),
+  };
+}
+
+/**
+ * The default config a fresh Impostor room starts with: the host's last used
+ * theme when there is one, otherwise the first quick chip, plus the existing
+ * defaults (easy difficulty, one impostor).
+ */
+export function buildDefaultConfig({ lastTheme, recentWords, game } = {}) {
+  const prompt = promptValid(lastTheme)
+    ? lastTheme.trim().slice(0, MAX_PROMPT)
+    : QUICK_THEMES[0];
+  return {
+    ...(typeof game === 'string' && game ? { game } : {}),
+    ...buildConfig({ recentWords, prompt, level: 'easy', impostors: 1 }),
   };
 }
 

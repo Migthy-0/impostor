@@ -356,6 +356,13 @@ const m = {
 };
 globalThis.__cfgMocks = m;
 
+const storage = {
+  _store: {},
+  getItem(key) { return this._store[key] ?? null; },
+  setItem(key, value) { this._store[key] = String(value); },
+  removeItem(key) { delete this._store[key]; },
+};
+
 Object.defineProperty(globalThis, 'document', {
   value: {
     activeElement: null,
@@ -369,7 +376,7 @@ Object.defineProperty(globalThis, 'document', {
 });
 Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true });
 Object.defineProperty(globalThis, 'localStorage', {
-  value: { getItem: () => null, setItem() {}, removeItem() {} },
+  value: storage,
   configurable: true,
 });
 Object.defineProperty(globalThis, 'window', {
@@ -404,6 +411,7 @@ function reset() {
   m.goCalls.length = 0;
   m.leaveCalls = 0;
   m.heartbeats = 0;
+  storage._store = {};
   for (const key of Object.keys(m.screens)) if (key !== 'config') delete m.screens[key];
   m.supabase = makeSupabase();
   globalThis.document.activeElement = null;
@@ -514,16 +522,17 @@ test('config screen renders the cartelera layout with the exact copy and no dead
   assert.match(norm(textOf(rows[0])), /Mari/);
   assert.match(norm(textOf(rows[0])), /tú/);
 
-  assert.equal(norm(textOf(byId(root, 'start-label'))), 'Guardar y volver');
-  assert.equal(byId(root, 'start-btn').disabled, true);
+  assert.equal(norm(textOf(byId(root, 'start-label'))), 'Iniciar partida');
+  assert.equal(byId(root, 'start-btn').getAttribute('aria-disabled'), 'true');
   assert.equal(
     norm(textOf(byId(root, 'start-hint'))),
-    'Escribe de qué quieres las palabras para guardar',
+    'Escribe de qué quieres las palabras para empezar',
   );
+  assert.doesNotMatch(copy, /Guardar y volver/, 'the dead save-and-return copy is gone');
   assert.equal(
     findAll(root, (n) => n.tag === 'button' && norm(textOf(n)).includes('Iniciar partida')).length,
-    0,
-    'config screen no longer starts the round; that action lives in the lobby',
+    1,
+    'the config primary action is Iniciar partida',
   );
 });
 
@@ -541,18 +550,18 @@ test('prompt shows the 3-letter error, stays hidden when valid, and clears the b
   assert.equal(err.hidden, false);
   assert.equal(prompt.getAttribute('aria-invalid'), 'true');
   assert.equal(norm(textOf(err)), 'Escribe al menos 3 letras.');
-  assert.equal(start.disabled, true);
-  assert.equal(norm(textOf(hint)), 'Escribe de qué quieres las palabras para guardar');
+  assert.equal(start.getAttribute('aria-disabled'), 'true');
+  assert.equal(norm(textOf(hint)), 'Escribe de qué quieres las palabras para empezar');
 
   setInput(prompt, 'abc');
   assert.equal(err.hidden, true);
   assert.equal(prompt.getAttribute('aria-invalid'), 'false');
-  assert.equal(start.disabled, false);
+  assert.equal(start.getAttribute('aria-disabled'), null);
   assert.equal(norm(textOf(hint)), '');
 
   setInput(prompt, '   ');
   assert.equal(err.hidden, false);
-  assert.equal(start.disabled, true);
+  assert.equal(start.getAttribute('aria-disabled'), 'true');
 });
 
 test('empty prompt on blur / start shows the error copy', async () => {
@@ -643,13 +652,13 @@ test('impostors stepper warns past the ceiling and restores when lowered', async
   assert.equal(norm(textOf(byId(root, 'imp-stub-small'))), '/5');
   assert.equal(norm(textOf(byId(root, 'imp-stub-label'))), 'impostor');
   assert.equal(warn.hidden, true);
-  assert.equal(start.disabled, false);
+  assert.equal(start.getAttribute('aria-disabled'), null);
 
   plus.dispatchEvent({ type: 'click' });
   assert.equal(norm(textOf(gauge)), '2');
   assert.equal(norm(textOf(byId(root, 'imp-stub-label'))), 'impostores');
   assert.equal(warn.hidden, true);
-  assert.equal(start.disabled, false);
+  assert.equal(start.getAttribute('aria-disabled'), null);
 
   plus.dispatchEvent({ type: 'click' });
   assert.equal(norm(textOf(gauge)), '3');
@@ -657,7 +666,7 @@ test('impostors stepper warns past the ceiling and restores when lowered', async
   assert.equal(norm(textOf(warnText)), 'Con 5 jugadores caben hasta 2');
   assert.equal(gauge.classList.contains('danger'), true);
   assert.equal(ticket.classList.contains('is-danger'), true);
-  assert.equal(start.disabled, true);
+  assert.equal(start.getAttribute('aria-disabled'), 'true');
   assert.equal(norm(textOf(hint)), 'Demasiados impostores para la experiencia de juego');
 
   minus.dispatchEvent({ type: 'click' });
@@ -665,7 +674,7 @@ test('impostors stepper warns past the ceiling and restores when lowered', async
   assert.equal(warn.hidden, true);
   assert.equal(gauge.classList.contains('danger'), false);
   assert.equal(ticket.classList.contains('is-danger'), false);
-  assert.equal(start.disabled, false);
+  assert.equal(start.getAttribute('aria-disabled'), null);
   assert.equal(norm(textOf(hint)), '');
 });
 
@@ -676,7 +685,7 @@ test('3 players with 2 impostors shows the exact artboard warning and blocker', 
   assert.equal(norm(textOf(byId(root, 'imp-warn-text'))), 'Con 3 jugadores caben hasta 1');
   assert.equal(byId(root, 'imp-warn').hidden, false);
   assert.equal(byId(root, 'imp-ticket').classList.contains('is-danger'), true);
-  assert.equal(byId(root, 'start-btn').disabled, true);
+  assert.equal(byId(root, 'start-btn').getAttribute('aria-disabled'), 'true');
   assert.equal(
     norm(textOf(byId(root, 'start-hint'))),
     'Demasiados impostores para la experiencia de juego',
@@ -686,30 +695,7 @@ test('3 players with 2 impostors shows the exact artboard warning and blocker', 
 
 // ---- players, blockers & start payload --------------------------------------
 
-test('config saves a valid theme even below 3 players and returns to the lobby without starting a round', async () => {
-  let root = await mount({ players: PLAYERS.slice(0, 2) });
-  setInput(byId(root, 'prompt-input'), 'Personajes de Dragon Ball');
-  assert.equal(byId(root, 'start-btn').disabled, false);
-  assert.equal(norm(textOf(byId(root, 'start-hint'))), '');
-  byId(root, 'start-btn').dispatchEvent({ type: 'click' });
-  await flush(6);
-  const save = m.supabase.roomUpdates.find((u) => u.table === 'rooms');
-  assert.ok(save, 'rooms.update was not called');
-  assert.equal(save.payload.config.custom_category, 'Personajes de Dragon Ball');
-  assert.equal(m.supabase.invokeCalls.length, 0, 'config screen must not start the round');
-  assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }]);
-
-  reset();
-  root = await mount({ players: PLAYERS.slice(0, 1) });
-  setInput(byId(root, 'prompt-input'), 'Animales');
-  assert.equal(byId(root, 'start-btn').disabled, false);
-  byId(root, 'start-btn').dispatchEvent({ type: 'click' });
-  await flush(6);
-  assert.equal(m.supabase.invokeCalls.length, 0);
-  assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }]);
-});
-
-test('Save and return persists the custom prompt payload, keeps recent words, shows Guardando… and routes to lobby', async () => {
+test('config primary starts the round directly, saving the config and recent words first', async () => {
   const root = await mount({
     players: PLAYERS,
     roomConfig: { game: 'impostor', recent_words: ['Goku', 'Vegeta'] },
@@ -722,16 +708,17 @@ test('Save and return persists the custom prompt payload, keeps recent words, sh
     releaseUpdate = resolve;
   });
 
-  byId(root, 'start-btn').dispatchEvent({ type: 'click' });
+  const startBtn = byId(root, 'start-btn');
+  startBtn.dispatchEvent({ type: 'click' });
   await flush();
 
-  assert.equal(norm(textOf(byId(root, 'start-label'))), 'Guardando…');
-  assert.equal(byId(root, 'start-btn').disabled, true);
+  assert.equal(norm(textOf(byId(root, 'start-label'))), 'Repartiendo…');
+  assert.equal(startBtn.getAttribute('aria-disabled'), 'true');
   assert.equal(norm(textOf(byId(root, 'start-hint'))), '');
   assert.equal(norm(textOf(byId(root, 'status-msg'))), 'Guardando configuración…');
 
   releaseUpdate();
-  await flush(6);
+  await flush(8);
 
   const save = m.supabase.roomUpdates.find((u) => u.table === 'rooms');
   assert.ok(save, 'rooms.update was not called');
@@ -742,33 +729,109 @@ test('Save and return persists the custom prompt payload, keeps recent words, sh
     custom_category: 'Personajes de Dragon Ball',
     custom_level: 'medium',
   });
-  assert.deepEqual(m.supabase.invokeCalls, [], 'saving config must not invoke start-round');
-  assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }]);
+  assert.deepEqual(m.supabase.invokeCalls, [
+    { name: 'start-round', opts: { body: { room_code: 'ABCD' } } },
+  ], 'the config primary starts the round with the same start-round flow');
+  assert.deepEqual(m.goCalls, [
+    { name: 'countdown', params: { startedAt: '2026-01-01T10:00:00.000Z' } },
+  ]);
   assert.equal(m.supabase.channels[0].unsubscribed, true);
+  assert.equal(globalThis.localStorage.getItem('impostor:last-theme'), 'Personajes de Dragon Ball');
 });
 
-test('saving a valid config never invokes start-round, unsubscribes and routes to the lobby', async () => {
-  const root = await mount();
+test('config primary stays aria-disabled below the minimum players with the same hint as the lobby', async () => {
+  let root = await mount({ players: PLAYERS.slice(0, 2) });
   setInput(byId(root, 'prompt-input'), 'Personajes de Dragon Ball');
+  const startBtn = byId(root, 'start-btn');
+  assert.equal(startBtn.getAttribute('aria-disabled'), 'true');
+  assert.equal(norm(textOf(byId(root, 'start-hint'))), 'Falta 1 jugador para empezar');
+  startBtn.dispatchEvent({ type: 'click' });
+  await flush(6);
+  assert.equal(m.supabase.roomUpdates.length, 0, 'a blocked primary never writes or starts');
+  assert.equal(m.supabase.invokeCalls.length, 0);
+  assert.equal(m.goCalls.length, 0);
+
+  reset();
+  root = await mount({ players: PLAYERS.slice(0, 1) });
+  setInput(byId(root, 'prompt-input'), 'Animales');
+  assert.equal(byId(root, 'start-btn').getAttribute('aria-disabled'), 'true');
+  assert.equal(norm(textOf(byId(root, 'start-hint'))), 'Faltan 2 jugadores para empezar');
   byId(root, 'start-btn').dispatchEvent({ type: 'click' });
   await flush(6);
-  assert.equal(m.supabase.invokeCalls.length, 0, 'no path on the config screen starts a round');
-  assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }]);
-  assert.equal(m.supabase.channels[0].unsubscribed, true);
+  assert.equal(m.supabase.invokeCalls.length, 0);
+  assert.equal(m.goCalls.length, 0);
 });
 
-test('config save error restores Guardar y volver and never invokes start-round', async () => {
+test('config start-round failure shows the friendly Spanish hint, restores Iniciar partida and stays on config', async () => {
+  const root = await mount();
+  setInput(byId(root, 'prompt-input'), 'Personajes de Dragon Ball');
+  m.supabase.invokeResult = {
+    data: null,
+    error: { message: 'La IA no respondió (error 500). Intenta de nuevo o elige una categoría de la lista.' },
+  };
+  const startBtn = byId(root, 'start-btn');
+  startBtn.dispatchEvent({ type: 'click' });
+  await flush(8);
+  const hint = norm(textOf(byId(root, 'start-hint')));
+  assert.match(hint, /No se pudo generar la palabra|No se pudo repartir/);
+  assert.doesNotMatch(hint, /\bIA\b|\bAI\b|inteligencia artificial/i);
+  assert.equal(norm(textOf(byId(root, 'start-label'))), 'Iniciar partida');
+  assert.equal(startBtn.getAttribute('aria-disabled'), null, 'a failed start lets the host try again');
+  assert.equal(m.goCalls.length, 0, 'a failed start never leaves the config screen');
+  assert.equal(m.supabase.channels[0].unsubscribed, false);
+});
+
+test('config save error before starting shows the error, restores Iniciar partida and never invokes start-round', async () => {
   const root = await mount();
   setInput(byId(root, 'prompt-input'), 'Personajes de Dragon Ball');
   m.supabase.updateError = { message: 'boom' };
   byId(root, 'start-btn').dispatchEvent({ type: 'click' });
-  await flush(6);
+  await flush(8);
   assert.equal(norm(textOf(byId(root, 'start-hint'))), 'No se pudo guardar la configuración');
-  assert.equal(norm(textOf(byId(root, 'start-label'))), 'Guardar y volver');
-  assert.equal(byId(root, 'start-btn').disabled, false);
+  assert.equal(norm(textOf(byId(root, 'start-label'))), 'Iniciar partida');
+  assert.equal(byId(root, 'start-btn').getAttribute('aria-disabled'), null);
   assert.equal(m.supabase.invokeCalls.length, 0);
   assert.equal(m.goCalls.length, 0);
   assert.equal(m.supabase.channels[0].unsubscribed, false);
+});
+
+test('config Volver keeps edits saved, remembers the theme and returns to the lobby', async () => {
+  const root = await mount({
+    players: PLAYERS.slice(0, 5),
+    roomConfig: { game: 'impostor', recent_words: ['Goku'] },
+  });
+  setInput(byId(root, 'prompt-input'), 'Animales de la selva');
+  byRole(root, 'radio')[2].dispatchEvent({ type: 'click' }); // hard
+  byAria(root, 'Más impostores').dispatchEvent({ type: 'click' }); // 2 impostors, 5 players
+
+  const topbar = findOne(root, (n) => n.classList?.contains('topbar'));
+  const back = findOne(topbar, (n) => n.classList?.contains('back'));
+  back.dispatchEvent({ type: 'click' });
+  await flush(8);
+
+  const save = m.supabase.roomUpdates.find((u) => u.table === 'rooms');
+  assert.ok(save, 'Volver must save the edited config');
+  assert.deepEqual(save.payload.config, {
+    recent_words: ['Goku'],
+    category: 'custom',
+    impostors: 2,
+    custom_category: 'Animales de la selva',
+    custom_level: 'hard',
+  });
+  assert.equal(m.supabase.invokeCalls.length, 0, 'Volver never starts a round');
+  assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }]);
+  assert.equal(m.supabase.channels[0].unsubscribed, true);
+  assert.equal(globalThis.localStorage.getItem('impostor:last-theme'), 'Animales de la selva');
+});
+
+test('config Volver with an invalid prompt skips saving instead of breaking the room config', async () => {
+  const root = await mount({ roomConfig: { game: 'impostor', custom_category: 'Animales', category: 'custom' } });
+  setInput(byId(root, 'prompt-input'), 'ab');
+  const topbar = findOne(root, (n) => n.classList?.contains('topbar'));
+  findOne(topbar, (n) => n.classList?.contains('back')).dispatchEvent({ type: 'click' });
+  await flush(8);
+  assert.equal(m.supabase.roomUpdates.length, 0, 'an invalid theme must never replace the saved config');
+  assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }]);
 });
 
 test('saved custom prompt and settings restore on mount', async () => {
@@ -834,7 +897,7 @@ test('tapping a quick theme fills the input, marks it selected with aria-pressed
   assert.equal(input.value, 'Animales');
   assert.equal(err.hidden, true, 'a valid chip clears the 3-letter error');
   assert.equal(input.getAttribute('aria-invalid'), 'false');
-  assert.equal(start.disabled, false, 'a chip makes the start payload valid without touching the flow');
+  assert.equal(start.getAttribute('aria-disabled'), null, 'a chip makes the start payload valid without touching the flow');
   assert.equal(chips[1].getAttribute('aria-pressed'), 'true');
   assert.ok(chips.every((chip, i) => chip.getAttribute('aria-pressed') === (i === 1 ? 'true' : 'false')));
   assert.equal(globalThis.document.activeElement, input);

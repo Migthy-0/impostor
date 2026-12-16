@@ -10,9 +10,11 @@ import { catalogOverlayActive } from '../../games/subasta/config-rules.js';
 import {
   promptValid,
   configReady,
-  friendlyRoundError,
+  buildDefaultConfig,
   MIN_PLAYERS,
 } from '../../games/impostor/config-rules.js';
+import { loadLastTheme, saveLastTheme } from '../../games/impostor/last-theme.js';
+import { startRound } from '../../games/impostor/start-round.js';
 import { MAX_PLAYERS } from '../rooms-list.js';
 
 const GAME_LABELS = { impostor: 'Impostor', subasta: 'Subasta' };
@@ -91,13 +93,19 @@ registerScreen('lobby', () => {
     go(game === 'subasta' ? 'subasta-config' : 'config');
   };
 
+  const configTheme = state.isHost && isImpostor ? el('span', { class: 'lobby-config-theme' }, '') : null;
   const configBtn = state.isHost
     ? isImpostor
       ? el(
           'button',
           { class: 'btn lobby-config-btn', type: 'button', onclick: goConfig },
           icons.edit('ic'),
-          el('span', {}, 'Configurar'),
+          el(
+            'span',
+            { class: 'lobby-config-copy' },
+            el('span', { class: 'lobby-config-name' }, 'Configurar'),
+            configTheme,
+          ),
         )
       : el(
           'button',
@@ -175,6 +183,7 @@ registerScreen('lobby', () => {
   let playerRows = [];
   let gone = false;
   let starting = false;
+  let defaultConfigAttempted = false;
   let channel = null;
   let pollTimer = null;
   let closedNeedsLeave = false;
@@ -329,9 +338,53 @@ registerScreen('lobby', () => {
     configBtn.focus?.();
   };
 
+  /** The dock's secondary action names the theme that will be dealt. */
+  const paintConfigTheme = () => {
+    if (!configTheme) return;
+    const raw = roomRow?.config?.custom_category;
+    const theme = promptValid(raw) ? raw.trim() : '';
+    configTheme.textContent = theme ? ` · ${theme}` : '';
+  };
+
+  /**
+   * Fresh Impostor rooms start with a usable default config (last used theme
+   * or the first quick chip) so the host can start with one tap. Written at
+   * most once per lobby visit and never over a valid saved theme.
+   */
+  const ensureDefaultConfig = (row) => {
+    if (defaultConfigAttempted || gone || starting) return;
+    if (!state.isHost || resolveGame(row) !== 'impostor') return;
+    if (row?.state && row.state !== 'lobby') return;
+    if (promptValid(row?.config?.custom_category)) return;
+    defaultConfigAttempted = true;
+    const config = buildDefaultConfig({
+      lastTheme: loadLastTheme(),
+      recentWords: row?.config?.recent_words,
+      game: row?.config?.game ?? 'impostor',
+    });
+    (async () => {
+      try {
+        const { error } = await supabase
+          .from('rooms')
+          .update({ config })
+          .eq('id', code);
+        if (error || gone) return;
+        // The server row keeps the whole config; adopt it locally right away so
+        // the host does not wait for the realtime echo to enable Iniciar.
+        if (roomRow && !promptValid(roomRow.config?.custom_category)) {
+          roomRow = { ...roomRow, config };
+          render();
+        }
+      } catch {
+        // Without a valid theme the start gate stays closed and explains it.
+      }
+    })();
+  };
+
   const updateDock = (count) => {
     const missing = Math.max(0, MIN_TO_START - count);
     const gameKey = resolveGame(roomRow);
+    paintConfigTheme();
     if (state.isHost && startHint) {
       if (isImpostor) {
         const config = roomRow?.config;
@@ -411,22 +464,13 @@ registerScreen('lobby', () => {
     statusMsg.textContent = 'Repartiendo roles y palabras…';
 
     (async () => {
-      let result;
-      try {
-        result = await supabase.functions.invoke('start-round', {
-          body: { room_code: code },
-        });
-      } catch (error) {
-        result = { data: null, error: error ?? { message: '' } };
-      }
+      const result = await startRound(code);
       if (gone) return;
-      const { data, error: fnErr } = result ?? {};
-      if (fnErr || !data?.ok) {
+      if (!result.ok) {
         starting = false;
         if (startLabel) startLabel.textContent = 'Iniciar partida';
         updateDock(playerRows.length);
-        const reason = friendlyRoundError(fnErr?.message ?? data?.error ?? '');
-        setHostHint(icons.alert('ic'), reason);
+        setHostHint(icons.alert('ic'), result.hint);
         return;
       }
       gone = true;
@@ -437,7 +481,8 @@ registerScreen('lobby', () => {
       channel?.unsubscribe?.();
       state.channel = null;
       document.querySelector?.('.gen-overlay')?.remove?.();
-      go('countdown', { startedAt: data.round.started_at });
+      saveLastTheme(roomRow?.config?.custom_category);
+      go('countdown', { startedAt: result.startedAt });
     })();
   }
 
@@ -601,6 +646,7 @@ registerScreen('lobby', () => {
         const { last_seen: _b, ...after } = roomRow ?? {};
         if (prevRoom && JSON.stringify(before) === JSON.stringify(after)) return;
         render();
+        ensureDefaultConfig(roomRow);
       },
     )
     .on(
@@ -688,6 +734,7 @@ registerScreen('lobby', () => {
     playerRows = players ?? [];
     render();
     syncGenOverlay(room);
+    ensureDefaultConfig(room);
     if (room.state === 'playing') {
       gone = true;
       clearPageInterval(pollTimer);

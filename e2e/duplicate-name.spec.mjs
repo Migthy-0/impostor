@@ -83,6 +83,17 @@ test('a taken name is refused and the player picks another one in place', async 
     await expect(host.page.getByText('QaTres', { exact: true })).toBeVisible({ timeout: 20_000 });
     await expect(host.page.getByText('QaDos', { exact: true })).toBeVisible({ timeout: 20_000 });
 
+    // The default config landed when the lobby opened, so with 3 players the
+    // one-tap primary action is already enabled.
+    await expect(host.page.getByRole('button', { name: 'Iniciar partida' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+      { timeout: 20_000 },
+    );
+    await expect(host.page.getByRole('button', { name: /Configurar/ })).toContainText(
+      'Configurar · Personajes de Dragon Ball',
+    );
+
     // Host leaves: the room is deleted.
     await host.page.getByRole('button', { name: 'Salir de la sala' }).first().click();
     await expect(host.page.getByRole('button', { name: 'Crear sala' })).toBeVisible({

@@ -11,7 +11,11 @@ import {
   normalizeLevel,
   levelLabel,
   buildConfig,
+  QUICK_THEMES,
+  MIN_PLAYERS,
 } from '../config-rules.js';
+import { saveLastTheme } from '../last-theme.js';
+import { startRound } from '../start-round.js';
 import '../config.css';
 
 /**
@@ -32,13 +36,7 @@ registerScreen('config', () => {
     { id: 'hard', label: 'Difícil' },
   ];
 
-  const THEME_CHIPS = [
-    'Personajes de Dragon Ball',
-    'Animales',
-    'Comida mexicana',
-    'Superhéroes',
-    'Películas de Disney',
-  ];
+  const THEME_CHIPS = QUICK_THEMES;
   let selectedTheme = null;
 
   // ---- Ticket de palabras -------------------------------------------------
@@ -227,10 +225,16 @@ registerScreen('config', () => {
 
   const statusMsg = el('p', { class: 'sr-only', id: 'status-msg', role: 'status', 'aria-live': 'polite' }, '');
   const startHint = el('p', { class: 'start-hint', id: 'start-hint', role: 'status' });
-  const startLabel = el('span', { class: 'start-copy', id: 'start-label' }, 'Guardar y volver');
+  const startLabel = el('span', { class: 'start-copy', id: 'start-label' }, 'Iniciar partida');
   const startBtn = el(
     'button',
-    { class: 'start-btn', id: 'start-btn', type: 'button', onclick: () => save() },
+    {
+      class: 'start-btn',
+      id: 'start-btn',
+      type: 'button',
+      'aria-disabled': 'true',
+      onclick: () => startPartida(),
+    },
     el('span', { class: 'start-ic', 'aria-hidden': 'true' }, icons.check('ic')),
     startLabel,
     icons.arrowRight('ic start-go'),
@@ -351,38 +355,28 @@ registerScreen('config', () => {
     const n = state.roomPlayers?.length ?? 0;
     const block = (icon, text) => {
       startHint.replaceChildren(icon, el('span', {}, text));
-      startBtn.disabled = true;
+      startBtn.setAttribute('aria-disabled', 'true');
     };
+    const missing = Math.max(0, MIN_PLAYERS - n);
+    if (missing > 0) {
+      const label = missing === 1 ? 'Falta 1 jugador' : `Faltan ${missing} jugadores`;
+      block(icons.users('ic-inline'), `${label} para empezar`);
+      return;
+    }
+    if (!promptValid(promptInput.value)) {
+      block(icons.alert('ic-inline'), 'Escribe de qué quieres las palabras para empezar');
+      return;
+    }
     if (tooManyImpostors(n, impostors)) {
       block(icons.alert('ic-inline'), 'Demasiados impostores para la experiencia de juego');
       return;
     }
-    if (!promptValid(promptInput.value)) {
-      block(icons.alert('ic-inline'), 'Escribe de qué quieres las palabras para guardar');
-      return;
-    }
     startHint.replaceChildren();
-    startBtn.disabled = false;
+    startBtn.removeAttribute('aria-disabled');
   }
 
-  // Native alert() dialogs broke the whole look, so every blocker is stated in
-  // the screen itself and the button explains why it cannot be pressed.
-  async function save() {
-    if (saving) return;
-    promptTouched = true;
-    syncPrompt();
-    const n = state.roomPlayers?.length ?? 0;
-    if (!promptValid(promptInput.value) || tooManyImpostors(n, impostors)) {
-      refreshSaveState();
-      return;
-    }
-
-    saving = true;
-    startBtn.disabled = true;
-    startLabel.textContent = 'Guardando…';
-    startHint.replaceChildren();
-    statusMsg.textContent = 'Guardando configuración…';
-
+  /** Write the current edits to the room config, keeping the word history. */
+  async function persistConfig() {
     // The update replaces the whole config; carry over the server's word history.
     let recentWords = null;
     try {
@@ -402,21 +396,53 @@ registerScreen('config', () => {
       .from('rooms')
       .update({ config })
       .eq('id', state.roomCode);
-    if (cfgErr) {
+    if (cfgErr) return { ok: false };
+    state.room = { ...(state.room ?? {}), config };
+    saveLastTheme(config.custom_category);
+    return { ok: true };
+  }
+
+  // Native alert() dialogs broke the whole look, so every blocker is stated in
+  // the screen itself and the button explains why it cannot be pressed.
+  async function startPartida() {
+    if (saving || !state.isHost) return;
+    promptTouched = true;
+    syncPrompt();
+    const n = state.roomPlayers?.length ?? 0;
+    if (n < MIN_PLAYERS || !promptValid(promptInput.value) || tooManyImpostors(n, impostors)) {
+      refreshSaveState();
+      return;
+    }
+
+    saving = true;
+    startBtn.setAttribute('aria-disabled', 'true');
+    startLabel.textContent = 'Repartiendo…';
+    startHint.replaceChildren();
+    statusMsg.textContent = 'Guardando configuración…';
+
+    const saved = await persistConfig();
+    if (!saved.ok) {
       saving = false;
-      startLabel.textContent = 'Guardar y volver';
+      startLabel.textContent = 'Iniciar partida';
       refreshSaveState();
       startHint.replaceChildren(icons.alert('ic-inline'), el('span', {}, 'No se pudo guardar la configuración'));
       return;
     }
 
-    state.room = { ...(state.room ?? {}), config };
-    // Stop listening to the players feed before the lobby screen takes over —
-    // config no longer owns the room's live channels.
+    statusMsg.textContent = 'Repartiendo roles y palabras…';
+    const result = await startRound(state.roomCode);
+    if (!result.ok) {
+      saving = false;
+      startLabel.textContent = 'Iniciar partida';
+      refreshSaveState();
+      startHint.replaceChildren(icons.alert('ic-inline'), el('span', {}, result.hint));
+      return;
+    }
+
+    // Stop listening to the players feed before the countdown takes over.
     channel.unsubscribe();
     state.channel = null;
-    if (state.isHost) go('lobby');
-    else leaveRoom().finally(() => go('home'));
+    go('countdown', { startedAt: result.startedAt });
   }
 
   // Live players while hosting.
@@ -461,9 +487,31 @@ registerScreen('config', () => {
     renderPlayers();
   })();
 
-  const leave = () => {
-    if (state.isHost && state.room?.state === 'lobby') go('lobby');
-    else leaveRoom().finally(() => go('home'));
+  let leaving = false;
+  const leave = async () => {
+    if (leaving || saving) return;
+    if (!state.isHost || state.room?.state !== 'lobby') {
+      channel.unsubscribe();
+      state.channel = null;
+      leaveRoom().finally(() => go('home'));
+      return;
+    }
+    promptTouched = true;
+    syncPrompt();
+    // Keep valid edits saved on the way back; an invalid prompt never replaces
+    // the room's saved theme (the lobby gate keeps the round from starting).
+    if (promptValid(promptInput.value)) {
+      leaving = true;
+      const saved = await persistConfig();
+      leaving = false;
+      if (!saved.ok) {
+        startHint.replaceChildren(icons.alert('ic-inline'), el('span', {}, 'No se pudo guardar la configuración'));
+        return;
+      }
+    }
+    channel.unsubscribe();
+    state.channel = null;
+    go('lobby');
   };
   const bar = topbar(leave, 'Volver');
   bar.insertBefore(el('span', { class: 'topbar-title' }, 'Impostor'), bar.children[1] ?? null);

@@ -163,6 +163,9 @@ function makeSupabase() {
     initialRoom: null,
     initialPlayers: [],
     invokeCalls: [],
+    roomUpdates: [],
+    updateError: null,
+    updateGate: null,
     invokeResult: { data: { ok: true, round: { started_at: '2026-01-01T10:00:05.000Z' } }, error: null },
     functions: {
       async invoke(name, opts) {
@@ -193,7 +196,13 @@ function makeSupabase() {
         then(onFulfilled, onRejected) {
           return resolveQuery().then(onFulfilled, onRejected);
         },
-        update() { return { eq: () => Promise.resolve({ data: null, error: null }) }; },
+        update(payload) {
+          client.roomUpdates.push({ table, payload });
+          const done = client.updateGate
+            ? client.updateGate.then(() => ({ data: null, error: client.updateError }))
+            : Promise.resolve({ data: null, error: client.updateError });
+          return { eq: () => done };
+        },
         delete() { return { eq: () => Promise.resolve({ data: null, error: null }) }; },
       };
       return builder;
@@ -415,10 +424,27 @@ test('host lobby has the game banner, player tickets, capacity pill and both Ini
   assert.equal(start.length, 1, 'Impostor host dock has the primary Iniciar partida action');
   const config = buttonWithText(tree, 'Configurar');
   assert.equal(config.length, 1, 'Impostor host dock has the secondary Configurar action');
+  assert.equal(
+    textOf(config[0]).replace(/\s+/g, ' ').trim(),
+    'Configurar · Personajes de Dragon Ball',
+    'the default theme lands in the secondary action so the host sees what will play',
+  );
   assert.equal(buttonWithText(tree, 'Configurar partida').length, 0, 'old single Configurar partida CTA is gone for Impostor');
   assert.equal(buttonWithText(tree, 'Empezar').length, 0, 'artboard label must not replace the real action');
-  assert.equal(start[0].getAttribute('aria-disabled'), 'true', 'Iniciar is disabled without players/config');
+  assert.equal(start[0].getAttribute('aria-disabled'), 'true', 'Iniciar is disabled without enough players');
   assert.equal(start[0].hasAttribute('disabled'), false, 'Iniciar uses aria-disabled so it can explain the blocker');
+
+  const assertDefaultWrite = (updates) => {
+    assert.equal(updates.length, 1, 'the empty room config gets one default write');
+    assert.deepEqual(updates[0].payload.config, {
+      game: 'impostor',
+      category: 'custom',
+      impostors: 1,
+      custom_category: 'Personajes de Dragon Ball',
+      custom_level: 'easy',
+    });
+  };
+  assertDefaultWrite(m.supabase.roomUpdates);
 
   const hint = findAll(tree, (n) => hasClass(n, 'start-hint'))[0];
   assert.ok(hint);
@@ -449,18 +475,93 @@ const FOUR_PLAYERS = [
   { id: 'p4', name: 'Alex', avatar: null },
 ];
 
-test('Impostor host with enough players but no saved theme keeps Iniciar aria-disabled and tapping it hints and highlights Configurar', async () => {
+test('Impostor host with enough players and an empty config gets the default written once and starts in one tap', async () => {
+  m.state.isHost = true;
+  m.state.playerId = 'p1';
+  m.supabase.initialRoom = ROOM({ config: { game: 'impostor' } });
+  m.supabase.initialPlayers = FOUR_PLAYERS.slice(0, 3);
+  const tree = mountLobby();
+  await settle();
+
+  assert.equal(m.supabase.roomUpdates.length, 1, 'default config written once when absent');
+  assert.equal(
+    m.supabase.roomUpdates[0].payload.config.custom_category,
+    'Personajes de Dragon Ball',
+    'default theme is the first quick chip when the host has no last theme',
+  );
+  assert.equal(m.supabase.roomUpdates[0].payload.config.custom_level, 'easy');
+  assert.equal(m.supabase.roomUpdates[0].payload.config.impostors, 1);
+
+  const start = buttonWithText(tree, 'Iniciar partida')[0];
+  assert.equal(start.getAttribute('aria-disabled'), null, 'Iniciar is enabled immediately with default config and 3+ players');
+  const hint = findAll(tree, (n) => hasClass(n, 'start-hint'))[0];
+  assert.equal(textOf(hint).replace(/\s+/g, ' ').trim(), '3 en sala · mínimo 3');
+  assert.equal(hasClass(hint, 'start-hint--ready'), true);
+  const config = buttonWithText(tree, 'Configurar')[0];
+  assert.equal(
+    textOf(config).replace(/\s+/g, ' ').trim(),
+    'Configurar · Personajes de Dragon Ball',
+    'dock shows the current theme line',
+  );
+
+  // Repeated room/player repaints must not write the default again.
+  roomsHandler()({
+    eventType: 'UPDATE',
+    new: { ...m.supabase.initialRoom, config: m.supabase.roomUpdates[0].payload.config },
+  });
+  await settle();
+  start.dispatchEvent({ type: 'click' });
+  await settle();
+  assert.equal(m.supabase.roomUpdates.length, 1, 'default theme written once, not on every render');
+  assert.deepEqual(m.supabase.invokeCalls, [
+    { name: 'start-round', opts: { body: { room_code: 'CODE' } } },
+  ], 'one tap on Iniciar starts the round');
+  assert.deepEqual(m.goCalls, [
+    { name: 'countdown', params: { startedAt: '2026-01-01T10:00:05.000Z' } },
+  ]);
+});
+
+test('Impostor host default uses the last used theme remembered on this device', async () => {
+  m.state.isHost = true;
+  m.state.playerId = 'p1';
+  globalThis.localStorage.setItem('impostor:last-theme', 'Animales');
+  m.supabase.initialRoom = ROOM({ config: { game: 'impostor' } });
+  m.supabase.initialPlayers = FOUR_PLAYERS.slice(0, 3);
+  const tree = mountLobby();
+  await settle();
+
+  assert.equal(m.supabase.roomUpdates.length, 1);
+  assert.equal(m.supabase.roomUpdates[0].payload.config.custom_category, 'Animales');
+  const config = buttonWithText(tree, 'Configurar')[0];
+  assert.equal(textOf(config).replace(/\s+/g, ' ').trim(), 'Configurar · Animales');
+});
+
+test('a room config with a valid theme is never overwritten by the lobby default', async () => {
+  m.state.isHost = true;
+  m.state.playerId = 'p1';
+  m.supabase.initialRoom = ROOM({ config: READY_CONFIG });
+  m.supabase.initialPlayers = FOUR_PLAYERS.slice(0, 3);
+  const tree = mountLobby();
+  await settle();
+  assert.equal(m.supabase.roomUpdates.length, 0, 'an already configured room keeps its theme');
+  const config = buttonWithText(tree, 'Configurar')[0];
+  assert.equal(textOf(config).replace(/\s+/g, ' ').trim(), 'Configurar · Animales');
+  assert.equal(buttonWithText(tree, 'Iniciar partida')[0].getAttribute('aria-disabled'), null);
+});
+
+test('Impostor host with players but an empty/invalid theme stays blocked with hint and never starts', async () => {
   m.state.isHost = true;
   m.state.playerId = 'p1';
   m.supabase.initialRoom = ROOM({ config: { game: 'impostor' } });
   m.supabase.initialPlayers = FOUR_PLAYERS;
+  m.supabase.updateError = { message: 'boom' };
   const tree = mountLobby();
   await settle();
 
+  assert.equal(m.supabase.roomUpdates.length, 1, 'it tried to write the default once');
   const start = buttonWithText(tree, 'Iniciar partida')[0];
   const config = buttonWithText(tree, 'Configurar')[0];
-  assert.ok(start && config);
-  assert.equal(start.getAttribute('aria-disabled'), 'true');
+  assert.equal(start.getAttribute('aria-disabled'), 'true', 'the safety gate stays closed when the theme is not valid');
   assert.equal(start.hasAttribute('disabled'), false, 'aria-disabled keeps the button tappable');
   const hint = findAll(tree, (n) => hasClass(n, 'start-hint'))[0];
   assert.equal(textOf(hint).replace(/\s+/g, ' ').trim(), 'Primero elige el tema');
@@ -473,9 +574,36 @@ test('Impostor host with enough players but no saved theme keeps Iniciar aria-di
   assert.equal(textOf(hint).replace(/\s+/g, ' ').trim(), 'Primero elige el tema');
   assert.equal(hasClass(config, 'is-highlight'), true, 'Configurar is highlighted');
   assert.equal(doc.activeElement, config, 'Configurar receives focus');
+});
 
-  config.dispatchEvent({ type: 'click' });
-  assert.deepEqual(m.goCalls, [{ name: 'config', params: {} }]);
+test('Impostor host starting a round remembers the played theme on this device', async () => {
+  m.state.isHost = true;
+  m.state.playerId = 'p1';
+  m.supabase.initialRoom = ROOM({ config: { game: 'impostor' } });
+  m.supabase.initialPlayers = FOUR_PLAYERS.slice(0, 3);
+  const tree = mountLobby();
+  await settle();
+  buttonWithText(tree, 'Iniciar partida')[0].dispatchEvent({ type: 'click' });
+  await settle();
+  assert.equal(globalThis.localStorage.getItem('impostor:last-theme'), 'Personajes de Dragon Ball');
+});
+
+test('guest and subasta host lobbies never write the Impostor default config', async () => {
+  m.state.isHost = false;
+  m.supabase.initialRoom = ROOM();
+  m.supabase.initialPlayers = FOUR_PLAYERS.slice(0, 3);
+  mountLobby();
+  await settle();
+  assert.equal(m.supabase.roomUpdates.length, 0, 'guest lobby never writes room config');
+
+  m.supabase = makeSupabase();
+  m.state.isHost = true;
+  m.state.game = 'subasta';
+  m.supabase.initialRoom = ROOM({ config: { game: 'subasta' } });
+  m.supabase.initialPlayers = FOUR_PLAYERS.slice(0, 3);
+  mountLobby();
+  await settle();
+  assert.equal(m.supabase.roomUpdates.length, 0, 'subasta lobby keeps its own config flow');
 });
 
 test('Impostor host with saved theme but too few players keeps Iniciar disabled with the existing missing-player hint', async () => {
