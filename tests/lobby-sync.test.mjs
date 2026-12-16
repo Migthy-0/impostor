@@ -178,6 +178,7 @@ function pickMock(url) {
   if (url.endsWith('/src/shared/icons.js')) return ICONS_SRC;
   if (url.endsWith('/src/shared/avatar.js')) return AVATAR_SRC;
   if (url.endsWith('/src/shared/components/generating-overlay.js')) return OVERLAY_SRC;
+  if (url.endsWith('/src/games/impostor/partida.css')) return 'export {};';
   return null;
 }
 
@@ -438,7 +439,8 @@ test('subasta initial fetch routes to subasta-game/subasta-end exactly once', as
 test('countdown renders 3 (never 4) for a fresh server round, and still fires card at the absolute end', async () => {
   const renderCountdown = m.screens['countdown'];
   const shell = renderCountdown({ startedAt: '1970-01-01T00:00:00.000Z' }); // Date.now() mocked to 0
-  const num = shell.children[0].children[1];
+  const num = findAll(shell, (n) => String(n.className || '').split(/\s+/).includes('countdown'))[0];
+  assert.ok(num, 'countdown number missing');
   assert.equal(num.textContent, '3', 'fresh round must start at 3, not 4');
 
   // The absolute end (startedAt + 4000ms) must not change: card fires once the

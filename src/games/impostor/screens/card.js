@@ -10,10 +10,19 @@ import { buildQuery, buildUrl, buildExactUrl, parseInfo, titleMatches, firstSent
 import { describeWord } from '../descriptions.js';
 import { englishName, fandomUrl, parseFandomImage } from '../fandom-image.js';
 import { pageTimeout, clearPageTimeout, onPageLeave } from '../../../shared/lifecycle.js';
+import '../partida.css';
+
+/** Insert the centered screen title into the shared topbar when the DOM supports it. */
+const withTopbarTitle = (bar, text) => {
+  if (bar && typeof bar.insertBefore === 'function') {
+    bar.insertBefore(el('span', { class: 'topbar-title' }, text), bar.children[1] ?? null);
+  }
+  return bar;
+};
 
 /** Card reveal: only the owner sees their card; can hide it again. */
 registerScreen('card', () => {
-  const container = el('main', { class: 'screen card-screen has-dock' });
+  const container = el('main', { class: 'screen card-screen has-dock partida-screen' });
   // While the hand loads, show the face-down card itself: the swap is card to card, not text to card (the flash after a tie).
   container.append(el('div', { class: 'card face-down card-loading', 'aria-hidden': 'true' }));
   let sheet = null;
@@ -336,23 +345,40 @@ registerScreen('card', () => {
   };
 
   const build = (hand, tie = false, info = null) => {
-    const card = el('div', { class: 'card face-down', role: 'button', tabindex: '0', 'aria-label': 'Toca para revelar tu carta' });
+    const card = el('div', {
+      class: 'card ticket ticket--impostor card-ticket face-down',
+      role: 'button',
+      tabindex: '0',
+      'aria-label': 'Toca para revelar tu carta',
+      'aria-pressed': 'false',
+    });
+    const main = el('div', { class: 't-main' });
+    const players = info?.players ?? 0;
+    const impostors = info?.impostors ?? 1;
+    const stub = el(
+      'div',
+      { class: 't-stub', 'aria-hidden': 'true' },
+      el('span', { class: 't-stub-ic' }, icons.secret('ic')),
+      el('span', { class: 't-stub-num' }, String(impostors), players > 0 ? el('small', {}, `/${players}`) : null),
+      el('span', { class: 't-stub-label' }, impostors === 1 ? 'impostor' : 'impostores'),
+    );
+    card.append(el('span', { class: 't-band', 'aria-hidden': 'true' }), main, stub);
     let revealed = false;
 
     const paint = () => {
       card.classList.toggle('face-down', !revealed);
       card.classList.toggle('card-revealed', revealed);
+      card.setAttribute('aria-pressed', String(revealed));
       card.setAttribute('aria-label', revealed ? 'Carta revelada, toca para ocultar' : 'Toca para revelar tu carta');
-      card.replaceChildren();
       if (!revealed) {
-        card.append(
+        main.replaceChildren(
           icons.eye('ic card-eye'),
           el('span', { class: 'tap-hint' }, 'Toca para ver tu carta'),
         );
         return;
       }
       if (hand.is_impostor) {
-        card.append(
+        main.replaceChildren(
           icons.secret('ic card-glyph'),
           el('span', { class: 'impostor-label' }, 'IMPOSTOR'),
           el('span', { class: 'card-sub' }, 'No tienes palabra — inventa y que no te descubran'),
@@ -361,7 +387,8 @@ registerScreen('card', () => {
             : []),
         );
       } else {
-        card.append(
+        main.replaceChildren(
+          el('span', { class: 't-title' }, 'Tu palabra'),
           el('span', { class: 'word' }, hand.word),
           el('button', {
             class: 'eye-btn',
@@ -386,19 +413,28 @@ registerScreen('card', () => {
     card.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), flip()));
 
     const readyMsg = el('p', { class: 'hint redeal-error', role: 'alert' });
+    const cfg = state.room?.config;
+    const category = cfg?.category === 'custom'
+      ? cfg.custom_category
+      : CATEGORIES.find((c) => c.id === cfg?.category)?.name;
+    const kickerText = [category, state.roomCode ? `Sala ${state.roomCode}` : null].filter(Boolean).join(' · ') || 'Impostor';
     container.replaceChildren(...[
-      topbar(leave, 'Salir'),
+      withTopbarTitle(topbar(leave, 'Salir'), 'Carta'),
       el('div', { class: 'stage' },
-      el('p', { class: 'hint' }, `Carta de ${state.playerName ?? 'ti'} · sala ${state.roomCode ?? ''}`),
-      tie ? el('p', { class: 'hint tie-note', role: 'status' }, icons.alert('ic-inline'), ' Empate: nadie fue eliminado. Vuelvan a votar cuando estén listos.') : null,
-      card,
-      info
-        ? el('div', { class: 'card-rules' },
-            el('p', { class: 'hint' }, `${info.players} jugadores · ${info.impostors} ${info.impostors === 1 ? 'impostor' : 'impostores'} · ${info.voteSeconds} s para votar`),
-            el('p', { class: 'hint' }, info.players >= 5
-              ? 'Expulsar a un tripulante no termina la partida si quedan más tripulantes que impostores.'
-              : 'Con menos de 5 jugadores, la primera expulsión termina la ronda.'))
-        : null,
+        el('header', { class: 'head' },
+          el('span', { class: 'kicker' }, kickerText),
+          el('h1', { class: 'heading' }, 'Tu carta'),
+        ),
+        tie ? el('p', { class: 'hint tie-note', role: 'status' }, icons.alert('ic-inline'), ' Empate: nadie fue eliminado. Vuelvan a votar cuando estén listos.') : null,
+        card,
+        el('p', { class: 'hint center' }, `Carta de ${state.playerName ?? 'ti'} · sala ${state.roomCode ?? ''}`),
+        info
+          ? el('div', { class: 'card-rules' },
+              el('p', { class: 'hint' }, `${info.players} jugadores · ${info.impostors} ${info.impostors === 1 ? 'impostor' : 'impostores'} · ${info.voteSeconds} s para votar`),
+              el('p', { class: 'hint' }, info.players >= 5
+                ? 'Expulsar a un tripulante no termina la partida si quedan más tripulantes que impostores.'
+                : 'Con menos de 5 jugadores, la primera expulsión termina la ronda.'))
+          : null,
       ),
       el('div', { class: 'dock' }, el('button', {
         class: 'btn primary',
@@ -457,7 +493,7 @@ registerScreen('card', () => {
   // button; they watch and follow the room to the final result.
   const buildExpelled = () => {
     container.replaceChildren(...[
-      topbar(leave, 'Salir'),
+      withTopbarTitle(topbar(leave, 'Salir'), 'Carta'),
       el('div', { class: 'stage' },
         el('div', { class: 'verdict lose' },
           icons.ghost('ic verdict-glyph'),

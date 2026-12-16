@@ -185,6 +185,7 @@ function pickMock(url) {
   if (url.endsWith('/src/shared/icons.js')) return ICONS_SRC;
   if (url.endsWith('/src/shared/avatars.js')) return AVATARS_SRC;
   if (url.endsWith('/src/shared/version.js')) return VERSION_SRC;
+  if (url.endsWith('/src/games/impostor/partida.css')) return 'export {};';
   return null;
 }
 

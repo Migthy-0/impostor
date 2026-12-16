@@ -77,10 +77,19 @@ const PRESENCE_SRC = `
 export const createPresenceTracker = () => ({ observe: () => 'alive' });
 `;
 
+const ICONS_SRC = `
+const g = () => globalThis.__countdownMocks;
+export const icons = new Proxy({}, {
+  get() { return (cls = 'ic') => g().el('svg', { class: cls }); },
+});
+`;
+
 function pickMock(url) {
   if (url.endsWith('/src/shared/ui.js')) return UI_SRC;
   if (url.endsWith('/src/shared/supabase.js')) return SUPABASE_SRC;
   if (url.endsWith('/src/shared/presence.js')) return PRESENCE_SRC;
+  if (url.endsWith('/src/shared/icons.js')) return ICONS_SRC;
+  if (url.endsWith('/src/games/impostor/partida.css')) return 'export {};';
   return null;
 }
 
@@ -108,6 +117,16 @@ const { state } = await import('../src/shared/state.js');
 await import('../src/games/impostor/screens/countdown.js');
 
 const renderCountdown = m.screens['countdown'];
+
+function findByClass(node, cls) {
+  if (!node || typeof node !== 'object') return null;
+  if (String(node.className || '').split(/\s+/).includes(cls)) return node;
+  for (const child of node.children ?? []) {
+    const hit = findByClass(child, cls);
+    if (hit) return hit;
+  }
+  return null;
+}
 
 function resetState() {
   state.playerId = null;
@@ -141,7 +160,8 @@ test('countdown with no startedAt param uses state.roundStartedAt (not a fresh 4
   // show 3; the synced round must show the 2s that actually remain.
   state.roundStartedAt = '1969-12-31T23:59:58.000Z';
   const shell = renderCountdown({});
-  const num = shell.children[0].children[1];
+  const num = findByClass(shell, 'countdown');
+  assert.ok(num, 'countdown number missing');
   assert.equal(num.textContent, '2', 'countdown ignored state.roundStartedAt');
 
   // The card still fires at the absolute end (started_at + 4000ms), not 4s
@@ -158,7 +178,8 @@ test('countdown with no startedAt param uses state.roundStartedAt (not a fresh 4
 test('late arrival (round end already passed) flips to card without a fresh count', () => {
   // The round ended long before mount (started 60s ago, 4s window elapsed).
   const shell = renderCountdown({ startedAt: '1969-12-31T23:59:00.000Z' });
-  const stack = shell.children[0];
+  const stack = findByClass(shell, 'count-stack');
+  assert.ok(stack, 'countdown stack missing');
   assert.equal(m.goCalls.filter((c) => c.name === 'card').length, 0, 'card fired synchronously during render');
   assert.equal(stack.classList.contains('explode'), false, 'late arrival ran the countdown to its explode transition');
   mock.timers.tick(1);
@@ -169,7 +190,8 @@ test('late arrival (round end already passed) flips to card without a fresh coun
 
 test('genuinely local round (no startedAt and no state.roundStartedAt) still counts a fresh 4s', () => {
   const shell = renderCountdown({});
-  const num = shell.children[0].children[1];
+  const num = findByClass(shell, 'countdown');
+  assert.ok(num, 'countdown number missing');
   assert.equal(num.textContent, '3', 'local round must start at 3, not 4');
 
   mock.timers.tick(3999);

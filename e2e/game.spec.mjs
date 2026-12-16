@@ -11,6 +11,20 @@ const BASE = process.env.E2E_URL ?? 'http://localhost:4321/impostor/';
 const ORIGIN = new URL(BASE).origin;
 const NAMES = ['QaHost', 'QaDos', 'QaTres', 'QaCuatro'];
 const READY = 'Todos listos, a votar';
+const WIDTHS = [360, 390, 412];
+
+/** Every in-game screen must fit 360/390/412 phones without horizontal scroll. */
+async function fitsWidths(page, label) {
+  const original = page.viewportSize() ?? { width: 390, height: 844 };
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 844 });
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow, `${label} @${width}px: horizontal overflow px`).toBeLessThanOrEqual(0);
+  }
+  await page.setViewportSize(original);
+}
 
 async function newPlayer(browser, backend, blocked) {
   const ctx = await browser.newContext({
@@ -71,10 +85,15 @@ test('four phones: draft, then the impostor is voted out and the result shows', 
     await phoneCheck(host.page, 'config-host');
     await host.page.getByRole('button', { name: /Iniciar partida/ }).click();
 
+    // Reparto (countdown) and every following screen must fit the three phone widths.
+    await expect(host.page.locator('.countdown-screen')).toBeVisible({ timeout: 20_000 });
+    await fitsWidths(host.page, 'reparto-host');
+
     // Everybody gets a card. First tap on "listo": the waiting screen names who is missing.
     for (const p of players) {
       await expect(p.page.getByText(READY)).toBeVisible({ timeout: 40_000 });
     }
+    await fitsWidths(players[0].page, 'carta-player');
     await players[0].page.getByText(READY).click();
     await expect(players[0].page.getByText(/Faltan:/)).toBeVisible({ timeout: 15_000 });
     await phoneCheck(players[0].page, 'waiting-player');
@@ -84,6 +103,7 @@ test('four phones: draft, then the impostor is voted out and the result shows', 
 
     // Vote 1: everybody skips. Nobody is out, so it is a tie.
     await expect(players[0].page.getByText('Tiempo para votar')).toBeVisible({ timeout: 30_000 });
+    await fitsWidths(players[0].page, 'votacion-player');
     for (const p of players) {
       await p.page.getByRole('button', { name: 'Omitir voto' }).click();
     }
@@ -137,6 +157,7 @@ test('four phones: draft, then the impostor is voted out and the result shows', 
     for (const p of table) {
       await expect(p.page.getByText(/otra ronda/)).toBeVisible({ timeout: 60_000 });
     }
+    await fitsWidths(table[0].page, 'resultado-host');
     await phoneCheck(table[0].page, 'result-host');
     await phoneCheck(table[1].page, 'result-player');
 

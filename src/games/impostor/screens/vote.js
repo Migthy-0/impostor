@@ -6,6 +6,15 @@ import { avatarBadge } from '../../../shared/avatars.js';
 import { isNewRound } from '../redeal.js';
 import { isOutdated, OUTDATED_MSG } from '../../../shared/version.js';
 import { pageInterval, clearPageInterval } from '../../../shared/lifecycle.js';
+import '../partida.css';
+
+/** Insert the centered screen title into the shared topbar when the DOM supports it. */
+const withTopbarTitle = (bar, text) => {
+  if (bar && typeof bar.insertBefore === 'function') {
+    bar.insertBefore(el('span', { class: 'topbar-title' }, text), bar.children[1] ?? null);
+  }
+  return bar;
+};
 
 /**
  * Room UPDATE shared by the vote and result watchers. Returns true when the
@@ -46,8 +55,15 @@ registerScreen('vote', () => {
   let loaded = false;
   let pendingDeadline = 0;
   let renderVotingFn = null;
+  const screenHead = (sub) => el(
+    'header',
+    { class: 'head' },
+    el('span', { class: 'kicker' }, state.roomCode ? `Votación · Sala ${state.roomCode}` : 'Votación'),
+    el('h1', { class: 'heading' }, '¿Quién es el impostor?'),
+    ...(sub ? [el('p', { class: 'head-sub' }, sub)] : []),
+  );
   const container = el('div', { class: 'vote-body' },
-    el('h2', {}, '¿Quién es el impostor?'),
+    screenHead(null),
     el('p', { class: 'hint' }, 'Cargando jugadores…'),
   );
 
@@ -62,7 +78,7 @@ registerScreen('vote', () => {
     ]);
     if (error || !players?.length) {
       container.replaceChildren(
-        el('h2', {}, '¿Quién es el impostor?'),
+        screenHead(null),
         el('p', { class: 'hint' }, 'No se pudieron cargar los jugadores'),
       );
       return;
@@ -77,7 +93,7 @@ registerScreen('vote', () => {
 
     if (eliminated.includes(state.playerId)) {
       container.replaceChildren(
-        el('h2', {}, '¿Quién es el impostor?'),
+        screenHead(null),
         el('p', { class: 'waiting-chip' }, icons.secret('ic-inline'), ' Ya no votas en esta ronda. Espera el resultado…'),
       );
       return;
@@ -122,25 +138,58 @@ registerScreen('vote', () => {
       if (armed) return;
       armed = true;
       clearPageInterval(waitTimer);
-      list = el('div', { class: 'vote-list' });
+      list = el('div', { class: 'vote-list', role: 'group', 'aria-label': 'Elige a quién acusar' });
       for (const p of others) {
         const b = el(
           'button',
-          { class: 'btn vote-btn', onclick: () => castVote(b, p.id) },
-          icons.users('ic-inline'),
-          avatarBadge(p, { el, icons }),
-          el('span', {}, p.name),
+          { class: 'btn vote-btn ticket ticket--impostor vote-ticket', type: 'button', onclick: () => castVote(b, p.id) },
+          el('span', { class: 't-band', 'aria-hidden': 'true' }),
+          el(
+            'span',
+            { class: 't-main' },
+            avatarBadge(p, { el, icons }),
+            el('span', { class: 'vote-name' }, p.name),
+          ),
+          el(
+            'span',
+            { class: 't-stub', 'aria-hidden': 'true' },
+            el('span', { class: 't-stub-ic' }, icons.vote('ic')),
+            el('span', { class: 't-stub-label' }, 'Votar'),
+          ),
         );
         list.append(b);
       }
-      const skipBtn = el('button', { class: 'btn ghost vote-btn skip-btn', onclick: () => castVote(skipBtn, 'skip') },
-        icons.eyeOff('ic-inline'), el('span', {}, 'Omitir voto'));
+      const skipBtn = el(
+        'button',
+        {
+          class: 'btn ghost vote-btn skip-btn ticket ticket--impostor vote-ticket skip-ticket',
+          type: 'button',
+          onclick: () => castVote(skipBtn, 'skip'),
+        },
+        el(
+          'span',
+          { class: 't-main' },
+          el('span', { class: 'player-avatar', 'aria-hidden': 'true' }, icons.eyeOff('ic')),
+          el('span', { class: 'vote-name' }, 'Omitir voto'),
+        ),
+        el(
+          'span',
+          { class: 't-stub', 'aria-hidden': 'true' },
+          el('span', { class: 't-stub-ic' }, icons.eyeOff('ic')),
+          el('span', { class: 't-stub-label' }, 'Pasar'),
+        ),
+      );
       list.append(skipBtn);
-      waiting = el('div', {}, el('p', { class: 'waiting-chip' }, icons.vote('ic-inline'), ' Elige a quién acusan…'));
-      const timer = el('p', { class: 'hint vote-timer', role: 'timer' });
+      waiting = el(
+        'div',
+        { class: 'vote-status', role: 'status' },
+        el('p', { class: 'waiting-chip' }, icons.vote('ic-inline'), ' Elige a quién acusan…'),
+      );
+      const timerText = el('span', {}, '');
+      const timer = el('p', { class: 'hint vote-timer timer-chip', role: 'timer' }, icons.timer('ic-inline'), ' ', timerText);
       const tick = () => {
         const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
-        timer.textContent = `Tiempo para votar: ${left} s`;
+        timerText.textContent = `Tiempo para votar: ${left} s`;
         timer.classList.toggle('urgent', left <= 5);
         if (left === 0 && !voted) {
           clearPageInterval(clock);
@@ -153,8 +202,7 @@ registerScreen('vote', () => {
       }, 250);
       tick();
       container.replaceChildren(
-        el('h2', {}, '¿Quién es el impostor?'),
-        el('p', { class: 'hint' }, afterElimination
+        screenHead(afterElimination
           ? `${alive.length} siguen en la partida`
           : `${players.length} juegan — uno no sabe su palabra`),
         timer,
@@ -171,7 +219,7 @@ registerScreen('vote', () => {
       const waitMsg = el('p', { class: 'waiting-chip' }, icons.timer('ic-inline'), ' Esperando a que todos toquen “Todos listos”…');
       // Who still has to tap "listo": the name list updates by itself while waiting.
       const missing = el('p', { class: 'hint wait-missing', role: 'status' }, 'Revisando quién falta…');
-      container.replaceChildren(el('h2', {}, '¿Quién es el impostor?'), waitMsg, missing);
+      container.replaceChildren(screenHead(null), waitMsg, missing);
       const refreshMissing = async () => {
         if (!container.isConnected) return clearPageInterval(waitTimer);
         const { data } = await supabase.from('players').select('id, name, avatar, ready_at').eq('room_code', state.roomCode);
@@ -257,14 +305,20 @@ registerScreen('vote', () => {
 
   return el(
     'main',
-    { class: 'screen vote' },
-    topbar(() => leaveRoom().finally(() => go('home')), 'Salir'),
-    container,
+    { class: 'screen vote vote-screen partida-screen' },
+    withTopbarTitle(topbar(() => leaveRoom().finally(() => go('home')), 'Salir'), 'Votación'),
+    el('div', { class: 'stage' }, container),
   );
 });
 
 registerScreen('result', () => {
   const box = el('div', { class: 'result' });
+  const resultHead = () => el(
+    'header',
+    { class: 'head' },
+    el('span', { class: 'kicker' }, state.roomCode ? `Sala ${state.roomCode}` : 'Resultado'),
+    el('h1', { class: 'heading' }, 'Resultado'),
+  );
   // Host-only controls. The joiner sees a waiting chip, never a button that
   // silently does nothing.
   const controls = el('div', { class: 'result-actions' });
@@ -337,8 +391,7 @@ registerScreen('result', () => {
         .sort((a, b) => b.votes - a.votes)
         .map((v) =>
           el('p', { class: `tally-row${v.id === state.playerId ? ' me' : ''}` },
-            avatarBadge(v, { el, icons }),
-            el('span', { class: 'tally-name' }, v.name),
+            el('span', { class: 'tally-name' }, avatarBadge(v, { el, icons }), v.name),
             el('span', { class: 'tally-count' }, `${v.votes} ${v.votes === 1 ? 'voto' : 'votos'}`),
           ),
         ),
@@ -354,18 +407,28 @@ registerScreen('result', () => {
     const headline = revealed
       ? `${eliminated.name} ${revealed.was_impostor ? 'sí era impostor' : 'no era impostor'}`
       : `${eliminated.name} ha sido expulsado`;
-    box.replaceChildren(...[
-      el('div', { class: 'verdict' },
-        icons.vote('ic verdict-glyph'),
-        el('h3', {}, headline),
+    box.replaceChildren(
+      el('div', { class: 'ticket ticket--impostor result-ticket' },
+        el('span', { class: 't-band', 'aria-hidden': 'true' }),
+        el('div', { class: 't-main' },
+          el('div', { class: 'verdict' },
+            icons.vote('ic verdict-glyph'),
+            el('h3', {}, headline),
+          ),
+          // Absent when the reveal option is off: the count would give the role away.
+          ...(left === undefined
+            ? []
+            : [el('p', { class: 'verdict-kicker' },
+                `Quedan ${left} ${left === 1 ? 'impostor' : 'impostores'} en la partida.`)]),
+        ),
+        el('div', { class: 't-stub', 'aria-hidden': 'true' },
+          el('span', { class: 't-stub-ic' }, icons.vote('ic')),
+          el('span', { class: 't-stub-num' }, '1'),
+          el('span', { class: 't-stub-label' }, 'fuera'),
+        ),
       ),
-      // Absent when the reveal option is off: the count would give the role away.
-      left === undefined
-        ? null
-        : el('p', { class: 'verdict-kicker' },
-            `Quedan ${left} ${left === 1 ? 'impostor' : 'impostores'} en la partida.`),
       tallyBlock(votes),
-    ].filter(Boolean));
+    );
     renderControls('eliminated');
   };
 
@@ -394,20 +457,31 @@ registerScreen('result', () => {
       kicker = caught ? 'Atrapaste al impostor.' : 'El impostor se te escapó.';
     }
 
+    const impostorCount = impostors?.length ?? 0;
     box.replaceChildren(
-      el('div', { class: `verdict ${iWon ? 'win' : 'lose'}` },
-        iWon ? icons.trophy('ic verdict-glyph') : icons.secret('ic verdict-glyph'),
-        el('h3', {}, headline),
-      ),
-      el('p', { class: 'verdict-kicker' }, kicker),
-      el('div', { class: 'stats' },
-        el('p', { class: 'stat-line' },
-          el('span', { class: 'stat-label' }, 'Impostor'),
-          el('span', { class: 'stat-value' }, impostors.join(', ')),
+      el('div', { class: 'ticket ticket--impostor result-ticket' },
+        el('span', { class: 't-band', 'aria-hidden': 'true' }),
+        el('div', { class: 't-main' },
+          el('div', { class: `verdict ${iWon ? 'win' : 'lose'}` },
+            iWon ? icons.trophy('ic verdict-glyph') : icons.secret('ic verdict-glyph'),
+            el('h3', {}, headline),
+          ),
+          el('p', { class: 'verdict-kicker' }, kicker),
+          el('div', { class: 'stats' },
+            el('p', { class: 'stat-line' },
+              el('span', { class: 'stat-label' }, 'Impostor'),
+              el('span', { class: 'stat-value' }, impostors.join(', ')),
+            ),
+            el('p', { class: 'stat-line' },
+              el('span', { class: 'stat-label' }, 'Palabra'),
+              el('span', { class: 'stat-value' }, res.word ?? ''),
+            ),
+          ),
         ),
-        el('p', { class: 'stat-line' },
-          el('span', { class: 'stat-label' }, 'Palabra'),
-          el('span', { class: 'stat-value' }, `«${res.word ?? ''}»`),
+        el('div', { class: 't-stub', 'aria-hidden': 'true' },
+          el('span', { class: 't-stub-ic' }, impostorCount > 0 ? icons.secret('ic') : icons.eye('ic')),
+          el('span', { class: 't-stub-num' }, String(impostorCount)),
+          el('span', { class: 't-stub-label' }, impostorCount === 1 ? 'impostor' : 'impostores'),
         ),
       ),
       tallyBlock(votes),
@@ -504,9 +578,9 @@ registerScreen('result', () => {
 
   return el(
     'main',
-    { class: 'screen result-screen has-dock' },
-    topbar(leave, 'Salir'),
-    el('div', { class: 'stage' }, el('h2', {}, 'Resultado'), box),
+    { class: 'screen result-screen has-dock partida-screen' },
+    withTopbarTitle(topbar(leave, 'Salir'), 'Resultado'),
+    el('div', { class: 'stage' }, resultHead(), box),
     el('div', { class: 'dock' }, controls),
   );
 });
