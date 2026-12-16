@@ -1,0 +1,747 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Impostor — Partida · 01 Cartelera de boletos</title>
+<style>
+  /* Tokens: src/shared/styles/game-shell.css :root + cartelera --gc family (rooms.css / config.css) */
+  :root {
+    --bg: #0d0b1e; --surface: #16122e; --surface-2: #1f1a45; --surface-3: #2a2358;
+    --accent: #ff4d6d; --accent-deep: #c9184a; --accent-2: #4dc9ff; --gold: #f7c948;
+    --win: #4ade80; --text: #f4f2ff; --text-dim: #9b94c0; --violet: #a855f7; --lilac: #d8b4fe;
+    --magenta: #e879f9; --violet-lit: #c084fc;
+    --line: rgb(168 85 247 / 0.5); --line-soft: rgb(168 85 247 / 0.28);
+    --radius: 16px; --radius-sticker: 12px; --radius-btn: 10px;
+    --glow-v: 0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3);
+    --glow-r: 0 0 16px rgb(255 77 109 / 0.55), 0 0 36px rgb(255 77 109 / 0.3);
+    --neon: 0 0 12px rgb(216 180 254 / 0.7), 0 0 32px rgb(168 85 247 / 0.8), 0 0 64px rgb(232 121 249 / 0.5);
+    --neon-soft: 0 0 10px rgb(216 180 254 / 0.55), 0 0 26px rgb(168 85 247 / 0.55);
+    --panel: linear-gradient(180deg, var(--surface-2), var(--surface));
+    --halo: 0 0 26px rgb(168 85 247 / 0.2), 0 12px 30px rgb(0 0 0 / 0.45);
+    --gc: var(--accent);
+    --gc-soft: rgb(255 77 109 / 0.14);
+    --gc-line: rgb(255 77 109 / 0.55);
+    --gc-glow: rgb(255 77 109 / 0.35);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; min-height: 100dvh; }
+  body {
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(1000px 520px at 50% -12%, rgb(168 85 247 / 0.2), transparent 62%),
+      radial-gradient(800px 400px at 85% 112%, rgb(232 121 249 / 0.08), transparent 55%),
+      linear-gradient(transparent, rgb(0 0 0 / 0.4));
+    background-attachment: fixed;
+    color: var(--text);
+    font-family: system-ui, -apple-system, sans-serif;
+    display: flex; justify-content: center;
+  }
+  button { font-family: inherit; }
+  svg.ic {
+    width: 1.2rem; height: 1.2rem; flex: none; fill: none; stroke: currentColor;
+    stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+  }
+  svg.ic-inline {
+    width: 1.05rem; height: 1.05rem; flex: none; fill: none; stroke: currentColor;
+    stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -0.16em;
+  }
+  :focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+
+  /* ---------- Marco de teléfono (chrome del artboard) ---------- */
+  .phone {
+    width: 100%; max-width: 390px; height: 100vh; height: 100dvh;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  @media (min-width: 480px) {
+    body { align-items: center; padding: 1.5rem 0; }
+    .phone {
+      height: min(844px, calc(100dvh - 3rem));
+      border-radius: 26px; border: 1.5px solid var(--surface-3);
+      box-shadow: 0 18px 40px rgb(0 0 0 / 0.45), 0 0 26px rgb(168 85 247 / 0.2), inset 0 1px 0 rgb(255 255 255 / 0.06);
+    }
+  }
+
+  /* ---------- Selector de estados ---------- */
+  .switcher {
+    flex: none; position: relative; z-index: 30; display: flex;
+    padding: calc(.45rem + env(safe-area-inset-top, 0px)) max(.35rem, env(safe-area-inset-right, 0px)) .35rem max(.35rem, env(safe-area-inset-left, 0px));
+    background: rgb(13 11 30 / 0.78); backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgb(244 242 255 / 0.08);
+  }
+  .switcher [role="tab"] {
+    flex: 1 1 auto; min-width: 0; min-height: 2.75rem; padding: 0 .1rem; background: transparent; border: 0;
+    border-bottom: 2px solid transparent; color: var(--text-dim); cursor: pointer;
+    font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em;
+    line-height: 1.1; white-space: nowrap; transition: color .15s ease, border-color .15s ease;
+  }
+  .switcher [role="tab"]:hover { color: var(--text); }
+  .switcher [role="tab"][aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+
+  .panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .screen { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .screen::before {
+    content: ''; position: absolute; top: 0; left: 50%; width: min(100%, 560px); height: 55%;
+    transform: translateX(-50%); pointer-events: none; z-index: 0;
+    background: linear-gradient(180deg, rgb(216 180 254 / 0.16), rgb(168 85 247 / 0.03) 80%, transparent);
+    clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%);
+  }
+  .screen > * { position: relative; z-index: 1; }
+
+  /* ---------- Topbar ---------- */
+  .topbar {
+    flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .5rem;
+    padding: .45rem max(.75rem, env(safe-area-inset-right, 0px)) .2rem max(.75rem, env(safe-area-inset-left, 0px));
+  }
+  .btn-back {
+    justify-self: start; display: inline-flex; align-items: center; gap: .35rem;
+    min-height: 2.75rem; padding: 0 .55rem; border: 0; border-radius: var(--radius-btn);
+    background: transparent; color: var(--lilac); font-size: .95rem; font-weight: 700; cursor: pointer;
+  }
+  .btn-back:hover { color: var(--text); text-shadow: 0 0 12px rgb(168 85 247 / 0.8); }
+  .topbar-title {
+    margin: 0; text-align: center; font-size: .9rem; font-weight: 800; text-transform: uppercase;
+    letter-spacing: .12em; text-shadow: var(--neon-soft); white-space: nowrap;
+  }
+  .music-btn {
+    justify-self: end; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0;
+    border-radius: 50%; border: 1.5px solid rgb(168 85 247 / 0.4); background: rgb(0 0 0 / 0.35);
+    color: var(--text-dim); cursor: pointer;
+    transition: color .15s ease, border-color .15s ease, box-shadow .15s ease, background .15s ease;
+  }
+  .music-btn:hover { color: var(--text); border-color: var(--lilac); }
+  .music-btn[aria-pressed="true"] { color: var(--lilac); border-color: var(--violet); background: rgb(168 85 247 / 0.18); box-shadow: var(--glow-v); }
+  .music-btn .music-btn__on { display: none; }
+  .music-btn[aria-pressed="true"] .music-btn__on { display: grid; }
+  .music-btn[aria-pressed="true"] .music-btn__off { display: none; }
+  .countdown-music { position: absolute; top: .9rem; right: .9rem; z-index: 3; }
+
+  /* ---------- Stage ---------- */
+  .stage {
+    flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    display: flex; flex-direction: column; gap: .9rem;
+    padding: .35rem 1rem calc(1rem + env(safe-area-inset-bottom, 0px));
+  }
+  .stage > * { flex: none; }
+  .stage--center { justify-content: center; padding-top: .5rem; }
+
+  /* ---------- Cabecera póster ---------- */
+  .head { display: flex; flex-direction: column; gap: .35rem; }
+  .kicker {
+    align-self: flex-start; display: inline-flex; padding: .25rem .65rem; border-radius: 999px;
+    border: 1.5px solid var(--accent); color: var(--accent); background: rgb(255 77 109 / 0.08);
+    font-size: .68rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
+    transform: rotate(-2deg);
+  }
+  .heading {
+    margin: 0; font-size: clamp(2rem, 10vw, 2.6rem); line-height: .88; font-weight: 900;
+    letter-spacing: -.025em; text-transform: uppercase;
+    background: linear-gradient(95deg, var(--text) 22%, var(--lilac) 66%, var(--accent) 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .head-sub { margin: 0; font-size: .9rem; font-weight: 600; line-height: 1.35; color: var(--text-dim); }
+  .hint { margin: 0; color: var(--text-dim); font-size: .85rem; line-height: 1.4; }
+  .hint.center { text-align: center; }
+
+  /* ---------- Boleto cartelera ---------- */
+  .ticket {
+    --stub: 5.2rem;
+    position: relative; display: grid; grid-template-columns: minmax(0, 1fr) var(--stub);
+    width: 100%; overflow: hidden;
+    border: 1.5px solid var(--surface-3); border-radius: var(--radius);
+    background: var(--panel); color: var(--text);
+    box-shadow: 0 10px 26px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  }
+  .ticket::before, .ticket::after {
+    content: ''; position: absolute; z-index: 3; width: 18px; height: 18px; border-radius: 50%;
+    left: calc(100% - var(--stub) - 9px); background: var(--bg);
+  }
+  .ticket::before { top: -9px; }
+  .ticket::after { bottom: -9px; }
+  .t-band {
+    position: absolute; inset: 0 0 auto 0; height: 7px; z-index: 1;
+    background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 6px, transparent 6px 12px), var(--gc);
+    box-shadow: 0 2px 16px var(--gc);
+  }
+  .t-main { display: flex; flex-direction: column; gap: .55rem; min-width: 0; padding: 1.3rem 1rem 1.05rem 1.05rem; }
+  .t-title {
+    display: flex; align-items: center; gap: .45rem; margin: 0;
+    font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .1em;
+    color: var(--text-dim); line-height: 1.2;
+  }
+  .t-title svg { color: var(--gc); }
+  .t-note { margin: 0; font-size: .82rem; font-weight: 600; color: var(--text-dim); }
+  .t-stub {
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .35rem;
+    padding: 1.15rem .35rem 1rem; border-left: 2px dashed rgb(216 180 254 / 0.3);
+    background: rgb(0 0 0 / 0.18); text-align: center;
+  }
+  .t-stub-ic {
+    display: grid; place-items: center; width: 2.6rem; height: 2.6rem; flex: none;
+    border-radius: var(--radius-btn); border: 1.5px solid var(--gc-line); background: var(--gc-soft);
+    color: var(--gc); box-shadow: 0 0 14px var(--gc-glow); transform: rotate(3deg);
+  }
+  .t-stub-ic svg { width: 1.25rem; height: 1.25rem; }
+  .t-stub-num { font-size: 1.9rem; font-weight: 900; line-height: .9; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+  .t-stub-num small { font-size: .8rem; font-weight: 800; color: var(--text-dim); letter-spacing: 0; margin-left: 1px; }
+  .t-stub-label { font-size: .54rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--text-dim); line-height: 1.15; }
+
+  /* ---------- Reparto ---------- */
+  .count-ticket .t-main { align-items: flex-start; gap: .5rem; }
+  .count-label { margin: 0; font-size: .8rem; font-weight: 800; text-transform: uppercase; letter-spacing: .14em; color: var(--lilac); }
+  .count-num {
+    margin: 0; font-size: clamp(4.4rem, 24vw, 6.4rem); font-weight: 900; line-height: .95; color: var(--text);
+    font-variant-numeric: tabular-nums; text-shadow: var(--neon);
+  }
+  .count-ticket .t-note { padding-bottom: .15rem; }
+  .facts-line {
+    display: flex; align-items: center; justify-content: center; gap: .45rem; margin: 0;
+    font-size: .85rem; font-weight: 600; color: var(--text-dim); text-align: center;
+  }
+  .facts-line svg { color: var(--lilac); }
+
+  /* ---------- Carta ---------- */
+  .demo-row { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+  .demo-label { font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: var(--text-dim); }
+  .demo-chip {
+    display: inline-flex; align-items: center; gap: .35rem; min-height: 2.75rem; padding: .4rem .8rem;
+    border-radius: 999px; border: 1.5px solid var(--line-soft); background: rgb(0 0 0 / 0.35);
+    color: var(--text-dim); font-size: .82rem; font-weight: 800; cursor: pointer;
+    transition: border-color .15s ease, color .15s ease, background .15s ease, box-shadow .15s ease;
+  }
+  .demo-chip:hover { color: var(--text); border-color: var(--lilac); }
+  .demo-chip[aria-pressed="true"] {
+    color: var(--text); border-color: var(--lilac); background: rgb(168 85 247 / 0.22);
+    box-shadow: 0 0 14px rgb(168 85 247 / 0.45), inset 0 0 0 1px rgb(216 180 254 / 0.25);
+  }
+  .card-ticket {
+    --stub: 4.4rem; min-height: 19rem; cursor: pointer; text-align: center;
+    transition: border-color .2s ease, box-shadow .2s ease, transform .25s cubic-bezier(.2, 1.2, .4, 1);
+  }
+  .card-ticket::before, .card-ticket::after { left: calc(100% - var(--stub) - 9px); }
+  .card-ticket .t-main { align-items: center; justify-content: center; gap: .6rem; padding: 1.6rem 1rem 1.3rem; }
+  .card-ticket.face-down {
+    background: repeating-linear-gradient(45deg, rgb(168 85 247 / 0.06) 0 10px, transparent 10px 20px), var(--panel);
+  }
+  .card-ticket.revealed {
+    background: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.03) 0 12px, transparent 12px 24px), var(--panel);
+    border-color: var(--violet);
+    box-shadow: var(--halo), inset 0 1px 0 rgb(255 255 255 / 0.08);
+  }
+  .card-ticket:active { transform: scale(.985); }
+  .card-ticket .t-stub { border-left-color: rgb(216 180 254 / 0.3); }
+  .card-eye { color: var(--lilac); }
+  .card-glyph { width: 2.7rem; height: 2.7rem; color: var(--lilac); }
+  .tap-hint { color: var(--lilac); font-size: .92rem; font-weight: 700; }
+  .word {
+    font-size: 2.5rem; font-weight: 900; line-height: 1; letter-spacing: .01em; padding: .35rem 0;
+    text-align: center; text-shadow: var(--neon-soft); overflow-wrap: anywhere;
+  }
+  .impostor-label {
+    font-size: 1.8rem; font-weight: 900; letter-spacing: .12em; color: var(--text);
+    text-shadow: var(--neon-soft); line-height: 1.05;
+  }
+  .card-sub { font-size: .82rem; color: rgb(255 255 255 / 0.75); padding: 0 .8rem; text-align: center; line-height: 1.35; }
+  .card-companions { font-size: .8rem; color: var(--lilac); margin: 0; }
+  .card-rules { display: grid; gap: .2rem; text-align: center; max-width: 22rem; margin: 0 auto; }
+  .info-btn { align-self: center; min-height: 2.75rem; }
+  .info-card {
+    border: 1px solid var(--line-soft); border-radius: var(--radius-btn); background: rgb(0 0 0 / 0.3);
+    padding: .75rem .85rem; display: grid; gap: .35rem;
+  }
+  .info-card p { margin: 0; font-size: .88rem; line-height: 1.45; }
+  .info-card .info-src { font-size: .75rem; color: var(--lilac); }
+
+  /* ---------- Botones ---------- */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .55rem;
+    min-height: 3.1rem; padding: .8rem 1.25rem; border-radius: var(--radius-btn);
+    border: 1.5px solid var(--line);
+    background: linear-gradient(rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.12)), var(--surface);
+    box-shadow: 0 2px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+    color: var(--text); font-size: 1.05rem; font-weight: 700; cursor: pointer;
+    transition: transform .12s ease, box-shadow .15s ease, border-color .15s ease, opacity .15s ease;
+  }
+  .btn:hover { border-color: var(--lilac); box-shadow: var(--glow-v); }
+  .btn:active { transform: scale(.97); }
+  .btn.primary {
+    background: linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--accent);
+    border-color: var(--accent-deep); color: var(--bg);
+    box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2);
+  }
+  .btn.primary:hover { border-color: var(--accent); box-shadow: 0 0 22px rgb(255 77 109 / 0.75), 0 0 48px rgb(255 77 109 / 0.35); }
+  .btn.ghost { background: transparent; border-color: transparent; box-shadow: none; }
+  .btn.ghost:hover { border-color: var(--line); }
+
+  .dock {
+    flex: none; z-index: 2; width: 100%; display: grid; gap: .55rem; justify-items: center;
+    padding: .8rem 1rem calc(.85rem + max(.75rem, env(safe-area-inset-bottom, 0px)));
+    background: var(--panel); border-top: 1.5px solid var(--violet);
+    border-radius: var(--radius) var(--radius) 0 0;
+    box-shadow: 0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35);
+  }
+  .dock .btn { width: 100%; min-height: 3.25rem; }
+  .dock .start-hint { margin: 0; font-size: .85rem; color: var(--text-dim); text-align: center; }
+
+  /* ---------- Votación ---------- */
+  .timer-chip {
+    margin: 0; align-self: flex-start; display: inline-flex; align-items: center; gap: .4rem;
+    min-height: 2.5rem; padding: .35rem .8rem; border-radius: 999px;
+    border: 1.5px solid var(--line-soft); background: rgb(0 0 0 / 0.35);
+    color: var(--lilac); font-size: .85rem; font-weight: 700; font-variant-numeric: tabular-nums;
+    transition: color .2s ease;
+  }
+  .timer-chip.urgent { color: var(--gold); border-color: rgb(247 201 72 / 0.5); background: rgb(247 201 72 / 0.1); text-shadow: 0 0 12px rgb(247 201 72 / 0.5); }
+  .vote-list { display: flex; flex-direction: column; gap: .65rem; }
+  .vote-ticket {
+    --stub: 4.4rem; width: 100%; padding: 0; font: inherit; text-align: left; cursor: pointer;
+    transition: border-color .15s ease, box-shadow .15s ease, transform .12s ease;
+  }
+  .vote-ticket .t-main {
+    flex-direction: row; align-items: center; gap: .65rem; padding: .95rem .7rem .95rem .95rem;
+  }
+  .vote-ticket:hover { border-color: var(--lilac); }
+  .vote-ticket:active { transform: scale(.98); }
+  .vote-ticket[aria-pressed="true"] {
+    border-color: var(--lilac);
+    background: linear-gradient(rgb(168 85 247 / 0.2), transparent), var(--surface);
+    box-shadow: var(--glow-v), 0 10px 26px rgb(0 0 0 / 0.5);
+  }
+  .vote-ticket[aria-pressed="true"] .t-stub-label { color: var(--lilac); }
+  .player-avatar {
+    display: inline-grid; place-items: center; width: 2.3rem; height: 2.3rem; flex: none; border-radius: 50%;
+    background: radial-gradient(circle at 50% 30%, rgb(232 121 249 / 0.32), rgb(168 85 247 / 0.14));
+    border: 1px solid var(--line-soft); box-shadow: 0 0 10px rgb(168 85 247 / 0.4); color: var(--lilac);
+  }
+  .player-avatar svg { width: 1.2rem; height: 1.2rem; }
+  .vote-name { font-size: 1.15rem; font-weight: 900; text-transform: uppercase; letter-spacing: .01em; overflow-wrap: anywhere; }
+  .vote-ticket .t-stub { padding: .55rem .3rem; gap: .2rem; }
+  .vote-ticket .t-stub-ic { width: 2.1rem; height: 2.1rem; }
+  .vote-ticket .t-stub-ic svg { width: 1.05rem; height: 1.05rem; }
+  .vote-ticket .t-stub-label { font-size: .58rem; letter-spacing: .08em; }
+  .skip-ticket { border-style: dashed; background: rgb(0 0 0 / 0.22); box-shadow: none; }
+  .skip-ticket .t-stub { background: rgb(0 0 0 / 0.18); }
+  .skip-ticket .t-band { display: none; }
+  .skip-ticket .t-main { color: var(--text-dim); }
+  .skip-ticket .vote-name { font-size: 1rem; font-weight: 800; letter-spacing: .02em; color: var(--text-dim); }
+  .waiting-chip {
+    display: inline-flex; align-items: center; justify-content: center; gap: .5rem; align-self: center;
+    min-height: 2.75rem; margin: 0; padding: .45rem 1rem; border-radius: 999px;
+    color: var(--lilac); background: rgb(0 0 0 / 0.35); border: 1px solid var(--line-soft);
+    font-size: .92rem; font-weight: 700; text-align: center;
+  }
+  .waiting-chip svg { width: 1.05rem; height: 1.05rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .waiting-chip.vote-error { color: var(--gold); border-color: rgb(247 201 72 / 0.5); }
+
+  /* ---------- Resultado ---------- */
+  .result-ticket { --stub: 4.4rem; }
+  .result-ticket .t-main { align-items: center; text-align: center; gap: .55rem; }
+  .verdict { display: flex; align-items: center; justify-content: center; gap: .7rem; color: var(--lilac); }
+  .verdict h3 { margin: 0; font-size: 1.5rem; text-transform: uppercase; letter-spacing: .08em; text-shadow: var(--neon-soft); }
+  .verdict svg { width: 2.2rem; height: 2.2rem; }
+  .verdict.win { color: var(--win); }
+  .verdict.win h3 { text-shadow: 0 0 14px rgb(74 222 128 / 0.55); }
+  .verdict.lose { color: var(--magenta); }
+  .verdict-kicker { margin: 0; color: var(--text-dim); text-align: center; }
+  .stats {
+    width: 100%; display: grid; gap: .4rem; background: rgb(0 0 0 / 0.3);
+    border: 1px solid var(--line-soft); border-radius: var(--radius-btn); padding: .7rem .9rem;
+  }
+  .stat-line { display: flex; justify-content: space-between; gap: .8rem; margin: 0; text-align: left; }
+  .stat-label { color: var(--text-dim); font-size: .85rem; }
+  .stat-value { color: var(--text); font-weight: 700; }
+  .tally { display: flex; flex-direction: column; gap: .45rem; width: 100%; }
+  .tally-title { margin: 0 0 .2rem; font-size: .75rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--text-dim); text-align: left; }
+  .tally-row {
+    display: flex; justify-content: space-between; align-items: center; gap: .6rem;
+    background: var(--panel); border: 1px solid var(--line-soft); border-radius: var(--radius-btn);
+    padding: .55rem .9rem; margin: 0;
+  }
+  .tally-name { display: inline-flex; align-items: center; gap: .45rem; min-width: 0; font-weight: 700; }
+  .tally-count { color: var(--lilac); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tally-row.me { border-color: var(--lilac); box-shadow: 0 0 14px rgb(168 85 247 / 0.35); }
+
+  /* ---------- Movimiento ---------- */
+  @media (prefers-reduced-motion: no-preference) {
+    .screen { animation: screen-in .25s ease; }
+    .tally-row, .vote-ticket { animation: row-in .25s ease both; }
+    .card-ticket:hover { transform: translateY(-3px); box-shadow: var(--glow-v), inset 0 1px 0 rgb(255 255 255 / 0.08); }
+    @keyframes screen-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    @keyframes row-in { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<svg aria-hidden="true" width="0" height="0" style="position:absolute" focusable="false">
+  <defs>
+    <symbol id="ic-leave" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></symbol>
+    <symbol id="ic-volume-on" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></symbol>
+    <symbol id="ic-volume-off" viewBox="0 0 24 24"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z"/><path d="m16.5 14.5 5-5"/><path d="m16.5 9.5 5 5"/></symbol>
+    <symbol id="ic-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></symbol>
+    <symbol id="ic-vote" viewBox="0 0 24 24"><path d="m9 12 2 2 4-4"/><path d="M5 7c0-1.1.9-2 2-2h10a2 2 0 0 1 2 2v12H5V7Z"/><path d="M22 19H2"/></symbol>
+    <symbol id="ic-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="ic-eye-off" viewBox="0 0 24 24"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></symbol>
+    <symbol id="ic-timer" viewBox="0 0 24 24"><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/></symbol>
+    <symbol id="ic-trophy" viewBox="0 0 24 24"><path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2"/><path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2"/><path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3"/><path d="M4 22h16"/><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"/><path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3"/></symbol>
+    <symbol id="ic-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+    <symbol id="ic-venetian" viewBox="0 0 24 24"><path d="M18 11c-1.5 0-2.5.5-3 2"/><path d="M4 6a2 2 0 0 0-2 2v4a5 5 0 0 0 5 5 8 8 0 0 1 5 2 8 8 0 0 1 5-2 5 5 0 0 0 5-5V8a2 2 0 0 0-2-2h-3a8 8 0 0 0-5 2 8 8 0 0 0-5-2z"/><path d="M6 11c1.5 0 2.5.5 3 2"/></symbol>
+    <symbol id="ic-ghost" viewBox="0 0 24 24"><path d="M15 10v1"/><path d="M7.528 20.472a1.6 1.6 0 0 1 2.277 0l1.057 1.056a1.6 1.6 0 0 0 2.276 0l1.057-1.056a1.6 1.6 0 0 1 2.277 0l1.114 1.114a1.4 1.4 0 0 0 2.414-1V10a8 8 0 0 0-16 0v10.586a1.4 1.4 0 0 0 2.414 1z"/><path d="M9 10v1"/></symbol>
+    <symbol id="ic-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="ic-crown" viewBox="0 0 24 24"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/></symbol>
+  </defs>
+</svg>
+
+<main class="phone">
+  <div class="switcher" role="tablist" aria-label="Estados de la partida de Impostor">
+    <button role="tab" id="tab-reparto" type="button" aria-selected="true" aria-controls="panel-reparto">Reparto</button>
+    <button role="tab" id="tab-carta" type="button" aria-selected="false" aria-controls="panel-carta" tabindex="-1">Carta</button>
+    <button role="tab" id="tab-votacion" type="button" aria-selected="false" aria-controls="panel-votacion" tabindex="-1">Votación</button>
+    <button role="tab" id="tab-resultado" type="button" aria-selected="false" aria-controls="panel-resultado" tabindex="-1">Resultado</button>
+  </div>
+
+  <!-- ============ 1. REPARTO ============ -->
+  <section class="panel" id="panel-reparto" role="tabpanel" aria-labelledby="tab-reparto">
+    <div class="screen">
+      <button class="music-btn countdown-music" type="button" aria-label="Música" aria-pressed="false">
+        <span class="music-btn__on"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-volume-on"/></svg></span>
+        <span class="music-btn__off"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-volume-off"/></svg></span>
+      </button>
+      <div class="stage stage--center">
+        <header class="head">
+          <span class="kicker">Sala K7Q2 · Impostor</span>
+          <h1 class="heading">Reparto</h1>
+        </header>
+        <div class="ticket count-ticket">
+          <span class="t-band" aria-hidden="true"></span>
+          <div class="t-main">
+            <p class="count-label">Revelando cartas en…</p>
+            <p class="count-num" aria-live="assertive">3</p>
+            <p class="t-note">La partida empieza a la vez en todos los celulares.</p>
+          </div>
+          <div class="t-stub">
+            <span class="t-stub-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-users"/></svg></span>
+            <span class="t-stub-num">5</span>
+            <span class="t-stub-label">jugando</span>
+          </div>
+        </div>
+        <p class="facts-line">
+          <svg class="ic-inline" aria-hidden="true" focusable="false"><use href="#ic-venetian"/></svg>
+          5 jugadores · 1 impostor · 25 s para votar
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2. CARTA ============ -->
+  <section class="panel" id="panel-carta" role="tabpanel" aria-labelledby="tab-carta" hidden>
+    <div class="screen">
+      <nav class="topbar" aria-label="Barra de la partida">
+        <button class="btn-back" type="button"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-leave"/></svg><span>Salir</span></button>
+        <h1 class="topbar-title">Carta</h1>
+        <button class="music-btn" type="button" aria-label="Música" aria-pressed="false">
+          <span class="music-btn__on"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-volume-on"/></svg></span>
+          <span class="music-btn__off"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-volume-off"/></svg></span>
+        </button>
+      </nav>
+      <div class="stage">
+        <header class="head">
+          <span class="kicker">Comida · Sala K7Q2</span>
+          <h1 class="heading">Tu carta</h1>
+        </header>
+        <div class="demo-row" role="group" aria-label="Vista de demostración del rol">
+          <span class="demo-label">Rol</span>
+          <button class="demo-chip" type="button" data-role="crew" aria-pressed="true">Tripulante</button>
+          <button class="demo-chip" type="button" data-role="impostor" aria-pressed="false">Impostor</button>
+        </div>
+        <div class="ticket card-ticket face-down" id="card01" role="button" tabindex="0" aria-pressed="false" aria-label="Toca para revelar tu carta">
+          <div class="t-main" id="card01-main">
+            <svg class="card-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#ic-eye"/></svg>
+            <span class="tap-hint">Toca para ver tu carta</span>
+          </div>
+          <div class="t-stub">
+            <span class="t-stub-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-venetian"/></svg></span>
+            <span class="t-stub-num">1<small>/5</small></span>
+            <span class="t-stub-label">impostor</span>
+          </div>
+        </div>
+        <p class="hint center">Carta de Ale · sala K7Q2</p>
+        <button class="btn ghost info-btn" type="button" id="info01" aria-expanded="false" aria-controls="info01-panel" hidden>Ver qué es esto</button>
+        <div class="info-card" id="info01-panel" hidden>
+          <p>Tortilla de maíz doblada con carne u otros rellenos; platillo típico de México.</p>
+          <p class="info-src">Descripción del catálogo «Comida».</p>
+        </div>
+        <div class="card-rules">
+          <p class="hint">5 jugadores · 1 impostor · 25 s para votar</p>
+          <p class="hint">Expulsar a un tripulante no termina la partida si quedan más tripulantes que impostores.</p>
+        </div>
+      </div>
+      <div class="dock">
+        <button class="btn primary" type="button"><svg class="ic-inline" aria-hidden="true" focusable="false"><use href="#ic-vote"/></svg> Todos listos, a votar</button>
+        <button class="btn ghost" type="button"><svg class="ic-inline" aria-hidden="true" focusable="false"><use href="#ic-refresh"/></svg> Cambiar palabra</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. VOTACIÓN ============ -->
+  <section class="panel" id="panel-votacion" role="tabpanel" aria-labelledby="tab-votacion" hidden>
+    <div class="screen">
+      <nav class="topbar" aria-label="Barra de la partida">
+        <button class="btn-back" type="button"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-leave"/></svg><span>Salir</span></button>
+        <h1 class="topbar-title">Votación</h1>
+        <button class="music-btn" type="button" aria-label="Música" aria-pressed="false">
+          <span class="music-btn__on"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-volume-on"/></svg></span>
+          <span class="music-btn__off"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-volume-off"/></svg></span>
+        </button>
+      </nav>
+      <div class="stage">
+        <header class="head">
+          <span class="kicker">Votación · Sala K7Q2</span>
+          <h1 class="heading">¿Quién es el impostor?</h1>
+          <p class="head-sub">5 juegan — uno no sabe su palabra</p>
+        </header>
+        <p class="timer-chip" role="timer"><svg class="ic-inline" aria-hidden="true" focusable="false"><use href="#ic-timer"/></svg> <span>Tiempo para votar: 22 s</span></p>
+        <div class="vote-list" role="group" aria-label="Elige a quién acusar">
+          <button class="ticket vote-ticket" type="button" data-target="mama" aria-pressed="false">
+            <span class="t-band" aria-hidden="true"></span>
+            <span class="t-main">
+              <span class="player-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-crown"/></svg></span>
+              <span class="vote-name">Mamá</span>
+            </span>
+            <span class="t-stub">
+              <span class="t-stub-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-vote"/></svg></span>
+              <span class="t-stub-label">Votar</span>
+            </span>
+          </button>
+          <button class="ticket vote-ticket" type="button" data-target="beto" aria-pressed="false">
+            <span class="t-band" aria-hidden="true"></span>
+            <span class="t-main">
+              <span class="player-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-ghost"/></svg></span>
+              <span class="vote-name">Beto</span>
+            </span>
+            <span class="t-stub">
+              <span class="t-stub-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-vote"/></svg></span>
+              <span class="t-stub-label">Votar</span>
+            </span>
+          </button>
+          <button class="ticket vote-ticket" type="button" data-target="fer" aria-pressed="false">
+            <span class="t-band" aria-hidden="true"></span>
+            <span class="t-main">
+              <span class="player-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-check"/></svg></span>
+              <span class="vote-name">Fer</span>
+            </span>
+            <span class="t-stub">
+              <span class="t-stub-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-vote"/></svg></span>
+              <span class="t-stub-label">Votar</span>
+            </span>
+          </button>
+          <button class="ticket vote-ticket" type="button" data-target="chuy" aria-pressed="false">
+            <span class="t-band" aria-hidden="true"></span>
+            <span class="t-main">
+              <span class="player-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-users"/></svg></span>
+              <span class="vote-name">Chuy</span>
+            </span>
+            <span class="t-stub">
+              <span class="t-stub-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-vote"/></svg></span>
+              <span class="t-stub-label">Votar</span>
+            </span>
+          </button>
+          <button class="ticket vote-ticket skip-ticket" type="button" data-target="skip" aria-pressed="false">
+            <span class="t-main">
+              <span class="player-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-eye-off"/></svg></span>
+              <span class="vote-name">Omitir voto</span>
+            </span>
+            <span class="t-stub">
+              <span class="t-stub-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-eye-off"/></svg></span>
+              <span class="t-stub-label">Pasar</span>
+            </span>
+          </button>
+        </div>
+        <p class="waiting-chip" id="vote01-status" role="status">
+          <svg aria-hidden="true" focusable="false"><use href="#ic-vote"/></svg> Elige a quién acusan…
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. RESULTADO ============ -->
+  <section class="panel" id="panel-resultado" role="tabpanel" aria-labelledby="tab-resultado" hidden>
+    <div class="screen">
+      <nav class="topbar" aria-label="Barra de la partida">
+        <button class="btn-back" type="button"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-leave"/></svg><span>Salir</span></button>
+        <h1 class="topbar-title">Resultado</h1>
+        <button class="music-btn" type="button" aria-label="Música" aria-pressed="false">
+          <span class="music-btn__on"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-volume-on"/></svg></span>
+          <span class="music-btn__off"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-volume-off"/></svg></span>
+        </button>
+      </nav>
+      <div class="stage">
+        <header class="head">
+          <span class="kicker">Sala K7Q2 · Ronda 1</span>
+          <h1 class="heading">Resultado</h1>
+        </header>
+        <div class="ticket result-ticket">
+          <span class="t-band" aria-hidden="true"></span>
+          <div class="t-main">
+            <div class="verdict win">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#ic-trophy"/></svg>
+              <h2>¡Ganaste!</h2>
+            </div>
+            <p class="verdict-kicker">Atrapaste al impostor.</p>
+            <div class="stats">
+              <p class="stat-line"><span class="stat-label">Impostor</span><span class="stat-value">Beto</span></p>
+              <p class="stat-line"><span class="stat-label">Palabra</span><span class="stat-value">«Tacos»</span></p>
+            </div>
+          </div>
+          <div class="t-stub">
+            <span class="t-stub-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-trophy"/></svg></span>
+            <span class="t-stub-num">1</span>
+            <span class="t-stub-label">atrapado</span>
+          </div>
+        </div>
+        <div class="tally">
+          <p class="tally-title">Votos recibidos</p>
+          <p class="tally-row">
+            <span class="tally-name"><span class="player-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-ghost"/></svg></span>Beto</span>
+            <span class="tally-count">3 votos</span>
+          </p>
+          <p class="tally-row me">
+            <span class="tally-name"><span class="player-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-check"/></svg></span>Ale (tú)</span>
+            <span class="tally-count">1 voto</span>
+          </p>
+          <p class="tally-row">
+            <span class="tally-name"><span class="player-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-users"/></svg></span>Fer</span>
+            <span class="tally-count">1 voto</span>
+          </p>
+        </div>
+      </div>
+      <div class="dock">
+        <button class="btn primary" type="button"><svg class="ic-inline" aria-hidden="true" focusable="false"><use href="#ic-refresh"/></svg> Jugar otra ronda</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+  var panels = tabs.map(function (tab) { return document.getElementById(tab.getAttribute('aria-controls')); });
+
+  function select(index, focusTab) {
+    tabs.forEach(function (tab, i) {
+      var on = i === index;
+      tab.setAttribute('aria-selected', String(on));
+      tab.tabIndex = on ? 0 : -1;
+      if (panels[i]) panels[i].hidden = !on;
+    });
+    if (focusTab && tabs[index]) tabs[index].focus();
+  }
+
+  tabs.forEach(function (tab, i) {
+    tab.addEventListener('click', function () { select(i, false); });
+    tab.addEventListener('keydown', function (event) {
+      var next = null;
+      if (event.key === 'ArrowRight') next = (i + 1) % tabs.length;
+      else if (event.key === 'ArrowLeft') next = (i - 1 + tabs.length) % tabs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabs.length - 1;
+      if (next !== null) {
+        event.preventDefault();
+        select(next, true);
+      }
+    });
+  });
+  select(0, false);
+
+  /* Música: alterna el estado visual del botón en los cuatro estados */
+  Array.prototype.forEach.call(document.querySelectorAll('.music-btn'), function (btn) {
+    btn.addEventListener('click', function () {
+      btn.setAttribute('aria-pressed', btn.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+    });
+  });
+
+  /* Carta: rol de demostración + revelar/ocultar */
+  var card = document.getElementById('card01');
+  var cardMain = document.getElementById('card01-main');
+  var infoBtn = document.getElementById('info01');
+  var infoPanel = document.getElementById('info01-panel');
+  var roleBtns = Array.prototype.slice.call(document.querySelectorAll('[data-role]'));
+  var role = 'crew';
+  var revealed = false;
+
+  function paintCard() {
+    card.classList.toggle('face-down', !revealed);
+    card.classList.toggle('revealed', revealed);
+    card.setAttribute('aria-pressed', String(revealed));
+    card.setAttribute('aria-label', revealed ? 'Carta revelada, toca para ocultar' : 'Toca para revelar tu carta');
+    infoPanel.hidden = true;
+    infoBtn.setAttribute('aria-expanded', 'false');
+    if (!revealed) {
+      cardMain.innerHTML = '<svg class="card-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#ic-eye"/></svg><span class="tap-hint">Toca para ver tu carta</span>';
+      infoBtn.hidden = true;
+    } else if (role === 'impostor') {
+      cardMain.innerHTML = '<svg class="card-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#ic-venetian"/></svg><span class="impostor-label">IMPOSTOR</span><span class="card-sub">No tienes palabra — inventa y que no te descubran</span>';
+      infoBtn.hidden = true;
+    } else {
+      cardMain.innerHTML = '<span class="t-title">Tu palabra</span><span class="word">Tacos</span>';
+      infoBtn.hidden = false;
+    }
+  }
+
+  function flip() {
+    revealed = !revealed;
+    paintCard();
+  }
+
+  card.addEventListener('click', flip);
+  card.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      flip();
+    }
+  });
+  roleBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      role = btn.getAttribute('data-role');
+      roleBtns.forEach(function (b) { b.setAttribute('aria-pressed', String(b === btn)); });
+      paintCard();
+    });
+  });
+  infoBtn.addEventListener('click', function () {
+    var open = infoBtn.getAttribute('aria-expanded') === 'true';
+    infoBtn.setAttribute('aria-expanded', String(!open));
+    infoPanel.hidden = open;
+  });
+  paintCard();
+
+  /* Votación: elegir un boleto actualiza el estado */
+  var voteButtons = Array.prototype.slice.call(document.querySelectorAll('.vote-ticket'));
+  var voteStatus = document.getElementById('vote01-status');
+  voteButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var already = btn.getAttribute('aria-pressed') === 'true';
+      voteButtons.forEach(function (b) {
+        var on = !already && b === btn;
+        b.setAttribute('aria-pressed', String(on));
+        b.classList.toggle('chosen', on);
+      });
+      var target = btn.getAttribute('data-target');
+      var label = 'Elige a quién acusan…';
+      if (!already) {
+        label = target === 'skip' ? 'Omitiste tu voto (1 de 5)' : 'Tu voto quedó registrado (1 de 5)';
+      }
+      voteStatus.innerHTML = '<svg aria-hidden="true" focusable="false"><use href="#ic-timer"/></svg> ' + label;
+    });
+  });
+})();
+</script>
+</body>
+</html>

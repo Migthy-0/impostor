@@ -1,0 +1,617 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Impostor — Partida · 02 Escenario y foco</title>
+<style>
+  /* Tokens: src/shared/styles/game-shell.css :root (escenario y foco) */
+  :root {
+    --bg: #0d0b1e; --surface: #16122e; --surface-2: #1f1a45; --surface-3: #2a2358;
+    --accent: #ff4d6d; --accent-deep: #c9184a; --accent-2: #4dc9ff; --gold: #f7c948;
+    --win: #4ade80; --text: #f4f2ff; --text-dim: #9b94c0; --violet: #a855f7; --lilac: #d8b4fe;
+    --magenta: #e879f9; --violet-lit: #c084fc;
+    --line: rgb(168 85 247 / 0.5); --line-soft: rgb(168 85 247 / 0.28);
+    --radius: 16px; --radius-sticker: 12px; --radius-btn: 10px;
+    --glow-v: 0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3);
+    --glow-r: 0 0 16px rgb(255 77 109 / 0.55), 0 0 36px rgb(255 77 109 / 0.3);
+    --neon: 0 0 12px rgb(216 180 254 / 0.7), 0 0 32px rgb(168 85 247 / 0.8), 0 0 64px rgb(232 121 249 / 0.5);
+    --neon-soft: 0 0 10px rgb(216 180 254 / 0.55), 0 0 26px rgb(168 85 247 / 0.55);
+    --panel: linear-gradient(180deg, var(--surface-2), var(--surface));
+    --halo: 0 0 26px rgb(168 85 247 / 0.2), 0 12px 30px rgb(0 0 0 / 0.45);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; min-height: 100dvh; }
+  body {
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(1000px 520px at 50% -12%, rgb(168 85 247 / 0.2), transparent 62%),
+      radial-gradient(800px 400px at 85% 112%, rgb(232 121 249 / 0.08), transparent 55%),
+      linear-gradient(transparent, rgb(0 0 0 / 0.4));
+    background-attachment: fixed;
+    color: var(--text);
+    font-family: system-ui, -apple-system, sans-serif;
+    display: flex; justify-content: center;
+  }
+  button { font-family: inherit; }
+  svg.ic {
+    width: 1.25rem; height: 1.25rem; flex: none; fill: none; stroke: currentColor;
+    stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+  }
+  svg.ic-inline {
+    width: 1.1rem; height: 1.1rem; flex: none; fill: none; stroke: currentColor;
+    stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -0.18em;
+  }
+  :focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+
+  .phone {
+    width: 100%; max-width: 390px; height: 100vh; height: 100dvh;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  @media (min-width: 480px) {
+    body { align-items: center; padding: 1.5rem 0; }
+    .phone {
+      height: min(844px, calc(100dvh - 3rem));
+      border-radius: 26px; border: 1.5px solid var(--surface-3);
+      box-shadow: 0 18px 40px rgb(0 0 0 / 0.45), 0 0 26px rgb(168 85 247 / 0.2), inset 0 1px 0 rgb(255 255 255 / 0.06);
+    }
+  }
+
+  /* ---------- Selector de estados ---------- */
+  .switcher {
+    flex: none; position: relative; z-index: 30; display: flex; gap: .2rem;
+    padding: calc(.45rem + env(safe-area-inset-top, 0px)) max(.4rem, env(safe-area-inset-right, 0px)) .4rem max(.4rem, env(safe-area-inset-left, 0px));
+    background: rgb(13 11 30 / 0.72); backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgb(244 242 255 / 0.08);
+  }
+  .switcher [role="tab"] {
+    flex: 1 1 auto; min-width: 0; min-height: 2.75rem; padding: 0 .25rem; cursor: pointer;
+    border: 1.5px solid transparent; border-radius: 999px; background: transparent;
+    color: var(--text-dim); font-size: .72rem; font-weight: 800; text-transform: uppercase;
+    letter-spacing: .03em; line-height: 1.1; white-space: nowrap;
+    transition: color .15s ease, border-color .15s ease, background .15s ease;
+  }
+  .switcher [role="tab"]:hover { color: var(--text); }
+  .switcher [role="tab"][aria-selected="true"] {
+    color: var(--text); border-color: var(--line); background: rgb(168 85 247 / 0.18);
+    box-shadow: 0 0 14px rgb(168 85 247 / 0.35);
+  }
+
+  .panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+
+  /* ---------- Escenario ---------- */
+  .screen {
+    position: relative; isolation: isolate; flex: 1 1 auto; min-height: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem;
+    padding: .5rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
+    overflow: hidden;
+    background: radial-gradient(ellipse 70% 38% at 50% 55%, rgb(168 85 247 / 0.2), transparent 70%);
+  }
+  .screen::before {
+    content: ''; position: absolute; top: 0; left: 50%; width: min(100%, 560px); height: 55%;
+    transform: translateX(-50%); pointer-events: none; z-index: -1;
+    background: linear-gradient(180deg, rgb(216 180 254 / 0.16), rgb(168 85 247 / 0.03) 80%, transparent);
+    clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%);
+  }
+  .screen.has-dock {
+    justify-content: flex-start; gap: 0; padding: 0; overflow: hidden;
+  }
+  .has-dock > .stage {
+    flex: 1 1 auto; min-height: 0; width: 100%; max-width: 520px; display: flex; flex-direction: column;
+    align-items: center; gap: .8rem; padding: .35rem 1.25rem .8rem;
+    overflow-y: auto; overscroll-behavior: contain;
+  }
+  .has-dock > .stage > * { flex: none; }
+  .has-dock > .stage > :first-child { margin-top: auto; }
+  .has-dock > .stage > :last-child { margin-bottom: auto; }
+  .vote-stage {
+    flex: 1 1 auto; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center;
+    gap: 1rem; padding: .4rem 1.25rem 1.25rem; overflow-y: auto; overscroll-behavior: contain;
+  }
+  .vote-stage > * { flex: none; }
+  .vote-stage > :first-child { margin-top: auto; }
+  .vote-stage > :last-child { margin-bottom: auto; }
+
+  .topbar {
+    flex: none; position: relative; z-index: 2; display: flex; align-items: center; gap: .5rem;
+    width: 100%; align-self: stretch;
+    padding: calc(.55rem + env(safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-left, 0px)) .4rem;
+  }
+  .btn-back {
+    display: inline-flex; align-items: center; gap: .55rem; min-height: 2.75rem; padding: .55rem .85rem;
+    border: 0; border-radius: var(--radius-btn); background: transparent; color: var(--lilac);
+    font-size: .95rem; font-weight: 700; cursor: pointer;
+  }
+  .btn-back:hover { color: var(--text); text-shadow: 0 0 12px rgb(168 85 247 / 0.8); }
+  .topbar > .music-btn { margin-left: auto; }
+  .countdown-music { position: absolute; top: .9rem; right: .9rem; z-index: 2; }
+
+  .music-btn {
+    display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; padding: 0;
+    border-radius: 50%; border: 1.5px solid var(--line-soft); background: rgb(0 0 0 / 0.35);
+    color: var(--text-dim); cursor: pointer;
+    transition: color .15s ease, border-color .15s ease, box-shadow .15s ease;
+  }
+  .music-btn:hover { color: var(--text); border-color: var(--lilac); }
+  .music-btn[aria-pressed="true"] { color: var(--lilac); border-color: var(--violet); background: rgb(168 85 247 / 0.18); box-shadow: var(--glow-v); }
+  .music-btn .music-btn__on { display: none; }
+  .music-btn[aria-pressed="true"] .music-btn__on { display: grid; }
+  .music-btn[aria-pressed="true"] .music-btn__off { display: none; }
+
+  /* ---------- Reparto: cuenta regresiva ---------- */
+  .count-stack { display: grid; place-items: center; gap: 1rem; }
+  .countdown-label {
+    margin: 0; letter-spacing: .14em; text-transform: uppercase; font-size: .9rem;
+    color: var(--lilac); text-align: center;
+  }
+  .countdown {
+    margin: 0; font-size: clamp(7rem, 36vw, 11rem); font-weight: 900; color: var(--text);
+    font-variant-numeric: tabular-nums; line-height: 1; text-shadow: var(--neon);
+  }
+  .hint { margin: 0; color: var(--text-dim); font-size: .85rem; line-height: 1.4; text-align: center; }
+
+  /* ---------- Carta ---------- */
+  .role-switch { display: flex; align-items: center; justify-content: center; gap: .4rem; flex-wrap: wrap; }
+  .role-label { font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: var(--text-dim); }
+  .role-chip {
+    display: inline-flex; align-items: center; gap: .35rem; min-height: 2.75rem; padding: .4rem .8rem;
+    border-radius: 999px; border: 1.5px solid var(--line-soft); background: rgb(0 0 0 / 0.35);
+    color: var(--text-dim); font-size: .82rem; font-weight: 800; cursor: pointer;
+    transition: border-color .15s ease, color .15s ease, background .15s ease, box-shadow .15s ease;
+  }
+  .role-chip:hover { color: var(--text); border-color: var(--lilac); }
+  .role-chip[aria-pressed="true"] {
+    color: var(--text); border-color: var(--lilac); background: rgb(168 85 247 / 0.22);
+    box-shadow: 0 0 14px rgb(168 85 247 / 0.45), inset 0 0 0 1px rgb(216 180 254 / 0.25);
+  }
+  .card {
+    width: min(72vw, 16rem); aspect-ratio: 2.5 / 3.5; border-radius: 20px;
+    background: var(--panel); border: 1.5px solid var(--violet);
+    box-shadow: var(--halo), inset 0 1px 0 rgb(255 255 255 / 0.08);
+    display: grid; place-items: center; align-content: center; gap: .35rem; cursor: pointer; padding: 0;
+    color: var(--text); font-family: inherit;
+    transition: transform .25s cubic-bezier(.2, 1.2, .4, 1), box-shadow .25s ease;
+  }
+  @media (max-width: 420px) { .card { width: min(64vw, 15rem); } }
+  .card:active { transform: scale(.98); }
+  .card.face-down {
+    background: repeating-linear-gradient(45deg, rgb(168 85 247 / 0.06) 0 10px, transparent 10px 20px), var(--panel);
+  }
+  .card.revealed {
+    background: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.03) 0 12px, transparent 12px 24px), var(--panel);
+  }
+  .card-inner { display: flex; flex-direction: column; align-items: center; gap: .5rem; padding: .5rem; }
+  .card-eye { color: var(--lilac); width: 2.5em; height: 2.5em; }
+  .card-glyph { color: var(--lilac); width: 2.5em; height: 2.5em; }
+  .tap-hint { color: var(--lilac); font-size: .9rem; font-weight: 600; display: grid; place-items: center; gap: .6rem; }
+  .card .word {
+    font-size: 1.9rem; font-weight: 900; padding: 1rem; text-align: center; text-shadow: var(--neon-soft);
+    overflow-wrap: anywhere;
+  }
+  .card .impostor-label {
+    font-size: 1.7rem; font-weight: 900; letter-spacing: .12em; color: var(--text); text-shadow: var(--neon-soft);
+  }
+  .card .card-sub { font-size: .8rem; color: rgb(255 255 255 / 0.75); padding: 0 1.2rem; text-align: center; line-height: 1.35; }
+  .eye-btn {
+    display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0;
+    border-radius: 50%; border: 1.5px solid var(--line); background: rgb(0 0 0 / 0.35);
+    color: var(--lilac); cursor: pointer;
+    transition: border-color .15s ease, box-shadow .15s ease;
+  }  .eye-btn:hover { border-color: var(--lilac); box-shadow: var(--glow-v); }
+  .eye-btn .ic { width: 1.3rem; height: 1.3rem; }
+  .info-note { margin: 0; max-width: 22rem; font-size: .85rem; line-height: 1.45; color: var(--text); font-style: italic; border-left: 3px solid var(--violet); padding-left: .7rem; }
+  .card-rules { display: grid; gap: .2rem; text-align: center; max-width: 22rem; }
+
+  /* ---------- Botones ---------- */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .55rem;
+    min-height: 3.1rem; padding: .8rem 1.25rem; border-radius: var(--radius-btn);
+    border: 1.5px solid var(--line);
+    background: linear-gradient(rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.12)), var(--surface);
+    box-shadow: 0 2px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+    color: var(--text); font-size: 1.05rem; font-weight: 700; cursor: pointer;
+    transition: transform .12s ease, box-shadow .15s ease, border-color .15s ease, opacity .15s ease;
+  }
+  .btn:hover { border-color: var(--lilac); box-shadow: var(--glow-v); }
+  .btn:active { transform: scale(.97); }
+  .btn.primary {
+    background: linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--accent);
+    border-color: var(--accent-deep); color: var(--bg);
+    box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2);
+  }
+  .btn.primary:hover { border-color: var(--accent); box-shadow: 0 0 22px rgb(255 77 109 / 0.75), 0 0 48px rgb(255 77 109 / 0.35); }
+  .btn.ghost { background: transparent; border-color: transparent; box-shadow: none; }
+  .btn.ghost:hover { border-color: var(--line); }
+
+  .dock {
+    flex: none; z-index: 2; width: 100%; display: grid; gap: .55rem; justify-items: center;
+    padding: .8rem 1.25rem calc(.85rem + max(.75rem, env(safe-area-inset-bottom, 0px)));
+    background: var(--panel); border-top: 1px solid var(--violet);
+    border-radius: var(--radius) var(--radius) 0 0;
+    box-shadow: 0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35);
+  }
+  .dock .btn { width: 100%; min-height: 3.25rem; }
+
+  /* ---------- Votación ---------- */
+  .vote-body { display: flex; flex-direction: column; align-items: center; gap: 1rem; width: 100%; }
+  .vote-title {
+    margin: 0; text-align: center; text-transform: uppercase; font-weight: 800; font-size: 1.5rem;
+    letter-spacing: .12em; color: var(--text); text-shadow: var(--neon-soft); line-height: 1.15;
+  }
+  .vote-timer { font-variant-numeric: tabular-nums; font-weight: 600; transition: color .2s; }
+  .vote-timer.urgent { color: var(--gold); text-shadow: 0 0 12px rgb(247 201 72 / 0.5); }
+  .vote-list { display: flex; flex-direction: column; gap: .8rem; width: min(100%, 20rem); }
+  .vote-btn { justify-content: flex-start; padding-inline: 1.2rem; }
+  .vote-btn.chosen {
+    border-color: var(--lilac);
+    background: linear-gradient(rgb(168 85 247 / 0.2), transparent), var(--surface);
+    box-shadow: var(--glow-v);
+  }
+  .btn.ghost.vote-btn.skip-btn { color: var(--text-dim); }
+  .player-avatar {
+    display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; flex: none; border-radius: 50%;
+    background: radial-gradient(circle at 50% 30%, rgb(232 121 249 / 0.32), rgb(168 85 247 / 0.14));
+    border: 1px solid var(--line-soft); box-shadow: 0 0 10px rgb(168 85 247 / 0.4); color: var(--lilac);
+  }
+  .player-avatar svg { width: 0.95rem; height: 0.95rem; }
+  .vote-btn .player-avatar { width: 1.5rem; height: 1.5rem; }
+  .vote-btn .player-avatar svg { width: .85rem; height: .85rem; }
+  .vote-name { overflow-wrap: anywhere; }
+  .waiting-chip {
+    display: inline-flex; align-items: center; justify-content: center; gap: .5rem; flex: none;
+    margin: 0; padding: .45rem 1rem; border-radius: 999px; color: var(--lilac);
+    background: rgb(0 0 0 / 0.35); border: 1px solid var(--line-soft); font-size: .92rem;
+    text-align: center; min-height: 2.75rem;
+  }
+  .waiting-chip svg { width: 1.05rem; height: 1.05rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ---------- Resultado ---------- */
+  .result { display: flex; flex-direction: column; gap: 1rem; align-items: center; width: min(100%, 22rem); }
+  .verdict { display: flex; align-items: center; justify-content: center; gap: .8rem; color: var(--lilac); }
+  .verdict h2 { margin: 0; font-size: 1.5rem; text-transform: uppercase; letter-spacing: .08em; text-shadow: var(--neon-soft); }
+  .verdict-glyph { width: 2.2rem; height: 2.2rem; }
+  .verdict.win { color: var(--win); }
+  .verdict.win h2 { text-shadow: 0 0 14px rgb(74 222 128 / 0.55); }
+  .verdict.lose { color: var(--magenta); }
+  .verdict-kicker { margin: 0; color: var(--text-dim); text-align: center; }
+  .stats {
+    width: 100%; display: grid; gap: .4rem; background: rgb(0 0 0 / 0.3);
+    border: 1px solid var(--line-soft); border-radius: var(--radius-btn); padding: .7rem .9rem;
+  }
+  .stat-line { display: flex; justify-content: space-between; gap: .8rem; margin: 0; }
+  .stat-label { color: var(--text-dim); font-size: .85rem; }
+  .stat-value { color: var(--text); font-weight: 700; }
+  .tally { display: flex; flex-direction: column; gap: .4rem; width: 100%; margin-top: .1rem; }
+  .tally-title { margin: 0 0 .2rem; font-size: .75rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--text-dim); }
+  .tally-row {
+    display: flex; justify-content: space-between; align-items: center; background: var(--panel);
+    border: 1px solid var(--line-soft); border-radius: var(--radius-btn); padding: .55rem 1rem; margin: 0;
+  }
+  .tally-name { display: inline-flex; align-items: center; gap: .45rem; min-width: 0; font-weight: 600; }
+  .tally-count { color: var(--lilac); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tally-row.me { border-color: var(--lilac); box-shadow: 0 0 14px rgb(168 85 247 / 0.35); }
+
+  /* ---------- Movimiento ---------- */
+  @media (prefers-reduced-motion: no-preference) {
+    .screen { animation: screen-in .25s ease; }
+    .countdown { animation: pop .45s cubic-bezier(.2, 1.4, .4, 1); }
+    .tally-row, .vote-btn { animation: row-in .25s ease both; }
+    .card:hover { transform: translateY(-6px) scale(1.03); box-shadow: var(--glow-v), inset 0 1px 0 rgb(255 255 255 / 0.08); }
+    @keyframes screen-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    @keyframes row-in { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+    @keyframes pop { 0% { transform: scale(2.2); opacity: 0; } 60% { transform: scale(.95); opacity: 1; } 100% { transform: scale(1); } }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<svg aria-hidden="true" width="0" height="0" style="position:absolute" focusable="false">
+  <defs>
+    <symbol id="ic-leave" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></symbol>
+    <symbol id="ic-volume-on" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></symbol>
+    <symbol id="ic-volume-off" viewBox="0 0 24 24"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z"/><path d="m16.5 14.5 5-5"/><path d="m16.5 9.5 5 5"/></symbol>
+    <symbol id="ic-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></symbol>
+    <symbol id="ic-vote" viewBox="0 0 24 24"><path d="m9 12 2 2 4-4"/><path d="M5 7c0-1.1.9-2 2-2h10a2 2 0 0 1 2 2v12H5V7Z"/><path d="M22 19H2"/></symbol>
+    <symbol id="ic-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="ic-eye-off" viewBox="0 0 24 24"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></symbol>
+    <symbol id="ic-timer" viewBox="0 0 24 24"><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/></symbol>
+    <symbol id="ic-trophy" viewBox="0 0 24 24"><path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2"/><path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2"/><path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3"/><path d="M4 22h16"/><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"/><path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3"/></symbol>
+    <symbol id="ic-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+    <symbol id="ic-venetian" viewBox="0 0 24 24"><path d="M18 11c-1.5 0-2.5.5-3 2"/><path d="M4 6a2 2 0 0 0-2 2v4a5 5 0 0 0 5 5 8 8 0 0 1 5 2 8 8 0 0 1 5-2 5 5 0 0 0 5-5V8a2 2 0 0 0-2-2h-3a8 8 0 0 0-5 2 8 8 0 0 0-5-2z"/><path d="M6 11c1.5 0 2.5.5 3 2"/></symbol>
+    <symbol id="ic-ghost" viewBox="0 0 24 24"><path d="M15 10v1"/><path d="M7.528 20.472a1.6 1.6 0 0 1 2.277 0l1.057 1.056a1.6 1.6 0 0 0 2.276 0l1.057-1.056a1.6 1.6 0 0 1 2.277 0l1.114 1.114a1.4 1.4 0 0 0 2.414-1V10a8 8 0 0 0-16 0v10.586a1.4 1.4 0 0 0 2.414 1z"/><path d="M9 10v1"/></symbol>
+    <symbol id="ic-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="ic-crown" viewBox="0 0 24 24"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/></symbol>
+  </defs>
+</svg>
+
+<main class="phone">
+  <div class="switcher" role="tablist" aria-label="Estados de la partida de Impostor">
+    <button role="tab" id="tab-reparto" type="button" aria-selected="true" aria-controls="panel-reparto">Reparto</button>
+    <button role="tab" id="tab-carta" type="button" aria-selected="false" aria-controls="panel-carta" tabindex="-1">Carta</button>
+    <button role="tab" id="tab-votacion" type="button" aria-selected="false" aria-controls="panel-votacion" tabindex="-1">Votación</button>
+    <button role="tab" id="tab-resultado" type="button" aria-selected="false" aria-controls="panel-resultado" tabindex="-1">Resultado</button>
+  </div>
+
+  <!-- ============ 1. REPARTO ============ -->
+  <section class="panel" id="panel-reparto" role="tabpanel" aria-labelledby="tab-reparto">
+    <div class="screen">
+      <button class="music-btn countdown-music" type="button" aria-label="Música" aria-pressed="false">
+        <span class="music-btn__on"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-volume-on"/></svg></span>
+        <span class="music-btn__off"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-volume-off"/></svg></span>
+      </button>
+      <div class="count-stack">
+        <p class="countdown-label">Revelando cartas en…</p>
+        <p class="countdown" aria-live="assertive">3</p>
+      </div>
+      <p class="hint">Sala K7Q2 · 5 jugadores · 1 impostor</p>
+    </div>
+  </section>
+
+  <!-- ============ 2. CARTA ============ -->
+  <section class="panel" id="panel-carta" role="tabpanel" aria-labelledby="tab-carta" hidden>
+    <div class="screen has-dock">
+      <nav class="topbar" aria-label="Barra de la partida">
+        <button class="btn-back" type="button"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-leave"/></svg><span>Salir</span></button>
+        <button class="music-btn" type="button" aria-label="Música" aria-pressed="false">
+          <span class="music-btn__on"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-volume-on"/></svg></span>
+          <span class="music-btn__off"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-volume-off"/></svg></span>
+        </button>
+      </nav>
+      <div class="stage">
+        <p class="hint">Carta de Ale · sala K7Q2</p>
+        <div class="role-switch" role="group" aria-label="Vista de demostración del rol">
+          <span class="role-label">Rol</span>
+          <button class="role-chip" type="button" data-role="crew" aria-pressed="true">Tripulante</button>
+          <button class="role-chip" type="button" data-role="impostor" aria-pressed="false">Impostor</button>
+        </div>
+        <div class="card face-down" id="card02" role="button" tabindex="0" aria-pressed="false" aria-label="Toca para revelar tu carta">
+          <div class="card-inner" id="card02-inner">
+            <span class="tap-hint">
+              <svg class="card-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#ic-eye"/></svg>
+              Toca para ver tu carta
+            </span>
+          </div>
+          <button class="eye-btn" type="button" id="eye02" aria-label="Ver qué es esto" aria-expanded="false" aria-controls="info02" hidden>
+            <svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-eye"/></svg>
+          </button>
+        </div>
+        <p class="info-note" id="info02" hidden>Tortilla de maíz doblada con carne u otros rellenos; platillo típico de México.</p>
+        <div class="card-rules">
+          <p class="hint">5 jugadores · 1 impostor · 25 s para votar</p>
+          <p class="hint">Expulsar a un tripulante no termina la partida si quedan más tripulantes que impostores.</p>
+        </div>
+      </div>
+      <div class="dock">
+        <button class="btn primary" type="button"><svg class="ic-inline" aria-hidden="true" focusable="false"><use href="#ic-vote"/></svg> Todos listos, a votar</button>
+        <button class="btn ghost" type="button"><svg class="ic-inline" aria-hidden="true" focusable="false"><use href="#ic-refresh"/></svg> Cambiar palabra</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. VOTACIÓN ============ -->
+  <section class="panel" id="panel-votacion" role="tabpanel" aria-labelledby="tab-votacion" hidden>
+    <div class="screen">
+      <nav class="topbar" aria-label="Barra de la partida">
+        <button class="btn-back" type="button"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-leave"/></svg><span>Salir</span></button>
+        <button class="music-btn" type="button" aria-label="Música" aria-pressed="false">
+          <span class="music-btn__on"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-volume-on"/></svg></span>
+          <span class="music-btn__off"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-volume-off"/></svg></span>
+        </button>
+      </nav>
+      <div class="vote-stage">
+        <div class="vote-body">
+          <h1 class="vote-title">¿Quién es el impostor?</h1>
+          <p class="hint">5 juegan — uno no sabe su palabra</p>
+          <p class="hint vote-timer" role="timer">Tiempo para votar: 22 s</p>
+          <div class="vote-list" role="group" aria-label="Elige a quién acusar">
+            <button class="btn vote-btn" type="button" data-target="mama" aria-pressed="false">
+              <svg class="ic-inline" aria-hidden="true" focusable="false"><use href="#ic-users"/></svg>
+              <span class="player-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-crown"/></svg></span>
+              <span class="vote-name">Mamá</span>
+            </button>
+            <button class="btn vote-btn" type="button" data-target="beto" aria-pressed="false">
+              <svg class="ic-inline" aria-hidden="true" focusable="false"><use href="#ic-users"/></svg>
+              <span class="player-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-ghost"/></svg></span>
+              <span class="vote-name">Beto</span>
+            </button>
+            <button class="btn vote-btn" type="button" data-target="fer" aria-pressed="false">
+              <svg class="ic-inline" aria-hidden="true" focusable="false"><use href="#ic-users"/></svg>
+              <span class="player-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-check"/></svg></span>
+              <span class="vote-name">Fer</span>
+            </button>
+            <button class="btn vote-btn" type="button" data-target="chuy" aria-pressed="false">
+              <svg class="ic-inline" aria-hidden="true" focusable="false"><use href="#ic-users"/></svg>
+              <span class="player-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-users"/></svg></span>
+              <span class="vote-name">Chuy</span>
+            </button>
+            <button class="btn ghost vote-btn skip-btn" type="button" data-target="skip" aria-pressed="false">
+              <svg class="ic-inline" aria-hidden="true" focusable="false"><use href="#ic-eye-off"/></svg>
+              <span class="vote-name">Omitir voto</span>
+            </button>
+          </div>
+          <p class="waiting-chip" id="vote02-status" role="status">
+            <svg aria-hidden="true" focusable="false"><use href="#ic-vote"/></svg> Elige a quién acusan…
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. RESULTADO ============ -->
+  <section class="panel" id="panel-resultado" role="tabpanel" aria-labelledby="tab-resultado" hidden>
+    <div class="screen has-dock">
+      <nav class="topbar" aria-label="Barra de la partida">
+        <button class="btn-back" type="button"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-leave"/></svg><span>Salir</span></button>
+        <button class="music-btn" type="button" aria-label="Música" aria-pressed="false">
+          <span class="music-btn__on"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-volume-on"/></svg></span>
+          <span class="music-btn__off"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-volume-off"/></svg></span>
+        </button>
+      </nav>
+      <div class="stage">
+        <h1 class="vote-title">Resultado</h1>
+        <div class="result">
+          <div class="verdict win">
+            <svg class="verdict-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#ic-trophy"/></svg>
+            <h2>¡Ganaste!</h2>
+          </div>
+          <p class="verdict-kicker">Atrapaste al impostor.</p>
+          <div class="stats">
+            <p class="stat-line"><span class="stat-label">Impostor</span><span class="stat-value">Beto</span></p>
+            <p class="stat-line"><span class="stat-label">Palabra</span><span class="stat-value">«Tacos»</span></p>
+          </div>
+          <div class="tally">
+            <p class="tally-title">Votos recibidos</p>
+            <p class="tally-row">
+              <span class="tally-name"><span class="player-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-ghost"/></svg></span>Beto</span>
+              <span class="tally-count">3 votos</span>
+            </p>
+            <p class="tally-row me">
+              <span class="tally-name"><span class="player-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-check"/></svg></span>Ale (tú)</span>
+              <span class="tally-count">1 voto</span>
+            </p>
+            <p class="tally-row">
+              <span class="tally-name"><span class="player-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-users"/></svg></span>Fer</span>
+              <span class="tally-count">1 voto</span>
+            </p>
+          </div>
+        </div>
+      </div>
+      <div class="dock">
+        <button class="btn primary" type="button"><svg class="ic-inline" aria-hidden="true" focusable="false"><use href="#ic-refresh"/></svg> Jugar otra ronda</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+  var panels = tabs.map(function (tab) { return document.getElementById(tab.getAttribute('aria-controls')); });
+
+  function select(index, focusTab) {
+    tabs.forEach(function (tab, i) {
+      var on = i === index;
+      tab.setAttribute('aria-selected', String(on));
+      tab.tabIndex = on ? 0 : -1;
+      if (panels[i]) panels[i].hidden = !on;
+    });
+    if (focusTab && tabs[index]) tabs[index].focus();
+  }
+
+  tabs.forEach(function (tab, i) {
+    tab.addEventListener('click', function () { select(i, false); });
+    tab.addEventListener('keydown', function (event) {
+      var next = null;
+      if (event.key === 'ArrowRight') next = (i + 1) % tabs.length;
+      else if (event.key === 'ArrowLeft') next = (i - 1 + tabs.length) % tabs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabs.length - 1;
+      if (next !== null) {
+        event.preventDefault();
+        select(next, true);
+      }
+    });
+  });
+  select(0, false);
+
+  Array.prototype.forEach.call(document.querySelectorAll('.music-btn'), function (btn) {
+    btn.addEventListener('click', function () {
+      btn.setAttribute('aria-pressed', btn.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+    });
+  });
+
+  /* Carta: revelar/ocultar + rol de demostración */
+  var card = document.getElementById('card02');
+  var inner = document.getElementById('card02-inner');
+  var eyeBtn = document.getElementById('eye02');
+  var info = document.getElementById('info02');
+  var roleBtns = Array.prototype.slice.call(document.querySelectorAll('[data-role]'));
+  var role = 'crew';
+  var revealed = false;
+
+  function faceDownMarkup() {
+    return '<span class="tap-hint">' +
+      '<svg class="card-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#ic-eye"/></svg>' +
+      'Toca para ver tu carta</span>';
+  }
+
+  function paintCard() {
+    card.classList.toggle('face-down', !revealed);
+    card.classList.toggle('revealed', revealed);
+    card.setAttribute('aria-pressed', String(revealed));
+    card.setAttribute('aria-label', revealed ? 'Carta revelada, toca para ocultar' : 'Toca para revelar tu carta');
+    info.hidden = true;
+    eyeBtn.setAttribute('aria-expanded', 'false');
+    if (!revealed) {
+      inner.innerHTML = faceDownMarkup();
+      eyeBtn.hidden = true;
+    } else if (role === 'impostor') {
+      inner.innerHTML = '<svg class="card-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#ic-venetian"/></svg>' +
+        '<span class="impostor-label">IMPOSTOR</span>' +
+        '<span class="card-sub">No tienes palabra — inventa y que no te descubran</span>';
+      eyeBtn.hidden = true;
+    } else {
+      inner.innerHTML = '<span class="word">Tacos</span>';
+      eyeBtn.hidden = false;
+    }
+  }
+
+  function flip() {
+    revealed = !revealed;
+    paintCard();
+  }
+
+  card.addEventListener('click', flip);
+  card.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      flip();
+    }
+  });
+  roleBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      role = btn.getAttribute('data-role');
+      roleBtns.forEach(function (b) { b.setAttribute('aria-pressed', String(b === btn)); });
+      paintCard();
+    });
+  });
+  eyeBtn.addEventListener('click', function (event) {
+    event.stopPropagation();
+    var open = eyeBtn.getAttribute('aria-expanded') === 'true';
+    eyeBtn.setAttribute('aria-expanded', String(!open));
+    info.hidden = open;
+  });
+  eyeBtn.addEventListener('keydown', function (event) { event.stopPropagation(); });
+  paintCard();
+
+  /* Votación */
+  var voteButtons = Array.prototype.slice.call(document.querySelectorAll('.vote-btn[data-target]'));
+  var voteStatus = document.getElementById('vote02-status');
+  voteButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var already = btn.getAttribute('aria-pressed') === 'true';
+      voteButtons.forEach(function (b) {
+        var on = !already && b === btn;
+        b.setAttribute('aria-pressed', String(on));
+        b.classList.toggle('chosen', on);
+      });
+      var target = btn.getAttribute('data-target');
+      var label = 'Elige a quién acusan…';
+      if (!already) {
+        label = target === 'skip' ? 'Omitiste tu voto (1 de 5)' : 'Tu voto quedó registrado (1 de 5)';
+      }
+      voteStatus.innerHTML = '<svg aria-hidden="true" focusable="false"><use href="#ic-timer"/></svg> ' + label;
+    });
+  });
+})();
+</script>
+</body>
+</html>

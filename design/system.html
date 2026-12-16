@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Migthy Games — Design System</title>
 <style>
-  /* ---------- Game scope tokens (src/style.css :root) ---------- */
+  /* ---------- Game scope tokens (src/shared/styles/game-shell.css :root) ---------- */
   :root {
     --bg: #0d0b1e;
     --surface: #16122e;
@@ -38,6 +38,33 @@
     --neon: 0 0 12px rgb(216 180 254 / 0.7), 0 0 32px rgb(168 85 247 / 0.8), 0 0 64px rgb(232 121 249 / 0.5);
     --neon-soft: 0 0 10px rgb(216 180 254 / 0.55), 0 0 26px rgb(168 85 247 / 0.55);
     --panel: linear-gradient(180deg, var(--surface-2), var(--surface));
+    /* Tailwind @theme tokens (src/styles/tailwind.css) used by the hub */
+    --color-bg: #0d0b1e;
+    --color-surface: #16122e;
+    --color-surface-2: #1f1a45;
+    --color-surface-3: #2a2358;
+    --color-accent: #ff4d6d;
+    --color-accent-deep: #c9184a;
+    --color-accent-2: #4dc9ff;
+    --color-gold: #f7c948;
+    --color-win: #4ade80;
+    --color-text: #f4f2ff;
+    --color-text-dim: #9b94c0;
+    --color-violet: #a855f7;
+    --color-lilac: #d8b4fe;
+    --color-magenta: #e879f9;
+    --radius-hub: 18px;
+    --radius-ticket: 16px;
+    --font-sans: system-ui, -apple-system, sans-serif;
+    --shadow-hub: 0 18px 40px rgb(0 0 0 / 0.45);
+    --shadow-card: 0 12px 28px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06);
+    --shadow-glow-v: 0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3);
+    --text-shadow-neon-soft: 0 0 10px rgb(216 180 254 / 0.55), 0 0 26px rgb(168 85 247 / 0.55);
+    --background-image-hub:
+      radial-gradient(1100px 480px at 50% -12%, rgb(255 77 109 / 0.16), transparent 60%),
+      radial-gradient(800px 420px at 88% 108%, rgb(77 201 255 / 0.1), transparent 55%),
+      linear-gradient(transparent, rgb(0 0 0 / 0.35));
+    --animate-fade-in-up: fade-in-up 0.6s ease-in-out backwards;
   }
   * { box-sizing: border-box; }
 
@@ -55,7 +82,7 @@
     background-attachment: fixed;
   }
 
-  /* ---------- Actual app rules (src/style.css + src/styles/global.css) ---------- */
+  /* ---------- Actual app rules (src/shared/styles/game-shell.css + src/styles/global.css) ---------- */
   .sr-only {
     position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
     clip: rect(0 0 0 0); white-space: nowrap; border: 0;
@@ -706,12 +733,19 @@
   .gen-ground { width: 120px; height: 4px; border-radius: 999px; background: var(--violet); box-shadow: var(--glow-v); }
   .gen-text { margin: 0.4rem 0 0; font-size: 1rem; font-weight: 700; color: var(--text); letter-spacing: 0.04em; text-shadow: var(--neon-soft); }
 
-  /* Hub: global.css :root differences exposed inside the hub specimens */
+  /* Hub: the old hub :root radius/shadow now come from Tailwind @theme
+     (--radius-hub 18px, --shadow-hub); global.css only keeps --sab. */
   .ds-hub-scope {
-    --radius: 18px;
-    --shadow: 0 18px 40px rgb(0 0 0 / 0.45);
+    --radius: var(--radius-hub);
+    --shadow: var(--shadow-hub);
   }
   .ds-hub-scope .music-btn { border-color: rgb(168 85 247 / 0.4); }
+  .ds-hub-scope .install-sheet__card {
+    border-radius: var(--radius-hub);
+    border-color: var(--color-violet);
+    background: linear-gradient(160deg, var(--color-surface-2), var(--color-surface));
+    box-shadow: var(--shadow-hub), var(--shadow-glow-v);
+  }
 
   .hub-header {
     position: sticky;
@@ -867,7 +901,7 @@
   .install-sheet__close:hover { color: var(--text); border-color: var(--lilac); }
   .install-sheet__close:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
 
-  /* ---------- Keyframes (src/style.css) ---------- */
+  /* ---------- Keyframes (src/shared/styles/game-shell.css) ---------- */
   @keyframes screen-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   @keyframes row-in { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
   @keyframes pop { 0% { transform: scale(2.2); opacity: 0; } 60% { transform: scale(0.95); opacity: 1; } 100% { transform: scale(1); } }
@@ -905,6 +939,174 @@
   }
   @media (prefers-reduced-motion: no-preference) {
     .card:hover { transform: translateY(-6px) scale(1.03); box-shadow: var(--glow-v), inset 0 1px 0 rgb(255 255 255 / 0.08); }
+  }
+
+  /* ---------- Cartelera de boletos specimens (rooms.css / config.css / subasta-*.css) ---------- */
+  .ds-cartelera { display: grid; gap: 1rem; align-content: start; }
+  .ds-cartelera .poster-head { display: flex; flex-direction: column; gap: 0.4rem; }
+  .ds-cartelera .kicker {
+    align-self: flex-start; display: inline-flex; padding: 0.25rem 0.65rem; border-radius: 999px;
+    border: 1.5px solid var(--accent); color: var(--accent); background: rgb(255 77 109 / 0.08);
+    font-size: 0.68rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; transform: rotate(-2deg);
+  }
+  .ds-cartelera .poster-heading {
+    margin: 0; font-size: clamp(1.65rem, 8.4vw, 2.45rem); line-height: 0.9; font-weight: 900;
+    letter-spacing: -0.025em; text-transform: uppercase;
+    background: linear-gradient(95deg, var(--text) 22%, var(--lilac) 66%, var(--accent) 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .ds-cartelera .ticket {
+    --stub: 5.2rem; --gc: var(--accent); --gc-soft: rgb(255 77 109 / 0.14);
+    --gc-line: rgb(255 77 109 / 0.55); --gc-glow: rgb(255 77 109 / 0.35);
+    position: relative; display: grid; grid-template-columns: minmax(0, 1fr) var(--stub);
+    width: 100%; overflow: hidden; border: 1.5px solid var(--surface-3); border-radius: var(--radius);
+    background: var(--panel); color: var(--text);
+    box-shadow: 0 10px 26px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  }
+  .ds-cartelera .ticket::before, .ds-cartelera .ticket::after {
+    content: ''; position: absolute; z-index: 3; width: 18px; height: 18px; border-radius: 50%;
+    left: calc(100% - var(--stub) - 9px); background: var(--bg);
+  }
+  .ds-cartelera .ticket::before { top: -9px; }
+  .ds-cartelera .ticket::after { bottom: -9px; }
+  .ds-cartelera .ticket--gold { --gc: var(--gold); --gc-soft: rgb(247 201 72 / 0.14); --gc-line: rgb(247 201 72 / 0.55); --gc-glow: rgb(247 201 72 / 0.35); }
+  .ds-cartelera .ticket--cyan { --gc: var(--accent-2); --gc-soft: rgb(77 201 255 / 0.14); --gc-line: rgb(77 201 255 / 0.55); --gc-glow: rgb(77 201 255 / 0.35); }
+  .ds-cartelera .t-band {
+    position: absolute; inset: 0 0 auto 0; height: 7px; z-index: 1;
+    background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 6px, transparent 6px 12px), var(--gc);
+    box-shadow: 0 2px 16px var(--gc);
+  }
+  .ds-cartelera .t-main { display: flex; flex-direction: column; gap: 0.55rem; min-width: 0; padding: 1.25rem 1rem 1rem 1.05rem; }
+  .ds-cartelera .t-title {
+    display: flex; align-items: center; gap: 0.45rem; margin: 0; font-size: 0.78rem; font-weight: 800;
+    text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-dim); line-height: 1.2;
+  }
+  .ds-cartelera .t-title svg { width: 1.05rem; height: 1.05rem; color: var(--gc); }
+  .ds-cartelera .t-note { margin: 0; font-size: 0.82rem; font-weight: 600; color: var(--text-dim); }
+  .ds-cartelera .t-stub {
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.4rem;
+    padding: 1.15rem 0.35rem 1rem; border-left: 2px dashed rgb(216 180 254 / 0.3); background: rgb(0 0 0 / 0.18); text-align: center;
+  }
+  .ds-cartelera .t-stub-ic {
+    display: grid; place-items: center; width: 2.6rem; height: 2.6rem; flex: none; border-radius: var(--radius-btn);
+    border: 1.5px solid var(--gc-line); background: var(--gc-soft); color: var(--gc);
+    box-shadow: 0 0 14px var(--gc-glow); transform: rotate(3deg);
+  }
+  .ds-cartelera .t-stub-ic svg { width: 1.25rem; height: 1.25rem; }
+  .ds-cartelera .t-stub-num { font-size: 1.9rem; font-weight: 900; line-height: 0.9; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .ds-cartelera .t-stub-num small { font-size: 0.8rem; font-weight: 800; color: var(--text-dim); letter-spacing: 0; margin-left: 1px; }
+  .ds-cartelera .t-stub-label { font-size: 0.52rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-dim); line-height: 1.15; }
+
+  .ds-cartelera .rooms-ticket {
+    position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 5.5rem; width: 100%; padding: 0;
+    overflow: hidden; text-align: left; font: inherit; cursor: pointer;
+    border: 1.5px solid var(--surface-3); border-radius: var(--radius); background: var(--panel); color: var(--text);
+    transform: rotate(-0.8deg); box-shadow: 0 10px 26px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06);
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+  }
+  .ds-cartelera .rooms-ticket::before, .ds-cartelera .rooms-ticket::after {
+    content: ''; position: absolute; z-index: 3; width: 18px; height: 18px; border-radius: 50%;
+    left: calc(100% - 5.5rem - 9px); background: var(--bg);
+  }
+  .ds-cartelera .rooms-ticket::before { top: -9px; }
+  .ds-cartelera .rooms-ticket::after { bottom: -9px; }
+  .ds-cartelera .rooms-ticket:focus-visible { outline: 2px solid var(--lilac); outline-offset: 3px; }
+  .ds-cartelera .rooms-ticket[aria-disabled="true"] {
+    cursor: not-allowed; border-color: rgb(155 148 192 / 0.28);
+    background: linear-gradient(180deg, var(--surface), var(--surface));
+  }
+  .ds-cartelera .rooms-ticket__band {
+    position: absolute; inset: 0 0 auto 0; height: 7px; z-index: 1;
+    background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 6px, transparent 6px 12px), var(--gc);
+    box-shadow: 0 2px 16px var(--gc);
+  }
+  .ds-cartelera .rooms-ticket[aria-disabled="true"] .rooms-ticket__band {
+    background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 6px, transparent 6px 12px), var(--surface-3);
+    box-shadow: none;
+  }
+  .ds-cartelera .rooms-ticket__main { display: flex; flex-direction: column; gap: 0.32rem; min-width: 0; padding: 1rem 0.75rem 0.78rem 0.85rem; }
+  .ds-cartelera .rooms-ticket__top { display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; }
+  .ds-cartelera .rooms-badge {
+    display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.26rem 0.5rem; border-radius: 6px;
+    border: 1.5px solid var(--gc-line); background: var(--gc-soft); color: var(--gc);
+    font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em;
+  }
+  .ds-cartelera .rooms-badge svg { width: 0.95rem; height: 0.95rem; }
+  .ds-cartelera .rooms-badge--impostor { --gc: var(--accent); --gc-soft: rgb(255 77 109 / 0.14); --gc-line: rgb(255 77 109 / 0.55); --gc-glow: rgb(255 77 109 / 0.35); }
+  .ds-cartelera .rooms-badge--subasta { --gc: var(--gold); --gc-soft: rgb(247 201 72 / 0.14); --gc-line: rgb(247 201 72 / 0.55); --gc-glow: rgb(247 201 72 / 0.35); }
+  .ds-cartelera .rooms-badge--basta { --gc: var(--accent-2); --gc-soft: rgb(77 201 255 / 0.14); --gc-line: rgb(77 201 255 / 0.55); --gc-glow: rgb(77 201 255 / 0.35); }
+  .ds-cartelera .rooms-state {
+    display: inline-flex; align-items: center; gap: 0.28rem; padding: 0.24rem 0.48rem; border-radius: 999px;
+    font-size: 0.66rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.07em; white-space: nowrap;
+  }
+  .ds-cartelera .rooms-state--open { color: var(--win); border: 1.5px solid rgb(74 222 128 / 0.5); background: rgb(74 222 128 / 0.12); }
+  .ds-cartelera .rooms-state__dot { width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--win); box-shadow: 0 0 8px var(--win); }
+  .ds-cartelera .rooms-state--locked { color: var(--text-dim); border: 1.5px solid rgb(155 148 192 / 0.45); background: rgb(0 0 0 / 0.35); }
+  .ds-cartelera .rooms-state--locked svg { width: 0.8rem; height: 0.8rem; }
+  .ds-cartelera .rooms-hostline { display: flex; flex-direction: column; min-width: 0; }
+  .ds-cartelera .rooms-ticket__label { font-size: 0.58rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.16em; color: var(--text-dim); }
+  .ds-cartelera .rooms-host { font-size: 1.7rem; font-weight: 900; line-height: 0.95; text-transform: uppercase; letter-spacing: -0.01em; text-shadow: var(--neon-soft); overflow-wrap: anywhere; }
+  .ds-cartelera .rooms-avatars { display: flex; align-items: center; margin-top: 0.4rem; }
+  .ds-cartelera .rooms-av {
+    width: 1.85rem; height: 1.85rem; flex: none; display: grid; place-items: center; border-radius: 50%;
+    background: var(--av, var(--surface-3)); color: #0d0b1e; font-size: 0.62rem; font-weight: 900; letter-spacing: 0;
+    border: 2px solid var(--surface); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08);
+  }
+  .ds-cartelera .rooms-av + .rooms-av { margin-left: -0.4rem; }
+  .ds-cartelera .rooms-av--more { background: var(--surface-3); color: var(--lilac); font-size: 0.58rem; font-weight: 800; }
+  .ds-cartelera .rooms-ticket__stub {
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.28rem;
+    padding: 0.95rem 0.4rem 0.8rem; border-left: 2px dashed rgb(216 180 254 / 0.3); background: rgb(0 0 0 / 0.18);
+  }
+  .ds-cartelera .rooms-count { font-size: 1.65rem; font-weight: 900; line-height: 0.9; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .ds-cartelera .rooms-count small { font-size: 0.75rem; font-weight: 800; color: var(--text-dim); letter-spacing: 0; margin-left: 1px; }
+  .ds-cartelera .rooms-players-label { font-size: 0.58rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-dim); margin-top: -0.12rem; }
+  .ds-cartelera .rooms-enter {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.2rem; width: 100%; margin-top: 0.15rem;
+    padding: 0.38rem 0.3rem; border-radius: 8px; border: 0; background: var(--gc); color: #0d0b1e;
+    font-size: 0.7rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.04em;
+    box-shadow: 0 0 14px var(--gc-line), inset 0 1px 0 rgb(255 255 255 / 0.35);
+  }
+  .ds-cartelera .rooms-enter svg { width: 0.8rem; height: 0.8rem; stroke-width: 3; }
+  .ds-cartelera .rooms-ticket[aria-disabled="true"] .rooms-ticket__main { color: var(--text-dim); }
+  .ds-cartelera .rooms-ticket[aria-disabled="true"] .rooms-host { color: var(--text-dim); text-shadow: none; }
+  .ds-cartelera .rooms-ticket[aria-disabled="true"] .rooms-badge { color: var(--text-dim); background: rgb(0 0 0 / 0.3); border-color: rgb(155 148 192 / 0.35); }
+  .ds-cartelera .rooms-ticket[aria-disabled="true"] .rooms-avatars { filter: grayscale(0.9); opacity: 0.55; }
+  .ds-cartelera .rooms-ticket[aria-disabled="true"] .rooms-count { color: var(--text-dim); }
+  .ds-cartelera .rooms-crear {
+    width: 100%; display: flex; align-items: center; justify-content: flex-start; gap: 0.7rem;
+    min-height: 4.3rem; padding: 0.7rem 0.85rem; border-radius: var(--radius); border: 2px solid var(--accent-deep);
+    background: linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--accent); color: var(--bg); cursor: pointer;
+    box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2);
+    transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+  }
+  .ds-cartelera .rooms-crear:hover { border-color: var(--accent); }
+  .ds-cartelera .rooms-crear:active { transform: scale(0.97); }
+  .ds-cartelera .rooms-crear:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+  .ds-cartelera .rooms-crear__ic {
+    display: grid; place-items: center; width: 2.9rem; height: 2.9rem; flex: none; border-radius: var(--radius-sticker);
+    background: rgb(13 11 30 / 0.2); border: 1.5px solid rgb(13 11 30 / 0.35); color: var(--bg);
+  }
+  .ds-cartelera .rooms-crear__ic svg { width: 1.5rem; height: 1.5rem; stroke-width: 3; }
+  .ds-cartelera .rooms-crear__copy { display: flex; flex-direction: column; align-items: flex-start; gap: 0.08rem; text-align: left; min-width: 0; }
+  .ds-cartelera .rooms-crear__copy strong { font-size: 1.4rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.04em; line-height: 1; }
+  .ds-cartelera .rooms-crear__copy small { font-size: 0.74rem; font-weight: 800; letter-spacing: 0.01em; opacity: 0.92; }
+  .ds-cartelera .rooms-crear__go { margin-left: auto; width: 1.5rem; height: 1.5rem; stroke-width: 3; opacity: 0.85; }
+  @media (prefers-reduced-motion: no-preference) {
+    .ds-cartelera .rooms-ticket:not([aria-disabled="true"]):hover {
+      transform: rotate(-0.8deg) translateY(-3px);
+      box-shadow: 0 0 18px var(--gc-glow), 0 14px 30px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.08);
+    }
+    .ds-cartelera .rooms-crear { animation: ds-rooms-pulse 2.8s ease-in-out infinite; }
+    .ds-cartelera .rooms-state__dot { animation: ds-rooms-soft 1.6s ease-in-out infinite; }
+    @keyframes ds-rooms-pulse {
+      0%, 100% { box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 0 rgb(255 77 109 / 0.55); }
+      50% { box-shadow: 0 0 26px rgb(255 77 109 / 0.85), 0 0 64px rgb(255 77 109 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 4px rgb(255 77 109 / 0.18); }
+    }
+    @keyframes ds-rooms-soft { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ds-cartelera *, .ds-cartelera *::before, .ds-cartelera *::after { animation: none !important; transition: none !important; }
   }
 
   /* ---------- Board scaffolding (only for this specimen page) ---------- */
@@ -1054,7 +1256,7 @@
   <header class="ds-header">
     <span class="ds-eyebrow">gentle-design · system sync</span>
     <h1>Migthy Games — Design System</h1>
-    <p>Synced from <code>src/style.css</code> and <code>src/styles/global.css</code>, plus the screens and components that render them. Every specimen below uses the real class names, tokens and values in the app today. App version <code>v2.3.0</code>.</p>
+    <p>Synced from <code>src/shared/styles/game-shell.css</code>, <code>src/shared/styles/rooms.css</code>, <code>src/games/impostor/config.css</code>, <code>src/games/subasta/subasta-config.css</code>, <code>src/games/subasta/subasta-game.css</code>, <code>src/games/basta/basta.css</code>, <code>src/styles/tailwind.css</code> and <code>src/styles/global.css</code>, plus the layout and screens that render them. Every specimen below uses the real class names, tokens and values in the app today. App version <code>v2.4.0</code>.</p>
   </header>
 
   <!-- ============ COLORS ============ -->
@@ -1452,10 +1654,10 @@
               <button class="btn primary" type="button">Continuar</button>
               <p class="hint status-line" role="status"><svg class="ic-inline lucide lucide-triangle-alert" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> El host salió de la sala.</p>
             </div>
-            <div class="app-version" aria-hidden="true">v2.3.0</div>
+            <div class="app-version" aria-hidden="true">v2.4.0</div>
           </main>
         </div>
-        <p class="ds-note"><code>.screen.has-dock</code> owns exactly <code>var(--app-h, 100dvh)</code>; <code>.stage</code> scrolls in the remaining space (max-width 520px, auto-margins center while it fits); <code>.dock</code> stays on screen with <code>--panel</code>, violet top border, radius 16px top, dock shadow (desktop ≥760px turns it into a rounded floating panel). <code>.app-version</code> sits fixed bottom-center in mono 0.625rem <code>--text-dim</code> — here inside the frame, showing <code>v2.3.0</code>.</p>
+        <p class="ds-note"><code>.screen.has-dock</code> owns exactly <code>var(--app-h, 100dvh)</code>; <code>.stage</code> scrolls in the remaining space (max-width 520px, auto-margins center while it fits); <code>.dock</code> stays on screen with <code>--panel</code>, violet top border, radius 16px top, dock shadow (desktop ≥760px turns it into a rounded floating panel). <code>.app-version</code> sits fixed bottom-center in mono 0.625rem <code>--text-dim</code> — here inside the frame, showing <code>v2.4.0</code>.</p>
       </div>
 
       <div class="col-6 ds-stack">
@@ -1759,6 +1961,172 @@
           </div>
         </main>
         <p class="ds-note"><code>.headline-kicker.kicker-accent</code> lilac pill «Y el ganador es…»; <code>.key-card</code> with the 5 criteria letters; each <code>.mesa</code> has a lilac→violet→magenta 2px top bar, <code>.mesa-head</code> avatar + name + count, and fixed-column <code>.chars</code> table. Criteria hues: <code>.c-a</code> lilac, <code>.c-t</code> <code>--violet-lit</code>, <code>.c-u</code> cyan, <code>.c-q</code> magenta, <code>.c-l</code> gold. Missing notes render «—»; no money/ranking/winner computed here. <code>.end-actions</code> shows «Volver a la sala» primary, topbar carries «Salir».</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TAILWIND @THEME TOKENS ============ -->
+  <section class="ds-section" id="theme-tokens">
+    <h2 class="ds-h2">Tailwind <code>@theme</code> tokens (hub)</h2>
+    <div class="swatches">
+      <div class="sw"><div class="chip-color" style="background:var(--color-bg)"></div><div class="meta"><span class="token">--color-bg</span><span class="hex">#0d0b1e</span></div></div>
+      <div class="sw"><div class="chip-color" style="background:var(--color-surface)"></div><div class="meta"><span class="token">--color-surface</span><span class="hex">#16122e</span></div></div>
+      <div class="sw"><div class="chip-color" style="background:var(--color-surface-2)"></div><div class="meta"><span class="token">--color-surface-2</span><span class="hex">#1f1a45</span></div></div>
+      <div class="sw"><div class="chip-color" style="background:var(--color-surface-3)"></div><div class="meta"><span class="token">--color-surface-3</span><span class="hex">#2a2358</span></div></div>
+      <div class="sw"><div class="chip-color" style="background:var(--color-accent)"></div><div class="meta"><span class="token">--color-accent</span><span class="hex">#ff4d6d</span></div></div>
+      <div class="sw"><div class="chip-color" style="background:var(--color-accent-deep)"></div><div class="meta"><span class="token">--color-accent-deep</span><span class="hex">#c9184a</span></div></div>
+      <div class="sw"><div class="chip-color" style="background:var(--color-accent-2)"></div><div class="meta"><span class="token">--color-accent-2</span><span class="hex">#4dc9ff</span></div></div>
+      <div class="sw"><div class="chip-color" style="background:var(--color-gold)"></div><div class="meta"><span class="token">--color-gold</span><span class="hex">#f7c948</span></div></div>
+      <div class="sw"><div class="chip-color" style="background:var(--color-win)"></div><div class="meta"><span class="token">--color-win</span><span class="hex">#4ade80</span></div></div>
+      <div class="sw"><div class="chip-color" style="background:var(--color-text)"></div><div class="meta"><span class="token">--color-text</span><span class="hex">#f4f2ff</span></div></div>
+      <div class="sw"><div class="chip-color" style="background:var(--color-text-dim)"></div><div class="meta"><span class="token">--color-text-dim</span><span class="hex">#9b94c0</span></div></div>
+      <div class="sw"><div class="chip-color" style="background:var(--color-violet)"></div><div class="meta"><span class="token">--color-violet</span><span class="hex">#a855f7</span></div></div>
+      <div class="sw"><div class="chip-color" style="background:var(--color-lilac)"></div><div class="meta"><span class="token">--color-lilac</span><span class="hex">#d8b4fe</span></div></div>
+      <div class="sw"><div class="chip-color" style="background:var(--color-magenta)"></div><div class="meta"><span class="token">--color-magenta</span><span class="hex">#e879f9</span></div></div>
+    </div>
+    <div class="ds-panel" style="margin-top:1rem">
+      <p class="ds-spec" style="margin-top:0">--radius-hub: 18px · --radius-ticket: 16px · --radius-sticker: 12px · --radius-btn: 10px · --font-sans: system-ui, -apple-system, sans-serif</p>
+      <p class="ds-spec">--shadow-hub: 0 18px 40px rgb(0 0 0 / 0.45) · --shadow-card: 0 12px 28px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06) · --shadow-glow-v: 0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3)</p>
+      <p class="ds-spec">--text-shadow-neon-soft: 0 0 10px rgb(216 180 254 / 0.55), 0 0 26px rgb(168 85 247 / 0.55) · --animate-fade-in-up: fade-in-up 0.6s ease-in-out backwards</p>
+      <p class="ds-spec">--background-image-hub: radial-gradient(1100px 480px at 50% -12%, rgb(255 77 109 / 0.16), transparent 60%), radial-gradient(800px 420px at 88% 108%, rgb(77 201 255 / 0.1), transparent 55%), linear-gradient(transparent, rgb(0 0 0 / 0.35))</p>
+    </div>
+    <p class="ds-note">Defined in <code>src/styles/tailwind.css</code> <code>@theme</code>. Hub layout (<code>src/layouts/Layout.astro</code>, <code>src/pages/index.astro</code>) uses these as Tailwind utilities (<code>bg-bg</code>, <code>bg-hub</code>, <code>font-sans</code>, <code>rounded-ticket</code>, <code>rounded-hub</code>, <code>shadow-glow-v</code>, <code>text-shadow-neon-soft</code>, <code>motion-safe:animate-fade-in-up</code>); <code>src/styles/global.css</code> consumes them in <code>.music-btn</code>, <code>.install-sheet*</code>, <code>.app-version</code> and <code>.vp-diag</code>. The hub <code>:root</code> keeps only <code>--sab</code>.</p>
+  </section>
+
+  <!-- ============ CARTELERA DE BOLETOS ============ -->
+  <section class="ds-section" id="cartelera">
+    <h2 class="ds-h2">Cartelera de boletos</h2>
+    <div class="ds-grid">
+      <div class="col-6 ds-panel ds-cartelera">
+        <p class="ds-subhead">Cabecera póster + boleto de ajuste (config.css / subasta-config.css)</p>
+        <div class="poster-head">
+          <span class="kicker">Sala K7Q2</span>
+          <h3 class="poster-heading">Ajusta la partida</h3>
+        </div>
+        <div class="ticket">
+          <span class="t-band" aria-hidden="true"></span>
+          <div class="t-main">
+            <p class="t-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg>
+              <span>Jugadores</span>
+            </p>
+            <p class="t-note">5 en la sala · 1 impostor</p>
+          </div>
+          <div class="t-stub">
+            <span class="t-stub-ic" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/></svg>
+            </span>
+            <span class="t-stub-num">1<small>/5</small></span>
+            <span class="t-stub-label">impostor</span>
+          </div>
+        </div>
+        <div class="ticket ticket--gold">
+          <span class="t-band" aria-hidden="true"></span>
+          <div class="t-main">
+            <p class="t-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 14-1 1"/><path d="m13.75 18.25-1.25 1.42"/><path d="M17.775 5.654a15.68 15.68 0 0 0-12.121 12.12"/><path d="M18.8 9.3a1 1 0 0 0 2.1 7.7"/><path d="M21.964 20.732a1 1 0 0 1-1.232 1.232l-18-5a1 1 0 0 1-.695-1.232A19.68 19.68 0 0 1 15.732 2.037a1 1 0 0 1 1.232.695z"/></svg>
+              <span>Lotes sellados</span>
+            </p>
+            <p class="t-note">Subasta · 5 lotes por abrir</p>
+          </div>
+          <div class="t-stub">
+            <span class="t-stub-ic" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>
+            </span>
+            <span class="t-stub-num">5</span>
+            <span class="t-stub-label">lotes</span>
+          </div>
+        </div>
+        <div class="ticket ticket--cyan">
+          <span class="t-band" aria-hidden="true"></span>
+          <div class="t-main">
+            <p class="t-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12q2.5 2 5 0t5 0 5 0 5 0"/><path d="M2 19q2.5 2 5 0t5 0 5 0 5 0"/><path d="M2 5q2.5 2 5 0t5 0 5 0 5 0"/></svg>
+              <span>Basta</span>
+            </p>
+            <p class="t-note">Diez categorías por ronda</p>
+          </div>
+          <div class="t-stub">
+            <span class="t-stub-ic" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+            </span>
+            <span class="t-stub-num">10</span>
+            <span class="t-stub-label">rondas</span>
+          </div>
+        </div>
+        <p class="ds-note">Tokens por juego <code>--gc</code>, <code>--gc-soft</code>, <code>--gc-line</code>, <code>--gc-glow</code> (Impostor <code>--accent</code>, Subasta <code>--gold</code>, Basta <code>--accent-2</code>). El boleto usa <code>--panel</code>, borde <code>--surface-3</code>, radio <code>--radius</code>, banda de 7px rayada y muescas de 18px en <code>--bg</code>; el talón izquierdo va con línea punteada <code>rgb(216 180 254 / 0.3)</code>. Clases reales: <code>.ticket</code>, <code>.t-band</code>, <code>.t-main</code>, <code>.t-title</code>, <code>.t-stub</code>, <code>.t-stub-ic</code>, <code>.t-stub-num</code>, <code>.t-stub-label</code> (prefijadas por pantalla, aquí bajo <code>.ds-cartelera</code> para el espécimen).</p>
+      </div>
+
+      <div class="col-6 ds-panel ds-cartelera">
+        <p class="ds-subhead">Boleto de sala, estados y CTA gigante (rooms.css)</p>
+        <button class="rooms-ticket" type="button" aria-label="Entrar a la sala de Ale: Impostor, 4 de 8 jugadores, en lobby">
+          <span class="rooms-ticket__band" aria-hidden="true"></span>
+          <span class="rooms-ticket__main">
+            <span class="rooms-ticket__top">
+              <span class="rooms-badge rooms-badge--impostor">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>
+                Impostor
+              </span>
+              <span class="rooms-state rooms-state--open"><span class="rooms-state__dot" aria-hidden="true"></span>En lobby</span>
+            </span>
+            <span class="rooms-hostline">
+              <span class="rooms-ticket__label">Sala de</span>
+              <span class="rooms-host">Ale</span>
+            </span>
+            <span class="rooms-avatars" aria-hidden="true">
+              <span class="rooms-av" style="--av:#ff5f7e">A</span>
+              <span class="rooms-av" style="--av:#5fd4ff">M</span>
+              <span class="rooms-av" style="--av:#ffcc66">F</span>
+              <span class="rooms-av rooms-av--more">+1</span>
+            </span>
+          </span>
+          <span class="rooms-ticket__stub">
+            <span class="rooms-count">4<small>/8</small></span>
+            <span class="rooms-players-label">jugadores</span>
+            <span class="rooms-enter">Entrar <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span>
+          </span>
+        </button>
+
+        <button class="rooms-ticket" type="button" aria-disabled="true" aria-label="Sala de Beto: Subasta, jugando, 6 de 8, no disponible">
+          <span class="rooms-ticket__band" aria-hidden="true"></span>
+          <span class="rooms-ticket__main">
+            <span class="rooms-ticket__top">
+              <span class="rooms-badge rooms-badge--subasta">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 14-1 1"/><path d="m13.75 18.25-1.25 1.42"/><path d="M17.775 5.654a15.68 15.68 0 0 0-12.121 12.12"/><path d="M18.8 9.3a1 1 0 0 0 2.1 7.7"/><path d="M21.964 20.732a1 1 0 0 1-1.232 1.232l-18-5a1 1 0 0 1-.695-1.232A19.68 19.68 0 0 1 15.732 2.037a1 1 0 0 1 1.232.695z"/></svg>
+                Subasta
+              </span>
+              <span class="rooms-state rooms-state--locked">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                Jugando
+              </span>
+            </span>
+            <span class="rooms-hostline">
+              <span class="rooms-ticket__label">Sala de</span>
+              <span class="rooms-host">Beto</span>
+            </span>
+            <span class="rooms-avatars" aria-hidden="true">
+              <span class="rooms-av" style="--av:#6ee7a0">B</span>
+              <span class="rooms-av" style="--av:#ff9f5a">C</span>
+              <span class="rooms-av rooms-av--more">+4</span>
+            </span>
+          </span>
+          <span class="rooms-ticket__stub">
+            <span class="rooms-count">6<small>/8</small></span>
+            <span class="rooms-players-label">jugadores</span>
+          </span>
+        </button>
+
+        <button class="rooms-crear" type="button">
+          <span class="rooms-crear__ic" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+          </span>
+          <span class="rooms-crear__copy">
+            <strong>Crear sala</strong>
+            <small>Invita a tus amigos con un código</small>
+          </span>
+          <svg class="rooms-crear__go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+        </button>
+        <p class="ds-note">El boleto entero es el botón; las salas bloqueadas usan <code>aria-disabled="true"</code> con candado y motivo visible, nunca solo color. El CTA gigante <code>rooms-crear</code> mide 4.3rem, radio <code>--radius</code>, borde <code>--accent-deep</code> y pulso de 2.8s solo con <code>prefers-reduced-motion: no-preference</code>. El resto del vocabulario cartelera (nombre/avatar, lobby, config de Impostor, Subasta, Basta) vive en <code>design/system.md</code>.</p>
       </div>
     </div>
   </section>

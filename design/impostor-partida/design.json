@@ -1,0 +1,28 @@
+{
+  "title": "Impostor — Partida (reparto, carta, votación, resultado)",
+  "brief": "Tres direcciones visuales distintas y navegables, móvil primero (390x844), para las cuatro pantallas de partida de Impostor: reparto (cuenta regresiva de 3 s), carta (revelar/ocultar palabra o rol de impostor), votación (acusar u omitir con reloj) y resultado (veredicto, impostor, palabra y conteo de votos). Cada artboard es un HTML autocontenido con CSS/JS/SVG en línea, sólo tokens vigentes de design/system.md, tipografía del sistema, contenido real en español mexicano, foco visible, blancos de 44px, prefers-reduced-motion y un selector de estados (Reparto / Carta / Votación / Resultado). Solo diseño: no implementa pantallas de producción.",
+  "feature": "odd/tasks/cierre-pendientes.md",
+  "artboards": [
+    {
+      "file": "01-cartelera-boletos.html",
+      "title": "Cartelera de boletos",
+      "tradeoff": "Extiende el lenguaje de boletos ya aprobado en configuración y salas: póster con kicker, boleto con talón y banda por juego en cada estado. Es la dirección más familiar y con jerarquía más fuerte, pero la carta deja de ser el objeto central y los pósters/talones ocupan altura que reduce el espacio visible de la lista de votación y del resultado.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "02-escenario-foco.html",
+      "title": "Escenario y foco",
+      "tradeoff": "Conserva el teatro del sistema actual (foco violeta, cuenta regresiva gigante, carta 2.5/3.5 como héroe y dock inferior) con casi nada de texto. Gana drama y foco absoluto en el reparto y la carta, pero votación y resultado quedan más sobrios y sin la referencia visual de boleto, así que cuesta más escanearlos que en 01.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "03-panel-ronda.html",
+      "title": "Panel de ronda",
+      "tradeoff": "Tablero informativo con riel de fases persistente, ficha plana de carta, etiquetas de estado escritas (no solo color), conteo en barras y vista de expulsión además del resultado final. Es la dirección más clara para saber dónde va la ronda y para leer datos, pero pierde el teatro y la energía neón de las otras dos.",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

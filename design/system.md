@@ -3,62 +3,100 @@
 Synced from the current CSS and markup. Only values present in the sources are recorded; nothing is invented.
 
 Sources (READ-ONLY):
-- `src/shared/styles/game-shell.css` — Impostor/Subasta game SPA tokens, components, entry screen, motion (formerly `src/style.css`).
-- `src/games/basta/basta.css` — Basta answer-sheet styles layered on the game-shell tokens.
+- `src/shared/styles/game-shell.css` — game SPA tokens, shared components (topbar, buttons, cards, dock, sheets, price stepper, «Las mesas» end table), entry screen, motion (formerly `src/style.css`).
+- `src/shared/styles/rooms.css` — cartelera de boletos shared vocabulary: salas list (`.rooms-*`, `.rooms-ticket*`), name/avatar (`.name-*`), lobby (`.lobby-screen`, `.game-banner*`, `.player-ticket*`).
+- `src/games/impostor/config.css` — Impostor config screen, scoped to `.config-screen`.
+- `src/games/subasta/subasta-config.css` — Subasta theme/lot config, scoped to `.subasta-config-screen` plus the shared `.gen-overlay--catalog`.
+- `src/games/subasta/subasta-game.css` — Subasta in-game / Registro D, scoped to `.subasta-game`.
+- `src/games/basta/basta.css` — Basta answer sheet and mode selector, scoped to `.basta-*`.
 - `src/styles/tailwind.css` — hub Tailwind 4 entry and `@theme` tokens (imported only by `src/layouts/Layout.astro`).
-- `src/styles/global.css` — Migthy Games hub shell components that Tailwind utilities do not express: install invitation/sheet, version badge, music button.
-- Markup and runtime behavior: `src/pages/index.astro`, `src/pages/impostor.astro`, `src/pages/subasta.astro`, `src/pages/basta.astro`, `src/layouts/Layout.astro`, `src/layouts/GameLayout.astro`, `src/shared/screens/*.js`, `src/games/*/screens/*.js`, `src/shared/components/*.js`, `src/games/subasta/components/*.js`, `src/shared/install-prompt.js`, `src/shared/icons.js`, `src/shared/avatars.js`, `src/shared/avatar.js`, `src/shared/app-version.js`, `src/shared/ui.js`, `src/shared/lifecycle.js`.
+- `src/styles/global.css` — hub shell components Tailwind utilities do not express: `:root` (`--sab`), `.music-btn`, `.install-sheet*`, `.app-version`, `.vp-diag`.
+- Hub markup: `src/layouts/Layout.astro` (header, brand, install pill, background, music button) and `src/pages/index.astro` (hero, ticket-style game cards) express the hub look as Tailwind utilities over the `@theme` tokens.
+- Markup and runtime behavior: `src/pages/index.astro`, `src/pages/impostor.astro`, `src/pages/subasta.astro`, `src/pages/basta.astro`, `src/layouts/Layout.astro`, `src/layouts/GameLayout.astro`, `src/shared/screens/*.js`, `src/games/impostor/screens/*.js`, `src/games/subasta/screens/*.js`, `src/games/basta/*.js`, `src/shared/components/*.js`, `src/games/subasta/components/*.js`, `src/shared/install-prompt.js`, `src/shared/icons.js`, `src/shared/avatars.js`, `src/shared/avatar.js`, `src/shared/app-version.js`, `src/shared/ui.js`, `src/shared/lifecycle.js`, `src/shared/viewport.js`.
 
 Scope notes:
-- No `[data-theme]` or `@theme` blocks exist — only `:root` blocks.
-- The game `:root` and hub `:root` disagree on two shared tokens: `--radius` (`16px` game / `18px` hub) and `--shadow` (game / hub). Both are recorded separately below.
-- The hub `:root` omits `--win`, `--magenta`, `--violet-lit`, `--line`, and `--line-soft`; hub CSS uses literals where it needs those colors.
-- `src/style.css` declares a second `:root` near the entry-screen block that repeats `--violet`, `--lilac`, `--magenta`, `--glow-v`, and `--glow-r` with the same values as the first block.
+- Only two `:root` blocks exist: one at the top of `src/shared/styles/game-shell.css` (plus a second block near the entry-screen rules that repeats `--violet`, `--lilac`, `--magenta`, `--glow-v`, `--glow-r` with the same values) and one in `src/styles/global.css` holding only `--sab`. The hub palette, radii, font, shadows and hub background now live in the Tailwind 4 `@theme` block of `src/styles/tailwind.css` (`--color-*`, `--radius-*`, `--font-*`, `--shadow-*`, `--text-shadow-*`, `--background-image-*`, `--animate-*`). No `[data-theme]` blocks exist.
+- The game `:root` and the hub `@theme` disagree on two shared tokens: `--radius` (`16px`) vs `--radius-hub` (`18px`), and `--shadow` (game) vs `--shadow-hub` (hub). The old hub `:root` overrides for `--radius` / `--shadow` no longer exist.
+- The hub `@theme` has no `--line` / `--line-soft` / `--violet-lit`; hub markup and `global.css` use literals (`rgb(168 85 247 / 0.4)`, etc.).
+- The cartelera screens define per-scope families on top of the shared tokens: `--gc`, `--gc-soft`, `--gc-line`, `--gc-glow` (ticket/badge game color), `--gc-deep`, `--gc-btn`, `--gc-btn-border`, `--gc-btn-shadow` (lobby CTA), `--stub` / `--stub-h` (ticket stub size), `--lv` (difficulty option), `--rot` (ticket tilt), `--pulse-1..4` and `--btn-shadow` (CTA pulse keyframes), `--av` (avatar color), `--dot` (difficulty dot), `--home-art` (entry art size).
+- Legacy Subasta classes in `game-shell.css` (`.subasta-screen`, `.subasta-main`, `.item-card`, `.subasta-table`, `.reg-table`, `.gen-overlay`, `.step-btn`…) remain in the file, but the shipped Subasta screens style themselves through `.subasta-config-screen` / `.subasta-game` (`subasta-config.css`, `subasta-game.css`), documented below.
 
 ## Colors
 
 | Token | Value | Usage | Source |
 | --- | --- | --- | --- |
-| `--bg` | `#0d0b1e` | App + hub background; primary button text on `--accent` | `src/style.css` `:root`; `src/styles/global.css` `:root` |
-| `--surface` | `#16122e` | Cards, buttons, rows, sheets, panel gradient base | `src/style.css` `:root`; `src/styles/global.css` `:root` |
-| `--surface-2` | `#1f1a45` | Raised surfaces, panel gradient top, menus, sheets | `src/style.css` `:root`; `src/styles/global.css` `:root` |
-| `--surface-3` | `#2a2358` | Slot base, hub card border | `src/style.css` `:root`; `src/styles/global.css` `:root` |
-| `--accent` | `#ff4d6d` | Primary red action, brand mark, primary button gradient, logo gradient stop | `src/style.css` `:root`; `src/styles/global.css` `:root` |
-| `--accent-deep` | `#c9184a` | Primary button border / deep gradient stop | `src/style.css` `:root`; `src/styles/global.css` `:root` |
-| `--accent-2` | `#4dc9ff` | Cyan secondary accent: hub `Jugar` CTA, criteria U, levels/hub geometry | `src/style.css` `:root`; `src/styles/global.css` `:root` |
-| `--gold` | `#f7c948` | Prices, warnings, selected bidder, host crown, criteria L | `src/style.css` `:root`; `src/styles/global.css` `:root` |
-| `--win` | `#4ade80` | Success: copied flag, win verdict, money left | `src/style.css` `:root` (game only) |
-| `--text` | `#f4f2ff` | Primary text | `src/style.css` `:root`; `src/styles/global.css` `:root` |
-| `--text-dim` | `#9b94c0` | Hints, labels, dim icons, version badge | `src/style.css` `:root`; `src/styles/global.css` `:root` |
-| `--violet` | `#a855f7` | Violet neon: borders, dock edge, active outlines, spotlight, avatar ring | `src/style.css` `:root`; `src/styles/global.css` `:root` |
-| `--lilac` | `#d8b4fe` | Light violet text/accent: focus, labels, icons, selected chips, code | `src/style.css` `:root`; `src/styles/global.css` `:root` |
-| `--magenta` | `#e879f9` | Danger/alert pink: lose verdict, money-out, lever danger, criteria Q | `src/style.css` `:root` (game only) |
-| `--violet-lit` | `#c084fc` | AA-safe violet for small text on surfaces (criteria T column) | `src/style.css` `:root` (game only) |
-| `--line` | `rgb(168 85 247 / 0.5)` | Violet borders, dividers, field/switch rings | `src/style.css` `:root` (game only) |
-| `--line-soft` | `rgb(168 85 247 / 0.28)` | Soft violet borders, table row separators, inactive chip borders | `src/style.css` `:root` (game only) |
+| `--bg` | `#0d0b1e` | App + hub background; primary button text on `--accent` | `src/shared/styles/game-shell.css` `:root`; hub `--color-bg` `src/styles/tailwind.css` `@theme` |
+| `--surface` | `#16122e` | Cards, buttons, rows, sheets, panel gradient base | `src/shared/styles/game-shell.css` `:root`; hub `--color-surface` `src/styles/tailwind.css` `@theme` |
+| `--surface-2` | `#1f1a45` | Raised surfaces, panel gradient top, menus, sheets | `src/shared/styles/game-shell.css` `:root`; hub `--color-surface-2` `src/styles/tailwind.css` `@theme` |
+| `--surface-3` | `#2a2358` | Slot base, ticket border, hub card border | `src/shared/styles/game-shell.css` `:root`; hub `--color-surface-3` `src/styles/tailwind.css` `@theme` |
+| `--accent` | `#ff4d6d` | Primary red action, brand mark, primary button gradient, Impostor ticket band, logo gradient stop | `src/shared/styles/game-shell.css` `:root`; hub `--color-accent` `src/styles/tailwind.css` `@theme` |
+| `--accent-deep` | `#c9184a` | Primary button border / deep gradient stop | `src/shared/styles/game-shell.css` `:root`; hub `--color-accent-deep` `src/styles/tailwind.css` `@theme` |
+| `--accent-2` | `#4dc9ff` | Cyan secondary accent: Basta ticket, criteria U, levels | `src/shared/styles/game-shell.css` `:root`; hub `--color-accent-2` `src/styles/tailwind.css` `@theme` |
+| `--gold` | `#f7c948` | Prices, warnings, Subasta ticket, host crown, criteria L | `src/shared/styles/game-shell.css` `:root`; hub `--color-gold` `src/styles/tailwind.css` `@theme` |
+| `--win` | `#4ade80` | Success: copied flag, win verdict, money left, open-room state | `src/shared/styles/game-shell.css` `:root`; hub `--color-win` `src/styles/tailwind.css` `@theme` |
+| `--text` | `#f4f2ff` | Primary text | `src/shared/styles/game-shell.css` `:root`; hub `--color-text` `src/styles/tailwind.css` `@theme` |
+| `--text-dim` | `#9b94c0` | Hints, labels, dim icons, version badge | `src/shared/styles/game-shell.css` `:root`; hub `--color-text-dim` `src/styles/tailwind.css` `@theme` |
+| `--violet` | `#a855f7` | Violet neon: borders, dock edge, active outlines, spotlight, avatar ring | `src/shared/styles/game-shell.css` `:root`; hub `--color-violet` `src/styles/tailwind.css` `@theme` |
+| `--lilac` | `#d8b4fe` | Light violet text/accent: focus, labels, icons, selected chips, code | `src/shared/styles/game-shell.css` `:root`; hub `--color-lilac` `src/styles/tailwind.css` `@theme` |
+| `--magenta` | `#e879f9` | Danger/alert pink: lose verdict, money-out, lever danger, criteria Q | `src/shared/styles/game-shell.css` `:root`; hub `--color-magenta` `src/styles/tailwind.css` `@theme` |
+| `--violet-lit` | `#c084fc` | AA-safe violet for small text on surfaces (criteria T column) | `src/shared/styles/game-shell.css` `:root` (game only) |
+| `--line` | `rgb(168 85 247 / 0.5)` | Violet borders, dividers, field/switch rings, ticket edges | `src/shared/styles/game-shell.css` `:root` (game only) |
+| `--line-soft` | `rgb(168 85 247 / 0.28)` | Soft violet borders, table row separators, inactive chip borders | `src/shared/styles/game-shell.css` `:root` (game only) |
 
-Hub literals (hub `:root` has no `--line` / `--win` / `--magenta` / `--violet-lit`):
-- `rgb(168 85 247 / 0.4)` — hub `.music-btn` border; `rgb(168 85 247 / 0.5)` — `.install-btn` / `.install-sheet__close` border; `rgb(168 85 247 / 0.1)` — `.install-btn` background; `rgb(168 85 247 / 0.16)` — `.install-sheet__icon` background; `rgb(168 85 247 / 0.18)` — hub music-on background.
-- `rgb(13 11 30 / 0.72)` — `.hub-header` / `.install-sheet` backdrop; `rgb(244 242 255 / 0.08)` — hub header bottom border; `rgb(244 242 255 / 0.06)` — `.game-card--soon` icon background; `rgb(244 242 255 / 0.14)` — dashed `.game-card__badge` border.
-- `#0d0b1e` — `.game-card__cta` text on `--accent-2`; `#f7c948` / `rgb(247 201 72 / 0.12)` — `.game-card__icon--gold`; `rgb(255 77 109 / 0.12)` — game-card icon box.
-- `rgb(0 0 0 / 0.5)` + `inset 0 1px 0 rgb(255 255 255 / 0.06)` — `.game-card` shadow; `rgb(0 0 0 / 0.35)` — `.music-btn` background.
+Hub literals (hub `@theme` has no `--line` / `--line-soft` / `--violet-lit`; hub markup and `global.css` use literals):
+- `rgb(168 85 247 / 0.4)` — `global.css` `.music-btn` border; `rgb(168 85 247 / 0.5)` — `Layout.astro` `.install-btn` border and `global.css` `.install-sheet__close` border; `rgb(168 85 247 / 0.1)` — `.install-btn` background; `rgb(168 85 247 / 0.16)` — `.install-sheet__icon` background; `rgb(168 85 247 / 0.18)` — hub music-on background.
+- `rgb(13 11 30 / 0.72)` — `Layout.astro` hub header and `global.css` `.install-sheet` backdrop; `rgb(244 242 255 / 0.08)` — hub header bottom border; `rgb(0 0 0 / 0.35)` — `.music-btn` background.
+- `rgb(255 77 109 / 0.08)` — hub hero kicker background (`index.astro`); `rgb(255 77 109 / 0.14)` / `rgb(255 77 109 / 0.55)` — Impostor ticket icon box and border in `index.astro`; `rgb(247 201 72 / 0.14)` / `rgb(247 201 72 / 0.55)` — Subasta; `rgb(77 201 255 / 0.14)` / `rgb(77 201 255 / 0.55)` — Basta; `rgb(216 180 254 / 0.3)` — ticket perforation dashed border.
+- `rgb(0 0 0 / 0.5)` + `inset 0 1px 0 rgb(255 255 255 / 0.06)` — `index.astro` `.game-card` shadow.
 
 Game literals worth knowing:
-- Difficulty dots `.level-dot` default `var(--dot, #888)`; `.level-easy --dot: #4ade80`, `.level-medium --dot: #facc15`, `.level-hard --dot: #f87171`.
-- Gold sphere `.gen-ball`: `radial-gradient(circle at 35% 30%, #ffe9a3, var(--gold) 60%, #a97b0d)`.
-- Player fallback colors (`src/avatar.js`): `#ff5f7e`, `#5fd4ff`, `#ffcc66`, `#6ee7a0`, `#ff9f5a`, `#7aa2ff`, `#c49bff`, `#4fd1c5`.
+- Difficulty dots `.level-dot` default `var(--dot, #888)`; `.level-easy --dot: #4ade80`, `.level-medium --dot: #facc15`, `.level-hard --dot: #f87171`; Impostor config `.diff-opt--medium --lv: #facc15`, `.diff-opt--hard --lv: #f87171`.
+- Gold sphere `.gen-ball`: `radial-gradient(circle at 35% 30%, #ffe9a3, var(--gold) 60%, #a97b0d)`; Subasta lobby `--gc-deep: #a97b0d`.
+- Player fallback colors (`src/shared/avatar.js`): `#ff5f7e`, `#5fd4ff`, `#ffcc66`, `#6ee7a0`, `#ff9f5a`, `#7aa2ff`, `#c49bff`, `#4fd1c5`.
 - Alpha overlays recur as `rgb(255 255 255 / …)` (sheen) and `rgb(0 0 0 / …)` (depth/backdrop).
+
+## Tailwind `@theme` tokens (hub)
+
+Defined in `src/styles/tailwind.css` `@theme`; consumed by `src/layouts/Layout.astro`, `src/pages/index.astro` and `src/styles/global.css` as `--color-*`, `--radius-*`, `--font-*`, `--shadow-*`, `--text-shadow-*`, `--background-image-*`, `--animate-*`.
+
+| Token | Value | Usage | Source |
+| --- | --- | --- | --- |
+| `--color-bg` | `#0d0b1e` | `bg-bg`; hub page + text on CTA | `src/styles/tailwind.css` `@theme` |
+| `--color-surface` | `#16122e` | `to-surface` ticket gradient bottom | `src/styles/tailwind.css` `@theme` |
+| `--color-surface-2` | `#1f1a45` | `from-surface-2` ticket gradient top | `src/styles/tailwind.css` `@theme` |
+| `--color-surface-3` | `#2a2358` | ticket border | `src/styles/tailwind.css` `@theme` |
+| `--color-accent` | `#ff4d6d` | hero kicker, Impostor ticket band/CTA | `src/styles/tailwind.css` `@theme` |
+| `--color-accent-deep` | `#c9184a` | accent deep | `src/styles/tailwind.css` `@theme` |
+| `--color-accent-2` | `#4dc9ff` | Basta ticket band/CTA, focus outline | `src/styles/tailwind.css` `@theme` |
+| `--color-gold` | `#f7c948` | Subasta ticket band/CTA | `src/styles/tailwind.css` `@theme` |
+| `--color-win` | `#4ade80` | win semantic | `src/styles/tailwind.css` `@theme` |
+| `--color-text` | `#f4f2ff` | `text-text` | `src/styles/tailwind.css` `@theme` |
+| `--color-text-dim` | `#9b94c0` | `text-text-dim` | `src/styles/tailwind.css` `@theme` |
+| `--color-violet` | `#a855f7` | `global.css` install sheet card border, `.vp-diag` border | `src/styles/tailwind.css` `@theme` |
+| `--color-lilac` | `#d8b4fe` | install pill, music on, focus outline | `src/styles/tailwind.css` `@theme` |
+| `--color-magenta` | `#e879f9` | magenta semantic | `src/styles/tailwind.css` `@theme` |
+| `--radius-hub` | `18px` | `global.css` `.install-sheet__card` radius | `src/styles/tailwind.css` `@theme` |
+| `--radius-ticket` | `16px` | hub `.game-card` `rounded-ticket` | `src/styles/tailwind.css` `@theme` |
+| `--radius-sticker` | `12px` | sticker radius | `src/styles/tailwind.css` `@theme` |
+| `--radius-btn` | `10px` | button radius | `src/styles/tailwind.css` `@theme` |
+| `--font-sans` | `system-ui, -apple-system, sans-serif` | `font-sans` on `Layout.astro` | `src/styles/tailwind.css` `@theme` |
+| `--shadow-hub` | `0 18px 40px rgb(0 0 0 / 0.45)` | `global.css` `.install-sheet__card` | `src/styles/tailwind.css` `@theme` |
+| `--shadow-card` | `0 12px 28px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06)` | ticket card shadow | `src/styles/tailwind.css` `@theme` |
+| `--shadow-glow-v` | `0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3)` | `shadow-glow-v` hover/focus | `src/styles/tailwind.css` `@theme` |
+| `--text-shadow-neon-soft` | `0 0 10px rgb(216 180 254 / 0.55), 0 0 26px rgb(168 85 247 / 0.55)` | `text-shadow-neon-soft` | `src/styles/tailwind.css` `@theme` |
+| `--background-image-hub` | `radial-gradient(1100px 480px at 50% -12%, rgb(255 77 109 / 0.16), transparent 60%), radial-gradient(800px 420px at 88% 108%, rgb(77 201 255 / 0.1), transparent 55%), linear-gradient(transparent, rgb(0 0 0 / 0.35))` | `bg-hub` on `Layout.astro` | `src/styles/tailwind.css` `@theme` |
+| `--animate-fade-in-up` | `fade-in-up 0.6s ease-in-out backwards` | `motion-safe:animate-fade-in-up`; `backwards` releases the final transform so tilted cards stay unheld and sharp | `src/styles/tailwind.css` `@theme` |
 
 ## Background depth
 
 Always `background-attachment: fixed`. The game and hub currently paint different ambient layers.
 
-Game (`src/style.css` `html, body`):
+Game (`src/shared/styles/game-shell.css` `html, body`):
 1. Violet radial top-center: `radial-gradient(1000px 520px at 50% -12%, rgb(168 85 247 / 0.2), transparent 62%)`
 2. Magenta radial bottom-right: `radial-gradient(800px 400px at 85% 112%, rgb(232 121 249 / 0.08), transparent 55%)`
 3. Bottom-up vignette: `linear-gradient(transparent, rgb(0 0 0 / 0.4))`
 
-Hub (`src/styles/global.css` `html, body`):
+Hub (`src/styles/tailwind.css` `@theme` `--background-image-hub`, applied as `bg-hub` on the `<body>` in `src/layouts/Layout.astro`):
 1. Pink radial top-center: `radial-gradient(1100px 480px at 50% -12%, rgb(255 77 109 / 0.16), transparent 60%)`
 2. Cyan radial bottom-right: `radial-gradient(800px 420px at 88% 108%, rgb(77 201 255 / 0.1), transparent 55%)`
 3. Bottom-up vignette: `linear-gradient(transparent, rgb(0 0 0 / 0.35))`
@@ -70,180 +108,233 @@ Game screens also paint a violet spotlight:
 ## Typography
 
 Font stacks:
-- Body/UI: `system-ui, -apple-system, sans-serif` (`src/style.css`, `src/styles/global.css` `html, body`).
+- Body/UI: `system-ui, -apple-system, sans-serif` (`src/shared/styles/game-shell.css` `html, body`; hub `--font-sans` in `src/styles/tailwind.css` `@theme`, applied as `font-sans` on `src/layouts/Layout.astro`).
 - Mono: `ui-monospace, monospace` (`.room-code`, `.mono`, `.topbar-code`).
 - Version badge: `ui-monospace, SFMono-Regular, Menlo, monospace` (`.app-version`).
 - Diagnostics: `ui-monospace, SFMono-Regular, monospace` (`.vp-diag`).
 
 | Element | Size | Weight | Notes | Source |
 | --- | --- | --- | --- | --- |
-| Game logo `.logo` | `clamp(2.5rem, 12vw, 4rem)` | 900 | uppercase; margin 0 | `src/style.css` `.logo` |
-| Home logo `.home .logo` | short viewports: `clamp(2rem, 8dvh, 3rem)` (≤700h), `clamp(1.7rem, 9dvh, 2.4rem)` (≤560h) | 800 | `letter-spacing: 0.22em`, `padding-left: 0.22em`, `color: var(--text)`, `text-shadow: 0 0 12px rgb(216 180 254 / 0.7), 0 0 32px rgb(168 85 247 / 0.8), 0 0 64px rgb(232 121 249 / 0.5)` | `src/style.css` `.home .logo` |
-| Hub kicker `.kicker` | `0.68rem` | 800 | uppercase, `letter-spacing: 0.14em`, accent border/color, `rotate(-2deg)` | `src/styles/global.css` `.kicker` |
-| Hub hero `.hero__title` | `clamp(2.2rem, 10vw, 3.4rem)` | 900 | `line-height: 0.98`, `letter-spacing: -0.02em`, `background: linear-gradient(90deg, var(--text), var(--accent))` clip text | `src/styles/global.css` `.hero__title` |
-| Hub subtitle `.hero__sub` | `1rem` | — | `line-height: 1.4`, `--text-dim`, `rotate(-0.6deg)`, max-width `34rem` | `src/styles/global.css` `.hero__sub` |
-| Hub section title `.games__title` | `0.72rem` | 800 | uppercase, `letter-spacing: 0.16em`, `--text-dim` | `src/styles/global.css` `.games__title` |
-| Game card name `.game-card__name` | `1.05rem` | 900 | uppercase, `letter-spacing: 0.02em` | `src/styles/global.css` `.game-card__name` |
-| Game card desc `.game-card__desc` | `0.83rem` | — | `line-height: 1.3`, `--text-dim` | `src/styles/global.css` `.game-card__desc` |
-| Game card CTA `.game-card__cta` | `0.78rem` | 800 | uppercase, `letter-spacing: 0.06em` | `src/styles/global.css` `.game-card__cta` |
-| Game card badge `.game-card__badge` | `0.72rem` | 800 | uppercase, `letter-spacing: 0.06em`, `--text-dim` | `src/styles/global.css` `.game-card__badge` |
-| Install button `.install-btn` | `0.82rem` | 700 | `letter-spacing: 0.04em`, `--lilac` | `src/styles/global.css` `.install-btn` |
+| Game logo `.logo` | `clamp(2.5rem, 12vw, 4rem)` | 900 | uppercase; margin 0 | `src/shared/styles/game-shell.css` `.logo` |
+| Home logo `.home .logo` | short viewports: `clamp(2rem, 8dvh, 3rem)` (≤700h), `clamp(1.7rem, 9dvh, 2.4rem)` (≤560h) | 800 | `letter-spacing: 0.22em`, `padding-left: 0.22em`, `color: var(--text)`, `text-shadow: 0 0 12px rgb(216 180 254 / 0.7), 0 0 32px rgb(168 85 247 / 0.8), 0 0 64px rgb(232 121 249 / 0.5)` | `src/shared/styles/game-shell.css` `.home .logo` |
+| Hub kicker `.kicker` | `0.68rem` | 800 | uppercase, `letter-spacing: 0.14em`, accent border/color, `rgb(255 77 109 / 0.08)` background, `rotate(-2deg)` (Tailwind utilities in `index.astro`, class kept as `kicker`) | `src/pages/index.astro` |
+| Hub hero `.hero__title` | `clamp(2.25rem, 11.8vw, 3rem)` | 900 | `line-height: 0.86`, `letter-spacing: -0.03em`, uppercase, gradient `95deg` `--text` 22% → `--lilac` 66% → `--accent` clip text | `src/pages/index.astro` |
+| Hub subtitle `.hero__sub` | `0.95rem` | 600 | `line-height: 1.35`, `--text-dim`, `rotate(-0.6deg)`, max-width `34rem` | `src/pages/index.astro` |
+| Hub section title `.games__title` | `0.72rem` | 800 | uppercase, `letter-spacing: 0.16em`, `--text-dim`, 1px gradient rule (`--line-soft` → transparent) via `::after` | `src/pages/index.astro` |
+| Game card name `.game-card__name` | `1.4rem` | 900 | uppercase, `line-height: 0.95`, `letter-spacing: -0.01em`, `text-shadow-neon-soft`, `overflow-wrap: anywhere` | `src/pages/index.astro` |
+| Game card desc `.game-card__desc` | `0.8rem` | — | `line-height: 1.3`, `--text-dim` | `src/pages/index.astro` |
+| Game card CTA `.game-card__cta` | `0.64rem` | 900 | uppercase, `letter-spacing: 0.04em`, radius `8px`, `--bg` text on game color (`--accent` / `--gold` / `--accent-2`), glow shadow | `src/pages/index.astro` |
+| Game card badge `.game-card__badge` | `0.64rem` | 800 | uppercase, `letter-spacing: 0.06em`, `--text-dim`, radius `6px`, dashed `rgb(244 242 255 / 0.14)` border | `src/pages/index.astro` |
+| Install button `.install-btn` | `0.82rem` | 700 | `letter-spacing: 0.04em`, `--lilac` (Tailwind utilities in `Layout.astro`) | `src/layouts/Layout.astro` |
 | Install sheet text `.install-sheet__text` | `1rem` | — | `line-height: 1.4` | `src/styles/global.css` `.install-sheet__text` |
 | Install sheet close `.install-sheet__close` | `0.85rem` | 700 | `--lilac` | `src/styles/global.css` `.install-sheet__close` |
-| Screen heading `.screen h2` | `1.5rem` | 800 | uppercase, `letter-spacing: 0.12em`, `--text`, `text-shadow: var(--neon-soft)` | `src/style.css` `.screen h2` |
-| Register title `.register-title` | `1.15rem` → `1.3rem` desktop (≥640px) | 800 | uppercase, `letter-spacing: 0.12em`, `--neon-soft`; margin `0 0 1rem` (`1.25rem` desktop) | `src/style.css` `.register-title` |
-| Item name `.item-name` | `2.2rem` | 900 | uppercase, `letter-spacing: 0.04em`, `--neon-soft`, `overflow-wrap: anywhere` | `src/style.css` `.item-name` |
-| End headline `.headline-title` | `1.65rem` | 800 | `line-height: 1.1`, `letter-spacing: 0.01em`, no transform, `text-wrap: balance`, `--neon-soft` | `src/style.css` `.headline-title` |
-| End kicker `.headline-kicker` | `0.82rem` | 700 | pill, `letter-spacing: 0` | `src/style.css` `.headline-kicker` |
+| Screen heading `.screen h2` | `1.5rem` | 800 | uppercase, `letter-spacing: 0.12em`, `--text`, `text-shadow: var(--neon-soft)` | `src/shared/styles/game-shell.css` `.screen h2` |
+| Register title `.register-title` | `1.15rem` → `1.3rem` desktop (≥640px) | 800 | uppercase, `letter-spacing: 0.12em`, `--neon-soft`; margin `0 0 1rem` (`1.25rem` desktop) | `src/shared/styles/game-shell.css` `.register-title` |
+| Item name `.item-name` | `2.2rem` | 900 | uppercase, `letter-spacing: 0.04em`, `--neon-soft`, `overflow-wrap: anywhere` | `src/shared/styles/game-shell.css` `.item-name` |
+| End headline `.headline-title` | `1.65rem` | 800 | `line-height: 1.1`, `letter-spacing: 0.01em`, no transform, `text-wrap: balance`, `--neon-soft` | `src/shared/styles/game-shell.css` `.headline-title` |
+| End kicker `.headline-kicker` | `0.82rem` | 700 | pill, `letter-spacing: 0` | `src/shared/styles/game-shell.css` `.headline-kicker` |
 | Body | `1rem` | 400 | — | both `html, body` |
-| Button label `.btn` | `1.05rem` | 700 | — | `src/style.css` `.btn` |
-| Back button `.btn.ghost.back` | `0.95rem` | 700 | padding `0.55rem 0.85rem`, min-height `2.8rem`, `--lilac` | `src/style.css` `.btn.ghost.back` |
-| Field `.field` | `1.1rem` | inherit | centered; min-height `3.1rem` | `src/style.css` `.field` |
-| Code field `.field.code` | `2rem` | inherit | `letter-spacing: 0.3em` (inherits body font; not mono) | `src/style.css` `.field.code` |
-| Room code `.room-code` | `clamp(1.8rem, 12vw, 3rem)` | 700 | mono, `letter-spacing: 0.3em`, `--lilac`, `--neon-soft` | `src/style.css` `.room-code` |
-| Room code in chip `.code-chip .room-code` | `clamp(1.5rem, 9vw, 2.2rem)` | 700 | mono | `src/style.css` `.code-chip .room-code` |
-| Topbar title `.topbar .topbar-title` | `0.9rem` | 800 | uppercase, `letter-spacing: 0.12em`, ellipsis | `src/style.css` `.topbar-title` |
-| Topbar code `.topbar .topbar-code` | `0.85rem` | — | mono, `letter-spacing: 0.2em`, `--lilac` | `src/style.css` `.topbar-code` |
-| Countdown `.countdown` | `clamp(7rem, 42vw, 13rem)` | 900 | `--text`, tabular-nums, `line-height: 1`, `text-shadow: var(--neon)` | `src/style.css` `.countdown` |
-| Countdown label `.countdown-label` | `0.9rem` | — | uppercase, `letter-spacing: 0.14em`, `--lilac` | `src/style.css` `.countdown-label` |
-| Hint base `.hint` | inherited | — | `--text-dim`, margin 0; specific usages set `.85rem` / `.88rem` / `.95rem` / `.78rem` / `.9rem` | `src/style.css` `.hint` and variants |
-| Status / notice line `.status-line`, `.redeal-error` | `0.88rem` | — | `--gold`, centered with `0.35rem` gap | `src/style.css` `.status-line, .redeal-error` |
-| Footnote `.footnote` | `0.85rem` | — | `--text-dim`, inline-flex, gap `0.4rem` | `src/style.css` `.footnote` |
-| Category chip `.cat-chip`, `.player-chip` | `0.94rem` | 600 | pill, min-height `2.8rem` | `src/style.css` `.cat-chip, .player-chip` |
-| Room badge `.player-count-badge`, `.waiting-chip` | `0.95rem` | — | pill, `--lilac`, gap `0.5rem` | `src/style.css` `.player-count-badge, .waiting-chip` |
-| Step value `.step-value` | `2rem` → `2.4rem` desktop | 800 | `--gold`, tabular-nums, text-shadow `0 0 14px rgb(247 201 72 / 0.4)` | `src/style.css` `.step-value` |
-| Word card `.card .word` | `1.9rem` | 900 | `--neon-soft`, padding `1rem` | `src/style.css` `.card .word` |
-| Impostor label `.card .impostor-label` | `1.7rem` | 900 | uppercase, `letter-spacing: 0.12em`, `--neon-soft` | `src/style.css` `.card .impostor-label` |
-| Word card sub `.card .card-sub` | `0.8rem` | — | `rgb(255 255 255 / 0.75)` | `src/style.css` `.card .card-sub` |
-| Verdict heading `.verdict h3` | `1.5rem` | — | uppercase, `letter-spacing: 0.08em`, `--neon-soft` | `src/style.css` `.verdict h3` |
-| Legend / criteria table `.chars` | `0.66rem` header, `0.8rem` cells, `0.84rem` name | 800/600/700 | see «Las mesas» rules | `src/style.css` `.chars` |
-| Version badge `.app-version` | `0.625rem` (`0.5rem` ≤700h) | — | mono, `line-height: 1`, `letter-spacing: 0.04em`, `--text-dim` | `src/style.css` `.app-version`; `src/styles/global.css` `.app-version` |
+| Button label `.btn` | `1.05rem` | 700 | — | `src/shared/styles/game-shell.css` `.btn` |
+| Back button `.btn.ghost.back` | `0.95rem` | 700 | padding `0.55rem 0.85rem`, min-height `2.8rem`, `--lilac` | `src/shared/styles/game-shell.css` `.btn.ghost.back` |
+| Field `.field` | `1.1rem` | inherit | centered; min-height `3.1rem` | `src/shared/styles/game-shell.css` `.field` |
+| Code field `.field.code` | `2rem` | inherit | `letter-spacing: 0.3em` (inherits body font; not mono) | `src/shared/styles/game-shell.css` `.field.code` |
+| Room code `.room-code` | `clamp(1.8rem, 12vw, 3rem)` | 700 | mono, `letter-spacing: 0.3em`, `--lilac`, `--neon-soft` | `src/shared/styles/game-shell.css` `.room-code` |
+| Room code in chip `.code-chip .room-code` | `clamp(1.5rem, 9vw, 2.2rem)` | 700 | mono | `src/shared/styles/game-shell.css` `.code-chip .room-code` |
+| Topbar title `.topbar .topbar-title` | `0.9rem` | 800 | uppercase, `letter-spacing: 0.12em`, ellipsis | `src/shared/styles/game-shell.css` `.topbar-title` |
+| Topbar code `.topbar .topbar-code` | `0.85rem` | — | mono, `letter-spacing: 0.2em`, `--lilac` | `src/shared/styles/game-shell.css` `.topbar-code` |
+| Countdown `.countdown` | `clamp(7rem, 42vw, 13rem)` | 900 | `--text`, tabular-nums, `line-height: 1`, `text-shadow: var(--neon)` | `src/shared/styles/game-shell.css` `.countdown` |
+| Countdown label `.countdown-label` | `0.9rem` | — | uppercase, `letter-spacing: 0.14em`, `--lilac` | `src/shared/styles/game-shell.css` `.countdown-label` |
+| Hint base `.hint` | inherited | — | `--text-dim`, margin 0; specific usages set `.85rem` / `.88rem` / `.95rem` / `.78rem` / `.9rem` | `src/shared/styles/game-shell.css` `.hint` and variants |
+| Status / notice line `.status-line`, `.redeal-error` | `0.88rem` | — | `--gold`, centered with `0.35rem` gap | `src/shared/styles/game-shell.css` `.status-line, .redeal-error` |
+| Footnote `.footnote` | `0.85rem` | — | `--text-dim`, inline-flex, gap `0.4rem` | `src/shared/styles/game-shell.css` `.footnote` |
+| Category chip `.cat-chip`, `.player-chip` | `0.94rem` | 600 | pill, min-height `2.8rem` | `src/shared/styles/game-shell.css` `.cat-chip, .player-chip` |
+| Room badge `.player-count-badge`, `.waiting-chip` | `0.95rem` | — | pill, `--lilac`, gap `0.5rem` | `src/shared/styles/game-shell.css` `.player-count-badge, .waiting-chip` |
+| Step value `.step-value` | `2rem` → `2.4rem` desktop | 800 | `--gold`, tabular-nums, text-shadow `0 0 14px rgb(247 201 72 / 0.4)` | `src/shared/styles/game-shell.css` `.step-value` |
+| Word card `.card .word` | `1.9rem` | 900 | `--neon-soft`, padding `1rem` | `src/shared/styles/game-shell.css` `.card .word` |
+| Impostor label `.card .impostor-label` | `1.7rem` | 900 | uppercase, `letter-spacing: 0.12em`, `--neon-soft` | `src/shared/styles/game-shell.css` `.card .impostor-label` |
+| Word card sub `.card .card-sub` | `0.8rem` | — | `rgb(255 255 255 / 0.75)` | `src/shared/styles/game-shell.css` `.card .card-sub` |
+| Verdict heading `.verdict h3` | `1.5rem` | — | uppercase, `letter-spacing: 0.08em`, `--neon-soft` | `src/shared/styles/game-shell.css` `.verdict h3` |
+| Legend / criteria table `.chars` | `0.66rem` header, `0.8rem` cells, `0.84rem` name | 800/600/700 | see «Las mesas» rules | `src/shared/styles/game-shell.css` `.chars` |
+| Version badge `.app-version` | `0.625rem` (`0.5rem` ≤700h) | — | mono, `line-height: 1`, `letter-spacing: 0.04em`, `--text-dim` | `src/shared/styles/game-shell.css` `.app-version`; `src/styles/global.css` `.app-version` |
 
 ## Spacing
 
 | Context / token | Value | Source |
 | --- | --- | --- |
-| Screen padding (game) | `var(--topbar-h) 1.5rem calc(2rem + var(--sab))` | `src/style.css` `.screen` |
-| Screen section gap | `1rem` | `src/style.css` `.screen` |
-| Has-dock screen padding | `var(--topbar-h) 0 0` | `src/style.css` `.screen.has-dock` |
-| Stage padding | `0.75rem 1.5rem 1rem`, max-width `520px` | `src/style.css` `.has-dock > .stage` |
-| Dock padding | `1rem 1.25rem calc(0.75rem + max(0.75rem, var(--sab)))` | `src/style.css` `.dock` |
-| Dock gap | `0.75rem` (`0.55rem` ≤700h) | `src/style.css` `.dock` |
-| Hub padding | `2rem 1.25rem 4rem`, max-width `720px` | `src/styles/global.css` `.hub` |
-| Hub header padding | `0.9rem 1.25rem` | `src/styles/global.css` `.hub-header` |
-| Hub section gap | `games` margin-top `1.4rem`; grid gap `1.1rem` | `src/styles/global.css` `.games`, `.games__grid` |
-| Hero padding | `1.2rem 0.2rem 1rem` | `src/styles/global.css` `.hero` |
-| Install button spacing | `gap: 0.4rem`, `height: 2.75rem`, `padding: 0 0.9rem` (icon-only `2.75rem` ≤360px) | `src/styles/global.css` `.install-btn` |
+| Screen padding (game) | `var(--topbar-h) 1.5rem calc(2rem + var(--sab))` | `src/shared/styles/game-shell.css` `.screen` |
+| Screen section gap | `1rem` | `src/shared/styles/game-shell.css` `.screen` |
+| Has-dock screen padding | `var(--topbar-h) 0 0` | `src/shared/styles/game-shell.css` `.screen.has-dock` |
+| Stage padding | `0.75rem 1.5rem 1rem`, max-width `520px` | `src/shared/styles/game-shell.css` `.has-dock > .stage` |
+| Dock padding | `1rem 1.25rem calc(0.75rem + max(0.75rem, var(--sab)))` | `src/shared/styles/game-shell.css` `.dock` |
+| Dock gap | `0.75rem` (`0.55rem` ≤700h) | `src/shared/styles/game-shell.css` `.dock` |
+| Hub padding | `px-4 pt-[0.15rem] pb-[calc(2rem+var(--sab))]`, max-width `720px`, gap `0.85rem` | `src/pages/index.astro` `<main>` |
+| Hub header padding | `px-5 py-[0.9rem]` (gap `1rem`, `justify-between`) | `src/layouts/Layout.astro` `<header class="hub-header">` |
+| Hub section gap | hero gap `0.4rem` (`px-[0.1rem] pt-[0.2rem]`); games gap `0.75rem` (`mt-[0.15rem]`); card list gap `0.85rem` | `src/pages/index.astro` `<section>` utilities |
+| Hero padding | `px-[0.1rem] pt-[0.2rem]`, gap `0.4rem` | `src/pages/index.astro` hero section |
+| Install button spacing | `gap: 0.4rem`, `height: 2.75rem` (`h-11`), `padding: 0 0.9rem` (icon-only `2.75rem` ≤360px) | `src/layouts/Layout.astro` `.install-btn` utilities |
 | Install sheet padding | `1rem 1rem calc(var(--sab) + 1rem)`; card `1.35rem 1.25rem 1.2rem`, gap `0.85rem` | `src/styles/global.css` `.install-sheet`, `.install-sheet__card` |
-| Button padding | `0.8rem 1.25rem`; min-height `3.1rem`; gap `0.55rem` | `src/style.css` `.btn` |
-| Back button padding | `0.55rem 0.85rem`; min-height `2.8rem` | `src/style.css` `.btn.ghost.back` |
-| Dock button | width `100%`, min-height `3.25rem` (`3rem` ≤700h, `2.9rem` ≤560h) | `src/style.css` `.dock > .btn` and media |
-| Field padding | `0.95rem 1rem`; min-height `3.1rem` | `src/style.css` `.field` |
-| Item card padding | `2rem 1.5rem` | `src/style.css` `.item-card` |
-| Sheet padding (info / register) | `1.2rem 1.1rem` / `1.5rem 1.25rem` (`2rem 2.5rem` desktop) | `src/style.css` `.info-sheet`, `.register-sheet` |
-| Config rail gap | `1.4rem` (`.config .stage`) | `src/style.css` `.config .stage` |
-| Players / cat chips gap | `0.5rem` | `src/style.css` `.players`, `.cat-chips` |
-| Action / vote stack gap | `0.8rem` | `src/style.css` `.actions, .vote-list` |
+| Button padding | `0.8rem 1.25rem`; min-height `3.1rem`; gap `0.55rem` | `src/shared/styles/game-shell.css` `.btn` |
+| Back button padding | `0.55rem 0.85rem`; min-height `2.8rem` | `src/shared/styles/game-shell.css` `.btn.ghost.back` |
+| Dock button | width `100%`, min-height `3.25rem` (`3rem` ≤700h, `2.9rem` ≤560h) | `src/shared/styles/game-shell.css` `.dock > .btn` and media |
+| Field padding | `0.95rem 1rem`; min-height `3.1rem` | `src/shared/styles/game-shell.css` `.field` |
+| Item card padding | `2rem 1.5rem` | `src/shared/styles/game-shell.css` `.item-card` |
+| Sheet padding (info / register) | `1.2rem 1.1rem` / `1.5rem 1.25rem` (`2rem 2.5rem` desktop) | `src/shared/styles/game-shell.css` `.info-sheet`, `.register-sheet` |
+| Config rail gap | `1.4rem` (`.config .stage`) | `src/shared/styles/game-shell.css` `.config .stage` |
+| Players / cat chips gap | `0.5rem` | `src/shared/styles/game-shell.css` `.players`, `.cat-chips` |
+| Action / vote stack gap | `0.8rem` | `src/shared/styles/game-shell.css` `.actions, .vote-list` |
 | Common micro-spacing values | `0.1rem`, `0.2rem`, `0.3rem`, `0.4rem`, `0.45rem`, `0.5rem`, `0.55rem`, `0.6rem`, `0.65rem`, `0.7rem`, `0.75rem`, `0.8rem`, `0.85rem`, `0.9rem`, `0.95rem`, `1rem`, `1.1rem`, `1.2rem`, `1.25rem`, `1.4rem`, `1.5rem`, `2rem`, `2.5rem`, `3rem`, `4rem` | both CSS sources |
-| `--sat` | `env(safe-area-inset-top, 0px)` | Top status-bar inset used by topbar, screen padding and home dock | `src/style.css` `:root` |
-| `--sab` | `env(safe-area-inset-bottom, 0px)` | Bottom gesture-bar inset used by docks, sheets, version badge | `src/style.css` `:root` |
-| `--sab` (html.edge-nav) | `max(var(--edge-nav, 48px), env(safe-area-inset-bottom, 0px))` | Reserved bottom strip when the platform paints its navigation band and env reports 0 | `src/style.css` `html.edge-nav` |
-| `--edge-nav` | `0px` | Default for the reserved bottom strip; set at runtime when needed | `src/style.css` `:root` |
-| `--topbar-h` | `calc(3.3rem + var(--sat))` | Topbar height / screen top padding; `src/viewport.js` replaces it with the measured bar height | `src/style.css` `:root` |
-| `--app-h` | `var(--app-h, 100dvh)` | Runtime fallback read by layout; measured visual viewport written by `src/viewport.js`; `100dvh` is the first-paint fallback | `src/style.css`, `src/styles/global.css` |
+| `--sat` | `env(safe-area-inset-top, 0px)` | Top status-bar inset used by topbar, screen padding and home dock | `src/shared/styles/game-shell.css` `:root` |
+| `--sab` | `env(safe-area-inset-bottom, 0px)` | Bottom gesture-bar inset used by docks, sheets, version badge | `src/shared/styles/game-shell.css` `:root` |
+| `--sab` (html.edge-nav) | `max(var(--edge-nav, 48px), env(safe-area-inset-bottom, 0px))` | Reserved bottom strip when the platform paints its navigation band and env reports 0 | `src/shared/styles/game-shell.css` `html.edge-nav` |
+| `--edge-nav` | `0px` | Default for the reserved bottom strip; set at runtime when needed | `src/shared/styles/game-shell.css` `:root` |
+| `--topbar-h` | `calc(3.3rem + var(--sat))` | Topbar height / screen top padding; `src/shared/viewport.js` replaces it with the measured bar height | `src/shared/styles/game-shell.css` `:root` |
+| `--app-h` | `var(--app-h, 100dvh)` | Runtime fallback read by layout; measured visual viewport written by `src/shared/viewport.js`; `100dvh` is the first-paint fallback | `src/shared/styles/game-shell.css`, `src/styles/global.css` |
 
 Component-scoped custom properties:
 
 | Token | Value | Usage | Source |
 | --- | --- | --- | --- |
-| `--home-art` | `clamp(4rem, 30dvh, 17rem)` | Entry-screen art size that shrinks with short viewports | `src/style.css` `.screen.home` |
-| `--dot` | `#888` | Fallback difficulty dot; `.level-easy` `#4ade80`, `.level-medium` `#facc15`, `.level-hard` `#f87171` | `src/style.css` `.level-dot`, `.level-easy/medium/hard` |
+| `--home-art` | `clamp(4rem, 30dvh, 17rem)` | Entry-screen art size that shrinks with short viewports | `src/shared/styles/game-shell.css` `.screen.home` |
+| `--dot` | `#888` | Fallback difficulty dot; `.level-easy` `#4ade80`, `.level-medium` `#facc15`, `.level-hard` `#f87171` | `src/shared/styles/game-shell.css` `.level-dot`, `.level-easy/medium/hard` |
 
 ## Radius
 
 | Token / context | Value | Usage | Source |
 | --- | --- | --- | --- |
-| `--radius` (game) | `16px` | info/register sheets, item card, dock top corners, mesa/key cards, end cards | `src/style.css` `:root` |
-| `--radius` (hub) | `18px` | install sheet card | `src/styles/global.css` `:root` |
-| `--radius-sticker` | `12px` | code chip, avatar options, home podium | `src/style.css` `:root` |
-| `--radius-btn` | `10px` | buttons, fields, step buttons, player rows, tally/stats, info image, table card, register sheet controls | `src/style.css` `:root` |
-| Card `.card` | `20px` | Impostor word card | `src/style.css` `.card` |
-| Hub game card `.game-card` | `12px` | literal; not `--radius` | `src/styles/global.css` `.game-card` |
-| Game card icon `.game-card__icon` | `10px` | icon box | `src/styles/global.css` `.game-card__icon` |
-| Game card CTA / badge | `4px` | rectangular chips inside game cards | `src/styles/global.css` `.game-card__cta`, `.game-card__badge` |
-| Custom select option / menu items | `8px` | `.cat-option`; menu container uses `--radius-btn` | `src/style.css` `.cat-option` |
-| Letter / slot | `6px` / `4px` | criteria letter, table slot | `src/style.css` `.letter`, `.slot` |
-| Pills / chips / toggles / install controls | `999px` | buttons/chips/tags/switch track/install button/sheet close/av-v1 pills | `src/style.css`, `src/styles/global.css` |
+| `--radius` (game) | `16px` | info/register sheets, item card, dock top corners, mesa/key cards, end cards | `src/shared/styles/game-shell.css` `:root` |
+| `--radius` (hub) | `18px` | `--radius-hub`; install sheet card | `src/styles/tailwind.css` `@theme` |
+| `--radius-sticker` | `12px` | code chip, avatar options, home podium | `src/shared/styles/game-shell.css` `:root` |
+| `--radius-btn` | `10px` | buttons, fields, step buttons, player rows, tally/stats, info image, table card, register sheet controls | `src/shared/styles/game-shell.css` `:root` |
+| Card `.card` | `20px` | Impostor word card | `src/shared/styles/game-shell.css` `.card` |
+| Hub game card `.game-card` | `16px` | `rounded-ticket` → `--radius-ticket` | `src/styles/tailwind.css` `@theme`; `src/pages/index.astro` |
+| Game card icon `.game-card__icon` | `10px` | `rounded-btn` icon box | `src/styles/tailwind.css` `@theme`; `src/pages/index.astro` |
+| Game card CTA / badge | `8px` / `6px` | rectangular chips inside game cards (CTA `rounded-[8px]`, badge `rounded-[6px]`) | `src/pages/index.astro` |
+| Custom select option / menu items | `8px` | `.cat-option`; menu container uses `--radius-btn` | `src/shared/styles/game-shell.css` `.cat-option` |
+| Letter / slot | `6px` / `4px` | criteria letter, table slot | `src/shared/styles/game-shell.css` `.letter`, `.slot` |
+| Pills / chips / toggles / install controls | `999px` | buttons/chips/tags/switch track/install button/sheet close/av-v1 pills | `src/shared/styles/game-shell.css`, `src/styles/global.css` |
 
 ## Shadows & glow
 
 | Token | Value | Usage | Source |
 | --- | --- | --- | --- |
-| `--shadow` (game) | `0 10px 34px rgb(0 0 0 / 0.5)` | `--halo` fallback and general depth | `src/style.css` `:root` |
-| `--shadow` (hub) | `0 18px 40px rgb(0 0 0 / 0.45)` | `.install-sheet__card` alongside `--glow-v` | `src/styles/global.css` `:root` |
-| `--halo` | `0 0 26px rgb(168 85 247 / 0.2), 0 12px 30px rgb(0 0 0 / 0.45)` | cards, code chip, table card, mesas, key card, cat menu | `src/style.css` `:root` |
-| `--glow-v` | `0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3)` | violet neon glow on hover/focus/selected states and music-on | `src/style.css` `:root`; `src/styles/global.css` `:root` |
-| `--glow-r` | `0 0 16px rgb(255 77 109 / 0.55), 0 0 36px rgb(255 77 109 / 0.3)` | primary red button | `src/style.css` `:root` |
-| `--neon` | `0 0 12px rgb(216 180 254 / 0.7), 0 0 32px rgb(168 85 247 / 0.8), 0 0 64px rgb(232 121 249 / 0.5)` | big countdown text | `src/style.css` `:root` |
-| `--neon-soft` | `0 0 10px rgb(216 180 254 / 0.55), 0 0 26px rgb(168 85 247 / 0.55)` | headings, item name, room code, card word/label, count-num, gen-text | `src/style.css` `:root` |
-| `--panel` | `linear-gradient(180deg, var(--surface-2), var(--surface))` | cards, dock, sheets, rows, code chip, panels | `src/style.css` `:root` |
+| `--shadow` (game) | `0 10px 34px rgb(0 0 0 / 0.5)` | `--halo` fallback and general depth | `src/shared/styles/game-shell.css` `:root` |
+| `--shadow` (hub) | `0 18px 40px rgb(0 0 0 / 0.45)` | `--shadow-hub`; `.install-sheet__card` alongside `--shadow-glow-v` | `src/styles/tailwind.css` `@theme` |
+| `--halo` | `0 0 26px rgb(168 85 247 / 0.2), 0 12px 30px rgb(0 0 0 / 0.45)` | cards, code chip, table card, mesas, key card, cat menu | `src/shared/styles/game-shell.css` `:root` |
+| `--glow-v` | `0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3)` | violet neon glow on hover/focus/selected states and music-on; hub mirror `--shadow-glow-v` | `src/shared/styles/game-shell.css` `:root`; `src/styles/tailwind.css` `@theme` |
+| `--glow-r` | `0 0 16px rgb(255 77 109 / 0.55), 0 0 36px rgb(255 77 109 / 0.3)` | primary red button | `src/shared/styles/game-shell.css` `:root` |
+| `--neon` | `0 0 12px rgb(216 180 254 / 0.7), 0 0 32px rgb(168 85 247 / 0.8), 0 0 64px rgb(232 121 249 / 0.5)` | big countdown text | `src/shared/styles/game-shell.css` `:root` |
+| `--neon-soft` | `0 0 10px rgb(216 180 254 / 0.55), 0 0 26px rgb(168 85 247 / 0.55)` | headings, item name, room code, card word/label, count-num, gen-text | `src/shared/styles/game-shell.css` `:root` |
+| `--panel` | `linear-gradient(180deg, var(--surface-2), var(--surface))` | cards, dock, sheets, rows, code chip, panels | `src/shared/styles/game-shell.css` `:root` |
 
 Component shadows / text glows:
 
 | Name | Value | Source |
 | --- | --- | --- |
-| Button base | `0 2px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06)` | `src/style.css` `.btn`, `.step-btn` |
-| Button hover | `var(--glow-v)` | `src/style.css` `.btn:hover` |
-| Primary button | `var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2)` | `src/style.css` `.btn.primary` |
-| Primary button hover | `0 0 22px rgb(255 77 109 / 0.75), 0 0 48px rgb(255 77 109 / 0.35)` | `src/style.css` `.btn.primary:hover` |
-| Field inset | `inset 0 2px 8px rgb(0 0 0 / 0.45)` | `src/style.css` `.field, .redeal-input` |
-| Field focus | `inset 0 2px 8px rgb(0 0 0 / 0.45), var(--glow-v)` | `src/style.css` `.field:focus-visible` |
-| Word card | `var(--halo), inset 0 1px 0 rgb(255 255 255 / 0.08)`; hover `var(--glow-v), inset 0 1px 0 rgb(255 255 255 / 0.08)` | `src/style.css` `.card` |
-| Dock | `0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35)` | `src/style.css` `.dock` |
-| Sheet (info / register) | `0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35)` | `src/style.css` `.info-sheet`, `.register-sheet` |
-| Topbar | `0 4px 24px rgb(168 85 247 / 0.14)` | `src/style.css` `.topbar` |
-| Hub game card | `0 12px 28px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06)` | `src/styles/global.css` `.game-card` |
-| Install sheet card | `var(--shadow), var(--glow-v)` | `src/styles/global.css` `.install-sheet__card` |
-| Gold ball | `0 10px 30px rgb(247 201 72 / 0.35)` | `src/style.css` `.gen-ball` |
-| Gold icon / text glows | `rgb(247 201 72 / 0.4)` (step value), `rgb(247 201 72 / 0.5)` (urgent vote timer), `rgb(247 201 72 / 0.35)` (starter chip, gen icon shadow) | `src/style.css` |
-| Green win glow | `0 0 14px rgb(74 222 128 / 0.55)` text-shadow, `0 0 14px rgb(168 85 247 / 0.35)` chosen row / `0 0 14px rgb(168 85 247 / 0.45)` selected chip | `src/style.css` |
+| Button base | `0 2px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06)` | `src/shared/styles/game-shell.css` `.btn`, `.step-btn` |
+| Button hover | `var(--glow-v)` | `src/shared/styles/game-shell.css` `.btn:hover` |
+| Primary button | `var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2)` | `src/shared/styles/game-shell.css` `.btn.primary` |
+| Primary button hover | `0 0 22px rgb(255 77 109 / 0.75), 0 0 48px rgb(255 77 109 / 0.35)` | `src/shared/styles/game-shell.css` `.btn.primary:hover` |
+| Field inset | `inset 0 2px 8px rgb(0 0 0 / 0.45)` | `src/shared/styles/game-shell.css` `.field, .redeal-input` |
+| Field focus | `inset 0 2px 8px rgb(0 0 0 / 0.45), var(--glow-v)` | `src/shared/styles/game-shell.css` `.field:focus-visible` |
+| Word card | `var(--halo), inset 0 1px 0 rgb(255 255 255 / 0.08)`; hover `var(--glow-v), inset 0 1px 0 rgb(255 255 255 / 0.08)` | `src/shared/styles/game-shell.css` `.card` |
+| Dock | `0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35)` | `src/shared/styles/game-shell.css` `.dock` |
+| Sheet (info / register) | `0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35)` | `src/shared/styles/game-shell.css` `.info-sheet`, `.register-sheet` |
+| Topbar | `0 4px 24px rgb(168 85 247 / 0.14)` | `src/shared/styles/game-shell.css` `.topbar` |
+| Hub game card | `0 10px 26px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06)` (hover adds `0 0 18px <game glow>, 0 14px 30px rgb(0 0 0 / 0.5)`) | `src/pages/index.astro` `.game-card` utilities |
+| Install sheet card | `var(--shadow-hub), var(--shadow-glow-v)` | `src/styles/global.css` `.install-sheet__card` |
+| Gold ball | `0 10px 30px rgb(247 201 72 / 0.35)` | `src/shared/styles/game-shell.css` `.gen-ball` |
+| Gold icon / text glows | `rgb(247 201 72 / 0.4)` (step value), `rgb(247 201 72 / 0.5)` (urgent vote timer), `rgb(247 201 72 / 0.35)` (starter chip, gen icon shadow) | `src/shared/styles/game-shell.css` |
+| Green win glow | `0 0 14px rgb(74 222 128 / 0.55)` text-shadow, `0 0 14px rgb(168 85 247 / 0.35)` chosen row / `0 0 14px rgb(168 85 247 / 0.45)` selected chip | `src/shared/styles/game-shell.css` |
 | Version badge | `0 1px 2px rgb(0 0 0 / 0.6)` text-shadow | `src/styles/global.css` `.app-version` |
-| Room code / countdown | `var(--neon-soft)` text-shadow / `var(--neon)` text-shadow | `src/style.css` `.room-code`, `.countdown` |
+| Room code / countdown | `var(--neon-soft)` text-shadow / `var(--neon)` text-shadow | `src/shared/styles/game-shell.css` `.room-code`, `.countdown` |
 
 ## Motion
 
 | Animation / transition | Duration | Easing | Notes | Source |
 | --- | --- | --- | --- | --- |
-| `screen-in` | `0.25s` | `ease` | translateY `8px→0`, opacity `0→1` | `src/style.css` `.screen` |
-| `row-in` | `0.22s` players / `0.25s both` tally | `ease` | translateX `-8px→0`, opacity `0→1` | `src/style.css` `.players li`, `.tally-row` |
-| `stage-glow` + `stage-fail` | `5s` / `6.7s` | `ease-in-out` / `linear` | only when motion is allowed; `.screen:not(.home)::before` dims and blinks like a failing neon tube | `src/style.css` `.screen:not(.home)::before` |
-| `end-rise` | `0.38s` | `ease` | `both`; stagger: subasta-end children 2/3 `0.06s`/`0.12s`, mesas 2/3 `0.18s`/`0.24s` | `src/style.css` `.subasta-end-main`, `.mesas` |
-| `soft` | `1.6s` | `ease-in-out` | opacity `1→0.4→1`, infinite | `src/style.css` `.pulse-soft` |
-| `pop` | `0.45s` | `cubic-bezier(0.2, 1.4, 0.4, 1)` | scale `2.2→0.95→1`, opacity `0→1` | `src/style.css` `.countdown.pulse` |
-| `quiver` | `0.3s` | `ease` | ±2px translate jitter | `src/style.css` `.count-stack.tick` |
-| `blast` | `0.35s` | `ease` | scale `1→3`, opacity `1→0`, forwards | `src/style.css` `.explode` |
-| `info-slide-up` | `0.25s` | `ease-out` | translateY `100%→0` | `src/style.css` `.info-sheet` |
-| `overlay-in` | `0.2s` | `ease` | opacity `0→1` | `src/style.css` `.register-overlay` |
-| `sheet-up` | `0.25s` | `cubic-bezier(0.2, 0.9, 0.3, 1)` | translateY `100%→0` | `src/style.css` `.register-sheet` |
-| `sheet-scale` (desktop ≥640px) | `0.25s` | `cubic-bezier(0.2, 0.9, 0.3, 1)` (inherited timing, name overridden) | scale `0.95→1`, opacity `0→1` | `src/style.css` `@media (min-width: 640px)` |
-| `gen-drop` | `2.8s` | `cubic-bezier(0.3, 0.7, 0.4, 1)` | gold ball drop/bounce/pop, infinite | `src/style.css` `.gen-ball` |
-| `gen-pop` | `2.8s` | default (`ease`) | gold gavel scale/rotate reveal, infinite | `src/style.css` `.gen-icon` |
-| `home-glow` + `home-beam-fail` | `5s` / `5.6s` | `ease-in-out` / `linear` | only under no-preference; entry beam breathes and neon-fails | `src/style.css` `.home-beam` |
-| `home-neon` + `home-title-fail` | `3.4s` / `5.6s` | `ease-in-out` / `linear` | only under no-preference; home logo shadow pulses and blinks | `src/style.css` `.home .logo` |
-| `home-knock` | `2.8s` | `ease-in-out` | gavel hammer rotates −14° / 6°; transform-origin `150px 150px` | `src/style.css` `.gavel-hammer` |
-| Button transition | `0.12s` transform, `0.15s` shadow/border/opacity | `ease` | press scale `0.97` | `src/style.css` `.btn` |
-| Step button transition | `0.12s` transform, `0.15s` border/shadow | `ease` | press scale `0.95` | `src/style.css` `.step-btn` |
-| Card transition | `0.25s` transform, `0.25s` box-shadow | `cubic-bezier(0.2, 1.2, 0.4, 1)` / `ease` | hover translateY `-6px` scale `1.03` only under no-preference; active scale `0.98` | `src/style.css` `.card` |
-| Music / install / avatar / chip / field transitions | `0.15s` | `ease` | color, border-color, box-shadow, background | `src/style.css`, `src/styles/global.css` |
-| Switch `.swx` / knob | `0.2s` | default | track bg/border; knob transform/bg `1.25rem` travel | `src/style.css` `.swx`, `.swx::after` |
-| Game card (hub) | `0.15s` | `ease` | rotate + hover translateY `-3px` on linked cards; focus outline | `src/styles/global.css` `.game-card` |
-| Vote timer color | `0.2s` | default | urgent gold state | `src/style.css` `.vote-timer` |
+| `screen-in` | `0.25s` | `ease` | translateY `8px→0`, opacity `0→1` | `src/shared/styles/game-shell.css` `.screen` |
+| `row-in` | `0.22s` players / `0.25s both` tally | `ease` | translateX `-8px→0`, opacity `0→1` | `src/shared/styles/game-shell.css` `.players li`, `.tally-row` |
+| `stage-glow` + `stage-fail` | `5s` / `6.7s` | `ease-in-out` / `linear` | only when motion is allowed; `.screen:not(.home)::before` dims and blinks like a failing neon tube | `src/shared/styles/game-shell.css` `.screen:not(.home)::before` |
+| `end-rise` | `0.38s` | `ease` | `both`; stagger: subasta-end children 2/3 `0.06s`/`0.12s`, mesas 2/3 `0.18s`/`0.24s` | `src/shared/styles/game-shell.css` `.subasta-end-main`, `.mesas` |
+| `soft` | `1.6s` | `ease-in-out` | opacity `1→0.4→1`, infinite | `src/shared/styles/game-shell.css` `.pulse-soft` |
+| `pop` | `0.45s` | `cubic-bezier(0.2, 1.4, 0.4, 1)` | scale `2.2→0.95→1`, opacity `0→1` | `src/shared/styles/game-shell.css` `.countdown.pulse` |
+| `quiver` | `0.3s` | `ease` | ±2px translate jitter | `src/shared/styles/game-shell.css` `.count-stack.tick` |
+| `blast` | `0.35s` | `ease` | scale `1→3`, opacity `1→0`, forwards | `src/shared/styles/game-shell.css` `.explode` |
+| `info-slide-up` | `0.25s` | `ease-out` | translateY `100%→0` | `src/shared/styles/game-shell.css` `.info-sheet` |
+| `overlay-in` | `0.2s` | `ease` | opacity `0→1` | `src/shared/styles/game-shell.css` `.register-overlay` |
+| `sheet-up` | `0.25s` | `cubic-bezier(0.2, 0.9, 0.3, 1)` | translateY `100%→0` | `src/shared/styles/game-shell.css` `.register-sheet` |
+| `sheet-scale` (desktop ≥640px) | `0.25s` | `cubic-bezier(0.2, 0.9, 0.3, 1)` (inherited timing, name overridden) | scale `0.95→1`, opacity `0→1` | `src/shared/styles/game-shell.css` `@media (min-width: 640px)` |
+| `gen-drop` | `2.8s` | `cubic-bezier(0.3, 0.7, 0.4, 1)` | gold ball drop/bounce/pop, infinite | `src/shared/styles/game-shell.css` `.gen-ball` |
+| `gen-pop` | `2.8s` | default (`ease`) | gold gavel scale/rotate reveal, infinite | `src/shared/styles/game-shell.css` `.gen-icon` |
+| `home-glow` + `home-beam-fail` | `5s` / `5.6s` | `ease-in-out` / `linear` | only under no-preference; entry beam breathes and neon-fails | `src/shared/styles/game-shell.css` `.home-beam` |
+| `home-neon` + `home-title-fail` | `3.4s` / `5.6s` | `ease-in-out` / `linear` | only under no-preference; home logo shadow pulses and blinks | `src/shared/styles/game-shell.css` `.home .logo` |
+| `home-knock` | `2.8s` | `ease-in-out` | gavel hammer rotates −14° / 6°; transform-origin `150px 150px` | `src/shared/styles/game-shell.css` `.gavel-hammer` |
+| Button transition | `0.12s` transform, `0.15s` shadow/border/opacity | `ease` | press scale `0.97` | `src/shared/styles/game-shell.css` `.btn` |
+| Step button transition | `0.12s` transform, `0.15s` border/shadow | `ease` | press scale `0.95` | `src/shared/styles/game-shell.css` `.step-btn` |
+| Card transition | `0.25s` transform, `0.25s` box-shadow | `cubic-bezier(0.2, 1.2, 0.4, 1)` / `ease` | hover translateY `-6px` scale `1.03` only under no-preference; active scale `0.98` | `src/shared/styles/game-shell.css` `.card` |
+| Music / install / avatar / chip / field transitions | `0.15s` | `ease` | color, border-color, box-shadow, background | `src/shared/styles/game-shell.css`, `src/styles/global.css` |
+| Switch `.swx` / knob | `0.2s` | default | track bg/border; knob transform/bg `1.25rem` travel | `src/shared/styles/game-shell.css` `.swx`, `.swx::after` |
+| Game card (hub) | `0.15s` | `ease` | Tailwind `motion-safe:transition-[top,box-shadow,border-color]`; hover lifts the card 3px via `top` while its rotation class stays; focus outline `2px solid var(--accent-2)` offset `3px` | `src/pages/index.astro` |
+| Hub entrance `fade-in-up` | `0.6s` | `ease-in-out`, fill `backwards` | Tailwind `motion-safe:animate-fade-in-up` with `animate-delay-100..500` on hero and cards; `backwards` releases the final transform so tilted cards stay sharp | `src/styles/tailwind.css` `@theme` `--animate-fade-in-up`; `src/pages/index.astro` |
+| Vote timer color | `0.2s` | default | urgent gold state | `src/shared/styles/game-shell.css` `.vote-timer` |
+| `rooms-ticket-in` | `0.32s` | `ease` | `both`; stagger `0.04s` on items 2–5 (`0.08s`–`0.16s`); from `translateY(10px) rotate(var(--rot))` to `rotate(var(--rot))` | `src/shared/styles/rooms.css` `.rooms-tickets__item` |
+| `rooms-crear-pulse` / `subasta-cta-pulse` / `config-start-pulse` / `cartelera-pulse` | `2.8s` | `ease-in-out` | infinite CTA box-shadow ring pulse; lobby/name use `--btn-shadow` + `--pulse-1..4` tokens | `src/shared/styles/rooms.css`, `src/games/impostor/config.css`, `src/games/subasta/subasta-config.css` |
+| `rooms-pulse-soft` / `cartelera-pulse-soft` / `subasta-pulse-soft` / `basta-pulse` | `1.6s` | `ease-in-out` | opacity `1→0.4→1`, infinite (live dot, waiting chip icon) | `src/shared/styles/rooms.css`, `src/games/subasta/subasta-config.css`, `src/games/subasta/subasta-game.css`, `src/games/basta/basta.css` |
+| `rooms-spin` / `rooms-sk-shimmer` | `1.1s` / `1.3s` | `linear` | loader icon rotate 360°; skeleton background-position `200%→-200%` | `src/shared/styles/rooms.css` `.rooms-loading__note .ic`, `.rooms-sk` |
+| `rooms-overlay-in` / `rooms-sheet-up` / `cartelera-overlay-in` / `cartelera-sheet-up` / `subasta-overlay-in` / `subasta-sheet-up` | `0.2s` / `0.25s` | `ease` / `cubic-bezier(0.2, 0.9, 0.3, 1)` | bottom-sheet overlay fade and translateY `100%→0` | `src/shared/styles/rooms.css`, `src/games/subasta/subasta-game.css` |
+| `gen-deal` | `3.4s` | `cubic-bezier(0.22, 0.9, 0.3, 1)` | infinite; three `.gen-ticket` cards with `-1.15s`, `-0.55s`, `-1.75s` delays | `src/games/subasta/subasta-config.css` `.gen-ticket` |
+| `basta-banner-in` / `basta-prev-in` / `subasta-toast-in` | `0.25s` / `0.22s` / `0.18s` | `ease` | banner and fresh-row entrances; toast `translateY(6px)→0` | `src/games/basta/basta.css`, `src/games/subasta/subasta-game.css` |
+| Cartelera ticket hover lift | `0.15s` | `ease` | hovered ticket lifts 3px keeping `--rot`, border switches to `--gc-line`, glow `0 0 18px var(--gc-glow)`; only under `prefers-reduced-motion: no-preference` | `src/shared/styles/rooms.css`, `src/games/subasta/subasta-game.css` `motion-safe:` |
 
 Reduced motion:
-- Game (`src/style.css` `@media (prefers-reduced-motion: reduce)`): `.screen`, `.players li`, `.tally-row` `animation: none`; `.countdown.pulse`, `.explode`, `.pulse-soft`, `.count-stack.tick` `animation: none`; `.card`, `.btn`, `.step-btn`, `.music-btn` `transition: none`; `.info-sheet`, `.register-overlay`, `.register-sheet` `animation: none`; `.gen-ball` `display: none`; `.gen-icon` becomes static, opacity 1, animation none.
+- Game (`src/shared/styles/game-shell.css` `@media (prefers-reduced-motion: reduce)`): `.screen`, `.players li`, `.tally-row` `animation: none`; `.countdown.pulse`, `.explode`, `.pulse-soft`, `.count-stack.tick` `animation: none`; `.card`, `.btn`, `.step-btn`, `.music-btn` `transition: none`; `.info-sheet`, `.register-overlay`, `.register-sheet` `animation: none`; `.gen-ball` `display: none`; `.gen-icon` becomes static, opacity 1, animation none.
 - Hover lift and stage/neon animations are wrapped in `@media (prefers-reduced-motion: no-preference)`, so reduced motion never runs them.
-- Hub (`src/styles/global.css`): `.game-card`, `.game-card:nth-child(n)`, `a.game-card:hover` `transition: none`; hover transform `none`.
-- No stagger outside the `end-rise` reduced-motion opt-in.
+- Hub: motion runs only through Tailwind `motion-safe:` variants, so `prefers-reduced-motion: reduce` drops `fade-in-up` entrance and the `top`/shadow hover transition while the cards keep their tilt and content.
+- No stagger outside the `end-rise` and `rooms-ticket-in` reduced-motion opt-ins.
+- Cartelera files each close with `@media (prefers-reduced-motion: reduce)` disabling `animation` and `transition` on their scoped subtrees (`rooms.css` `.rooms-screen *` / `.rooms-sheet-layer *` / `.name-screen *` / `.lobby-screen *`; `config.css`, `subasta-config.css`, `subasta-game.css` also cover their `::before/::after`; `basta.css` disables the banner/preview blocks).
+
+## Cartelera de boletos
+
+The approved visual language (artboards `design/salas/` and `design/estilo-cartelera/`) now runs through salas, nombre/avatar, lobby, Impostor config, Subasta config/game, Basta and the hub. Each screen keeps its own class prefix and loads only the file that needs it (`rooms.css` for salas/name/lobby; `config.css` for `.config-screen`; `subasta-config.css` / `subasta-game.css` for subasta; `basta.css` for `.basta-*`). Shared vocabulary: tilted ticket cards with 18px/16px `--bg` notch circles at the perforation, a 7px striped game band, dashed foot perforation `rgb(216 180 254 / 0.3)`, poster heading with gradient text fill, rotated kicker pill, and a 3-way game color family (`--accent` Impostor, `--gold` Subasta, `--accent-2` Basta).
+
+Scoped custom properties:
+
+| Token | Value | Usage | Source |
+| --- | --- | --- | --- |
+| `--gc` | `var(--accent)` (Impostor) / `var(--gold)` (Subasta) / `var(--accent-2)` (Basta, `var(--violet)` in the Revoltijo mode preview) | game color for ticket band, badge, stub icon, CTA | `src/shared/styles/rooms.css` `.ticket--impostor/subasta/basta`; `src/games/impostor/config.css` `.ticket`; `src/games/subasta/subasta-config.css` `.ticket--subasta`; `src/games/basta/basta.css` `.basta-preview[data-mode]` `--pc` |
+| `--gc-soft` | `rgb(255 77 109 / 0.14)` / `rgb(247 201 72 / 0.14)` / `rgb(77 201 255 / 0.14)` (win skin `rgb(74 222 128 / 0.12)`) | tinted badge/stub-icon backgrounds | `src/shared/styles/rooms.css`; `src/games/impostor/config.css` `.ticket--gold/--cyan/--win`; `src/games/subasta/subasta-config.css` |
+| `--gc-line` | `rgb(255 77 109 / 0.55)` / `rgb(247 201 72 / 0.55)` / `rgb(77 201 255 / 0.55)` | badge/stub borders, hover border, per-game dashed lines | `src/shared/styles/rooms.css`; `src/games/impostor/config.css`; `src/games/subasta/subasta-config.css`; `src/games/basta/basta.css` `.basta-seg-opt--revoltijo` |
+| `--gc-glow` | `rgb(255 77 109 / 0.35)` / `rgb(247 201 72 / 0.35)` / `rgb(77 201 255 / 0.35)` (win `rgb(74 222 128 / 0.3)`) | hover glow and banner glow | `src/shared/styles/rooms.css`; `src/games/impostor/config.css` |
+| `--gc-deep` | `var(--accent-deep)` (Impostor) / `#a97b0d` (Subasta) | lobby CTA deep border | `src/shared/styles/rooms.css` `.lobby-screen`, `[data-game="subasta"]` |
+| `--gc-btn` | `var(--accent)` / `var(--gold)` | lobby primary CTA fill | `src/shared/styles/rooms.css` `.lobby-screen` |
+| `--gc-btn-border` | `var(--accent-deep)` / `#a97b0d` | lobby primary CTA border | `src/shared/styles/rooms.css` `.lobby-screen` |
+| `--gc-btn-shadow` | `var(--glow-r)` / `0 0 16px rgb(247 201 72 / 0.5), 0 0 36px rgb(247 201 72 / 0.28)` | lobby primary CTA shadow | `src/shared/styles/rooms.css` `.lobby-screen` |
+| `--stub` | `5.2rem` (config ticket) / `4.6rem` (word ticket) | right stub column width | `src/games/impostor/config.css` `.ticket`, `.ticket--word` |
+| `--stub-h` | `2.75rem` | bottom stub height (Subasta config ticket) | `src/games/subasta/subasta-config.css` `.ticket--bottom` |
+| `--lv` | `var(--win)` / `#facc15` / `#f87171` | difficulty option icon color | `src/games/impostor/config.css` `.diff-opt`, `.diff-opt--medium/hard` |
+| `--rot` | `-0.8deg` / `0.6deg` / `-0.5deg` / `0.8deg` / `-0.6deg` (rooms tickets); `-0.5deg` / `0.45deg` / `-0.4deg` / `0.55deg` / `-0.45deg` (player tickets); `-0.3deg` / `0.25deg` / `-0.2deg` / `0.3deg` (Subasta target rows) | ticket tilt | `src/shared/styles/rooms.css`; `src/games/subasta/subasta-game.css` `.target-list` |
+| `--pulse-1` | `rgb(255 77 109 / 0.55)` / `rgb(247 201 72 / 0.5)` | CTA pulse first ring color | `src/shared/styles/rooms.css` `.name-screen, .lobby-screen`, `[data-game="subasta"]` |
+| `--pulse-2` | `rgb(255 77 109 / 0.85)` / `rgb(247 201 72 / 0.8)` | CTA pulse inner glow | `src/shared/styles/rooms.css` |
+| `--pulse-3` | `rgb(255 77 109 / 0.45)` / `rgb(247 201 72 / 0.4)` | CTA pulse outer glow | `src/shared/styles/rooms.css` |
+| `--pulse-4` | `rgb(255 77 109 / 0.18)` / `rgb(247 201 72 / 0.16)` | CTA pulse ring fourth stop | `src/shared/styles/rooms.css` |
+| `--btn-shadow` | `var(--glow-r)` / `0 0 16px rgb(247 201 72 / 0.5), 0 0 36px rgb(247 201 72 / 0.28)` | base CTA shadow inside the pulse keyframe | `src/shared/styles/rooms.css` |
+| `--av` | inline player color (`colorFor`) | `.rooms-av` avatar circle, `.player-dot .dot-core`, `.player-ticket__band` | `src/shared/styles/rooms.css`; `src/games/subasta/subasta-game.css` `.av` |
+| `--x` | `-56px` / `0px` / `56px` | generating ticket deck column offset | `src/games/subasta/subasta-config.css` `.gen-ticket` |
+| `--r` | `-8deg` / `0deg` / `8deg` | generating ticket deck tilt | `src/games/subasta/subasta-config.css` `.gen-ticket` |
+
+Component rules (shared shapes; each screen scopes them under its own prefix):
+- Poster heading: `clamp(2.5rem, 12.5vw, 3.1rem)` (rooms/subasta-config), `clamp(2.4rem, 11.2vw, 2.9rem)` (name), `clamp(1.65rem, 8.4vw, 2.45rem)` (Impostor config), `clamp(2.1rem, 10.5vw, 2.65rem)` (subasta game), `line-height: 0.88–0.9`, weight 900, `letter-spacing: -0.025em`, uppercase, `background: linear-gradient(95deg, var(--text) 22%, var(--lilac) 66%, var(--gc|--accent|--gold) 100%)`, `background-clip: text`, `color: transparent`. Kicker pill: `0.68rem`, 800, uppercase, `letter-spacing: 0.14em`, `1.5px solid var(--accent|--gold|--gc)`, `border-radius: 999px`, `padding: 0.25rem 0.65rem`, `transform: rotate(-2deg)`. Section title `.rooms-list__title` / `.lista-title`: `0.72rem`, 800, uppercase, `0.16em`, `--text-dim`, with a 1px gradient rule to the right.
+- Ticket card: `position: relative`, `display: grid`, `grid-template-columns: minmax(0, 1fr) <stub>`, `overflow: hidden`, `border: 1.5px solid var(--surface-3)`, `border-radius: var(--radius)`, `background: var(--panel)`, `box-shadow: 0 10px 26px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06)`, rotated by `--rot`. Notches are `::before/::after` `18px` circles (`16px` on the name ticket, `14px` on player tickets) in `--bg`, centered on the perforation at `left: calc(100% - <stub> - 9px)` (bottom stubs use `top: calc(100% - var(--stub-h) - 9px)` and left/right edges). The `.t-band` / `__band` is `7px` tall at the top: `repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 6px, transparent 6px 12px)` over the game color, `box-shadow: 0 2px 16px var(--gc)`. The stub (`.t-stub`, `.rooms-ticket__stub`, `.lote-stub`) has `border-left: 2px dashed rgb(216 180 254 / 0.3)` and `background: rgb(0 0 0 / 0.18)` with a tabular number and uppercase micro-label. Ticket buttons use `transform: rotate(var(--rot)) scale(0.98)` on press and `outline: 2px solid var(--lilac); outline-offset: 3px` on focus.
+- Game badge / state chip: `.rooms-badge` / `.t-badge` `0.7rem` 800 uppercase `0.06em`, `padding: 0.26rem 0.5rem`, `border-radius: 6px`, `var(--gc)` text, `var(--gc-soft)` background, `1.5px solid var(--gc-line)`; `.rooms-state` / `.t-state` pill `0.66rem` 800 uppercase `0.07em` with a `0.45rem` dot; open uses `--win`, locked uses `--text-dim` + dashed lock square and visible reason text.
+- Giant primary CTA (`.rooms-crear`, `.cta`, `.start-btn`): full width, `min-height: 4.2–4.3rem`, `border-radius: var(--radius)`, `border: 2px solid var(--accent-deep)`, red gradient `linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--accent)`, `--bg` text, `box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2)`, icon tile `2.75–2.9rem` radius `--radius-sticker` with `rgb(13 11 30 / 0.2)` fill, arrow icon pushed right; pulse keyframe `2.8s ease-in-out infinite` under `prefers-reduced-motion: no-preference`.
+- Salas list (`rooms.css`): `.screen.rooms-screen` owns the viewport, `.rooms-stage` max-width `520px` scrolls with `padding: 0.2rem 1rem calc(1.4rem + var(--sab))`; `.rooms-tickets` gap `1rem`; `.rooms-ticket` stub `5.5rem`; `.rooms-av` `1.85rem` circles overlapped `-0.4rem`; `.rooms-empty` / `.rooms-error` dashed card (`2px dashed var(--line-soft)`, `rgb(0 0 0 / 0.25)`, `rotate(-0.7deg)` for empty) with a gold icon tile; `.rooms-sk-ticket` skeleton with `rooms-sk-shimmer 1.3s linear infinite`; `.rooms-sheet-layer` / `.rooms-sheet` bottom confirmation sheet (grabber, kicker, title `1.4rem` 900, room chip, actions `3.2rem`).
+- Nombre/avatar (`rooms.css`): `.name-ticket` `grid-template-columns: minmax(0, 1fr) 4.2rem`, band accent, `.name-input` `1.55rem` 900 borderless inside the ticket, focus shown on `.name-ticket:focus-within` (`--lilac` border + 2px outline + `--glow-v`), stub shows `0/16`-style counter; `.name-av-sticker` `4.3rem` rotated `4deg`; error state recolors band and border to `--gold`.
+- Lobby (`rooms.css`): `.game-banner` rotated `-0.5deg` with game band, rotated icon tile `-3.5deg` and gradient `.game-banner__name`; `.count-sticker` rotated `3deg` (`--win` border, green dot); `.player-ticket` grid main + `4.5rem` stub, `6px` left avatar-colored band, host ticket `rgb(247 201 72 / 0.45)` border and gold crown stub, empty ticket dashed; `.lobby-screen .waiting-chip` `min-height: 3.2rem`, dashed `--line` border, `1rem` 800; `.lobby-screen .sheet` bottom sheet with gold kicker.
+- Impostor config (`config.css`): `.config-screen .ticket` grid `minmax(0, 1fr) var(--stub)` with notches; `.t-band`, `.t-stub-ic` (`2.6rem` rotated `3deg`), `.t-stub-num` `1.9rem` 900, `.live-count` (`min-height: 2.75rem`, `--win` background, `2px solid var(--text)` border, `--bg` text); `.ticket--word` difficulty row `.diff-opt` `2.75rem` circles with `--lv`, `[aria-checked="true"]` adds `0 0 0 2px var(--lilac)` + violet background and a `.diff-check` tick; `.prompt-field .field` `min-height: 3.4rem` left aligned, `[aria-invalid="true"]` gold border + glow; `.switch-row` `min-height: 3.1rem` with `3.2rem × 1.85rem` `.swx`; `.stepper` 3-column grid with `3.5rem` step buttons and a `.vote-field` `1.65rem` 900 gold tabular number; `.players li` `min-height: 3.1rem` `rgb(0 0 0 / 0.3)` rows; `.start-btn` `3.9rem` giant CTA with `.start-ic` `2.75rem`.
+- Subasta config (`subasta-config.css`): `.ticket--bottom` bottom stub (`--stub-h: 2.75rem`) with side notches and dashed top perforation; `.tema-input` `min-height: 3.25rem`, `1.15rem` 700 left aligned; `.ejemplos .chip` `min-height: 2.75rem` pill; `.ticket.is-error` gold border + `0 0 20px rgb(247 201 72 / 0.16)`; `.rules` dashed rotated `-0.6deg` reminder with `.rules-ic` gold tile rotated `3deg`; `.sealed-lot` dashed `--radius-sticker` ticket with diagonal stripes and blurred placeholder; `.cta` `4.2rem` giant CTA; `.gen-overlay--catalog` reveals three `.gen-ticket` cards (`gen-deal 3.4s cubic-bezier(0.22, 0.9, 0.3, 1) infinite` with `-1.15s` / `-0.55s` / `-1.75s` delays).
+- Subasta in-game (`subasta-game.css`): `.screen.subasta-game` owns the viewport; `.toques` pill (`1 toque` hint, `--rec` gold variant); `.theme` cyan-tinted `--radius-sticker` strip rotated `-0.5deg` (`--compact` variant); `.lote` ticket grid `minmax(0, 1fr) 5.4rem` rotated `-0.6deg` with gold band, `.stub-gavel`, `.live-price` inline stepper (`.inline-step` `2.75rem`, `.live-value` `2.35rem` 900 gold) and dashed separators; `.target-row` tilted `--radius` rows (`aria-pressed="true"` gold border + `0 0 16px rgb(247 201 72 / 0.35)`, disabled dashed); `.mr-left strong` `--win` (`.is-over` gold); `.mini` pills `rgb(168 85 247 / 0.2)` (`.mini--auto` gold); `.toast` and `.sheet` motion only under `no-preference`.
+- Basta (`basta.css`): `.basta-topbar` grid with `.basta-clock` (urgent gold), `.basta-stamp` `4.9rem` tilted `-4deg` gold letter tile, `.basta-banner` gold (never red) warning, `.basta-hoja` ruled notebook sheet without a red margin line, `.basta-row` / `.basta-answer` cells, `.basta-seg-opt` segmented mode radios (`--revoltijo` violet `--gc-line/--gc-soft`), `.basta-preview` (`--pc` cyan/violet), `.basta-start-btn` `3.9rem` giant CTA.
+- Reduced motion: every cartelera file wraps its animations and hover lifts in `@media (prefers-reduced-motion: no-preference)` and disables all animation/transition under `@media (prefers-reduced-motion: reduce)` (`.rooms-screen *`, `.config-screen *`, `.subasta-config-screen *`, `.subasta-game *`, etc.).
 
 ## Component rules
 
@@ -260,7 +351,7 @@ Reduced motion:
 - `.topbar > .music-btn` gets `margin-left: auto` when no code precedes it.
 
 ### Music button `.music-btn`
-- Round `2.75rem × 2.75rem`, padding 0, radius 50%, `border: 1.5px solid var(--line-soft)` in the game CSS (`rgb(168 85 247 / 0.4)` in hub CSS), background `rgb(0 0 0 / 0.35)`, color `--text-dim`.
+- Round `2.75rem × 2.75rem`, padding 0, radius 50%, `border: 1.5px solid var(--line-soft)` in the game CSS (`rgb(168 85 247 / 0.4)` in `global.css` for the hub), background `rgb(0 0 0 / 0.35)`, color `--text-dim` in the game CSS (`--color-text-dim` in the hub).
 - Both volume-on/off icons are in the DOM; CSS shows `.music-btn__on` only when `aria-pressed="true"`; off `display: none`; icons `1.25rem`.
 - Hover: `--text` + `--lilac` border. On: `--lilac` text, `--violet` border, `rgb(168 85 247 / 0.18)` background, `--glow-v`. Focus-visible: `2px solid var(--lilac)` offset 2px.
 - In the hub header it sits at the right edge; in the game topbar it is the rightmost control. `.countdown-music` positions it absolute at `top: 0.9rem; right: 0.9rem`.
@@ -274,14 +365,14 @@ Reduced motion:
 - `.btn.vote-btn`: left-justified, padding-inline `1.2rem`; `.chosen` gets `--lilac` border, violet gradient background, `--glow-v`. `.btn.ghost.vote-btn.skip-btn` is the ghost skip action.
 
 ### Hub «Instalar» button `.install-btn`
-- Topbar pill inside `.hub-actions`, immediately left of the round `.music-btn` speaker. Inline-flex centered, `flex: none`, gap `0.4rem`, height `2.75rem` (matching the 44px speaker), padding `0 0.9rem`, radius `999px`, border `1.5px solid rgb(168 85 247 / 0.5)`, background `rgb(168 85 247 / 0.1)`, color `--lilac`, font inherit `0.82rem` weight 700, `letter-spacing: 0.04em`, nowrap, cursor pointer; transition color/border-color/box-shadow `0.15s ease`.
-- Hover: `--text`, border `--lilac`, `--glow-v`. Focus-visible: `2px solid var(--lilac)` offset 2px. `[hidden] { display: none }`. At `≤360px` the pill becomes icon-only (width `2.75rem`, padding 0, `.install-btn__label { display: none }`) while keeping its `aria-label`.
-- Markup renders the Lucide `download` icon inside `.install-btn__icon` (`inline-flex; color: currentColor;`; svg `1.05rem`) followed by the label «Instalar» and `aria-label="Instalar app"`. It stays hidden until Chrome fires `beforeinstallprompt` (deferred prompt captured) or on iOS Safari (share-sheet hint); installed/standalone hides it.
+- Topbar pill inside `.hub-actions`, immediately left of the round `.music-btn` speaker. Authored as Tailwind utilities in `src/layouts/Layout.astro`: inline-flex centered, `flex: none`, `gap: 0.4rem`, `height: 2.75rem` (`h-11`, matching the 44px speaker), `padding: 0 0.9rem`, `border-radius: 999px`, `border: 1.5px solid rgb(168 85 247 / 0.5)`, background `rgb(168 85 247 / 0.1)`, color `--lilac`, `0.82rem` weight 700, `letter-spacing: 0.04em`, nowrap, `transition-[color,border-color,box-shadow] 150ms`.
+- Hover: `--text`, border `--lilac`, `shadow-glow-v`. Focus-visible: `outline: 2px solid var(--lilac); outline-offset: 2px`. At `≤360px` the pill becomes icon-only (`max-[360px]:w-11`, `padding: 0`, `.install-btn__label` hidden) while keeping its `aria-label`.
+- Markup renders the Lucide `download` icon inside `.install-btn__icon` (`inline-flex; color: currentColor;`; svg `1.05rem`) followed by the label «Instalar» and `aria-label="Instalar app"`. The button starts with the `hidden` attribute; `src/shared/install-prompt.js` reveals it when Chrome fires `beforeinstallprompt` (deferred prompt captured) or on iOS Safari (share-sheet hint); installed/standalone hides it.
 
 ### iOS install sheet `.install-sheet`
 - Fixed overlay `inset: 0`, `z-index: 40`, grid `place-items: end center`, padding `1rem 1rem calc(var(--sab) + 1rem)`, background `rgb(13 11 30 / 0.72)`, `backdrop-filter: blur(6px)`.
-- `.install-sheet__card`: width `min(100%, 24rem)`, grid centered, gap `0.85rem`, padding `1.35rem 1.25rem 1.2rem`, radius `var(--radius)` (18px in hub scope), border `1.5px solid var(--violet)`, background `linear-gradient(160deg, var(--surface-2), var(--surface))`, shadow `var(--shadow), var(--glow-v)`, centered text.
-- `.install-sheet__icon`: `3rem` circle, `--lilac` color, `rgb(168 85 247 / 0.16)` background; contains the Lucide `share` SVG (`1.5rem`). `.install-sheet__text`: exact string `Toca Compartir y luego "Agregar a inicio"`. `.install-sheet__close`: min-height `2.75rem`, padding `0.55rem 1.2rem`, radius `999px`, border `1.5px solid rgb(168 85 247 / 0.5)`, transparent background, `--lilac`, `0.85rem` weight 700; hover `--text` + `--lilac` border; focus-visible lilac 2px offset 2px. Label «Cerrar».
+- `.install-sheet__card`: width `min(100%, 24rem)`, grid centered, gap `0.85rem`, padding `1.35rem 1.25rem 1.2rem`, radius `var(--radius-hub)` (18px), border `1.5px solid var(--color-violet)`, background `linear-gradient(160deg, var(--color-surface-2), var(--color-surface))`, shadow `var(--shadow-hub), var(--shadow-glow-v)`, centered text.
+- `.install-sheet__icon`: `3rem` circle, `--color-lilac` color, `rgb(168 85 247 / 0.16)` background; contains the Lucide `share` SVG (`1.5rem`). `.install-sheet__text`: exact string `Toca Compartir y luego "Agregar a inicio"`. `.install-sheet__close`: min-height `2.75rem`, padding `0.55rem 1.2rem`, radius `999px`, border `1.5px solid rgb(168 85 247 / 0.5)`, transparent background, `--color-lilac`, `0.85rem` weight 700; hover `--color-text` + `--color-lilac` border; focus-visible lilac 2px offset 2px. Label «Cerrar».
 - The sheet is a labeled modal dialog (`role="dialog"`, `aria-modal="true"`, `aria-label="Instalar Migthy Games"`); tapping the backdrop or Escape closes it, and dismissal hides the button.
 
 ### Stage and dock layout `.screen.has-dock` / `.stage` / `.dock`
@@ -299,29 +390,28 @@ Reduced motion:
 - `.home .actions`: row flex with wrap, gap `0.65rem`; primary button `flex-grow: 1.35`, buttons min-height `3.25rem`, violet border; labels never wrap (`span { white-space: nowrap }`).
 
 ### Hub header `.hub-header`
-- Sticky top 0, `z-index: 10`, flex space-between, `flex-wrap: nowrap`, gap `1rem`, padding `0.9rem 1.25rem`, background `rgb(13 11 30 / 0.72)`, `backdrop-filter: blur(12px)`, border-bottom `1px solid rgb(244 242 255 / 0.08)`.
-- `.hub-brand`: inline-flex, `min-width: 0`, gap `0.6rem`, `--text`, weight 800, uppercase, `letter-spacing: 0.1em`, `0.8rem`; `.hub-brand__name` truncates with ellipsis if ever needed; `.hub-brand__mark` color `--accent`, svg `1.4em`.
+- Sticky top 0, `z-index: 10`, flex space-between, `flex-wrap: nowrap`, gap `1rem`, padding `0.9rem 1.25rem` (`px-5 py-[0.9rem]`), background `rgb(13 11 30 / 0.72)`, `backdrop-filter: blur(12px)`, border-bottom `1px solid rgb(244 242 255 / 0.08)` (Tailwind utilities in `src/layouts/Layout.astro`).
+- `.hub-brand`: inline-flex, `min-width: 0`, gap `0.6rem`, `--text`, weight 800, uppercase, `letter-spacing: 0.1em`, `0.8rem`; `.hub-brand__name` truncates with ellipsis; `.hub-brand__mark` color `--accent`, svg `1.4em`.
 - `.hub-actions`: flex row, `flex: none`, gap `0.5rem`, `margin-left: auto`; holds the install pill immediately left of the music button. Brand + pill + speaker stay on one row at 320 and 390 wide.
 
 ### Hub hero `.hero`
-- Left-aligned editorial block: padding `1.2rem 0.2rem 1rem`; `.kicker` rotated pill (accent); `.hero__title` gradient text from `--text` to `--accent`; `.hero__sub` dim, max-width `34rem`, slight `-0.6deg` tilt.
-- `.hub` max-width `720px`, margin auto, padding `2rem 1.25rem 4rem`.
+- Left-aligned editorial block: `px-[0.1rem] pt-[0.2rem]`, gap `0.4rem`; `.kicker` rotated pill (accent); `.hero__title` gradient text `95deg` from `--text` 22% via `--lilac` 66% to `--accent`; `.hero__sub` dim `0.95rem` 600, max-width `34rem`, `rotate(-0.6deg)` (Tailwind utilities in `src/pages/index.astro`).
+- Hub `<main>` max-width `720px`, margin auto, `px-4 pt-[0.15rem] pb-[calc(2rem+var(--sab))]`, gap `0.85rem`.
 
 ### Hub game cards `.games` / `.game-card`
-- `.games` margin-top `1.4rem`; `.games__title` uppercase dim; `.games__grid` grid gap `1.1rem`; at ≥640px two equal columns and `.game-card--soon` spans both.
-- `.game-card`: flex, align center, min-width 0, gap `0.85rem`, padding `1.1rem 1.2rem`, radius `12px`, background `linear-gradient(160deg, var(--surface-2), var(--surface))`, border `1.5px solid var(--surface-3)`, shadow `0 12px 28px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06)`, no underline, color `--text`, transition transform `0.15s ease`.
-- Sticker rotations: child 1 `rotate(-1.3deg)`, child 2 `rotate(1.2deg)`, child 3 `rotate(-0.7deg)`. Linked cards hover `translateY(-3px)` keeping their rotation. `a.game-card:focus-visible` `outline: 2px solid var(--accent-2); outline-offset: 3px`.
-- `.game-card__icon`: `3rem` grid box, flex none, radius `10px`, color `--accent`, background `rgb(255 77 109 / 0.12)`; svg `1.5rem`; gold variant `--gold` / `rgb(247 201 72 / 0.12)`.
-- `.game-card__body`: flex column, gap `0.1rem`, min-width 0. `.game-card__name` weight 900 uppercase; `.game-card__desc` dim `0.83rem`.
-- `.game-card__cta`: `margin-left: auto`, flex none, padding `0.5rem 0.8rem`, radius `4px`, weight 800, `0.78rem`, uppercase, `letter-spacing: 0.06em`, color `#0d0b1e`, background `--accent-2` — label «Jugar».
-- `.game-card--soon`: opacity `0.55`, `pointer-events: none`; icon `--text-dim` / `rgb(244 242 255 / 0.06)`; `.game-card__badge`: `margin-left: auto`, padding `0.45rem 0.8rem`, radius `4px`, `0.72rem` weight 800 uppercase, `--text-dim`, border `1.5px dashed rgb(244 242 255 / 0.14)`.
+- `.games` section `mt-[0.15rem]`, gap `0.75rem`; `.games__title` uppercase dim with 1px gradient rule after; cards stack in a single column gap `0.85rem` in the hub `main` (no ≥640px 2-column grid in the current page).
+- `.game-card` is a ticket, same family as the salas tickets: grid `minmax(0, 1fr) 5.2rem`, `overflow: hidden`, `rounded-ticket` (16px), `border: 1.5px solid var(--surface-3)`, `background: linear-gradient(180deg, var(--surface-2), var(--surface))`, `box-shadow: 0 10px 26px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06)`, `18px` notch circles (`before`/`after`) at `left: calc(100% - 5.2rem - 9px)` in `--bg`.
+- Card rotations: child 1 `rotate(-0.8deg)`, child 2 `rotate(0.6deg)`, child 3 `rotate(-0.5deg)`, fourth (soon) `rotate(0.8deg)`. Linked cards hover lift 3px with `motion-safe:hover:-top-[3px]` while keeping rotation, border shifts to the game `--gc-line`, and `a.game-card:focus-visible` uses `outline: 2px solid var(--accent-2); outline-offset: 3px`.
+- Game band: 7px top bar `repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 6px, transparent 6px 12px)` over the game color (`--accent` / `--gold` / `--accent-2`) with `0 2px 16px <game color>` shadow. Icon tile: `2.35rem` `rounded-btn` box with `1.5px` game-line border, `rgb(<game> / 0.14)` background and `1.3rem` icon.
+- Card title `1.4rem` 900 uppercase `line-height: 0.95` `text-shadow-neon-soft`; description `0.8rem` `--text-dim`; CTA «Jugar» `0.64rem` 900 uppercase `0.04em` on game color with `--bg` text, radius `8px`, glow shadow.
+- `.game-card--soon`: `opacity: 0.62`, `pointer-events: none`, `aria-disabled="true"`; grey band (`--surface-3`), grey icon tile `rgb(244 242 255 / 0.06)`, badge «Próximamente» `0.64rem` 800 uppercase dashed `rgb(244 242 255 / 0.14)` border radius `6px`.
 
 ### Version badge `.app-version`
 - Fixed bottom center, `left: 50%`, `bottom: calc(var(--sab) + 0.0625rem)`, `transform: translateX(-50%)`, `z-index: 3`, `pointer-events: none`, `user-select: none`, mono `ui-monospace, SFMono-Regular, Menlo, monospace`, `0.625rem`, `line-height: 1`, `letter-spacing: 0.04em`, `--text-dim`, nowrap, text-shadow `0 1px 2px rgb(0 0 0 / 0.6)`. At ≤700px height: `bottom: var(--sab)`, `0.5rem`, `line-height: 0.7`.
-- Text is `v<package.json version>` — currently `v2.3.0` — and the node is `aria-hidden`, non-interactive, mounted once on `body` by `src/app-version.js`; both hub layout and game UI mount it.
+- Text is `v<package.json version>` — currently `v2.4.0` — and the node is `aria-hidden`, non-interactive, mounted once on `body` by `src/shared/app-version.js`; both hub layout and game UI mount it.
 
 ### Avatars
-- `.player-dot`: inline-block `0.6rem` circle, margin-right `0.4rem`, vertical-align middle, ring `0 0 0 2px rgb(255 255 255 / 0.08)`. Color comes from `colorFor(player.id)` over the 8-color palette in `src/avatar.js`.
+- `.player-dot`: inline-block `0.6rem` circle, margin-right `0.4rem`, vertical-align middle, ring `0 0 0 2px rgb(255 255 255 / 0.08)`. Color comes from `colorFor(player.id)` over the 8-color palette in `src/shared/avatar.js`.
 - `.player-avatar`: inline-flex center, flex none `1.5rem × 1.5rem` circle, vertical-align middle, background `radial-gradient(circle at 50% 30%, rgb(232 121 249 / 0.32), rgb(168 85 247 / 0.14))`, border `1px solid var(--line-soft)`, shadow `0 0 10px rgb(168 85 247 / 0.4)`; `.avatar-ic` `1rem`, `--lilac`.
 - Name-screen gallery: `.avatar-grid` 4 columns gap `0.5rem`, width `min(100%, 18rem)` (≥520px: 8 columns, width `min(100%, 22rem)`); `.avatar-opt` center, min `2.75rem` square, padding `0.4rem`, radius `var(--radius-sticker)`, border `1.5px solid var(--line-soft)`, background `rgb(0 0 0 / 0.35)`, color `--lilac`; icon `1.4rem`; hover border `--line` + `0 0 12px rgb(168 85 247 / 0.35)`; `[aria-checked="true"]` `--lilac` border, `--text` text, violet gradient `var(--surface-2)`, `--glow-v`; focus-visible lilac 2px offset 2px.
 - Gallery includes 16 lucide ids: `cat`, `dog`, `rabbit`, `ghost`, `skull`, `crown`, `flame`, `star`, `heart`, `rocket`, `gamepad-2`, `music`, `pizza`, `cherry`, `zap`, `moon`. Players without a valid avatar keep the colored dot. `.mesa-head .player-avatar` grows to `2.4rem` with `1.3rem` icon; `.mesa-head .player-dot` grows to `1rem` with no margin.
@@ -406,19 +496,21 @@ Reduced motion:
 ## Accessibility
 
 - Contrast targets: WCAG AA for text on all surfaces; `--violet-lit` exists specifically for small text (`T` column) because `--violet` is only 4.1:1 on panel surfaces.
-- Focus visible: `outline: 2px solid var(--lilac); outline-offset: 2px` across buttons, fields, chips, cards, steps, music, install controls; hub linked game card uses `2px solid var(--accent-2)` offset 3px. Fields also change border to `--lilac` and add `--glow-v`.
+- Focus visible: `outline: 2px solid var(--lilac); outline-offset: 2px` across buttons, fields, chips, cards, steps, music, install controls; ticket buttons (`.rooms-ticket`, `.lote`) use offset `3px`; hub linked game card and focus-within name ticket also call attention through `--accent-2` / `--lilac` borders; fields also change border to `--lilac` and add `--glow-v`.
 - Error/notice text never uses red: gold (`--gold`) or lilac (`--lilac`) only.
 - Semantic landmarks and labels; custom controls expose state via `aria-pressed`, `aria-checked`, `aria-selected`, `aria-expanded`, `role="status"` / `role="alert"`; icon-only controls (music, close, step buttons) have `aria-label`.
-- Reduced motion: game disables animation/transitions and hides the falling ball, showing the static gavel; hub disables game-card transitions/transforms; hover lift and stage/neon animations are opt-in under `prefers-reduced-motion: no-preference`.
-- Touch targets: primary controls ≥ `2.75rem`–`3.25rem`; icon buttons `2.75rem`; install button/close `2.75rem`; small chips min-height `2.8rem`.
+- Reduced motion: game disables animation/transitions and hides the falling ball, showing the static gavel; cartelera screens opt into motion only under `prefers-reduced-motion: no-preference` and turn it off wholesale under `reduce`; hub `motion-safe:` utilities drop entrance/hover motion while cards keep their tilt; hover lift and stage/neon animations are opt-in under `prefers-reduced-motion: no-preference`.
+- Touch targets: primary controls ≥ `2.75rem`–`3.25rem`; icon buttons `2.75rem`; install button/close `2.75rem`; small chips min-height `2.8rem`; cartelera giant CTAs `3.9rem`–`4.3rem`; difficulty options `2.75rem`; ticket rows are one full-width button; disabled/locked tickets use `aria-disabled` plus a visible lock icon and reason text, never color alone.
 - Long content: `overflow-wrap: anywhere` on item name, mesa name, character name; stage scrolls while dock stays fixed; table cells use fixed criteria columns on narrow screens.
 
 ## History
 
 Changes vs. the previous capture (values that were stale, added, or corrected):
 
+- **2026 sync**: sources corrected and expanded — `src/style.css` was renamed to `src/shared/styles/game-shell.css`; `src/shared/styles/rooms.css`, `src/games/impostor/config.css`, `src/games/subasta/subasta-config.css`, `src/games/subasta/subasta-game.css` and `src/games/basta/basta.css` are now documented. Hub palette/radius/shadow/font/background tokens moved from the old hub `:root` to the Tailwind 4 `@theme` block in `src/styles/tailwind.css` (`--color-*`, `--radius-hub` 18px, `--radius-ticket` 16px, `--radius-sticker`, `--radius-btn`, `--font-sans`, `--shadow-hub`, `--shadow-card`, `--shadow-glow-v`, `--text-shadow-neon-soft`, `--background-image-hub`, `--animate-fade-in-up`); `src/styles/global.css` now holds only `--sab`, `.music-btn`, `.install-sheet*`, `.app-version`, `.vp-diag`. Hub header/hero/game cards are Tailwind utilities in `src/layouts/Layout.astro` / `src/pages/index.astro` (cards are now tilted ticket cards with 7px game bands, `1.4rem` 900 titles, 8px/6px CTA/badge radii, 0.62 soon opacity, 3px hover top lift); stale hub values (`--radius` 12px card, `4px` CTA, 2-column grid, translateY hover) corrected. Added `## Cartelera de boletos` with the `--gc*`, `--stub*`, `--lv`, `--rot`, `--pulse-*`, `--btn-shadow`, `--av`, `--x`, `--r` scoped properties and per-screen rules, plus cartelera motion rows. App version now `v2.4.0` and runtime paths point at `src/shared/*`.
+
 - Neon palette added: `--violet`, `--lilac`, `--magenta`, `--violet-lit`, `--line`, `--line-soft`, plus glow/shadow tokens `--halo`, `--glow-v`, `--glow-r`, `--neon`, `--neon-soft`, `--panel`, `--radius-sticker`, `--radius-btn`, and safe-area/topbar tokens `--sat`, `--sab`, `--edge-nav`, `--topbar-h`.
-- Body background: previous capture listed pink/cyan layers as the game background. Current `src/style.css` paints violet/magenta layers; the hub `src/styles/global.css` still paints pink/cyan. Both are recorded.
+- Body background: the game `src/shared/styles/game-shell.css` paints violet/magenta layers; the hub paints pink/cyan via `--background-image-hub` (`bg-hub`, `Layout.astro`). Both are recorded.
 - Buttons: border now `1.5px solid var(--line)`, radius `var(--radius-btn)` (10px), hover `--lilac` + `--glow-v`, primary uses `--glow-r` + inset and stronger red hover glow; `.btn.ghost.back` uses lilac text and violet text-shadow. Previous border/radius/hover values were stale.
 - Topbar: previous capture said solid `var(--bg)` with `--surface-2` border; current `.topbar` is `rgb(13 11 30 / 0.88)` with `blur(8px)`, `--line-soft` border, and violet shadow. Hub header keeps `rgb(13 11 30 / 0.72)` + `blur(12px)`.
 - Hub: hero title is now `clamp(2.2rem, 10vw, 3.4rem)` with `linear-gradient(90deg, var(--text), var(--accent))`; `.hub` padding is `2rem 1.25rem 4rem`; game card is `12px` radius, `linear-gradient(160deg, ...)`, `1.5px solid var(--surface-3)`, rotated sticker transforms, `gap .85rem`, `padding 1.1rem 1.2rem`, CTA `4px` radius with `--accent-2` and `#0d0b1e` text; new `.game-card--soon` opacity `.55` and `.game-card__badge` dashed.
