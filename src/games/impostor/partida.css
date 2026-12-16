@@ -1,5 +1,5 @@
 /* Impostor in-game screens (design/impostor-partida/01-cartelera-boletos.html):
-   reparto/countdown, carta, votación and resultado. Reuses the cartelera ticket
+   reparto/countdown, carta and resultado. Reuses the cartelera ticket
    vocabulary (tokens from game-shell.css, game color family from rooms.css and
    the ticket shapes already used by config.css). Scoped to .partida-screen so
    the rest of the app stays untouched. */
@@ -269,7 +269,6 @@
 /* ---- Carta ---- */
 .screen.card-screen > .stage { align-items: stretch; }
 .card-screen .ticket,
-.vote-screen .ticket,
 .result-screen .ticket { --stub: 4.4rem; }
 
 .screen.card-screen .card.card-ticket {
@@ -366,112 +365,8 @@
 .card-screen .card-rules { display: grid; gap: 0.2rem; text-align: center; max-width: 22rem; margin: 0 auto; }
 .card-screen .card-rules .hint { margin: 0; font-size: 0.85rem; }
 
-/* ---- Votación ---- */
-.screen.vote-screen > .stage { align-items: stretch; }
-.vote-screen .vote-body { display: flex; flex-direction: column; align-items: stretch; gap: 0.9rem; width: 100%; min-width: 0; }
-.vote-screen .timer-chip {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-height: 2.5rem;
-  margin: 0;
-  padding: 0.35rem 0.8rem;
-  border-radius: 999px;
-  border: 1.5px solid var(--line-soft);
-  background: rgb(0 0 0 / 0.35);
-  color: var(--lilac);
-  font-size: 0.85rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  transition: color 0.2s ease;
-}
-.vote-screen .timer-chip.urgent {
-  color: var(--gold);
-  border-color: rgb(247 201 72 / 0.5);
-  background: rgb(247 201 72 / 0.1);
-  text-shadow: 0 0 12px rgb(247 201 72 / 0.5);
-}
-.vote-screen .vote-list { width: 100%; display: flex; flex-direction: column; gap: 0.65rem; }
-.vote-screen .vote-ticket {
-  width: 100%;
-  min-height: 0;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
-}
-.vote-screen .vote-ticket:hover { border-color: var(--lilac); }
-.vote-screen .vote-ticket.chosen,
-.vote-screen .vote-ticket[aria-pressed="true"] {
-  border-color: var(--lilac);
-  background: linear-gradient(rgb(168 85 247 / 0.2), transparent), var(--surface);
-  box-shadow: var(--glow-v), 0 10px 26px rgb(0 0 0 / 0.5);
-}
-.vote-screen .vote-ticket .t-main {
-  flex-direction: row;
-  align-items: center;
-  gap: 0.65rem;
-  padding: 0.95rem 0.7rem 0.95rem 0.95rem;
-  text-align: left;
-}
-.vote-screen .vote-ticket .player-avatar {
-  width: 2.3rem;
-  height: 2.3rem;
-  border-radius: 50%;
-  border: 1px solid var(--line-soft);
-  box-shadow: 0 0 10px rgb(168 85 247 / 0.4);
-  color: var(--lilac);
-}
-.vote-screen .vote-ticket .player-avatar .avatar-ic { width: 1.2rem; height: 1.2rem; }
-.vote-screen .vote-ticket .player-dot {
-  width: 2.3rem;
-  height: 2.3rem;
-  margin: 0;
-  flex: none;
-  border-radius: 50%;
-  border: 1px solid var(--line-soft);
-  box-shadow: 0 0 10px rgb(168 85 247 / 0.4);
-}
-.vote-screen .vote-name {
-  min-width: 0;
-  font-size: 1.15rem;
-  font-weight: 900;
-  text-transform: uppercase;
-  letter-spacing: 0.01em;
-  overflow-wrap: anywhere;
-}
-.vote-screen .vote-ticket .t-stub { padding: 0.55rem 0.3rem; gap: 0.2rem; }
-.vote-screen .vote-ticket .t-stub-ic { width: 2.1rem; height: 2.1rem; }
-.vote-screen .vote-ticket .t-stub-ic svg { width: 1.05rem; height: 1.05rem; }
-.vote-screen .vote-ticket .t-stub-label { font-size: 0.58rem; letter-spacing: 0.08em; }
-.screen.partida-screen .vote-ticket.skip-ticket {
-  border-style: dashed;
-  background: rgb(0 0 0 / 0.22);
-  box-shadow: none;
-}
-.screen.partida-screen .vote-ticket.skip-ticket .t-band { display: none; }
-.screen.partida-screen .vote-ticket.skip-ticket .t-main { color: var(--text-dim); }
-.screen.partida-screen .vote-ticket.skip-ticket .vote-name { font-size: 1rem; font-weight: 800; letter-spacing: 0.02em; color: var(--text-dim); }
-.vote-screen .vote-status { display: flex; justify-content: center; }
-.vote-screen .waiting-chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  min-height: 2.75rem;
-  margin: 0 auto;
-  padding: 0.45rem 1rem;
-  border-radius: 999px;
-  color: var(--lilac);
-  background: rgb(0 0 0 / 0.35);
-  border: 1px solid var(--line-soft);
-  font-size: 0.92rem;
-  font-weight: 700;
-  text-align: center;
-}
-.vote-screen .waiting-chip.vote-error { color: var(--gold); border-color: rgb(247 201 72 / 0.5); }
-.vote-screen .wait-missing { text-align: center; }
+/* ---- Revelar (dock) ---- */
+.card-screen .reveal-hint { margin: 0 auto; }
 
 /* ---- Resultado ---- */
 .screen.result-screen > .stage > .head,
@@ -506,34 +401,32 @@
 .result-screen .stat-line { display: flex; justify-content: space-between; gap: 0.8rem; margin: 0; text-align: left; }
 .result-screen .stat-label { color: var(--text-dim); font-size: 0.85rem; }
 .result-screen .stat-value { color: var(--text); font-weight: 700; overflow-wrap: anywhere; }
-.result-screen .tally { width: 100%; margin-top: 0; display: flex; flex-direction: column; gap: 0.45rem; }
-.result-screen .tally-title {
-  margin: 0 0 0.2rem;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--text-dim);
-  text-align: left;
-}
-.result-screen .tally-row {
+.result-screen .dock { border-top: 1.5px solid var(--violet); }
+.result-screen .impostor-list {
+  width: 100%;
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.result-screen .impostor-row {
+  display: flex;
   align-items: center;
-  gap: 0.6rem;
+  justify-content: center;
+  gap: 0.55rem;
   margin: 0;
   padding: 0.55rem 0.9rem;
   border-radius: var(--radius-btn);
   border: 1px solid var(--line-soft);
-  background: var(--panel);
+  background: rgb(0 0 0 / 0.3);
 }
-.result-screen .tally-row.me { border-color: var(--lilac); box-shadow: 0 0 14px rgb(168 85 247 / 0.35); }
-.result-screen .tally-name { display: inline-flex; align-items: center; gap: 0.45rem; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
-.result-screen .tally-row .player-avatar { width: 1.75rem; height: 1.75rem; }
-.result-screen .tally-row .player-avatar .avatar-ic { width: 1.05rem; height: 1.05rem; }
-.result-screen .tally-row .player-dot { width: 1.75rem; height: 1.75rem; margin: 0; flex: none; }
-.result-screen .tally-count { color: var(--lilac); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.result-screen .dock { border-top: 1.5px solid var(--violet); }
+.result-screen .impostor-row .player-avatar { width: 2rem; height: 2rem; }
+.result-screen .impostor-row .player-avatar .avatar-ic { width: 1.2rem; height: 1.2rem; }
+.result-screen .impostor-row .player-dot { width: 2rem; height: 2rem; margin: 0; flex: none; }
+.result-screen .impostor-name { min-width: 0; font-size: 1.05rem; font-weight: 800; overflow-wrap: anywhere; }
+.result-screen .waiting-chip.result-error { color: var(--gold); border-color: rgb(247 201 72 / 0.5); }
 .result-screen .result-actions { display: flex; flex-direction: column; gap: 0.55rem; align-items: stretch; width: 100%; }
 .result-screen .result-actions .btn { width: 100%; min-height: 3.25rem; }
 .result-screen .result-actions .waiting-chip { justify-content: center; }
@@ -550,9 +443,6 @@
 
 /* ---- Movimiento ---- */
 @media (prefers-reduced-motion: no-preference) {
-  .partida-screen .vote-ticket { animation: row-in 0.25s ease both; }
-  .partida-screen .vote-ticket:hover { transform: translateY(-2px); box-shadow: 0 0 18px rgb(168 85 247 / 0.35), 0 10px 26px rgb(0 0 0 / 0.5); }
-  .partida-screen .vote-ticket:active { transform: scale(0.98); }
   .screen.card-screen .card.card-ticket:hover { border-color: var(--violet); box-shadow: var(--glow-v), inset 0 1px 0 rgb(255 255 255 / 0.08); }
   .partida-screen .waiting-chip svg { animation: partida-pulse-soft 1.6s ease-in-out infinite; }
   @keyframes partida-pulse-soft { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }

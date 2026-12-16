@@ -1,8 +1,8 @@
 // Full game against the in-memory fake Supabase backend with four browsers.
-// It creates ONE room and plays two votes: first a draft (two skips and two
-// votes for the host, so nobody is out), then a vote against the impostor that
-// ends the round on the result screen. The host leaves at the end, which
-// deletes that room. No request leaves the machine.
+// It creates ONE room, plays the IRL-voting flow: the host reveals the
+// impostor with one tap and every phone goes to the result screen with the
+// impostor(s) and secret word. The host leaves at the end, which deletes that
+// room. No request leaves the machine.
 import { test, expect, chromium } from '@playwright/test';
 import { phoneCheck } from './phone-check.mjs';
 import { createFakeSupabaseBackend, installSafeNetwork } from './support/fake-supabase.mjs';
@@ -10,7 +10,6 @@ import { createFakeSupabaseBackend, installSafeNetwork } from './support/fake-su
 const BASE = process.env.E2E_URL ?? 'http://localhost:4321/impostor/';
 const ORIGIN = new URL(BASE).origin;
 const NAMES = ['QaHost', 'QaDos', 'QaTres', 'QaCuatro'];
-const READY = 'Todos listos, a votar';
 const WIDTHS = [360, 390, 412];
 
 /** Every in-game screen must fit 360/390/412 phones without horizontal scroll. */
@@ -41,7 +40,7 @@ async function newPlayer(browser, backend, blocked) {
   return { ctx, page };
 }
 
-test('four phones: draft, then the impostor is voted out and the result shows', async () => {
+test('four phones: IRL vote, host reveals in one tap and every phone shows the result', async () => {
   test.setTimeout(300_000);
   const backend = createFakeSupabaseBackend();
   const browser = await chromium.launch();
@@ -80,6 +79,7 @@ test('four phones: draft, then the impostor is voted out and the result shows', 
     await expect(host.page.getByText(NAMES[3], { exact: true })).toBeVisible({ timeout: 20_000 });
     await host.page.getByText('Configurar partida').click();
     await expect(host.page.getByRole('button', { name: /Iniciar partida/ })).toBeVisible();
+    await expect(host.page.getByLabel('Tiempo para votar en segundos')).toHaveCount(0);
     await host.page.getByPlaceholder('Personajes de Dragon Ball').fill('Personajes de prueba');
     await phoneCheck(host.page, 'config-host');
     await host.page.getByRole('button', { name: /Iniciar partida/ }).click();
@@ -88,28 +88,19 @@ test('four phones: draft, then the impostor is voted out and the result shows', 
     await expect(host.page.locator('.countdown-screen')).toBeVisible({ timeout: 20_000 });
     await fitsWidths(host.page, 'reparto-host');
 
-    // Everybody gets a card. First tap on "listo": the waiting screen names who is missing.
+    // Everybody gets a face-down card.
     for (const p of players) {
-      await expect(p.page.getByText(READY)).toBeVisible({ timeout: 40_000 });
+      await expect(p.page.getByRole('button', { name: 'Toca para revelar tu carta' })).toBeVisible({
+        timeout: 40_000,
+      });
     }
     await fitsWidths(players[0].page, 'carta-player');
-    await players[0].page.getByText(READY).click();
-    await expect(players[0].page.getByText(/Faltan:/)).toBeVisible({ timeout: 15_000 });
-    await phoneCheck(players[0].page, 'waiting-player');
-    for (const p of players.slice(1)) {
-      await p.page.getByText(READY).click();
-    }
 
-    // Vote 1: everybody skips. Nobody is out, so it is a tie.
-    await expect(players[0].page.getByText('Tiempo para votar')).toBeVisible({ timeout: 30_000 });
-    await fitsWidths(players[0].page, 'votacion-player');
-    for (const p of players) {
-      await p.page.getByRole('button', { name: 'Omitir voto' }).click();
-    }
-    for (const p of players) {
-      await expect(p.page.getByText('Empate: nadie fue eliminado')).toBeVisible({ timeout: 60_000 });
-    }
-    await phoneCheck(players[0].page, 'after-tie-player');
+    // Host sees the reveal action; guests see only the calm hint.
+    await expect(host.page.getByRole('button', { name: 'Revelar impostor' })).toBeVisible();
+    await expect(players[1].page.getByText('El host revela al impostor')).toBeVisible();
+    await expect(players[1].page.getByRole('button', { name: 'Revelar impostor' })).toHaveCount(0);
+    await phoneCheck(host.page, 'card-host-reveal');
 
     // A late player cannot enter the running game: the cartelera ticket is locked.
     const late = await newPlayer(browser, backend, blocked);
@@ -124,37 +115,28 @@ test('four phones: draft, then the impostor is voted out and the result shows', 
 
     // Each player reveals their card to find the impostor (the one who sees IMPOSTOR).
     let impostor = -1;
+    let crewWord = '';
     for (let i = 0; i < table.length; i++) {
       await table[i].page.getByRole('button', { name: 'Toca para revelar tu carta' }).click();
-      if (await table[i].page.getByText('IMPOSTOR', { exact: true }).isVisible()) impostor = i;
+      if (await table[i].page.getByText('IMPOSTOR', { exact: true }).isVisible()) {
+        impostor = i;
+      } else if (!crewWord) {
+        crewWord = (await table[i].page.locator('.card .word').textContent()).trim();
+      }
       await table[i].page.getByRole('button', { name: 'Toca para ocultar' }).click().catch(() => {});
     }
     expect(impostor, 'exactly one player is the impostor').toBeGreaterThanOrEqual(0);
+    expect(crewWord, 'crew secret word captured from the card').toBeTruthy();
 
-    // Vote 2: everybody else votes for the impostor; the impostor votes for someone else.
+    // One tap on «Revelar impostor»: no confirm step, everyone lands on the result.
+    await host.page.getByRole('button', { name: 'Revelar impostor' }).click();
     for (const p of table) {
-      await expect(p.page.getByText(READY)).toBeVisible({ timeout: 30_000 });
-    }
-    // After the tie, the host taps first and must STAY on the waiting screen,
-    // even while the room heartbeat (every 30 s) keeps writing to the room.
-    await table[0].page.getByText(READY).click();
-    await expect(table[0].page.getByText(/Faltan:/)).toBeVisible({ timeout: 15_000 });
-    await table[0].page.waitForTimeout(35_000);
-    await expect(table[0].page.getByText(/Faltan:/), 'host still waiting after the heartbeat').toBeVisible({ timeout: 5_000 });
-    for (const p of table.slice(1)) {
-      await p.page.getByText(READY).click();
-    }
-    const accused = NAMES[impostor];
-    const other = NAMES[(impostor + 1) % 4];
-    await expect(table[0].page.getByText('Tiempo para votar')).toBeVisible({ timeout: 30_000 });
-    for (let i = 0; i < table.length; i++) {
-      const target = i === impostor ? other : accused;
-      await table[i].page.getByRole('button', { name: target, exact: true }).click();
-    }
-
-    // The round ends on the result screen (the impostor was voted out).
-    for (const p of table) {
-      await expect(p.page.getByText(/otra ronda/)).toBeVisible({ timeout: 60_000 });
+      await expect(p.page.getByText('El impostor era…')).toBeVisible({ timeout: 30_000 });
+      await expect(p.page.getByText(NAMES[impostor], { exact: true })).toBeVisible();
+      await expect(p.page.getByText('La palabra era')).toBeVisible();
+      await expect(p.page.getByText(crewWord, { exact: true })).toBeVisible();
+      await expect(p.page.getByText('Votos recibidos')).toHaveCount(0);
+      await expect(p.page.getByText(/votar/i)).toHaveCount(0);
     }
     await fitsWidths(table[0].page, 'resultado-host');
     await phoneCheck(table[0].page, 'result-host');

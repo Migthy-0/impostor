@@ -4,6 +4,7 @@ import {
   alivePlayers,
   resolveVote,
   finalResult,
+  revealResult,
   endRoundCaught,
 } from '../supabase/functions/_shared/round-rules.js';
 
@@ -148,6 +149,30 @@ test('finalResult carries the picked avatar into the tally', () => {
   });
   assert.deepEqual(res.votes.find((v) => v.id === 'a'), { id: 'a', name: 'Ana', avatar: 'cat', votes: 2 });
   assert.deepEqual(res.votes.find((v) => v.id === 'b'), { id: 'b', name: 'Bea', avatar: null, votes: 0 });
+});
+
+test('revealResult publishes the impostor players and word without any vote tally or win state', () => {
+  const res = revealResult({
+    players: [
+      { id: 'a', name: 'Ana', avatar: 'cat' },
+      { id: 'b', name: 'Bea', avatar: null },
+      { id: 'c', name: 'Cy', avatar: 'pizza' },
+    ],
+    impostorIds: ['b', 'c'],
+    word: 'Tacos',
+  });
+  assert.deepEqual(res, {
+    phase: 'reveal',
+    impostors: ['Bea', 'Cy'],
+    impostor_players: [
+      { id: 'b', name: 'Bea', avatar: null },
+      { id: 'c', name: 'Cy', avatar: 'pizza' },
+    ],
+    word: 'Tacos',
+    votes: [],
+    tie: false,
+    caught: false,
+  });
 });
 
 test('endRoundCaught is true only when every impostor was eliminated', () => {

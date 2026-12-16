@@ -3,9 +3,6 @@
 
 export const MIN_PROMPT = 3;
 export const MAX_PROMPT = 40;
-export const VOTE_MIN = 10;
-export const VOTE_MAX = 120;
-export const DEFAULT_VOTE = 25;
 
 /** A prompt is valid with at least 3 non-space letters. */
 export function promptValid(value) {
@@ -30,13 +27,6 @@ export function impostorWarning(players, impostors) {
   return `Con ${players} jugadores caben hasta ${maxImpostors(players)}`;
 }
 
-export function clampVote(value) {
-  if (typeof value === 'string' && value.trim() === '') return DEFAULT_VOTE;
-  const n = Math.round(Number(value));
-  if (!Number.isFinite(n)) return DEFAULT_VOTE;
-  return Math.min(VOTE_MAX, Math.max(VOTE_MIN, n));
-}
-
 export function normalizeLevel(level) {
   return level === 'medium' || level === 'hard' ? level : 'easy';
 }
@@ -55,8 +45,6 @@ export function buildConfig({
   prompt,
   level,
   impostors,
-  revealOnEliminate,
-  voteSeconds,
 }) {
   const n = Math.max(1, Math.round(Number(impostors)) || 1);
   const category = typeof prompt === 'string' ? prompt.trim().slice(0, MAX_PROMPT) : '';
@@ -64,8 +52,6 @@ export function buildConfig({
     ...(Array.isArray(recentWords) ? { recent_words: recentWords } : {}),
     category: 'custom',
     impostors: n,
-    reveal_on_eliminate: n > 1 && revealOnEliminate === true,
-    vote_seconds: clampVote(voteSeconds),
     custom_category: category,
     custom_level: normalizeLevel(level),
   };

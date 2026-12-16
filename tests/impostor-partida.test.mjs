@@ -355,7 +355,9 @@ test('reparto renders the cartelera count ticket with the preserved countdown ho
   assert.equal(num.textContent, '3');
   assert.equal(norm(findByClass(ticket, 't-stub-num')?.textContent), '5');
   assert.equal(norm(findByClass(ticket, 't-stub-label')?.textContent), 'jugando');
-  assert.match(norm(findByClass(shell, 'facts-line')?.textContent), /5 jugadores · 1 impostor · 25 s para votar/);
+  const facts = norm(findByClass(shell, 'facts-line')?.textContent);
+  assert.match(facts, /5 jugadores · 1 impostor/);
+  assert.doesNotMatch(facts, /votar|25 s/i);
   assert.ok(findByClass(shell, 'music-btn'), 'music button missing');
   assert.doesNotMatch(norm(shell.textContent), /\bIA\b|\bAI\b|inteligencia artificial/);
 });
@@ -407,8 +409,12 @@ test('carta uses the compact ticket: head, word, stub and dock hooks preserved',
   const caption = findAllByClass(shell, 'hint').find((n) => norm(n.textContent).startsWith('Carta de '));
   assert.equal(norm(caption?.textContent), 'Carta de Ana', 'caption keeps the player name without the room code');
   assert.doesNotMatch(norm(shell.textContent), /Carta de Ana\s*·/);
-  assert.ok(findByClass(shell, 'card-rules'), 'card rules missing');
-  assert.ok(findButtonByText(shell, 'Todos listos, a votar'), 'ready button hook missing');
+  assert.equal(findByClass(shell, 'card-rules'), undefined, 'old vote/elimination rules must be gone');
+  assert.equal(findButtonByText(shell, 'Todos listos'), undefined, 'in-app voting entry must be gone');
+  const guestHint = findByClass(shell, 'reveal-hint');
+  assert.ok(guestHint, 'guest calm hint missing');
+  assert.equal(norm(guestHint.textContent), 'El host revela al impostor');
+  assert.equal(findButtonByText(shell, 'Revelar impostor'), undefined, 'guests must not get the host reveal button');
 
   card.dispatch('click');
   assert.equal(card.getAttribute('aria-label'), 'Carta revelada, toca para ocultar');
@@ -449,83 +455,96 @@ test('carta stub never leaks role or word state: identical for crew and impostor
   assert.doesNotMatch(norm(impostorCard.textContent), /[«»]/);
 });
 
-// ---- Votación --------------------------------------------------------------
+// ---- Revelar impostor (host) ------------------------------------------------
 
-test('votación renders the poster head, timer chip and voting tickets with exact-name hooks', async () => {
-  m.tables.players = {
-    data: [
-      { id: 'p1', name: 'Ana', avatar: null },
-      { id: 'p2', name: 'Luis', avatar: 'cat' },
-    ],
-    error: null,
+test('host sees «Revelar impostor»; tapping it writes the reveal immediately with no confirm step and guards double taps', async () => {
+  m.state.isHost = true;
+  const shell = await mountCard();
+  const btn = findButtonByText(shell, 'Revelar impostor');
+  assert.ok(btn, 'host reveal button missing');
+  assert.equal(btn.tag, 'button');
+  assert.equal(btn.disabled, false);
+
+  const calls = [];
+  let release = null;
+  m.supabase.functions.invoke = async (name, opts) => {
+    calls.push({ name, opts });
+    return new Promise((resolve) => { release = resolve; });
   };
-  m.tables.rooms = { data: { config: { vote_deadline: Date.now() + 60_000 } }, error: null };
-  const shell = m.screens['vote']();
+
+  btn.onclick();
+  btn.onclick(); // double tap while the first write is still in flight
   await flush();
 
-  assert.ok(hasClass(shell, 'vote') && hasClass(shell, 'vote-screen'), 'root kept .vote/.vote-screen');
-  assert.ok(hasClass(shell, 'partida-screen'), 'root scoped to .partida-screen');
-  assert.ok(findByClass(shell, 'stage'), 'vote stage missing');
-  const head = findByClass(shell, 'head');
-  assert.ok(head, 'vote poster head missing');
-  assert.equal(norm(findByClass(head, 'kicker')?.textContent), 'Votación');
-  assert.doesNotMatch(norm(shell.textContent), /K7Q2|Sala\s+[A-Z0-9]{4}/i, 'votación must not show the room code');
-  assert.equal(norm(findByClass(head, 'heading')?.textContent), '¿Quién es el impostor?');
-  assert.equal(norm(findByClass(head, 'head-sub')?.textContent), '2 juegan — uno no sabe su palabra');
+  assert.equal(calls.length, 1, 'double tap must not send a second reveal');
+  assert.deepEqual(calls[0], {
+    name: 'round-action',
+    opts: { body: { room_code: 'K7Q2', action: 'reveal' } },
+  });
+  assert.equal(btn.disabled, true, 'button stays guarded while revealing');
+  assert.equal(walk(doc.body).some((n) => n.getAttribute?.('role') === 'dialog'), false, 'no confirm modal');
+  assert.doesNotMatch(norm(doc.body.textContent), /¿Revelar al impostor\?|Cancelar/);
 
-  const timer = findByClass(shell, 'vote-timer');
-  assert.ok(timer, 'vote timer hook missing');
-  assert.equal(timer.getAttribute('role'), 'timer');
-  assert.ok(hasClass(timer, 'timer-chip'), 'timer chip class missing');
-  assert.match(norm(timer.textContent), /^Tiempo para votar: \d+ s$/);
+  release({ data: { ok: true }, error: null });
+  await flush();
+  assert.ok(m.goCalls.some((c) => c.name === 'result'), 'host follows to the result after revealing');
+});
 
-  const list = findByClass(shell, 'vote-list');
-  assert.ok(list, 'vote-list hook missing');
-  assert.equal(list.getAttribute('role'), 'group');
-  const buttons = findAllByClass(shell, 'vote-btn');
-  assert.equal(buttons.length, 2, 'expected one target ticket plus the skip ticket');
-  const luisBtn = buttons.find((b) => b.tag === 'button' && String(b.textContent).includes('Luis'));
-  assert.ok(luisBtn, 'target vote button missing');
-  assert.ok(hasClass(luisBtn, 'ticket') && hasClass(luisBtn, 'vote-ticket'), 'vote ticket vocabulary missing');
-  assert.ok(findByClass(luisBtn, 't-band'), 'target ticket band missing');
-  assert.equal(norm(findByClass(luisBtn, 'vote-name')?.textContent), 'Luis');
-  assert.equal(findByClass(luisBtn, 't-stub')?.getAttribute('aria-hidden'), 'true', 'stub must be excluded from the accessible name');
-  assert.equal(norm(findByClass(luisBtn, 't-stub-label')?.textContent), 'Votar');
-  assert.ok(findByClass(luisBtn, 'player-avatar'), 'target avatar missing');
+test('guests have no reveal button and follow the room to the result screen', async () => {
+  const shell = await mountCard();
+  assert.equal(findButtonByText(shell, 'Revelar impostor'), undefined);
+  assert.equal(norm(findByClass(shell, 'reveal-hint')?.textContent), 'El host revela al impostor');
+  const ch = m.channels.at(-1);
+  assert.ok(ch, 'card realtime channel missing');
+  await ch.handlers[0].cb({
+    eventType: 'UPDATE',
+    new: {
+      state: 'result',
+      config: {
+        result: {
+          phase: 'reveal',
+          impostors: ['Beto'],
+          impostor_players: [{ id: 'p2', name: 'Beto', avatar: 'cat' }],
+          word: 'Tacos',
+        },
+      },
+    },
+  });
+  await flush();
+  assert.deepEqual(m.goCalls.at(-1), { name: 'result', params: {} });
+});
 
-  const skip = findButtonByText(shell, 'Omitir voto');
-  assert.ok(skip && hasClass(skip, 'skip-btn') && hasClass(skip, 'skip-ticket'), 'skip ticket hook missing');
-  assert.equal(findByClass(skip, 't-stub')?.getAttribute('aria-hidden'), 'true', 'skip stub must be aria-hidden');
-  assert.equal(norm(findByClass(skip, 'vote-name')?.textContent), 'Omitir voto');
-  assert.ok(findByClass(shell, 'waiting-chip'), 'waiting chip missing');
-  assert.match(norm(shell.textContent), /Elige a quién acusan…/);
-  assert.doesNotMatch(norm(shell.textContent), /[«»]|\bIA\b|\bAI\b|inteligencia artificial/);
+test('card screen still follows a new round and a closed room through realtime', async () => {
+  const shell = await mountCard();
+  const ch = m.channels.at(-1);
+  await ch.handlers[0].cb({
+    eventType: 'UPDATE',
+    new: { state: 'playing', started_at: '2026-01-01T01:00:00.000Z', config: {} },
+  });
+  await flush();
+  assert.equal(m.goCalls.at(-1).name, 'countdown');
+  void shell;
 });
 
 // ---- Resultado -------------------------------------------------------------
 
-async function mountResult({ isHost = false, isImpostor = false, result }) {
+async function mountResult({ isHost = false, result }) {
   m.state.isHost = isHost;
-  m.tables.rooms = { data: { config: { result } }, error: null };
-  m.tables.hands = { data: { is_impostor: isImpostor }, error: null };
+  m.tables.rooms = { data: { state: 'result', config: { result } }, error: null };
   const shell = m.screens['result']();
   await flush();
   return shell;
 }
 
-test('resultado final renders the verdict ticket without « » around the word and keeps controls', async () => {
+test('resultado reveals the impostor player with avatar and the word, with no vote UI or win/lose framing', async () => {
   const shell = await mountResult({
     isHost: true,
     result: {
-      votes: [
-        { id: 'p2', name: 'Beto', avatar: null, votes: 3 },
-        { id: 'p1', name: 'Ana', avatar: 'cat', votes: 1 },
-      ],
-      winners: ['Ana', 'Fer', 'Chuy'],
+      phase: 'reveal',
       impostors: ['Beto'],
+      impostor_players: [{ id: 'p2', name: 'Beto', avatar: 'cat' }],
       word: 'Tacos',
-      tie: false,
-      caught: true,
+      votes: [],
     },
   });
 
@@ -541,43 +560,92 @@ test('resultado final renders the verdict ticket without « » around the word a
   assert.ok(ticket, 'result ticket missing');
   assert.ok(hasClass(ticket, 'ticket') && hasClass(ticket, 'ticket--impostor'), 'result ticket vocabulary missing');
   assert.ok(findByClass(ticket, 't-band'), 'result band missing');
-  assert.equal(norm(findByClass(ticket, 'verdict')?.textContent), '¡Ganaste!');
-  assert.equal(norm(findByClass(ticket, 'verdict-kicker')?.textContent), 'Atrapaste al impostor.');
-  const stats = findAllByClass(ticket, 'stat-value').map((n) => norm(n.textContent));
-  assert.deepEqual(stats, ['Beto', 'Tacos']);
-  assert.doesNotMatch(norm(ticket.textContent), /[«»]/, 'secret word must not be wrapped in « »');
-  assert.equal(findByClass(ticket, 't-stub-num')?.textContent, '1');
-
-  const tally = findByClass(shell, 'tally');
-  assert.ok(tally, 'tally missing');
-  assert.equal(norm(findByClass(tally, 'tally-title')?.textContent), 'Votos recibidos');
-  const rows = findAllByClass(tally, 'tally-row');
-  assert.equal(rows.length, 2);
-  assert.ok(rows.some((r) => hasClass(r, 'me') && norm(r.textContent).includes('Ana')), 'own tally row hook missing');
+  assert.equal(norm(findByClass(ticket, 'verdict')?.textContent), 'El impostor era…');
+  const rows = findAllByClass(ticket, 'impostor-row');
+  assert.equal(rows.length, 1);
+  assert.ok(hasClass(findByClass(rows[0], 'player-avatar'), 'player-avatar'), 'impostor avatar missing');
+  assert.match(norm(rows[0].textContent), /Beto/);
+  const stats = findAllByClass(ticket, 'stat-line');
+  assert.equal(stats.length, 1);
+  assert.equal(norm(findByClass(stats[0], 'stat-label')?.textContent), 'La palabra era');
+  assert.equal(norm(findByClass(stats[0], 'stat-value')?.textContent), 'Tacos');
+  assert.doesNotMatch(norm(shell.textContent), /Votos recibidos|voto|¡Ganaste!|Perdiste|Escapaste|tally|caught/i);
+  assert.equal(findByClass(shell, 'tally'), undefined);
   assert.ok(findByClass(shell, 'dock'), 'result dock missing');
   const again = findButtonByText(shell, 'Jugar otra ronda');
   assert.ok(again && hasClass(again, 'btn') && hasClass(again, 'primary'), 'host restart button hook missing');
   assert.doesNotMatch(norm(shell.textContent), /\bIA\b|\bAI\b|inteligencia artificial/);
 });
 
-test('resultado expulsión never discloses the role in the ticket and preserves the waiting chip', async () => {
+test('resultado lists multiple impostors and keeps the guest waiting on the host', async () => {
   const shell = await mountResult({
     isHost: false,
     result: {
-      phase: 'eliminated',
-      eliminated: { id: 'p2', name: 'Luis' },
-      votes: [{ id: 'p2', name: 'Luis', avatar: null, votes: 1 }],
+      phase: 'reveal',
+      impostors: ['Beto', 'Dany'],
+      impostor_players: [
+        { id: 'p2', name: 'Beto', avatar: 'cat' },
+        { id: 'p5', name: 'Dany', avatar: null },
+      ],
+      word: 'Tacos',
+      votes: [],
     },
   });
-
-  const ticket = findByClass(shell, 'result-ticket');
-  assert.ok(ticket, 'eliminated result ticket missing');
-  assert.match(norm(ticket.textContent), /Luis ha sido expulsado/);
-  assert.doesNotMatch(norm(ticket.textContent), /impostor|palabra|[«»]/i, 'ticket leaked hidden role/word info');
-  assert.doesNotMatch(norm(ticket.textContent), /Quedan/, 'impostors_left must stay hidden when reveal is off');
+  const rows = findAllByClass(findByClass(shell, 'result-ticket'), 'impostor-row');
+  assert.equal(rows.length, 2);
+  assert.match(norm(rows[0].textContent), /Beto/);
+  assert.match(norm(rows[1].textContent), /Dany/);
   const waiting = findByClass(shell, 'waiting-chip');
-  assert.equal(norm(waiting?.textContent), 'Esperando al host…');
-  assert.equal(findButtonByText(shell, 'Otra votación'), undefined, 'joiner must not see host controls');
+  assert.equal(norm(waiting?.textContent), 'Esperando al host para otra ronda…');
+  assert.equal(findButtonByText(shell, 'Jugar otra ronda'), undefined);
+});
+
+test('resultado follows the host back to the lobby', async () => {
+  await mountResult({
+    isHost: false,
+    result: { phase: 'reveal', impostor_players: [{ id: 'p2', name: 'Beto', avatar: null }], word: 'Tacos' },
+  });
+  const ch = m.channels.at(-1);
+  await ch.handlers[0].cb({
+    eventType: 'UPDATE',
+    new: { state: 'lobby', config: {} },
+  });
+  await flush();
+  assert.deepEqual(m.goCalls.at(-1), { name: 'lobby', params: {} });
+});
+
+test('legacy voting copy and screens are gone from the Impostor client', () => {
+  const files = [
+    'src/games/impostor/main.js',
+    'src/games/impostor/config-rules.js',
+    'src/games/impostor/screens/card.js',
+    'src/games/impostor/screens/config.js',
+    'src/games/impostor/screens/countdown.js',
+    'src/games/impostor/screens/vote.js',
+    'src/games/impostor/partida.css',
+    'src/games/impostor/config.css',
+  ];
+  const source = files.map((f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')).join('\n');
+  for (const legacy of [
+    /Todos listos, a votar/,
+    /25 s para votar/,
+    /Tiempo para votar/,
+    /Empate: nadie fue eliminado/,
+    /Con menos de 5 jugadores/,
+    /Votos recibidos/,
+    /¡Escapaste!/,
+    /Perdiste/,
+    /Omitir voto/,
+    /¿Quién es el impostor\?/,
+    /cast-vote/,
+    /vote_ready/,
+    /Revelar impostor al expulsar/,
+    /registerScreen\('vote'/,
+    /vote-ticket/,
+    /vote-screen/,
+  ]) {
+    assert.doesNotMatch(source, legacy, `legacy voting code/text still present: ${legacy}`);
+  }
 });
 
 // ---- Stylesheet contract ---------------------------------------------------
@@ -591,5 +659,6 @@ test('partida.css scopes the new styles, disables motion and keeps the compact c
   assert.match(css, /card-ticket[\s\S]*aspect-ratio:\s*auto/, 'compact card must drop the giant card aspect ratio');
   assert.match(css, /min-height:\s*(2\.75rem|3\.1rem|3\.25rem)/, 'interactive targets need >=44px');
   assert.doesNotMatch(css, /\.config-screen|\.subasta/);
+  assert.doesNotMatch(css, /\.vote-screen|\.vote-ticket|\.tally/);
   assert.doesNotMatch(css, /\bIA\b|\bAI\b|inteligencia artificial/);
 });

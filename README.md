@@ -73,14 +73,15 @@ tickets with their textual reason. Rooms are public — the ticket list is the
 only way in and the UI never shows an access code (the internal room id stays
 the database key; `join.js` keeps its join logic). Creating a room goes name →
 lobby (realtime) → host config → countdown 3-0 → card reveal (own card only) →
-vote → result.
+IRL discussion/vote → host taps «Revelar impostor» → result (impostor + word).
 
 The **Impostor** host config (`src/games/impostor/screens/config.js`, artboard
 `03-config-impostor.html`) is one word-prompt ticket — «¿De qué quieres las
-palabras?» — with an inline Fácil/Medio/Difícil difficulty, an impostor-count
-lever and a vote-seconds stepper (10–120 s). «Iniciar partida» validates the
-real rules before dealing: at least 3 players, impostors under half the table,
-and a non-empty prompt.
+palabras?» — with an inline Fácil/Medio/Difícil difficulty and an
+impostor-count lever. «Iniciar partida» validates the real rules before
+dealing: at least 3 players, impostors under half the table, and a non-empty
+prompt. Voting happens in real life: the host taps «Revelar impostor» and
+every phone shows the impostor(s) and the secret word.
 
 **Subasta** (`/subasta/`) follows the same entry flow, then its own host config
 (`src/games/subasta/screens/subasta-config.js`, artboard
@@ -235,7 +236,7 @@ so no `.env` file is committed. `dist/` is generated, never committed.
 
 ### Version
 
-The discreet footer version (`v2.8.2` on the hub and every game screen) is
+The discreet footer version (`v2.9.0` on the hub and every game screen) is
 read at build time from `package.json` (`"version"`): that file is the single
 source of truth, so there is nothing else to edit. The number changes only when
 asked; there is no automatic bump. To release a new version:

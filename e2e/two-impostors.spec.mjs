@@ -1,8 +1,7 @@
 // Five phones, two impostors, all against the in-memory fake Supabase backend.
-// One impostor is voted out: the game goes on, the host picks "Otra votación"
-// or "Volver a las cartas", and the second vote removes the other impostor,
-// which ends the round. It creates ONE room and the host leaves at the end.
-// No request leaves the machine.
+// The cards show both impostors and each one sees the other's name; the host
+// reveals once at the end and every phone shows both impostors and the word.
+// It creates ONE room and the host leaves at the end. No request leaves the machine.
 import { test, expect, chromium } from '@playwright/test';
 import { phoneCheck } from './phone-check.mjs';
 import { createFakeSupabaseBackend, installSafeNetwork } from './support/fake-supabase.mjs';
@@ -10,7 +9,6 @@ import { createFakeSupabaseBackend, installSafeNetwork } from './support/fake-su
 const BASE = process.env.E2E_URL ?? 'http://localhost:4321/impostor/';
 const ORIGIN = new URL(BASE).origin;
 const NAMES = ['QaHost', 'QaDos', 'QaTres', 'QaCuatro', 'QaCinco'];
-const READY = 'Todos listos, a votar';
 
 async function newPlayer(browser, backend, blocked) {
   const ctx = await browser.newContext({
@@ -26,7 +24,7 @@ async function newPlayer(browser, backend, blocked) {
   return { ctx, page };
 }
 
-for (const choice of ['Otra votación', 'Volver a las cartas']) test(`five phones, two impostors, host picks "${choice}"`, async () => {
+test('five phones, two impostors: one host reveal shows both impostors and the word', async () => {
   test.setTimeout(420_000);
   const backend = createFakeSupabaseBackend();
   const browser = await chromium.launch();
@@ -70,9 +68,12 @@ for (const choice of ['Otra votación', 'Volver a las cartas']) test(`five phone
 
     // Cards: everybody reveals to find the two impostors.
     for (const p of players) {
-      await expect(p.page.getByText(READY)).toBeVisible({ timeout: 40_000 });
+      await expect(p.page.getByRole('button', { name: 'Toca para revelar tu carta' })).toBeVisible({
+        timeout: 40_000,
+      });
     }
     const impostors = [];
+    let crewWord = '';
     for (let i = 0; i < players.length; i++) {
       await players[i].page.getByRole('button', { name: 'Toca para revelar tu carta' }).click();
       if (await players[i].page.getByText('IMPOSTOR', { exact: true }).isVisible()) {
@@ -80,49 +81,30 @@ for (const choice of ['Otra votación', 'Volver a las cartas']) test(`five phone
         // Each impostor sees the other impostor's name, and only that.
         await expect(players[i].page.getByText(/Compañero: /)).toBeVisible();
         if (impostors.length === 1) await phoneCheck(players[i].page, 'impostor-card');
+      } else if (!crewWord) {
+        crewWord = (await players[i].page.locator('.card .word').textContent()).trim();
       }
       await players[i].page.getByRole('button', { name: 'Toca para ocultar' }).click().catch(() => {});
     }
     expect(impostors, 'exactly two impostors').toHaveLength(2);
+    expect(crewWord, 'crew secret word captured from the card').toBeTruthy();
     const [a, b] = impostors;
 
-    // Vote 1: everybody votes for impostor A; A votes for someone else.
-    for (const p of players) await p.page.getByText(READY).click();
-    await expect(players[0].page.getByText('Tiempo para votar')).toBeVisible({ timeout: 30_000 });
-    const aVote = (a + 1) % 5;
-    for (let i = 0; i < players.length; i++) {
-      const target = i === a ? NAMES[aVote] : NAMES[a];
-      await players[i].page.getByRole('button', { name: target, exact: true }).click();
+    // Host taps reveal once; every phone shows both impostor names and the word.
+    await expect(host.page.getByRole('button', { name: 'Revelar impostor' })).toBeVisible();
+    await expect(players[1].page.getByText('El host revela al impostor')).toBeVisible();
+    await host.page.getByRole('button', { name: 'Revelar impostor' }).click();
+    for (const p of players) {
+      await expect(p.page.getByText('El impostor era…')).toBeVisible({ timeout: 30_000 });
+      await expect(p.page.getByText(NAMES[a], { exact: true })).toBeVisible();
+      await expect(p.page.getByText(NAMES[b], { exact: true })).toBeVisible();
+      await expect(p.page.getByText('La palabra era')).toBeVisible();
+      await expect(p.page.getByText(crewWord, { exact: true })).toBeVisible();
+      await expect(p.page.getByText('Votos recibidos')).toHaveCount(0);
     }
-
-    // Game goes on: the host sees both choices, the others wait for the host.
-    await expect(host.page.getByRole('button', { name: choice })).toBeVisible({ timeout: 60_000 });
-    await phoneCheck(host.page, 'two-imp-eliminated-host');
-    await expect(players[1].page.getByText('Esperando al host…')).toBeVisible({ timeout: 30_000 });
-
-    // Host picks another vote: everybody back to the cards.
-    await host.page.getByRole('button', { name: choice }).click();
-    const alive = players.filter((_, i) => i !== a);
-    const aliveIdx = [0, 1, 2, 3, 4].filter((i) => i !== a);
-    for (const i of aliveIdx) {
-      await expect(players[i].page.getByText(READY)).toBeVisible({ timeout: 30_000 });
-    }
-
-    // Vote 2: the alive players vote for impostor B; B votes for another alive player.
-    for (const i of aliveIdx) await players[i].page.getByText(READY).click();
-    await expect(players[aliveIdx[0]].page.getByText('Tiempo para votar')).toBeVisible({ timeout: 30_000 });
-    const bVote = aliveIdx.find((i) => i !== b);
-    for (const i of aliveIdx) {
-      const target = i === b ? NAMES[bVote] : NAMES[b];
-      await players[i].page.getByRole('button', { name: target, exact: true }).click();
-    }
-
-    // Both impostors are out: the crew wins and the result shows for the alive players.
-    for (const i of aliveIdx) {
-      await expect(players[i].page.getByText(/otra ronda/)).toBeVisible({ timeout: 60_000 });
-    }
-    await phoneCheck(players[aliveIdx[0]].page, 'two-imp-result-alive');
-    void alive;
+    await phoneCheck(host.page, 'two-imp-result-host');
+    await phoneCheck(players[1].page, 'two-imp-result-player');
+    await expect(players[1].page.getByText('Esperando al host para otra ronda…')).toBeVisible();
 
     // Host leaves: the room is deleted.
     await host.page.getByRole('button', { name: 'Salir' }).first().click();

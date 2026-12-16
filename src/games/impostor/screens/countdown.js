@@ -16,7 +16,6 @@ registerScreen('countdown', ({ startedAt, label: labelText = 'Revelando cartas e
   const num = el('div', { class: 'countdown', 'aria-live': 'assertive' }, '3');
   const playersOnline = state.roomPlayers?.length ?? 0;
   const impostors = state.room?.config?.impostors ?? 1;
-  const voteSeconds = state.room?.config?.vote_seconds ?? 25;
 
   stack.append(
     el(
@@ -51,7 +50,7 @@ registerScreen('countdown', ({ startedAt, label: labelText = 'Revelando cartas e
         'p',
         { class: 'facts-line' },
         icons.secret('ic-inline'),
-        ` ${playersOnline} jugadores · ${impostors} ${impostors === 1 ? 'impostor' : 'impostores'} · ${voteSeconds} s para votar`,
+        ` ${playersOnline} jugadores · ${impostors} ${impostors === 1 ? 'impostor' : 'impostores'}`,
       ),
     );
   }

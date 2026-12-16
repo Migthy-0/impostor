@@ -2,14 +2,13 @@ import { registerScreen, go, el, topbar } from '../../../shared/ui.js';
 import { supabase, freshChannel } from '../../../shared/supabase.js';
 import { state, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch, ensureRoundStartedAt } from '../../../shared/state.js';
 import { isNewRound } from '../redeal.js';
-import { isOutdated, OUTDATED_MSG } from '../../../shared/version.js';
 import { icons, CATEGORY_ICONS } from '../../../shared/icons.js';
 import { CATEGORIES } from '../wordpacks.js';
 import { friendlyRoundError } from '../config-rules.js';
 import { buildQuery, buildUrl, buildExactUrl, parseInfo, titleMatches, firstSentence } from '../wiki-info.js';
 import { describeWord } from '../descriptions.js';
 import { englishName, fandomUrl, parseFandomImage } from '../fandom-image.js';
-import { pageTimeout, clearPageTimeout, onPageLeave } from '../../../shared/lifecycle.js';
+import { pageTimeout, clearPageTimeout, pageInterval, clearPageInterval, onPageLeave } from '../../../shared/lifecycle.js';
 import '../partida.css';
 
 /** Insert the centered screen title into the shared topbar when the DOM supports it. */
@@ -20,13 +19,20 @@ const withTopbarTitle = (bar, text) => {
   return bar;
 };
 
-/** Card reveal: only the owner sees their card; can hide it again. */
+/** Card reveal: only the owner sees their card; can hide it again. The host reveals when the IRL vote ends. */
 registerScreen('card', () => {
   const container = el('main', { class: 'screen card-screen has-dock partida-screen' });
-  // While the hand loads, show the face-down card itself: the swap is card to card, not text to card (the flash after a tie).
+  // While the hand loads, show the face-down card itself: the swap is card to card, not text to card.
   container.append(el('div', { class: 'card face-down card-loading', 'aria-hidden': 'true' }));
   let sheet = null;
   let infoAbort = null;
+  let roomWatch = null;
+  let pollTimer = null;
+  let gone = false;
+  // True while THIS host's own re-deal/category change runs: its own realtime
+  // echo must not navigate a second time.
+  let redealing = false;
+
   const onSheetKey = (e) => e.key === 'Escape' && !redealing && closeSheet();
   /** Single teardown for the info sheet: DOM, key listener and pending fetch. */
   const closeSheet = () => {
@@ -36,38 +42,56 @@ registerScreen('card', () => {
     sheet?.remove();
     sheet = null;
   };
-  const leave = () => {
+  /** One-way exit from this screen: close watchers/timers before navigating. */
+  const routeAway = (name, params = {}) => {
+    if (gone) return;
+    gone = true;
     closeSheet();
+    clearPageInterval(pollTimer);
+    pollTimer = null;
+    roomWatch?.unsubscribe();
+    state.channel = null;
+    go(name, params);
+  };
+  const leave = () => {
+    gone = true;
+    clearPageInterval(pollTimer);
+    pollTimer = null;
+    closeSheet();
+    roomWatch?.unsubscribe();
     leaveRoom().finally(() => go('home'));
   };
   // A page swap removes the body while the info/redeal sheet may be open.
-  onPageLeave(closeSheet);
+  onPageLeave(() => {
+    clearPageInterval(pollTimer);
+    pollTimer = null;
+    closeSheet();
+  });
 
   // Re-deal: know which round we are in before reacting to any room event.
   const roundReady = ensureRoundStartedAt();
-  // True while THIS host's own re-deal/category change runs: its own realtime
-  // echo must not navigate a second time.
-  let redealing = false;
 
   /**
-   * Room UPDATE shared by the card and expelled watchers. Returns true when
-   * the event moved this client (new round -> countdown, lobby -> lobby).
+   * Room UPDATE shared by realtime and the poll fallback. Returns true when
+   * the event moved this client (result -> result, lobby -> lobby, new round
+   * -> countdown).
    */
-  const followRoom = async (payload, watch) => {
-    if (redealing) return true;
+  const followRoom = async (payload) => {
+    if (redealing || gone) return true;
     const next = payload.new;
     if (next?.state === 'lobby') {
-      closeSheet();
-      watch.unsubscribe();
-      go('lobby');
+      routeAway('lobby');
+      return true;
+    }
+    if (next?.state === 'result') {
+      routeAway('result');
       return true;
     }
     if (next?.state === 'playing') {
       await roundReady;
+      if (gone) return true;
       if (isNewRound(state.roundStartedAt, next.started_at)) {
-        closeSheet();
-        watch.unsubscribe();
-        go('countdown', { startedAt: next.started_at, label: 'El host está cambiando la palabra…' });
+        routeAway('countdown', { startedAt: next.started_at, label: 'El host está cambiando la palabra…' });
         return true;
       }
       if (!state.roundStartedAt && next.started_at) state.roundStartedAt = next.started_at;
@@ -76,7 +100,7 @@ registerScreen('card', () => {
   };
 
   /** Host-only sheet: re-deal the word (same category) or go pick another category. */
-  const openRedealSheet = (watch) => {
+  const openRedealSheet = () => {
     closeSheet();
     const err = el('p', { class: 'hint redeal-error', role: 'alert' });
     err.hidden = true;
@@ -113,7 +137,7 @@ registerScreen('card', () => {
       } catch (e) {
         fnErr = fnErr ?? e;
       }
-      if (sheet === null) return; // sheet torn down meanwhile (left the screen)
+      if (sheet === null || gone) return; // sheet torn down meanwhile (left the screen)
       if (fnErr || !data?.ok) {
         // Keep the previous category when the deal fails.
         if (previous) await writeConfig(previous);
@@ -124,10 +148,8 @@ registerScreen('card', () => {
         return;
       }
       closeSheet();
-      watch.unsubscribe();
-      state.channel = null;
       state.roundStartedAt = data.round.started_at;
-      go('countdown', { startedAt: data.round.started_at, label: 'Repartiendo otra palabra…' });
+      routeAway('countdown', { startedAt: data.round.started_at, label: 'Repartiendo otra palabra…' });
     };
 
     // Categories: one tap deals a word from that pack right away.
@@ -191,7 +213,7 @@ registerScreen('card', () => {
       } catch (e) {
         fnErr = e;
       }
-      if (sheet === null) return; // sheet torn down meanwhile (left the screen)
+      if (sheet === null || gone) return; // sheet torn down meanwhile (left the screen)
       if (fnErr || !data?.ok) {
         redealing = false;
         setBusy(false);
@@ -200,10 +222,8 @@ registerScreen('card', () => {
         return;
       }
       closeSheet();
-      watch.unsubscribe();
-      state.channel = null;
       state.roundStartedAt = data.round.started_at;
-      go('countdown', { startedAt: data.round.started_at, label: 'Repartiendo otra palabra…' });
+      routeAway('countdown', { startedAt: data.round.started_at, label: 'Repartiendo otra palabra…' });
     };
 
     const overlay = el('div', { class: 'info-overlay', onclick: (e) => e.target === overlay && !redealing && closeSheet() },
@@ -224,9 +244,9 @@ registerScreen('card', () => {
   };
 
   /** Secondary host button; null for everybody else. */
-  const redealButton = (getWatch) =>
+  const redealButton = () =>
     state.isHost
-      ? el('button', { class: 'btn ghost redeal-open', type: 'button', onclick: () => openRedealSheet(getWatch()) },
+      ? el('button', { class: 'btn ghost redeal-open', type: 'button', onclick: () => openRedealSheet() },
           icons.refresh('ic-inline'), ' Cambiar palabra')
       : null;
   const infoCache = new Map();
@@ -344,7 +364,7 @@ registerScreen('card', () => {
     loadInfo(word).then(show);
   };
 
-  const build = (hand, tie = false, info = null) => {
+  const build = (hand, info = null) => {
     const card = el('div', {
       class: 'card ticket ticket--impostor card-ticket face-down',
       role: 'button',
@@ -418,6 +438,41 @@ registerScreen('card', () => {
       ? cfg.custom_category
       : CATEGORIES.find((c) => c.id === cfg?.category)?.name;
     const kickerText = category || 'Impostor';
+
+    let revealing = false;
+    let revealBtn = null;
+    const reveal = async () => {
+      if (revealing || gone) return;
+      revealing = true;
+      if (revealBtn) revealBtn.disabled = true;
+      readyMsg.replaceChildren();
+      let data = null;
+      let fnErr = null;
+      try {
+        ({ data, error: fnErr } = await supabase.functions.invoke('round-action', {
+          body: { room_code: state.roomCode, action: 'reveal' },
+        }));
+      } catch (e) {
+        fnErr = e;
+      }
+      if (gone) return;
+      if (fnErr || !data?.ok) {
+        revealing = false;
+        if (revealBtn) revealBtn.disabled = false;
+        readyMsg.replaceChildren(icons.alert('ic-inline'), ' No se pudo revelar. Intenta de nuevo.');
+        return;
+      }
+      routeAway('result');
+    };
+
+    if (state.isHost) {
+      revealBtn = el('button', {
+        class: 'btn primary reveal-btn',
+        type: 'button',
+        onclick: () => reveal(),
+      }, icons.secret('ic-inline'), ' Revelar impostor');
+    }
+
     container.replaceChildren(...[
       withTopbarTitle(topbar(leave, 'Salir'), 'Carta'),
       el('div', { class: 'stage' },
@@ -425,106 +480,61 @@ registerScreen('card', () => {
           el('span', { class: 'kicker' }, kickerText),
           el('h1', { class: 'heading' }, 'Tu carta'),
         ),
-        tie ? el('p', { class: 'hint tie-note', role: 'status' }, icons.alert('ic-inline'), ' Empate: nadie fue eliminado. Vuelvan a votar cuando estén listos.') : null,
         card,
         el('p', { class: 'hint center' }, `Carta de ${state.playerName ?? 'ti'}`),
-        info
-          ? el('div', { class: 'card-rules' },
-              el('p', { class: 'hint' }, `${info.players} jugadores · ${info.impostors} ${info.impostors === 1 ? 'impostor' : 'impostores'} · ${info.voteSeconds} s para votar`),
-              el('p', { class: 'hint' }, info.players >= 5
-                ? 'Expulsar a un tripulante no termina la partida si quedan más tripulantes que impostores.'
-                : 'Con menos de 5 jugadores, la primera expulsión termina la ronda.'))
-          : null,
       ),
-      el('div', { class: 'dock' }, el('button', {
-        class: 'btn primary',
-        onclick: async (e) => {
-          const btn = e.currentTarget;
-          if (await isOutdated()) {
-            readyMsg.replaceChildren(icons.alert('ic-inline'), ` ${OUTDATED_MSG}`);
-            return;
-          }
-          btn.disabled = true;
-          // Server-side ready mark: the vote opens for all when the last one taps.
-          const { error: readyErr } = await supabase.rpc('vote_ready', { p_code: state.roomCode });
-          if (readyErr) {
-            btn.disabled = false;
-            readyMsg.replaceChildren(icons.alert('ic-inline'), ' No se pudo marcar listo. Intenta de nuevo.');
-            return;
-          }
-          closeSheet();
-          roomWatch?.unsubscribe();
-          go('vote');
-        },
-      }, icons.vote('ic-inline'), ' Todos listos, a votar'),
-      readyMsg,
-      redealButton(() => roomWatch),
+      el('div', { class: 'dock' },
+        state.isHost
+          ? revealBtn
+          : el('p', { class: 'waiting-chip reveal-hint' }, 'El host revela al impostor'),
+        readyMsg,
+        redealButton(),
       ),
     ].filter(Boolean));
     paint();
 
-    // Everybody reads the card and the rules for a few seconds before voting.
-    const readyBtn = [...container.querySelectorAll('button')].find((b) => b.textContent.includes('Todos listos'));
-    if (readyBtn) {
-      readyBtn.disabled = true;
-      pageTimeout(() => { readyBtn.disabled = false; }, 5000);
-    }
-
     // The host closed the room: nobody is left to play with, back to start.
-    const roomWatch = freshChannel(`cardwatch:${state.roomCode}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${state.roomCode}` },
-        (payload) => {
-          if (isRoomDeleted(payload)) {
-            closeSheet();
-            roomWatch.unsubscribe();
-            leaveRoom().finally(() => go('home'));
-            return;
-          }
-          followRoom(payload, roomWatch);
-        },
-      )
-      .subscribe();
-    state.channel = roomWatch;
-  };
-
-  // Among Us rule: an expelled player no longer plays. No card, no vote
-  // button; they watch and follow the room to the final result.
-  const buildExpelled = () => {
-    container.replaceChildren(...[
-      withTopbarTitle(topbar(leave, 'Salir'), 'Carta'),
-      el('div', { class: 'stage' },
-        el('div', { class: 'verdict lose' },
-          icons.ghost('ic verdict-glyph'),
-          el('h3', {}, 'Fuiste expulsado'),
-        ),
-        el('p', { class: 'verdict-kicker' }, 'Ya no juegas esta ronda. Mira cómo sigue la partida.'),
-        el('p', { class: 'waiting-chip' }, icons.timer('ic-inline'), ' Esperando el resultado…'),
-        redealButton(() => watched),
-      ),
-    ].filter(Boolean));
-    const watched = freshChannel(`expelled:${state.roomCode}`)
+    roomWatch = freshChannel(`cardwatch:${state.roomCode}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${state.roomCode}` },
         async (payload) => {
           if (isRoomDeleted(payload)) {
+            gone = true;
+            clearPageInterval(pollTimer);
+            pollTimer = null;
             closeSheet();
-            watched.unsubscribe();
-            go('home');
+            roomWatch?.unsubscribe();
+            leaveRoom().finally(() => go('home'));
             return;
           }
-          if (await followRoom(payload, watched)) return;
-          if (payload.new?.state === 'result') {
-            closeSheet();
-            watched.unsubscribe();
-            go('result');
-          }
+          await followRoom(payload);
         },
       )
       .subscribe();
-    state.channel = watched;
+    state.channel = roomWatch;
+
+    // Poll fallback: mobile browsers freeze websockets in the background, so
+    // the host's reveal must still reach every phone. Realtime stays the fast path.
+    const pollRoom = async () => {
+      if (gone || redealing) return;
+      const { data: row } = await supabase
+        .from('rooms')
+        .select('state, config, started_at')
+        .eq('id', state.roomCode)
+        .maybeSingle();
+      if (gone || redealing || !row) return;
+      if (row.state === 'result') return routeAway('result');
+      if (row.state === 'lobby') return routeAway('lobby');
+      if (row.state === 'playing') {
+        await roundReady;
+        if (gone) return;
+        if (isNewRound(state.roundStartedAt, row.started_at)) {
+          routeAway('countdown', { startedAt: row.started_at, label: 'El host está cambiando la palabra…' });
+        }
+      }
+    };
+    pollTimer = pageInterval(pollRoom, 2000);
   };
 
   (async () => {
@@ -535,22 +545,26 @@ registerScreen('card', () => {
         .eq('room_code', state.roomCode)
         .eq('player_id', state.playerId)
         .single(),
-      supabase.from('rooms').select('config').eq('id', state.roomCode).single(),
+      supabase.from('rooms').select('state, config').eq('id', state.roomCode).single(),
       supabase.from('players').select('id', { count: 'exact', head: true }).eq('room_code', state.roomCode),
     ]);
+    if (gone) return;
     if (room?.config) state.room = { ...state.room, config: room.config };
-    if ((room?.config?.eliminated ?? []).includes(state.playerId)) {
-      buildExpelled();
+    if (room?.state === 'result') {
+      routeAway('result');
+      return;
+    }
+    if (room?.state === 'lobby') {
+      routeAway('lobby');
       return;
     }
     if (error || !hand) {
       container.replaceChildren(el('p', { class: 'hint' }, 'No se pudo cargar tu carta 😿'));
       return;
     }
-    build(hand, room?.config?.result?.phase === 'tie', {
+    build(hand, {
       players: playerCount ?? 0,
       impostors: room?.config?.impostors ?? 1,
-      voteSeconds: room?.config?.vote_seconds ?? 25,
     });
   })();
 
@@ -558,7 +572,10 @@ registerScreen('card', () => {
   if (state.isHost) startRoomHeartbeat(state.roomCode);
   else {
     startHostWatch(state.roomCode, () => {
-      
+      gone = true;
+      clearPageInterval(pollTimer);
+      pollTimer = null;
+      roomWatch?.unsubscribe();
       state.notice = 'El host salió de la sala.';
       leaveRoom().finally(() => go('home'));
     });

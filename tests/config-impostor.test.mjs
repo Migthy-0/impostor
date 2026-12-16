@@ -462,7 +462,7 @@ test('config screen renders the cartelera layout with the exact copy and no dead
   assert.equal(norm(textOf(byId(root, 'titulo-config'))), 'Configuración');
   assert.equal(
     norm(textOf(byClass(root, 'head-sub')[0])),
-    'Elige palabra, impostores y tiempo de voto antes de repartir.',
+    'Elige palabra e impostores antes de repartir.',
   );
   assert.match(norm(textOf(byId(root, 'players-stamp'))), /4 en sala/);
 
@@ -473,7 +473,6 @@ test('config screen renders the cartelera layout with the exact copy and no dead
   assert.deepEqual(titles, [
     'Palabras de la ronda',
     'Impostores',
-    'Tiempo para votar (seg)',
     'En la sala',
   ]);
 
@@ -500,16 +499,9 @@ test('config screen renders the cartelera layout with the exact copy and no dead
   assert.equal(radios[0].getAttribute('aria-labelledby'), null);
   assert.ok(findOne(radios[0], (n) => n.getAttribute?.('data-icon') === 'easy'));
 
-  const vote = byId(root, 'vote-input');
-  assert.equal(vote.getAttribute('type'), 'number');
-  assert.equal(vote.getAttribute('min'), '10');
-  assert.equal(vote.getAttribute('max'), '120');
-  assert.equal(vote.value, '25');
-  assert.equal(norm(textOf(byClass(root, 't-note')[0])), 'De 10 a 120 segundos');
-
-  const reveal = findOne(root, (n) => n.classList?.contains('switch-row'));
-  assert.equal(reveal.hidden, true);
-  assert.match(norm(textOf(reveal)), /Revelar impostor al expulsar/);
+  assert.equal(byId(root, 'vote-input'), null, 'vote time control must be gone');
+  assert.equal(findOne(root, (n) => n.classList?.contains('switch-row')), null, 'reveal-on-eliminate switch must be gone');
+  assert.doesNotMatch(copy, /votar|voto|expulsar|revelar impostor/i);
 
   const rows = findAll(byId(root, 'player-list'), (n) => n.tag === 'li');
   assert.equal(rows.length, 4);
@@ -622,15 +614,13 @@ test('difficulty radiogroup selects with click and arrow/Home/End keys (roving t
 
 // ---- impostors stepper + warning + reveal -----------------------------------
 
-test('impostors stepper warns past the ceiling, hides reveal below 2 and restores it', async () => {
+test('impostors stepper warns past the ceiling and restores when lowered', async () => {
   const root = await mount({ players: PLAYERS.slice(0, 5).concat({ id: 'p5', name: 'Dany' }) });
   const gauge = byId(root, 'imp-gauge');
   const plus = byAria(root, 'Más impostores');
   const minus = byAria(root, 'Menos impostores');
   const warn = byId(root, 'imp-warn');
   const warnText = byId(root, 'imp-warn-text');
-  const revealRow = findOne(root, (n) => n.classList?.contains('switch-row'));
-  const reveal = byId(root, 'cfg-reveal');
   const ticket = byId(root, 'imp-ticket');
   const hint = byId(root, 'start-hint');
   const start = byId(root, 'start-btn');
@@ -642,13 +632,11 @@ test('impostors stepper warns past the ceiling, hides reveal below 2 and restore
   assert.equal(norm(textOf(byId(root, 'imp-stub-small'))), '/5');
   assert.equal(norm(textOf(byId(root, 'imp-stub-label'))), 'impostor');
   assert.equal(warn.hidden, true);
-  assert.equal(revealRow.hidden, true);
   assert.equal(start.disabled, false);
 
   plus.dispatchEvent({ type: 'click' });
   assert.equal(norm(textOf(gauge)), '2');
   assert.equal(norm(textOf(byId(root, 'imp-stub-label'))), 'impostores');
-  assert.equal(revealRow.hidden, false);
   assert.equal(warn.hidden, true);
   assert.equal(start.disabled, false);
 
@@ -661,23 +649,13 @@ test('impostors stepper warns past the ceiling, hides reveal below 2 and restore
   assert.equal(start.disabled, true);
   assert.equal(norm(textOf(hint)), 'Demasiados impostores para la experiencia de juego');
 
-  reveal.checked = true;
-  reveal.dispatchEvent({ type: 'change' });
-  minus.dispatchEvent({ type: 'click' }); // 2 impostors: reveal still available and stays checked
-  assert.equal(revealRow.hidden, false);
-  assert.equal(reveal.checked, true);
+  minus.dispatchEvent({ type: 'click' });
+  assert.equal(norm(textOf(gauge)), '2');
   assert.equal(warn.hidden, true);
-
-  minus.dispatchEvent({ type: 'click' }); // 1 impostor: reveal hidden and reset
-  assert.equal(revealRow.hidden, true);
-  assert.equal(reveal.checked, false);
   assert.equal(gauge.classList.contains('danger'), false);
   assert.equal(ticket.classList.contains('is-danger'), false);
   assert.equal(start.disabled, false);
   assert.equal(norm(textOf(hint)), '');
-
-  minus.dispatchEvent({ type: 'click' });
-  assert.equal(norm(textOf(gauge)), '1');
 });
 
 test('3 players with 2 impostors shows the exact artboard warning and blocker', async () => {
@@ -693,45 +671,6 @@ test('3 players with 2 impostors shows the exact artboard warning and blocker', 
     'Demasiados impostores para la experiencia de juego',
   );
   assert.equal(byId(root, 'imp-stub-small').textContent || norm(textOf(byId(root, 'imp-stub-small'))), '/3');
-});
-
-// ---- vote seconds -----------------------------------------------------------
-
-test('vote seconds stepper and input clamp to 10..120 and keep the stub in sync', async () => {
-  const root = await mount();
-  const input = byId(root, 'vote-input');
-  const stub = byId(root, 'vote-stub');
-  const minus = byAria(root, 'Menos segundos');
-  const plus = byAria(root, 'Más segundos');
-
-  assert.equal(input.value, '25');
-  assert.equal(norm(textOf(stub)), '25');
-
-  plus.dispatchEvent({ type: 'click' });
-  assert.equal(input.value, '26');
-  assert.equal(norm(textOf(stub)), '26');
-
-  for (let i = 0; i < 30; i += 1) minus.dispatchEvent({ type: 'click' });
-  assert.equal(input.value, '10');
-  assert.equal(norm(textOf(stub)), '10');
-
-  for (let i = 0; i < 150; i += 1) plus.dispatchEvent({ type: 'click' });
-  assert.equal(input.value, '120');
-  assert.equal(norm(textOf(stub)), '120');
-
-  setInput(input, '75', 'change');
-  assert.equal(norm(textOf(stub)), '75');
-
-  setInput(input, '999', 'change');
-  assert.equal(input.value, '120');
-  assert.equal(norm(textOf(stub)), '120');
-
-  setInput(input, '1', 'change');
-  assert.equal(input.value, '10');
-
-  setInput(input, '', 'change');
-  assert.equal(input.value, '25');
-  assert.equal(norm(textOf(stub)), '25');
 });
 
 // ---- players, blockers & start payload --------------------------------------
@@ -758,7 +697,6 @@ test('start saves the custom prompt payload, keeps recent words, shows Repartien
   });
   setInput(byId(root, 'prompt-input'), '  Personajes de Dragon Ball  ');
   byRole(root, 'radio')[1].dispatchEvent({ type: 'click' }); // medium
-  setInput(byId(root, 'vote-input'), '30', 'change');
 
   let releaseUpdate;
   m.supabase.updateGate = new Promise((resolve) => {
@@ -782,8 +720,6 @@ test('start saves the custom prompt payload, keeps recent words, shows Repartien
     recent_words: ['Goku', 'Vegeta'],
     category: 'custom',
     impostors: 1,
-    reveal_on_eliminate: false,
-    vote_seconds: 30,
     custom_category: 'Personajes de Dragon Ball',
     custom_level: 'medium',
   });
@@ -794,21 +730,6 @@ test('start saves the custom prompt payload, keeps recent words, shows Repartien
     { name: 'countdown', params: { startedAt: '2026-01-01T10:00:00.000Z' } },
   ]);
   assert.equal(m.supabase.channels[0].unsubscribed, true);
-});
-
-test('reveal_on_eliminate is only saved with 2+ impostors when toggled on', async () => {
-  const root = await mount({ players: PLAYERS.slice(0, 5).concat({ id: 'p5', name: 'Dany', avatar: 'star' }) });
-  setInput(byId(root, 'prompt-input'), 'Dragon Ball');
-  byAria(root, 'Más impostores').dispatchEvent({ type: 'click' }); // 2 impostors with 6 players
-  const reveal = byId(root, 'cfg-reveal');
-  reveal.checked = true;
-  reveal.dispatchEvent({ type: 'change' });
-  byId(root, 'start-btn').dispatchEvent({ type: 'click' });
-  await flush(6);
-  const save = m.supabase.roomUpdates.find((u) => u.table === 'rooms');
-  assert.ok(save);
-  assert.equal(save.payload.config.impostors, 2);
-  assert.equal(save.payload.config.reveal_on_eliminate, true);
 });
 
 test('server errors surface without any IA copy, restore the button and stay on config', async () => {
@@ -842,7 +763,7 @@ test('config save error restores the button and never invokes start-round', asyn
   assert.equal(m.goCalls.length, 0);
 });
 
-test('saved custom prompt and settings restore on mount', async () => {
+test('saved custom prompt and settings restore on mount, ignoring dead vote settings', async () => {
   const root = await mount({
     roomConfig: {
       game: 'impostor',
@@ -859,6 +780,6 @@ test('saved custom prompt and settings restore on mount', async () => {
   assert.equal(norm(textOf(byId(root, 'diff-caption'))), 'Difícil');
   assert.equal(byRole(root, 'radio')[2].getAttribute('aria-checked'), 'true');
   assert.equal(norm(textOf(byId(root, 'imp-gauge'))), '2');
-  assert.equal(byId(root, 'cfg-reveal').checked, true);
-  assert.equal(byId(root, 'vote-input').value, '45');
+  assert.equal(byId(root, 'cfg-reveal'), null);
+  assert.equal(byId(root, 'vote-input'), null);
 });

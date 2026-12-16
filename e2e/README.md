@@ -11,9 +11,10 @@ leak fails the spec's `blocked` assertion. `mobile.spec.mjs` also points at
 `?demo=rooms` (local sample data, no Supabase at all).
 
 - `game.spec.mjs` — full four-phone Impostor round: cartelera ticket joins,
-  draft tie, locked ticket for a late player, card reveal, vote-out and result.
-- `two-impostors.spec.mjs` — five-phone two-impostor round with both host
-  choices after an elimination, companion names and the final crew win.
+  locked ticket for a late player, card reveal, IRL voting, one-tap host
+  reveal and the result screen with the impostor and secret word.
+- `two-impostors.spec.mjs` — five-phone two-impostor round with companion
+  names and one host reveal showing both impostors and the secret word.
 - `subasta-end-room.spec.mjs` — Subasta end-room flow: the test writes a tiny
   catalog through the fake PostgREST (no AI call), plays the host-only one-tap
   Registro D flow with host controls and a read-only guest phone, verifies the

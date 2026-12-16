@@ -8,7 +8,6 @@ import {
   promptValid,
   impostorWarning,
   tooManyImpostors,
-  clampVote,
   normalizeLevel,
   levelLabel,
   buildConfig,
@@ -18,16 +17,13 @@ import '../config.css';
 
 /**
  * Impostor configuration (design/estilo-cartelera/03-config-impostor.html):
- * one prompt ticket, inline difficulty radiogroup, impostor lever, vote
- * seconds stepper and the room crew. The prompt travels through the edge
- * function's existing custom-category path (category='custom').
+ * one prompt ticket, inline difficulty radiogroup, impostor lever and the room
+ * crew. The prompt travels through the edge function's existing custom-category
+ * path (category='custom').
  */
 registerScreen('config', () => {
   let customLevel = 'easy';
   let impostors = 1;
-  let revealOnEliminate = false;
-  // Seconds each vote lasts once everybody is ready; a player who does not vote in time is skipped.
-  let voteSeconds = 25;
   let promptTouched = false;
   let starting = false;
 
@@ -95,32 +91,6 @@ registerScreen('config', () => {
   const impStubSmall = el('small', { id: 'imp-stub-small' }, '/0');
   const impStubLabel = el('span', { class: 't-stub-label', id: 'imp-stub-label' }, 'impostor');
 
-  const revealToggle = el('input', { type: 'checkbox', id: 'cfg-reveal' });
-  const revealRow = el(
-    'label',
-    { class: 'switch-row', id: 'reveal-row', hidden: true },
-    revealToggle,
-    el('span', { class: 'swx', 'aria-hidden': 'true' }),
-    icons.eyeOff('ic-inline'),
-    el('span', {}, 'Revelar impostor al expulsar'),
-  );
-  revealRow.setAttribute('for', 'cfg-reveal');
-
-  // ---- Tiempo para votar --------------------------------------------------
-
-  const voteInput = el('input', {
-    class: 'field vote-field',
-    id: 'vote-input',
-    type: 'number',
-    min: '10',
-    max: '120',
-    step: '1',
-    value: '25',
-    inputmode: 'numeric',
-    'aria-label': 'Tiempo para votar en segundos',
-  });
-  const voteStub = el('span', { id: 'vote-stub' }, '25');
-
   // ---- En la sala ---------------------------------------------------------
 
   const playersCount = el('span', { class: 'count-num', id: 'player-count' }, '0');
@@ -146,7 +116,7 @@ registerScreen('config', () => {
         'en sala',
       ),
     ),
-    el('p', { class: 'head-sub' }, 'Elige palabra, impostores y tiempo de voto antes de repartir.'),
+    el('p', { class: 'head-sub' }, 'Elige palabra e impostores antes de repartir.'),
   );
 
   const wordTicket = el(
@@ -202,46 +172,12 @@ registerScreen('config', () => {
         ),
       ),
       impWarn,
-      revealRow,
     ),
     el(
       'div',
       { class: 't-stub', 'aria-hidden': 'true' },
       el('span', { class: 't-stub-num' }, impStubNum, impStubSmall),
       impStubLabel,
-    ),
-  );
-
-  const voteTicket = el(
-    'section',
-    { class: 'ticket ticket--cyan', id: 'vote-ticket', 'aria-labelledby': 'lbl-vote' },
-    el('span', { class: 't-band', 'aria-hidden': 'true' }),
-    el(
-      'div',
-      { class: 't-main' },
-      el('h2', { class: 't-title', id: 'lbl-vote' }, icons.timer('ic-inline'), 'Tiempo para votar (seg)'),
-      el(
-        'div',
-        { class: 'stepper' },
-        el(
-          'button',
-          { class: 'step-btn', type: 'button', 'aria-label': 'Menos segundos', onclick: () => stepVote(-1) },
-          icons.minus('ic'),
-        ),
-        voteInput,
-        el(
-          'button',
-          { class: 'step-btn', type: 'button', 'aria-label': 'Más segundos', onclick: () => stepVote(1) },
-          icons.plus('ic'),
-        ),
-      ),
-      el('p', { class: 't-note' }, 'De 10 a 120 segundos'),
-    ),
-    el(
-      'div',
-      { class: 't-stub', 'aria-hidden': 'true' },
-      el('span', { class: 't-stub-num' }, voteStub, el('small', {}, 's')),
-      el('span', { class: 't-stub-label' }, 'votar'),
     ),
   );
 
@@ -334,44 +270,12 @@ registerScreen('config', () => {
     impStubLabel.textContent = impostors === 1 ? 'impostor' : 'impostores';
   }
 
-  function syncRevealRow() {
-    const show = impostors >= 2;
-    revealRow.hidden = !show;
-    if (!show) {
-      revealToggle.checked = false;
-      revealOnEliminate = false;
-    }
-  }
-
-  revealToggle.addEventListener('change', () => {
-    revealOnEliminate = revealToggle.checked;
-  });
-
   function stepImpostors(delta) {
     impostors = Math.max(1, impostors + delta);
     impValue.textContent = String(impostors);
-    syncRevealRow();
     validateImpostors();
     refreshStartState();
   }
-
-  function setVote(value) {
-    voteSeconds = clampVote(value);
-    voteInput.value = String(voteSeconds);
-    voteStub.textContent = String(voteSeconds);
-  }
-  function stepVote(delta) {
-    setVote(voteSeconds + delta);
-  }
-  voteInput.addEventListener('change', () => setVote(voteInput.value));
-  voteInput.addEventListener('input', () => {
-    if (voteInput.value === '') return;
-    const n = Math.round(Number(voteInput.value));
-    if (Number.isFinite(n) && n >= 10 && n <= 120) {
-      voteSeconds = n;
-      voteStub.textContent = String(n);
-    }
-  });
 
   function renderPlayers() {
     const players = state.roomPlayers ?? [];
@@ -452,8 +356,6 @@ registerScreen('config', () => {
       prompt: promptInput.value,
       level: customLevel,
       impostors,
-      revealOnEliminate,
-      voteSeconds,
     });
     const { error: cfgErr } = await supabase
       .from('rooms')
@@ -520,17 +422,9 @@ registerScreen('config', () => {
         customLevel = saved.custom_level;
       }
       if (Number.isInteger(saved.impostors) && saved.impostors >= 1) impostors = saved.impostors;
-      revealOnEliminate = saved.reveal_on_eliminate === true;
-      revealToggle.checked = revealOnEliminate;
-      if (Number.isInteger(saved.vote_seconds)) {
-        voteSeconds = clampVote(saved.vote_seconds);
-        voteInput.value = String(voteSeconds);
-        voteStub.textContent = String(voteSeconds);
-      }
     }
     impValue.textContent = String(impostors);
     paintLevels();
-    syncRevealRow();
     syncPrompt();
     renderPlayers();
   })();
@@ -546,7 +440,7 @@ registerScreen('config', () => {
     'main',
     { class: 'screen config config-screen has-dock' },
     bar,
-    el('div', { class: 'stage' }, head, wordTicket, impTicket, voteTicket, playersTicket, statusMsg),
+    el('div', { class: 'stage' }, head, wordTicket, impTicket, playersTicket, statusMsg),
     dock,
   );
 });

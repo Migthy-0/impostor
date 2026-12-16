@@ -3,14 +3,10 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import {
   MIN_PROMPT,
-  VOTE_MIN,
-  VOTE_MAX,
-  DEFAULT_VOTE,
   promptValid,
   maxImpostors,
   tooManyImpostors,
   impostorWarning,
-  clampVote,
   levelLabel,
   buildConfig,
   friendlyRoundError,
@@ -114,20 +110,6 @@ test('maxImpostors follows the server rule and the warning only appears past it'
   assert.equal(impostorWarning(3, 1), '');
 });
 
-test('clampVote keeps the vote seconds inside 10..120 and defaults to 25', () => {
-  assert.equal(VOTE_MIN, 10);
-  assert.equal(VOTE_MAX, 120);
-  assert.equal(DEFAULT_VOTE, 25);
-  assert.equal(clampVote(25), 25);
-  assert.equal(clampVote('30'), 30);
-  assert.equal(clampVote(9), 10);
-  assert.equal(clampVote(121), 120);
-  assert.equal(clampVote(24.6), 25);
-  assert.equal(clampVote('no'), 25);
-  assert.equal(clampVote(''), 25);
-  assert.equal(clampVote(undefined), 25);
-});
-
 test('levelLabel maps the three levels with easy fallback', () => {
   assert.equal(levelLabel('easy'), 'Fácil');
   assert.equal(levelLabel('medium'), 'Medio');
@@ -135,38 +117,32 @@ test('levelLabel maps the three levels with easy fallback', () => {
   assert.equal(levelLabel('nope'), 'Fácil');
 });
 
-test('buildConfig maps the single prompt to the custom category path', () => {
+test('buildConfig maps the single prompt to the custom category path without vote settings', () => {
   const cfg = buildConfig({
     recentWords: ['Goku'],
     prompt: '  Personajes de Dragon Ball  ',
     level: 'medium',
     impostors: 2,
-    revealOnEliminate: true,
-    voteSeconds: 30,
   });
   assert.deepEqual(cfg, {
     recent_words: ['Goku'],
     category: 'custom',
     impostors: 2,
-    reveal_on_eliminate: true,
-    vote_seconds: 30,
     custom_category: 'Personajes de Dragon Ball',
     custom_level: 'medium',
   });
+  assert.equal('vote_seconds' in cfg, false, 'vote time is dead in the IRL voting flow');
+  assert.equal('reveal_on_eliminate' in cfg, false, 'elimination reveal is dead in the IRL voting flow');
 
-  const noReveal = buildConfig({
+  const fallback = buildConfig({
     prompt: 'a'.repeat(80),
     level: 'weird',
     impostors: 1,
-    revealOnEliminate: true,
-    voteSeconds: 999,
   });
-  assert.equal(noReveal.recent_words, undefined);
-  assert.equal(noReveal.category, 'custom');
-  assert.equal(noReveal.custom_category.length, 40);
-  assert.equal(noReveal.custom_level, 'easy');
-  assert.equal(noReveal.reveal_on_eliminate, false);
-  assert.equal(noReveal.vote_seconds, 120);
+  assert.equal(fallback.recent_words, undefined);
+  assert.equal(fallback.category, 'custom');
+  assert.equal(fallback.custom_category.length, 40);
+  assert.equal(fallback.custom_level, 'easy');
 });
 
 test('friendlyRoundError never surfaces IA/AI copy', () => {

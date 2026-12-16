@@ -637,45 +637,55 @@ test('custom-topic validation error is friendly and free of IA/AI', async () => 
   assert.doesNotMatch(err.textContent, /\bIA\b|\bAI\b|inteligencia artificial/i, `leaked IA error: ${err.textContent}`);
 });
 
-test('ready-button failure maps the raw server error to friendly copy and re-enables the button', async () => {
+test('reveal-button failure maps the raw server error to friendly copy and re-enables the button', async () => {
+  state.isHost = true;
   const container = mountCard();
   await flush();
-  mock.timers.tick(5000);
-  const ready = findButtonByText(container, 'Todos listos');
-  assert.ok(ready, 'ready button missing');
-  assert.equal(ready.disabled, false, 'ready button must unlock after 5 s');
+  const reveal = findButtonByText(container, 'Revelar impostor');
+  assert.ok(reveal, 'reveal button missing');
+  assert.notEqual(reveal.disabled, true);
 
-  m.supabase.rpc = async () => ({
-    error: { message: 'La IA no está configurada en el servidor (falta GEMINI_API_KEY).' },
-  });
-  await ready.onclick({ currentTarget: ready });
+  const calls = [];
+  m.supabase.functions.invoke = async (name, opts) => {
+    calls.push({ name, opts });
+    return {
+      data: null,
+      error: new Error('La IA no está configurada en el servidor (falta GEMINI_API_KEY).'),
+    };
+  };
+  await reveal.onclick();
   await flush();
 
+  assert.deepEqual(calls, [{ name: 'round-action', opts: { body: { room_code: 'CODE', action: 'reveal' } } }]);
   const msg = findByClass(container, 'redeal-error');
   assert.ok(msg, 'inline error missing');
-  assert.equal(msg.textContent.trim(), 'No se pudo marcar listo. Intenta de nuevo.');
+  assert.equal(msg.textContent.trim(), 'No se pudo revelar. Intenta de nuevo.');
   assert.doesNotMatch(msg.textContent, /\bIA\b|\bAI\b|inteligencia artificial|GEMINI_API_KEY/i);
-  assert.equal(ready.disabled, false);
+  assert.equal(reveal.disabled, false);
   assert.equal(m.goCalls.length, 0);
-  assert.equal(document.body.children.length, 0, 'a failed ready must not open a sheet');
+  assert.equal(document.body.children.length, 0, 'a failed reveal must not open a sheet');
 });
 
-test('ready button still opens the vote screen when the server accepts', async () => {
-  const calls = [];
-  m.supabase.rpc = async (name, args) => {
-    calls.push({ name, args });
-    return { error: null };
-  };
+test('reveal button writes the reveal once (double tap guarded) and follows to the result', async () => {
+  state.isHost = true;
   const container = mountCard();
   await flush();
-  mock.timers.tick(5000);
-  const ready = findButtonByText(container, 'Todos listos');
-  assert.ok(ready, 'ready button missing');
-  await ready.onclick({ currentTarget: ready });
+  const calls = [];
+  let release = null;
+  m.supabase.functions.invoke = async (name, opts) => {
+    calls.push({ name, opts });
+    return new Promise((resolve) => { release = resolve; });
+  };
+  const reveal = findButtonByText(container, 'Revelar impostor');
+  assert.ok(reveal, 'reveal button missing');
+  reveal.onclick();
+  reveal.onclick();
   await flush();
-
-  assert.deepEqual(calls, [{ name: 'vote_ready', args: { p_code: 'CODE' } }]);
-  assert.deepEqual(m.goCalls, [{ name: 'vote', params: {} }]);
+  assert.equal(calls.length, 1, 'double tap sent more than one reveal');
+  assert.deepEqual(calls[0], { name: 'round-action', opts: { body: { room_code: 'CODE', action: 'reveal' } } });
+  release({ data: { ok: true }, error: null });
+  await flush();
+  assert.deepEqual(m.goCalls, [{ name: 'result', params: {} }]);
 });
 
 test('successful same-category redeal still navigates to the countdown', async () => {

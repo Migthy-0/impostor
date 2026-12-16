@@ -22,6 +22,7 @@ import {
   alivePlayers,
   resolveVote,
   finalResult,
+  revealResult,
   publicElimination,
   SKIP,
 } from '../../supabase/functions/_shared/round-rules.js';
@@ -856,7 +857,7 @@ function roundAction(route, request, backend) {
   const code = String(body.room_code ?? '').trim().toUpperCase();
   const action = body.action;
   if (!code || !action) return json(route, 400, { error: 'room_code and action required' });
-  if (action !== 'next-vote' && action !== 'continue') {
+  if (action !== 'next-vote' && action !== 'continue' && action !== 'reveal') {
     return json(route, 400, { error: `unknown action: ${action}` });
   }
   const user = tokenUser(request, backend);
@@ -868,6 +869,27 @@ function roundAction(route, request, backend) {
     return json(route, 400, { error: 'not a player in this room' });
   }
   if (room.host_id !== user.id) return json(route, 400, { error: 'only the host can do that' });
+  if (action === 'reveal') {
+    if (room.state === 'result' && room.config?.result?.phase === 'reveal') {
+      return json(route, 200, { ok: true });
+    }
+    if (room.state !== 'playing') {
+      return json(route, 400, { error: 'the round is not running' });
+    }
+    const hands = backend.hands.filter((h) => h.room_code === code);
+    const impostorIds = hands.filter((h) => h.is_impostor).map((h) => h.player_id);
+    const word = hands.find((h) => !h.is_impostor)?.word ?? '';
+    const result = revealResult({ players, impostorIds, word });
+    const config = {
+      ...(room.config ?? {}),
+      votes_cast: 0,
+      result,
+      next_screen: 'card',
+    };
+    delete config.vote_deadline;
+    updateRoom(backend, room, { config, state: 'result' });
+    return json(route, 200, { ok: true });
+  }
   if (room.config?.result?.phase !== 'eliminated') {
     return json(route, 400, { error: 'no elimination is waiting for an answer' });
   }
