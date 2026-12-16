@@ -436,7 +436,28 @@ const ROOM = (overrides = {}) => ({
   ...overrides,
 });
 
+function roomHandler() {
+  const channel = m.supabase.channels.find((ch) =>
+    ch.handlers.some((h) => h.filter?.table === 'rooms'));
+  assert.ok(channel, 'basta-game subscribes to the room');
+  return channel.handlers.find((h) => h.filter?.table === 'rooms').cb;
+}
+
+function flushSpin() {
+  const delays = [];
+  let guard = 0;
+  while (m.timeouts.length && guard < 200) {
+    const entry = m.timeouts.shift();
+    if (m.clearedTimeouts.includes(entry.id)) continue;
+    delays.push(entry.ms);
+    entry.fn();
+    guard += 1;
+  }
+  return { delays, total: delays.reduce((sum, ms) => sum + ms, 0) };
+}
+
 beforeEach(() => {
+  window.matchMedia = () => ({ matches: false });
   m.goCalls.length = 0;
   m.leaveCalls = 0;
   m.heartbeats = 0;
@@ -644,6 +665,10 @@ test('basta-game shows a calm waiting state without a letter and follows the roo
     }),
   });
 
+  assert.equal(byClass(tree, 'basta-die-ticket')[0].getAttribute('data-state'), 'rolling');
+  assert.ok(m.timeouts.length > 0, 'live letter starts the rolling animation');
+  flushSpin();
+
   assert.equal(norm(textOf(byClass(tree, 'basta-die-letter')[0])), 'M');
   assert.equal(byClass(tree, 'basta-game-waiting')[0]?.hidden, true, 'waiting notice hides once the letter lands');
   assert.match(norm(textOf(tree)), /Revoltijo/);
@@ -678,6 +703,9 @@ test('basta-game host in lobby can re-roll safely and then start the round; acti
   await settle();
 
   assert.equal(m.supabase.rpcCalls.length, 1);
+  assert.equal(byClass(tree, 'basta-die-ticket')[0].getAttribute('data-state'), 'rolling', 're-roll animates the die');
+  assert.ok(m.timeouts.length > 0, 're-roll schedules the rolling ticks');
+  flushSpin();
   assert.equal(norm(textOf(byClass(tree, 'basta-die-letter')[0])), 'C', 'new rolled letter renders big');
   assert.equal(buttonWithText(tree, 'Tirar de nuevo').length, 1, 'host can re-roll again while still in lobby');
   assert.equal(buttonWithText(tree, 'Iniciar partida').length, 1);
@@ -744,6 +772,145 @@ test('basta-game re-roll error shows calm Spanish copy and never renders raw ser
   assert.doesNotMatch(copy, /duplicate key|SQLSTATE|23505/i);
   assert.equal(norm(textOf(byClass(tree, 'basta-die-letter')[0])), 'A', 'a failed re-roll keeps the previous letter');
   assert.equal(buttonWithText(tree, 'Tirar de nuevo').length, 1, 'host can try again');
+});
+
+test('basta-game rolling a new letter animates through the alphabet and settles on the real letter', async () => {
+  m.supabase.room = ROOM({
+    state: 'playing',
+    config: { game: 'basta', basta_mode: 'trad' },
+  });
+  const tree = m.screens['basta-game']();
+  await settle();
+
+  roomHandler()({
+    eventType: 'UPDATE',
+    new: ROOM({
+      state: 'playing',
+      config: { game: 'basta', basta_mode: 'trad', basta_letter: 'M', basta_rolled_at: '2026-01-01T10:05:00.000Z' },
+    }),
+  });
+
+  const ticket = byClass(tree, 'basta-die-ticket')[0];
+  const letter = byClass(tree, 'basta-die-letter')[0];
+  assert.equal(ticket.getAttribute('data-state'), 'rolling', 'starts the rolling state');
+  assert.match(norm(textOf(byClass(tree, 'basta-die-caption')[0])), /Girando/);
+  const first = norm(textOf(letter));
+  assert.match(first, /^[A-ZÑ]$/, 'rolling shows alphabet letters');
+  assert.notEqual(first, 'M', 'does not land before the spin finishes');
+  assert.ok(m.timeouts.length > 0, 'rolling schedules decelerating ticks');
+
+  const { delays, total } = flushSpin();
+  assert.ok(delays.length > 1, 'cycles through several letters');
+  assert.ok(delays[0] < delays.at(-1), 'ticks decelerate (ease-out)');
+  assert.ok(total >= 1200 && total <= 1800, `spin lasts ~1.2-1.8s (got ${total}ms)`);
+  assert.equal(ticket.getAttribute('data-state'), 'ready', 'settles on the real letter');
+  assert.equal(norm(textOf(letter)), 'M');
+  assert.equal(m.timeouts.length, 0, 'no looping timer after landing');
+  assert.match(norm(textOf(tree)), /Basta tradicional/);
+});
+
+test('basta-game a basta_rolled_at change animates again and ends on the new letter', async () => {
+  m.supabase.room = ROOM({
+    state: 'lobby',
+    config: { game: 'basta', basta_mode: 'revoltijo', basta_letter: 'A', basta_rolled_at: '2026-01-01T10:00:00.000Z' },
+  });
+  const tree = m.screens['basta-game']();
+  await settle();
+  assert.equal(norm(textOf(byClass(tree, 'basta-die-letter')[0])), 'A');
+  assert.equal(m.timeouts.length, 0, 'already-rolled mount does not spin');
+
+  const update = roomHandler();
+  update({
+    eventType: 'UPDATE',
+    new: ROOM({
+      state: 'lobby',
+      config: { game: 'basta', basta_mode: 'revoltijo', basta_letter: 'C', basta_rolled_at: '2026-01-01T10:01:00.000Z' },
+    }),
+  });
+  assert.equal(byClass(tree, 'basta-die-ticket')[0].getAttribute('data-state'), 'rolling');
+  flushSpin();
+  assert.equal(norm(textOf(byClass(tree, 'basta-die-letter')[0])), 'C');
+  assert.equal(byClass(tree, 'basta-die-ticket')[0].getAttribute('data-state'), 'ready');
+
+  update({
+    eventType: 'UPDATE',
+    new: ROOM({
+      state: 'lobby',
+      config: { game: 'basta', basta_mode: 'revoltijo', basta_letter: 'C', basta_rolled_at: '2026-01-01T10:02:00.000Z' },
+    }),
+  });
+  assert.equal(
+    byClass(tree, 'basta-die-ticket')[0].getAttribute('data-state'),
+    'rolling',
+    'same letter with a new roll timestamp spins again',
+  );
+  flushSpin();
+  assert.equal(norm(textOf(byClass(tree, 'basta-die-letter')[0])), 'C');
+});
+
+test('basta-game already-rolled mount stays settled and reduced motion lands immediately without a timer', async () => {
+  m.supabase.room = ROOM({
+    state: 'playing',
+    config: { game: 'basta', basta_mode: 'trad', basta_letter: 'Ñ', basta_rolled_at: '2026-01-01T10:05:00.000Z' },
+  });
+  const tree = m.screens['basta-game']();
+  await settle();
+  assert.equal(norm(textOf(byClass(tree, 'basta-die-letter')[0])), 'Ñ');
+  assert.equal(byClass(tree, 'basta-die-ticket')[0].getAttribute('data-state'), 'ready');
+  assert.equal(m.timeouts.length, 0, 'late join / reload does not start the cycling timer');
+
+  resetState();
+  m.supabase = makeSupabase();
+  m.timeouts.length = 0;
+  m.clearedTimeouts.length = 0;
+  window.matchMedia = (query) => ({ matches: query.includes('prefers-reduced-motion: reduce') });
+  m.supabase.room = ROOM({
+    state: 'playing',
+    config: { game: 'basta', basta_mode: 'trad' },
+  });
+  const tree2 = m.screens['basta-game']();
+  await settle();
+  roomHandler()({
+    eventType: 'UPDATE',
+    new: ROOM({
+      state: 'playing',
+      config: { game: 'basta', basta_mode: 'trad', basta_letter: 'R', basta_rolled_at: '2026-01-01T10:06:00.000Z' },
+    }),
+  });
+  assert.equal(
+    norm(textOf(byClass(tree2, 'basta-die-letter')[0])),
+    'R',
+    'reduced motion shows the final letter immediately',
+  );
+  assert.equal(byClass(tree2, 'basta-die-ticket')[0].getAttribute('data-state'), 'ready');
+  assert.equal(m.timeouts.length, 0, 'reduced motion starts no cycling timer');
+});
+
+test('basta-game leaving mid-spin clears the animation timers', async () => {
+  m.supabase.room = ROOM({
+    state: 'playing',
+    config: { game: 'basta', basta_mode: 'trad' },
+  });
+  const tree = m.screens['basta-game']();
+  await settle();
+  roomHandler()({
+    eventType: 'UPDATE',
+    new: ROOM({
+      state: 'playing',
+      config: { game: 'basta', basta_mode: 'trad', basta_letter: 'S', basta_rolled_at: '2026-01-01T10:07:00.000Z' },
+    }),
+  });
+  assert.equal(byClass(tree, 'basta-die-ticket')[0].getAttribute('data-state'), 'rolling');
+  const spinTimer = m.timeouts.at(-1);
+  assert.ok(spinTimer, 'animation timer pending');
+  const letterBefore = norm(textOf(byClass(tree, 'basta-die-letter')[0]));
+
+  click(buttonWithText(tree, 'Salir de la sala')[0]);
+  await settle();
+
+  assert.ok(m.clearedTimeouts.includes(spinTimer.id), 'spin timer cleared on leaving');
+  spinTimer.fn();
+  assert.equal(norm(textOf(byClass(tree, 'basta-die-letter')[0])), letterBefore, 'stale tick is ignored');
 });
 
 test('basta-game leaving the screen (back action and page leave) clears timers and subscriptions', async () => {

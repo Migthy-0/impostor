@@ -10,10 +10,19 @@ import {
   startHostWatch,
   stopHostWatch,
 } from '../../../shared/state.js';
-import { pageInterval, clearPageInterval, onPageLeave } from '../../../shared/lifecycle.js';
+import {
+  pageInterval,
+  clearPageInterval,
+  pageTimeout,
+  clearPageTimeout,
+  onPageLeave,
+} from '../../../shared/lifecycle.js';
 import { MODES, DEFAULT_MODE, isMode } from '../modes.js';
 
 const POLL_MS = 6000;
+const SPANISH_ALPHABET = 'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ';
+// Decelerating tick schedule (ease-out): sums to 1600ms.
+const SPIN_DELAYS = [45, 50, 55, 62, 70, 80, 92, 105, 122, 140, 162, 185, 210, 222];
 const ROLL_GENERIC_ERROR = 'No se pudo lanzar el dado. Intenta de nuevo.';
 const START_GENERIC_ERROR = 'No se pudo iniciar la partida. Intenta de nuevo.';
 const PROTOCOL_ERROR = 'Hay una versión nueva del juego. Recarga la página para entrar a la sala.';
@@ -28,6 +37,26 @@ function normalizeLetter(value) {
   if (typeof value !== 'string') return '';
   const letter = value.trim().toUpperCase();
   return /^[A-ZÑ]$/.test(letter) ? letter : '';
+}
+
+function rollKey(config) {
+  const letter = normalizeLetter(config?.basta_letter);
+  if (!letter) return '';
+  const stamp = typeof config?.basta_rolled_at === 'string' ? config.basta_rolled_at : '';
+  return `${letter}|${stamp}`;
+}
+
+/** True when the phone asks for reduced motion: skip the cycling spin. */
+function prefersReducedMotion() {
+  try {
+    return (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches === true
+    );
+  } catch {
+    return false;
+  }
 }
 
 /** Known Spanish server messages pass through; technical errors fall back calmly. */
@@ -59,6 +88,13 @@ registerScreen('basta-game', () => {
   let channel = null;
   let pollTimer = null;
   let busy = null; // null | 'roll' | 'start'
+  let spinTimer = null;
+  let spinToken = 0;
+  let spinning = false;
+  let hydrated = false;
+  let lastRollKey = rollKey(roomRow?.config);
+  let suppressEcho = null; // { letter } after a local basta_roll
+  let tickParity = false;
 
   // ---- Topbar -------------------------------------------------------------
 
@@ -70,7 +106,7 @@ registerScreen('basta-game', () => {
   const modeName = el('strong', { class: 'basta-game-mode-name' });
   const head = el(
     'section',
-    { class: 'basta-game-head', 'aria-labelledby': 'basta-letter-title' },
+    { class: 'basta-game-head', 'data-state': 'waiting', 'aria-labelledby': 'basta-letter-title' },
     el('span', { class: 'basta-game-badge' }, icons.sparkles('ic'), 'Letra de la ronda'),
     el('h1', { class: 'basta-game-title', id: 'basta-letter-title' }, 'La letra es…'),
     el(
@@ -91,6 +127,7 @@ registerScreen('basta-game', () => {
     },
     dieLetter,
   );
+  const dieCaption = el('span', { class: 'basta-die-caption' }, 'La letra de la ronda');
   const dieTicket = el(
     'section',
     {
@@ -104,7 +141,7 @@ registerScreen('basta-game', () => {
     el(
       'div',
       { class: 'basta-die-stub' },
-      el('span', { class: 'basta-die-caption' }, 'La letra de la ronda'),
+      dieCaption,
     ),
   );
 
@@ -207,6 +244,89 @@ registerScreen('basta-game', () => {
     setHidden(actions, !show);
   }
 
+  function setAttr(node, name, value) {
+    if (!node) return;
+    const next = String(value);
+    if (node.getAttribute?.(name) === next) return;
+    node.setAttribute(name, next);
+  }
+
+  function setDieState(nextState) {
+    setAttr(dieTicket, 'data-state', nextState);
+    setAttr(head, 'data-state', nextState);
+    dieCaption.textContent = nextState === 'rolling' ? 'Girando la letra…' : 'La letra de la ronda';
+  }
+
+  function setDieLetter(value, { rolling = false } = {}) {
+    dieLetter.textContent = value;
+    if (rolling) {
+      tickParity = !tickParity;
+      dieLetter.classList.toggle('is-tick-a', tickParity);
+      dieLetter.classList.toggle('is-tick-b', !tickParity);
+    } else {
+      dieLetter.classList.remove('is-tick-a', 'is-tick-b');
+    }
+  }
+
+  function stopSpin() {
+    spinToken += 1;
+    if (spinTimer !== null) {
+      clearPageTimeout(spinTimer);
+      spinTimer = null;
+    }
+    spinning = false;
+    return spinToken;
+  }
+
+  function randomSpinLetter(avoid) {
+    let index = Math.floor(Math.random() * SPANISH_ALPHABET.length);
+    if (avoid && SPANISH_ALPHABET[index] === avoid) {
+      index = (index + 1) % SPANISH_ALPHABET.length;
+    }
+    return SPANISH_ALPHABET[index];
+  }
+
+  function landLetter(letter) {
+    spinning = false;
+    spinTimer = null;
+    setDieLetter(letter);
+    setDieState('ready');
+    dieFace.setAttribute('aria-label', `Letra de la ronda: ${letter}`);
+  }
+
+  function scheduleSpinTick(token, target, index) {
+    if (token !== spinToken || gone) return;
+    spinTimer = pageTimeout(() => {
+      spinTimer = null;
+      if (token !== spinToken || gone) return;
+      if (index >= SPIN_DELAYS.length - 1) {
+        landLetter(target);
+        return;
+      }
+      setDieLetter(randomSpinLetter(target), { rolling: true });
+      scheduleSpinTick(token, target, index + 1);
+    }, SPIN_DELAYS[index]);
+  }
+
+  function startSpin(target) {
+    const token = stopSpin();
+    const letter = normalizeLetter(target);
+    if (!letter) {
+      setDieLetter('…');
+      setDieState('waiting');
+      return;
+    }
+    if (prefersReducedMotion()) {
+      landLetter(letter);
+      return;
+    }
+    spinning = true;
+    setDieState('rolling');
+    setDieLetter(randomSpinLetter(letter), { rolling: true });
+    dieFace.setAttribute('aria-label', 'Girando la letra de la ronda');
+    scheduleSpinTick(token, letter, 0);
+  }
+
   function paint() {
     const config = roomRow?.config ?? state.room?.config ?? {};
     const modeKey = isMode(config.basta_mode) ? config.basta_mode : DEFAULT_MODE;
@@ -215,13 +335,18 @@ registerScreen('basta-game', () => {
     const inLobby = roomState === 'lobby';
 
     modeName.textContent = MODES[modeKey].name;
-    dieTicket.setAttribute('data-mode', modeKey);
-    dieTicket.setAttribute('data-state', letter ? 'ready' : 'waiting');
-    dieLetter.textContent = letter || '…';
-    dieFace.setAttribute(
-      'aria-label',
-      letter ? `Letra de la ronda: ${letter}` : 'Esperando la letra de la ronda',
-    );
+    setAttr(dieTicket, 'data-mode', modeKey);
+    if (spinning) {
+      setDieState('rolling');
+    } else if (letter) {
+      setDieLetter(letter);
+      setDieState('ready');
+      dieFace.setAttribute('aria-label', `Letra de la ronda: ${letter}`);
+    } else {
+      setDieLetter('…');
+      setDieState('waiting');
+      dieFace.setAttribute('aria-label', 'Esperando la letra de la ronda');
+    }
 
     setHidden(readyCopy, !letter);
     setHidden(statusLine, !statusText.textContent);
@@ -268,6 +393,31 @@ registerScreen('basta-game', () => {
       state.isHost = row.host_id === state.playerId;
     }
     state.room = { ...(state.room ?? {}), ...roomRow };
+
+    const nextKey = rollKey(roomRow.config);
+    const isBaseline = !hydrated || nextKey === lastRollKey;
+    hydrated = true;
+    if (!nextKey) {
+      lastRollKey = '';
+      suppressEcho = null;
+      if (spinning) stopSpin();
+      paint();
+      return;
+    }
+    if (isBaseline) {
+      lastRollKey = nextKey;
+      paint();
+      return;
+    }
+    if (suppressEcho && suppressEcho.letter === letter) {
+      suppressEcho = null;
+      lastRollKey = nextKey;
+      paint();
+      return;
+    }
+    suppressEcho = null;
+    lastRollKey = nextKey;
+    startSpin(letter);
     paint();
   }
 
@@ -280,6 +430,7 @@ registerScreen('basta-game', () => {
     setError('');
     paint();
     statusMsg.textContent = 'Tirando de nuevo…';
+    const beforeKey = rollKey(roomRow?.config ?? state.room?.config ?? {});
     try {
       const { data, error } = await supabase.rpc('basta_roll', { p_code: code });
       if (gone) return;
@@ -290,13 +441,21 @@ registerScreen('basta-game', () => {
         return;
       }
       const letter = normalizeLetter(data);
-      const config = { ...(roomRow?.config ?? state.room?.config ?? {}) };
-      if (letter) {
+      const currentConfig = roomRow?.config ?? state.room?.config ?? {};
+      const updatedByRoom = rollKey(currentConfig) !== beforeKey;
+      if (letter && !updatedByRoom) {
+        const config = { ...currentConfig };
         config.basta_letter = letter;
         config.basta_rolled_at = new Date().toISOString();
+        roomRow = { ...(roomRow ?? state.room ?? {}), config };
+        state.room = { ...(state.room ?? {}), ...roomRow };
+        lastRollKey = rollKey(config);
+        suppressEcho = { letter };
+        busy = null;
+        startSpin(letter);
+        paint();
+        return;
       }
-      roomRow = { ...(roomRow ?? state.room ?? {}), config };
-      state.room = { ...(state.room ?? {}), ...roomRow };
       busy = null;
       paint();
     } catch (err) {
@@ -343,6 +502,7 @@ registerScreen('basta-game', () => {
   // ---- Realtime, polling and cleanup --------------------------------------
 
   function cleanup() {
+    stopSpin();
     if (pollTimer !== null) {
       clearPageInterval(pollTimer);
       pollTimer = null;
