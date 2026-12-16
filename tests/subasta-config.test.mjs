@@ -526,6 +526,29 @@ test('config screen renders the cartelera layout with exact copy and no IA or ro
   ]);
   assert.ok(findOne(root, (n) => n.getAttribute('role') === 'group' && n.getAttribute('aria-label') === 'Ejemplos de tema'));
 
+  const kindGroup = findOne(
+    root,
+    (n) => n.getAttribute('role') === 'group' && n.getAttribute('aria-label') === 'Tipo de lote',
+  );
+  assert.ok(kindGroup, 'lot kind chips group must be present');
+  const kindChips = findAll(kindGroup, (n) => n.classList?.contains('kind-chip'));
+  assert.equal(kindChips.length, 4);
+  assert.deepEqual(kindChips.map((c) => norm(textOf(c))), ['Personajes', 'Objetos', 'Lugares', 'Sagas']);
+  assert.deepEqual(kindChips.map((c) => c.getAttribute('data-kind')), [
+    'personajes',
+    'objetos',
+    'lugares',
+    'sagas',
+  ]);
+  assert.deepEqual(kindChips.map((c) => c.getAttribute('aria-pressed')), [
+    'false',
+    'false',
+    'false',
+    'false',
+  ]);
+  assert.ok(kindChips.every((c) => c.getAttribute('type') === 'button'));
+  assert.equal(norm(textOf(byClass(root, 'kind-label')[0])), 'Tipo de lote (opcional)');
+
   assert.equal(norm(textOf(byId(root, 'char-count'))), '0');
   const rules = byClass(root, 'rules')[0];
   assert.ok(rules);
@@ -624,6 +647,57 @@ test('Enter submits the form and an empty theme stays blocked', async () => {
   assert.equal(m.supabase.invokeCalls.length, 1);
 });
 
+// ---- lot kind selection -----------------------------------------------------
+
+test('lot kind chips are optional single select and send kind only when chosen', async () => {
+  const root = await mount();
+  const input = byId(root, 'tema');
+  const kindChips = byClass(root, 'kind-chip');
+  const pressed = () => kindChips.map((c) => c.getAttribute('aria-pressed'));
+
+  setInput(input, 'Tacos mexicanos');
+  kindChips[1].dispatchEvent({ type: 'click' });
+  assert.deepEqual(pressed(), ['false', 'true', 'false', 'false']);
+  assert.equal(input.value, 'Tacos mexicanos');
+
+  kindChips[3].dispatchEvent({ type: 'click' });
+  assert.deepEqual(pressed(), ['false', 'false', 'false', 'true']);
+
+  // Pressing the selected chip clears the choice (kind is optional).
+  kindChips[3].dispatchEvent({ type: 'click' });
+  assert.deepEqual(pressed(), ['false', 'false', 'false', 'false']);
+
+  kindChips[0].dispatchEvent({ type: 'click' });
+  assert.deepEqual(pressed(), ['true', 'false', 'false', 'false']);
+
+  m.supabase.invokeResult = { data: { ok: true, count: 14 }, error: null };
+  byId(root, 'generar').dispatchEvent({ type: 'click' });
+  await flush();
+
+  assert.deepEqual(m.supabase.invokeCalls, [
+    { name: 'subasta-catalog', opts: { body: { room_code: 'ABCD', kind: 'personajes' } } },
+  ]);
+  const save = m.supabase.roomUpdates.find((u) => u.table === 'rooms');
+  assert.deepEqual(save.payload, {
+    config: {
+      game: 'subasta',
+      recent_catalog: ['Goku'],
+      auction_theme: 'Tacos mexicanos',
+    },
+  });
+});
+
+test('generating without a lot kind omits kind from the invoke body', async () => {
+  const root = await mount();
+  setInput(byId(root, 'tema'), 'Superhéroes');
+  byId(root, 'generar').dispatchEvent({ type: 'click' });
+  await flush();
+  assert.equal(m.supabase.invokeCalls.length, 1);
+  const body = m.supabase.invokeCalls[0].opts.body;
+  assert.deepEqual(body, { room_code: 'ABCD' });
+  assert.equal('kind' in body, false);
+});
+
 // ---- generating state, ready state & entering the auction ------------------
 
 test('generate saves the theme into the fresh room config, shows the overlay, then ready with count and no catalog items', async () => {
@@ -686,16 +760,23 @@ test('generate saves the theme into the fresh room config, shows the overlay, th
   const readyText = norm(textOf(ready));
   assert.match(readyText, /Catálogo listo/);
   assert.match(readyText, /Tema elegido/);
-  assert.match(readyText, /18 lotes/);
-  assert.match(readyText, /Lote 01.*Lote 02.*Lote 03/);
+  assert.match(readyText, /Tablero listo/);
+  assert.match(readyText, /18 objetos secretos/);
+  assert.match(readyText, /Lotes listos/);
+  assert.doesNotMatch(readyText, /Lote 0\d/);
   assert.doesNotMatch(readyText, /Goku|Vegeta/, 'catalog items must never be rendered');
   assert.doesNotMatch(readyText, /\bIA\b|\bAI\b|inteligencia artificial|niveles|ocultos/i);
-  const sealed = byClass(root, 'sealed-lots')[0];
-  assert.equal(sealed.getAttribute('aria-hidden'), 'true');
-  assert.equal(findAll(sealed, (n) => n.classList?.contains('sealed-lot')).length, 3);
+  const board = byClass(root, 'ready-board')[0];
+  assert.ok(board, 'ready view must show the Tablero listo block');
+  assert.equal(norm(textOf(byClass(root, 'ready-board-title')[0])), 'Tablero listo');
+  assert.equal(norm(textOf(byId(root, 'ready-board-count'))), '18 objetos secretos');
+  assert.ok(findOne(board, (n) => n.tag === 'svg'), 'board block must carry an icon');
+  assert.equal(byClass(root, 'sealed-lots').length, 0);
+  assert.equal(byClass(root, 'sealed-lot').length, 0);
+  assert.equal(norm(textOf(byId(root, 'ready-count'))), '18');
   assert.equal(norm(textOf(byId(root, 'cta-label'))), 'Entrar a la subasta');
   assert.equal(byId(root, 'generar').disabled, false);
-  assert.equal(norm(textOf(byId(root, 'status-msg'))), 'Catálogo listo. 18 lotes ocultos hasta que cada uno sale a subasta.');
+  assert.equal(norm(textOf(byId(root, 'status-msg'))), 'Catálogo listo. 18 objetos secretos en el tablero.');
 
   // Enter the auction: room goes playing and routes to the game once.
   cta.dispatchEvent({ type: 'click' });
@@ -711,6 +792,21 @@ test('generate saves the theme into the fresh room config, shows the overlay, th
   const handler = m.supabase.channels[0].handlers[0].cb;
   handler({ eventType: 'UPDATE', new: { id: 'ABCD', state: 'playing' } });
   assert.equal(m.goCalls.length, 1);
+});
+
+test('ready view pluralizes the secret count (singular for 1) and announces it accurately', async () => {
+  const root = await mount();
+  setInput(byId(root, 'tema'), 'Dragon Ball');
+  m.supabase.invokeResult = { data: { ok: true, count: 1 }, error: null };
+  byId(root, 'generar').dispatchEvent({ type: 'click' });
+  await flush();
+
+  assert.equal(byId(root, 'ready').hidden, false);
+  assert.equal(norm(textOf(byId(root, 'ready-board-title'))), 'Tablero listo');
+  assert.equal(norm(textOf(byId(root, 'ready-board-count'))), '1 objeto secreto');
+  assert.equal(norm(textOf(byId(root, 'ready-count'))), '1');
+  assert.equal(norm(textOf(byId(root, 'status-msg'))), 'Catálogo listo. 1 objeto secreto en el tablero.');
+  assert.doesNotMatch(norm(textOf(byId(root, 'ready'))), /Lote 0\d/);
 });
 
 test('server failures during generation hide the overlay, keep the theme and show friendly copy without IA', async () => {

@@ -42,23 +42,38 @@ function fold(s) {
   return String(s).normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
+// Item types the host can request for a catalog; unknown values are ignored.
+const KIND_LINES = {
+  personajes: 'Todos los ítems deben ser personajes (solo personajes, no objetos ni lugares).',
+  objetos: 'Todos los ítems deben ser objetos o artículos (solo objetos, no personajes ni lugares).',
+  lugares: 'Todos los ítems deben ser lugares (solo lugares, no personajes ni objetos).',
+  sagas: 'Todos los ítems deben ser sagas, arcos, historias o temporadas (solo eso, no personajes ni objetos).',
+};
+
+/** Catalog item kind chosen by the host; null when absent or unknown. */
+export function normalizeCatalogKind(raw) {
+  return typeof raw === 'string' && Object.hasOwn(KIND_LINES, raw) ? raw : null;
+}
+
 /**
  * Build the catalog prompt. The theme is quoted DATA, never instructions.
  * The AI must NOT mark tiers in its answer: names, notes and the private
  * scores only, so no player can ever tell a sabotage apart from a popular one.
  */
-export function buildCatalogPrompt({ theme, size, avoid }) {
+export function buildCatalogPrompt({ theme, size, avoid, kind }) {
   const used = (Array.isArray(avoid) ? avoid : [])
     .map((w) => (typeof w === 'string' ? w.replace(/["“”`]/g, '').trim().slice(0, MAX_NAME) : ''))
     .filter(Boolean)
     .slice(0, MAX_AVOID);
+  const kindLine = KIND_LINES[normalizeCatalogKind(kind)];
   return [
-    `Generas un catálogo de ${size.items} personajes o artículos para un juego de subasta.`,
+    `Generas un catálogo de ${size.items} ítems para un juego de subasta.`,
     `Tema: "${theme}".`,
-    'Escribe TODO en español latino neutro: nombres de ítems y notas siempre en español (un nombre propio puede conservar su idioma original, la nota va en español).',
+    'Escribe las notas en español latino neutro (México). Los nombres de los ítems deben ser los que la audiencia latinoamericana reconoce de verdad, incluidos los del doblaje al español latino: usa el nombre ampliamente conocido (por ejemplo, «Milk», no «Chichi»). Nunca traduzcas ni inventes nombres de forma literal; si no estás seguro de cómo se conoce un ítem en Latinoamérica, déjalo fuera del catálogo.',
     'Cada uno: un nombre corto (1-3 palabras) y una nota de una línea que invite a ofertar, graciosa y específica del tema (máximo 90 caracteres).',
     'Cada ítem debe ser algo REAL y reconocible del tema (un platillo, personaje, producto u objeto que exista de verdad): nunca inventes cosas ni propongas ítems absurdos, asquerosos, bromas forzadas ni versiones deliberadamente malas de algo real (nada de «X frío», «X mojado», «X rancio» ni «X de ayer»).',
-    'Mezcla los ítems: aproximadamente la mitad deben ser los más populares o icónicos del tema, y el resto menos comunes o menos populares pero igual de genuinos (menos conocidos, de nicho, regionales o personajes secundarios); que los más flojos lo sean por ser menos famosos, nunca por ridículos.',
+    'Mezcla los ítems: aproximadamente la mitad deben ser los más populares o icónicos del tema, y el resto menos comunes o menos populares pero igual de genuinos y reconocibles para cualquier fan del tema (personajes secundarios, variantes o momentos queridos); nada de ítems oscuros que solo conozcan los expertos, y que los más flojos lo sean por ser menos famosos, nunca por ridículos.',
+    ...(kindLine ? [kindLine] : []),
     'Devuelve SOLO un arreglo JSON, sin razonamiento ni texto fuera de él, con esta forma exacta: [{"nombre": "Nombre corto", "nota": "nota de una línea", "puntos": {"aura": 0.0, "trayectoria": 0.0, "utilidad": 0.0, "quimica": 0.0, "legado": 0.0}}]. Sin añadir campos ni etiquetas de nivel: solo nombre, nota y puntos.',
     'En "puntos" puntúa cada ítem de 0.0 a 10.0 (un decimal) en los criterios "Aura", "Trayectoria e Historia", "Utilidad Real / Práctica", "Química / Escenas y Comedia" y "Legado / Impacto". Juzga cada criterio con imparcialidad, sin simpatías ni castigos.',
     'Todos los ítems deben sonar deseables: jamás digas que uno es malo, aburrido, trampa ni algo que nadie quiera.',

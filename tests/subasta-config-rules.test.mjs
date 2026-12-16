@@ -8,6 +8,10 @@ import {
   themeValid,
   catalogCount,
   friendlyCatalogError,
+  LOT_KINDS,
+  normalizeKind,
+  catalogPayload,
+  secretCountText,
 } from '../src/games/subasta/config-rules.js';
 
 // Mount the real subasta-catalog edge function offline: Deno.serve is captured
@@ -88,6 +92,39 @@ test('themeValid requires at least 3 non-space letters', () => {
   assert.equal(themeValid(undefined), false);
 });
 
+test('LOT_KINDS lists the four allowed lot kinds in order', () => {
+  assert.deepEqual([...LOT_KINDS], ['personajes', 'objetos', 'lugares', 'sagas']);
+});
+
+test('normalizeKind accepts only the allowed kinds and otherwise returns null', () => {
+  for (const kind of LOT_KINDS) assert.equal(normalizeKind(kind), kind);
+  assert.equal(normalizeKind('  Personajes '), 'personajes');
+  assert.equal(normalizeKind('PERSONAJES'), 'personajes');
+  assert.equal(normalizeKind('animales'), null);
+  assert.equal(normalizeKind(''), null);
+  assert.equal(normalizeKind('   '), null);
+  assert.equal(normalizeKind(null), null);
+  assert.equal(normalizeKind(undefined), null);
+  assert.equal(normalizeKind(42), null);
+});
+
+test('catalogPayload includes room_code and only adds a valid kind', () => {
+  assert.deepEqual(catalogPayload('ABCD'), { room_code: 'ABCD' });
+  assert.deepEqual(catalogPayload('ABCD', null), { room_code: 'ABCD' });
+  assert.deepEqual(catalogPayload('ABCD', undefined), { room_code: 'ABCD' });
+  assert.deepEqual(catalogPayload('ABCD', 'inventado'), { room_code: 'ABCD' });
+  assert.deepEqual(catalogPayload('ABCD', 'objetos'), { room_code: 'ABCD', kind: 'objetos' });
+  assert.deepEqual(catalogPayload('ABCD', ' Sagas '), { room_code: 'ABCD', kind: 'sagas' });
+  assert.equal('kind' in catalogPayload('ABCD', null), false);
+});
+
+test('secretCountText pluralizes the secret object count', () => {
+  assert.equal(secretCountText(1), '1 objeto secreto');
+  assert.equal(secretCountText(2), '2 objetos secretos');
+  assert.equal(secretCountText(14), '14 objetos secretos');
+  assert.equal(secretCountText(0), '0 objetos secretos');
+});
+
 test('catalogCount only accepts an ok response with a positive integer count', () => {
   assert.equal(catalogCount({ ok: true, count: 18 }), 18);
   assert.equal(catalogCount({ ok: true, count: '18' }), 18);
@@ -143,43 +180,43 @@ test('subasta-catalog user-visible failure copy is free of IA/AI and still maps 
     },
     {
       name: 'rate limit',
-      env: { NAN_API_KEY: 'test-key' },
+      env: { GEMINI_API_KEY: 'test-key' },
       fetchImpl: async () => ({ status: 429, ok: false }),
       serverPattern: /l[íi]mite/i,
       friendlyPattern: /ocupado/i,
     },
     {
       name: 'provider http error',
-      env: { NAN_API_KEY: 'test-key' },
+      env: { GEMINI_API_KEY: 'test-key' },
       fetchImpl: async () => ({ status: 500, ok: false }),
       serverPattern: /no respondi[óo]/i,
       friendlyPattern: /No se pudo armar el catálogo/i,
     },
     {
       name: 'network failure',
-      env: { NAN_API_KEY: 'test-key' },
+      env: { GEMINI_API_KEY: 'test-key' },
       fetchImpl: async () => { throw new Error('offline'); },
       serverPattern: /contactar/i,
       friendlyPattern: /No se pudo armar el catálogo/i,
     },
     {
       name: 'invalid catalog answer',
-      env: { NAN_API_KEY: 'test-key' },
+      env: { GEMINI_API_KEY: 'test-key' },
       fetchImpl: async () => ({
         status: 200,
         ok: true,
-        json: async () => ({ choices: [{ message: { content: 'sin json' } }] }),
+        json: async () => ({ candidates: [{ content: { parts: [{ text: 'sin json' }] } }] }),
       }),
       serverPattern: /catálogo válido/i,
       friendlyPattern: /No se pudo armar el catálogo/i,
     },
     {
       name: 'too few valid catalog items',
-      env: { NAN_API_KEY: 'test-key' },
+      env: { GEMINI_API_KEY: 'test-key' },
       fetchImpl: async () => ({
         status: 200,
         ok: true,
-        json: async () => ({ choices: [{ message: { content: validCatalogText() } }] }),
+        json: async () => ({ candidates: [{ content: { parts: [{ text: validCatalogText() }] } }] }),
       }),
       serverPattern: /suficientes ítems/i,
       friendlyPattern: /No se pudo armar el catálogo/i,

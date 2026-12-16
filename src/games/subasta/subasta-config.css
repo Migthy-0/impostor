@@ -291,7 +291,8 @@
   gap: 0.45rem;
   margin-top: 0.15rem;
 }
-.subasta-config-screen .chip {
+.subasta-config-screen .chip,
+.subasta-config-screen .kind-chip {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -307,13 +308,28 @@
   cursor: pointer;
   transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
 }
-.subasta-config-screen .chip:hover {
+.subasta-config-screen .chip:hover,
+.subasta-config-screen .kind-chip:hover {
   color: var(--text);
   border-color: var(--lilac);
   background: rgb(168 85 247 / 0.16);
   box-shadow: 0 0 14px rgb(168 85 247 / 0.35);
 }
-.subasta-config-screen .chip:active { transform: scale(0.97); }
+.subasta-config-screen .chip:active,
+.subasta-config-screen .kind-chip:active { transform: scale(0.97); }
+.subasta-config-screen .kind-label { margin-top: 0.4rem; }
+.subasta-config-screen .kind-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.15rem;
+}
+.subasta-config-screen .kind-chip[aria-pressed="true"] {
+  color: var(--gc);
+  border-color: var(--gc-line);
+  background: var(--gc-soft);
+  box-shadow: 0 0 14px var(--gc-glow);
+}
 
 /* ---- Theme error (gold, never red) ---- */
 .subasta-config-screen .ticket.is-error {
@@ -390,64 +406,51 @@
   border: 1px solid var(--line-soft);
 }
 
-/* ---- Ready view (lot count only, items never named) ---- */
+/* ---- Ready view (board state and secret count only, items never named) ---- */
 .subasta-config-screen .ready .ticket { transform: rotate(-0.5deg); }
-.subasta-config-screen .sealed-lots {
-  list-style: none;
-  margin: 0.1rem 0 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.45rem;
-}
-.subasta-config-screen .sealed-lot {
-  position: relative;
+.subasta-config-screen .ready-board {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.85rem 0.35rem 0.55rem;
+  gap: 0.7rem;
+  margin-top: 0.15rem;
+  padding: 0.7rem 0.8rem;
   border-radius: var(--radius-sticker);
-  overflow: hidden;
   border: 1.5px dashed var(--gc-line);
   background:
     repeating-linear-gradient(45deg, rgb(168 85 247 / 0.06) 0 8px, transparent 8px 16px),
     rgb(0 0 0 / 0.3);
-  transform: rotate(-0.8deg);
 }
-.subasta-config-screen .sealed-lot:nth-child(2) { transform: rotate(0.9deg); }
-.subasta-config-screen .sealed-lot:nth-child(3) { transform: rotate(-0.5deg); }
-.subasta-config-screen .sealed-lot::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 4px;
-  background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 5px, transparent 5px 10px), var(--gc);
-}
-.subasta-config-screen .sealed-q {
+.subasta-config-screen .ready-board-ic {
   display: grid;
   place-items: center;
-  width: 2.1rem;
-  height: 2.1rem;
-  border-radius: 50%;
+  width: 2.6rem;
+  height: 2.6rem;
+  flex: none;
+  border-radius: var(--radius-btn);
   border: 1.5px solid var(--gc-line);
   background: var(--gc-soft);
   color: var(--gc);
+  box-shadow: 0 0 16px rgb(247 201 72 / 0.18);
 }
-.subasta-config-screen .sealed-q .ic { width: 1.15rem; height: 1.15rem; }
-.subasta-config-screen .sealed-blur {
-  width: 68%;
-  height: 0.5rem;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--surface-3), var(--lilac), var(--surface-3));
-  filter: blur(2.5px);
-  opacity: 0.7;
+.subasta-config-screen .ready-board-ic svg { width: 1.3rem; height: 1.3rem; }
+.subasta-config-screen .ready-board-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
 }
-.subasta-config-screen .sealed-tag {
-  font-size: 0.62rem;
-  font-weight: 800;
+.subasta-config-screen .ready-board-title {
+  font-size: 0.95rem;
+  font-weight: 900;
+  line-height: 1.1;
   text-transform: uppercase;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.06em;
+  color: var(--text);
+}
+.subasta-config-screen .ready-board-count {
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.3;
   color: var(--text-dim);
 }
 
@@ -524,6 +527,7 @@
 
 /* ---- Visible focus ---- */
 .subasta-config-screen .chip:focus-visible,
+.subasta-config-screen .kind-chip:focus-visible,
 .subasta-config-screen .cta:focus-visible,
 .subasta-config-screen .tema-input:focus-visible,
 .subasta-config-screen .btn.back:focus-visible {

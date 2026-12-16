@@ -3,7 +3,6 @@ import { supabase, freshChannel } from '../../../shared/supabase.js';
 import { icons } from '../../../shared/icons.js';
 import { state, isRoomDeleted } from '../../../shared/state.js';
 import { generatingOverlay } from '../../../shared/components/generating-overlay.js';
-import { helpIcon } from '../config-icons.js';
 import {
   MAX_THEME,
   ERROR_COPY,
@@ -13,6 +12,9 @@ import {
   themeValid,
   catalogCount,
   friendlyCatalogError,
+  LOT_KINDS,
+  catalogPayload,
+  secretCountText,
 } from '../config-rules.js';
 import '../subasta-config.css';
 
@@ -29,8 +31,15 @@ registerScreen('subasta-config', () => {
     { label: 'Tacos mexicanos', tema: 'Tacos mexicanos' },
     { label: 'Superhéroes', tema: 'Superhéroes' },
   ];
+  const KIND_LABELS = {
+    personajes: 'Personajes',
+    objetos: 'Objetos',
+    lugares: 'Lugares',
+    sagas: 'Sagas',
+  };
 
   let phase = 'form'; // 'form' | 'generating' | 'ready'
+  let selectedKind = null; // null | one of LOT_KINDS
   let errorKind = null; // null | 'validation' | 'server'
   let errorMessage = '';
   let busy = false;
@@ -94,6 +103,26 @@ registerScreen('subasta-config', () => {
     ...chipButtons,
   );
 
+  const kindButtons = LOT_KINDS.map((kind) =>
+    el(
+      'button',
+      {
+        class: 'kind-chip',
+        type: 'button',
+        'data-kind': kind,
+        'aria-pressed': 'false',
+        onclick: () => selectKind(kind),
+      },
+      KIND_LABELS[kind],
+    ),
+  );
+  const kindLabel = el('span', { class: 't-label kind-label' }, 'Tipo de lote (opcional)');
+  const kindChips = el(
+    'div',
+    { class: 'kind-chips', role: 'group', 'aria-label': 'Tipo de lote' },
+    ...kindButtons,
+  );
+
   const formTicket = el(
     'form',
     { class: 'ticket ticket--subasta ticket--bottom', id: 'form-tema', novalidate: true },
@@ -111,6 +140,8 @@ registerScreen('subasta-config', () => {
       input,
       themeHelp,
       examples,
+      kindLabel,
+      kindChips,
     ),
     el(
       'div',
@@ -158,16 +189,20 @@ registerScreen('subasta-config', () => {
   // ---- Ready view (catalog count only; never item names or levels) --------
 
   const readyTheme = el('h2', { class: 't-host', id: 'ready-title' });
-  const readyCount = el('span', { class: 't-count-sm', id: 'ready-count' }, '0', el('small', {}, ' lotes'));
+  const readyCount = el('span', { class: 't-count-sm', id: 'ready-count' }, '0');
+  const readyBoardCount = el('span', { class: 'ready-board-count', id: 'ready-board-count' });
 
-  const sealedLot = (n) =>
+  const readyBoard = el(
+    'div',
+    { class: 'ready-board' },
+    el('span', { class: 'ready-board-ic', 'aria-hidden': 'true' }, icons.lock('ic')),
     el(
-      'li',
-      { class: 'sealed-lot' },
-      el('span', { class: 'sealed-q' }, helpIcon('ic')),
-      el('span', { class: 'sealed-blur' }),
-      el('span', { class: 'sealed-tag' }, `Lote 0${n}`),
-    );
+      'div',
+      { class: 'ready-board-copy' },
+      el('strong', { class: 'ready-board-title', id: 'ready-board-title' }, 'Tablero listo'),
+      readyBoardCount,
+    ),
+  );
 
   const ready = el(
     'section',
@@ -192,7 +227,7 @@ registerScreen('subasta-config', () => {
         ),
         el('span', { class: 't-label' }, 'Tema elegido'),
         readyTheme,
-        el('ul', { class: 'sealed-lots', 'aria-hidden': 'true' }, sealedLot(1), sealedLot(2), sealedLot(3)),
+        readyBoard,
       ),
       el(
         'div',
@@ -276,8 +311,9 @@ registerScreen('subasta-config', () => {
 
     if (phase === 'ready') {
       readyTheme.textContent = generatedTheme;
-      readyCount.replaceChildren(String(generatedCount), el('small', {}, ' lotes'));
-      statusMsg.textContent = `Catálogo listo. ${generatedCount} lotes ocultos hasta que cada uno sale a subasta.`;
+      readyCount.textContent = String(generatedCount);
+      readyBoardCount.textContent = secretCountText(generatedCount);
+      statusMsg.textContent = `Catálogo listo. ${secretCountText(generatedCount)} en el tablero.`;
     } else if (phase === 'generating') {
       statusMsg.textContent = 'Creando el catálogo. Puede tardar hasta un minuto.';
     } else if (validationError) {
@@ -301,6 +337,17 @@ registerScreen('subasta-config', () => {
     updateCount();
     if (phase === 'form') clearError();
     input.focus?.();
+  }
+
+  function paintKindChips() {
+    for (const button of kindButtons) {
+      button.setAttribute('aria-pressed', String(button.dataset.kind === selectedKind));
+    }
+  }
+
+  function selectKind(kind) {
+    selectedKind = selectedKind === kind ? null : kind;
+    paintKindChips();
   }
 
   function cleanupOverlay() {
@@ -382,7 +429,7 @@ registerScreen('subasta-config', () => {
       if (cfgErr) throw new Error('No se pudo guardar el tema');
 
       const { data, error: fnErr } = await supabase.functions.invoke('subasta-catalog', {
-        body: { room_code: state.roomCode },
+        body: catalogPayload(state.roomCode, selectedKind),
       });
       if (left) return;
       if (fnErr) throw new Error(await functionErrorText(fnErr));
@@ -505,6 +552,7 @@ registerScreen('subasta-config', () => {
   bar.insertBefore(el('span', { class: 'topbar-title' }, 'Subasta'), bar.children[1] ?? null);
 
   updateCount();
+  paintKindChips();
   paint();
 
   return el(

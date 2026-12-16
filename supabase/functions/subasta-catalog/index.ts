@@ -9,7 +9,9 @@ import {
   isRepeatName,
   publicCatalog,
   auctionScoreRows,
+  normalizeCatalogKind,
 } from '../_shared/auction-catalog.js';
+import { extractText } from '../_shared/custom-word.js';
 
 // CORS: the PWA runs on a different origin than the functions host, so every
 // response (including preflight) needs these headers or the browser blocks it.
@@ -21,18 +23,19 @@ const corsHeaders = {
 
 /**
  * subasta-catalog: server-side AI catalog for the auction game. Reads the
- * room's theme, asks NaN (OpenAI-compatible) for items, hides 3 tiers in the
- * data (the UI never renders them) and saves the catalog into room config.
+ * room's theme, asks Gemini for items, hides 3 tiers in the data (the UI never
+ * renders them) and saves the catalog into room config.
  * The AI also scores every item on the five criteria; those scores go to the
  * private auction_scores table (never to the readable rooms.config) and are
  * revealed only on the end screen through the subasta_scores RPC.
- * The NaN API key lives only here, never in the browser.
+ * The Gemini API key lives only here, never in the browser.
  */
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   try {
-    const { room_code } = await req.json();
+    const { room_code, kind } = await req.json();
     if (!room_code) throw new Error('room_code required');
+    const catalogKind = normalizeCatalogKind(kind);
 
     const admin = createClient(
       Deno.env.get('SUPABASE_URL')!,
@@ -60,17 +63,19 @@ Deno.serve(async (req) => {
       ? room.config.recent_catalog.slice(0, 24)
       : [];
 
-    let picked = await generateCatalog(theme, size.items, avoid);
+    let picked = await generateCatalog(theme, size.items, avoid, catalogKind);
     if (!picked.ok) return json({ ok: false, error: picked.message });
 
     // Top-up loop: the model sometimes returns fewer valid entries than asked
     // (a truncated JSON array included). Up to 2 calls, fresh names only.
     const seen = new Set(picked.items.map((i) => i.name.toLowerCase()));
     for (let round = 0; picked.items.length < size.items && round < 2; round++) {
-      const again = await generateCatalog(theme, size.items - picked.items.length + 2, [
-        ...seen,
-        ...avoid,
-      ]);
+      const again = await generateCatalog(
+        theme,
+        size.items - picked.items.length + 2,
+        [...seen, ...avoid],
+        catalogKind,
+      );
       if (!again.ok) break;
       let added = 0;
       for (const item of again.items) {
@@ -139,11 +144,10 @@ function json(body: unknown) {
   });
 }
 
-const NAN_BASE = Deno.env.get('NAN_BASE_URL') ?? 'https://api.nan.builders/v1';
-const NAN_MODEL = Deno.env.get('NAN_MODEL') ?? 'deepseek-v4-flash';
+const GEMINI_MODEL = Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.5-flash-lite';
 
 /**
- * Ask NaN for the catalog. Expected failures return a Spanish message the
+ * Ask Gemini for the catalog. Expected failures return a Spanish message the
  * host can read (the client shows data.error as is); the API key is never
  * part of any message or log.
  */
@@ -151,75 +155,50 @@ async function generateCatalog(
   theme: string,
   items: number,
   avoid: string[],
+  kind: string | null,
 ): Promise<{ ok: true; items: { name: string; note: string; puntos: unknown }[] } | { ok: false; message: string }> {
-  const key = Deno.env.get('NAN_API_KEY');
+  const key = Deno.env.get('GEMINI_API_KEY');
   if (!key) return { ok: false, message: 'El generador de catálogos no está configurado.' };
 
   const retry = 'Intenta de nuevo o escribe otro tema.';
   try {
-    const res = await fetch(`${NAN_BASE}/chat/completions`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-      body: JSON.stringify({
-        model: NAN_MODEL,
-        messages: [
-          { role: 'system', content: 'Responde SIEMPRE en español latino neutro (nombres propios pueden conservar su idioma original). Solo con el JSON pedido, sin introducción ni cierre.' },
-          { role: 'user', content: buildCatalogPrompt({ theme, size: { items }, avoid }) },
-        ],
-        temperature: 1.1,
-        max_tokens: 8000,
-      }),
-      signal: AbortSignal.timeout(25000),
-    });
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{
+              text: 'Responde SIEMPRE en español latino neutro (nombres propios pueden conservar su idioma original). Solo con el JSON pedido, sin introducción ni cierre.',
+            }],
+          },
+          contents: [{
+            parts: [{ text: buildCatalogPrompt({ theme, size: { items }, avoid, kind }) }],
+          }],
+          generationConfig: {
+            temperature: 1.1,
+            maxOutputTokens: 8000,
+            responseMimeType: 'application/json',
+          },
+        }),
+        signal: AbortSignal.timeout(40000),
+      },
+    );
     if (res.status === 429) return { ok: false, message: `El generador de catálogos llegó a su límite por ahora. ${retry}` };
     if (!res.ok) {
-      console.error(`nan http ${res.status}`);
+      console.error(`gemini http ${res.status}`);
       return { ok: false, message: `El generador de catálogos no respondió (error ${res.status}). ${retry}` };
     }
-    const data = await res.json();
-    // Some OpenAI-compatible models put the text in content, reasoning_content
-    // or the legacy .text field; take the first that has anything.
-    const msg = data?.choices?.[0]?.message ?? {};
-    const text: string =
-      (typeof msg.content === 'string' && msg.content) ||
-      (typeof msg.reasoning_content === 'string' ? msg.reasoning_content : '') ||
-      (typeof data?.choices?.[0]?.text === 'string' ? data.choices[0].text : '') ||
-      '';
+    const text = extractText(await res.json());
     const parsed = parseCatalog(text, items);
-    // Empty answers are transient with this provider: one silent retry.
-    if (parsed.length === 0) {
-      const retryRes = await fetch(`${NAN_BASE}/chat/completions`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-        body: JSON.stringify({
-          model: NAN_MODEL,
-          messages: [
-            { role: 'system', content: 'Responde SIEMPRE en español latino neutro (nombres propios pueden conservar su idioma original). Solo con el JSON pedido, sin introducción ni cierre.' },
-            { role: 'user', content: buildCatalogPrompt({ theme, size: { items }, avoid }) },
-          ],
-          temperature: 1.1,
-          max_tokens: 8000,
-        }),
-        signal: AbortSignal.timeout(25000),
-      });
-      if (retryRes.ok) {
-        const retryData = await retryRes.json();
-        const retryMsg = retryData?.choices?.[0]?.message ?? {};
-        const retryText =
-          (typeof retryMsg.content === 'string' && retryMsg.content) ||
-          (typeof retryMsg.reasoning_content === 'string' ? retryMsg.reasoning_content : '') ||
-          '';
-        const retryParsed = parseCatalog(retryText, items);
-        if (retryParsed.length > 0) return { ok: true, items: retryParsed };
-      }
-    }
     // Drop names the model repeated despite the avoid list.
     const fresh = parsed.filter((e) => !avoid.some((a) => isRepeatName(e.name, [a])));
     const final = fresh.length >= 4 ? fresh : parsed;
     if (final.length === 0) return { ok: false, message: `El generador de catálogos no dio un catálogo válido. ${retry}` };
     return { ok: true, items: final };
   } catch (e) {
-    console.error('nan call failed', (e as Error).name);
+    console.error('gemini call failed', (e as Error).name);
     return { ok: false, message: `No se pudo contactar al generador de catálogos. ${retry}` };
   }
 }
