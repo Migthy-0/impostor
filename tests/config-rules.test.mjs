@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
 import {
   MIN_PROMPT,
   VOTE_MIN,
@@ -14,6 +15,75 @@ import {
   buildConfig,
   friendlyRoundError,
 } from '../src/games/impostor/config-rules.js';
+
+// Mount the real start-round edge function offline: Deno.serve is captured and
+// the Supabase client is replaced by an in-memory query stub.
+const env = {};
+let startRoundHandler = null;
+globalThis.Deno = {
+  serve(fn) { startRoundHandler = fn; },
+  env: { get: (key) => env[key] },
+};
+const SUPABASE_STUB = `export function createClient() { return globalThis.__startRoundAdmin; }`;
+registerHooks({
+  load(url, context, nextLoad) {
+    if (url.includes('supabase-js')) {
+      return { format: 'module', shortCircuit: true, source: SUPABASE_STUB };
+    }
+    return nextLoad(url, context);
+  },
+});
+await import('../supabase/functions/start-round/index.ts');
+
+function queryNode(result) {
+  const node = {
+    select() { return node; },
+    update() { return node; },
+    insert() { return node; },
+    delete() { return node; },
+    upsert() { return node; },
+    eq() { return node; },
+    order() { return node; },
+    limit() { return node; },
+    maybeSingle: async () => result,
+    single: async () => result,
+    then(onFulfilled, onRejected) { return Promise.resolve(result).then(onFulfilled, onRejected); },
+  };
+  return node;
+}
+
+function installStartRoundAdmin({ config } = {}) {
+  const roomConfig = config ?? {
+    category: 'custom',
+    impostors: 1,
+    custom_category: 'animales marinos',
+    custom_level: 'easy',
+    recent_words: [],
+  };
+  const players = [
+    { id: 'p1', name: 'Ana' },
+    { id: 'p2', name: 'Luis' },
+    { id: 'p3', name: 'Mari' },
+  ];
+  const tables = {
+    rooms: { data: { id: 'ABCD', host_id: 'p1', config: roomConfig, state: 'lobby' }, error: null },
+    players: { data: players, error: null },
+    hands: { data: null, error: null },
+    round_banks: { data: null, error: null },
+    votes: { data: null, error: null },
+  };
+  globalThis.__startRoundAdmin = {
+    from(table) { return queryNode(tables[table] ?? { data: null, error: null }); },
+  };
+}
+
+function invokeStartRound(body = { room_code: 'ABCD' }) {
+  return startRoundHandler(new Request('http://local/start-round', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  }));
+}
 
 test('promptValid requires at least 3 non-space letters', () => {
   assert.equal(MIN_PROMPT, 3);
@@ -116,4 +186,90 @@ test('friendlyRoundError never surfaces IA/AI copy', () => {
   }
   assert.match(friendlyRoundError(samples[1]), /límite|ocupado/i);
   assert.match(friendlyRoundError(samples[2]), /generar|Intenta de nuevo/i);
+});
+
+test('start-round user-visible failure copy is free of IA/AI and still maps to friendly Spanish', async (t) => {
+  const cases = [
+    {
+      name: 'missing provider key',
+      env: {},
+      fetchImpl: async () => { throw new Error('unexpected fetch'); },
+      serverPattern: /configurad/i,
+      friendlyPattern: /no está disponible/i,
+    },
+    {
+      name: 'rate limit',
+      env: { GEMINI_API_KEY: 'test-key' },
+      fetchImpl: async () => ({ status: 429, ok: false }),
+      serverPattern: /l[íi]mite/i,
+      friendlyPattern: /ocupado/i,
+    },
+    {
+      name: 'provider http error',
+      env: { GEMINI_API_KEY: 'test-key' },
+      fetchImpl: async () => ({ status: 500, ok: false }),
+      serverPattern: /no respondi[óo]/i,
+      friendlyPattern: /No se pudo generar la palabra/i,
+    },
+    {
+      name: 'network failure',
+      env: { GEMINI_API_KEY: 'test-key' },
+      fetchImpl: async () => { throw new Error('offline'); },
+      serverPattern: /contactar/i,
+      friendlyPattern: /No se pudo generar la palabra/i,
+    },
+    {
+      name: 'too few valid characters',
+      env: { GEMINI_API_KEY: 'test-key' },
+      fetchImpl: async () => ({
+        status: 200,
+        ok: true,
+        json: async () => ({ candidates: [{ content: { parts: [{ text: 'sin json' }] } }] }),
+      }),
+      serverPattern: /suficientes/i,
+      friendlyPattern: /No se pudo generar la palabra/i,
+    },
+  ];
+
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      for (const key of Object.keys(env)) delete env[key];
+      Object.assign(env, c.env);
+      installStartRoundAdmin();
+      globalThis.fetch = c.fetchImpl;
+
+      const res = await invokeStartRound();
+      assert.equal(res.status, 200);
+      const body = await res.json();
+      assert.equal(body.ok, false);
+      assert.equal(typeof body.error, 'string');
+      assert.ok(body.error.length > 0);
+      assert.doesNotMatch(body.error, /\bIA\b|\bAI\b|inteligencia artificial/i, `server leaked: ${body.error}`);
+      assert.match(body.error, c.serverPattern);
+      const friendly = friendlyRoundError(body.error);
+      assert.doesNotMatch(friendly, /\bIA\b|\bAI\b|inteligencia artificial/i);
+      assert.match(friendly, c.friendlyPattern);
+    });
+  }
+});
+
+test('start-round keeps its existing validation message for a short custom category', async () => {
+  for (const key of Object.keys(env)) delete env[key];
+  installStartRoundAdmin({
+    config: {
+      category: 'custom',
+      impostors: 1,
+      custom_category: 'a',
+      custom_level: 'easy',
+      recent_words: [],
+    },
+  });
+  globalThis.fetch = async () => { throw new Error('unexpected fetch'); };
+
+  const res = await invokeStartRound();
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), {
+    ok: false,
+    error: 'Escribe una categoría de al menos 2 letras.',
+  });
 });

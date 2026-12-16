@@ -85,7 +85,7 @@ Deno.serve(async (req) => {
     if (picked.items.length < players.length * 4) {
       return json({
         ok: false,
-        error: 'La IA no dio suficientes ítems; intenta de nuevo.',
+        error: 'El generador de catálogos no dio suficientes ítems; intenta de nuevo.',
       });
     }
 
@@ -153,7 +153,7 @@ async function generateCatalog(
   avoid: string[],
 ): Promise<{ ok: true; items: { name: string; note: string; puntos: unknown }[] } | { ok: false; message: string }> {
   const key = Deno.env.get('NAN_API_KEY');
-  if (!key) return { ok: false, message: 'La IA no está configurada en el servidor (falta NAN_API_KEY).' };
+  if (!key) return { ok: false, message: 'El generador de catálogos no está configurado.' };
 
   const retry = 'Intenta de nuevo o escribe otro tema.';
   try {
@@ -171,10 +171,10 @@ async function generateCatalog(
       }),
       signal: AbortSignal.timeout(25000),
     });
-    if (res.status === 429) return { ok: false, message: `La IA llegó a su límite por ahora. ${retry}` };
+    if (res.status === 429) return { ok: false, message: `El generador de catálogos llegó a su límite por ahora. ${retry}` };
     if (!res.ok) {
       console.error(`nan http ${res.status}`);
-      return { ok: false, message: `La IA no respondió (error ${res.status}). ${retry}` };
+      return { ok: false, message: `El generador de catálogos no respondió (error ${res.status}). ${retry}` };
     }
     const data = await res.json();
     // Some OpenAI-compatible models put the text in content, reasoning_content
@@ -216,10 +216,10 @@ async function generateCatalog(
     // Drop names the model repeated despite the avoid list.
     const fresh = parsed.filter((e) => !avoid.some((a) => isRepeatName(e.name, [a])));
     const final = fresh.length >= 4 ? fresh : parsed;
-    if (final.length === 0) return { ok: false, message: `La IA no dio un catálogo válido. ${retry}` };
+    if (final.length === 0) return { ok: false, message: `El generador de catálogos no dio un catálogo válido. ${retry}` };
     return { ok: true, items: final };
   } catch (e) {
     console.error('nan call failed', (e as Error).name);
-    return { ok: false, message: `No se pudo contactar a la IA. ${retry}` };
+    return { ok: false, message: `No se pudo contactar al generador de catálogos. ${retry}` };
   }
 }

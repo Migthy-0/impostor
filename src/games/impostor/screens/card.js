@@ -413,7 +413,7 @@ registerScreen('card', () => {
           const { error: readyErr } = await supabase.rpc('vote_ready', { p_code: state.roomCode });
           if (readyErr) {
             btn.disabled = false;
-            readyMsg.replaceChildren(icons.alert('ic-inline'), ` ${readyErr.message}`);
+            readyMsg.replaceChildren(icons.alert('ic-inline'), ' No se pudo marcar listo. Intenta de nuevo.');
             return;
           }
           closeSheet();

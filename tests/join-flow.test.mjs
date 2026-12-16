@@ -220,6 +220,23 @@ test('a preselected roomCode joins that room directly (ticket flow)', async () =
   assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }]);
 });
 
+test('a raw RPC failure never leaks IA/AI wording and keeps the player on join', async () => {
+  m.roomRow = { id: 'WXYZ', state: 'lobby', config: { game: 'impostor' } };
+  m.rpcError = {
+    message: 'La IA no está configurada en el servidor (falta GEMINI_API_KEY).',
+    code: 'P0001',
+  };
+  const tree = m.screens['join']({ roomCode: 'WXYZ' });
+  await settle();
+
+  const hint = findAll(tree, (n) => n.tag === 'p' && n.getAttribute('role') === 'status')[0];
+  assert.ok(hint, 'join status line missing');
+  assert.equal(textOf(hint).trim(), 'No se pudo entrar a la sala. Intenta de nuevo.');
+  assert.doesNotMatch(wireText(tree), /\bIA\b|\bAI\b|inteligencia artificial|GEMINI_API_KEY/i);
+  assert.equal(findAll(tree, (n) => n.tag === 'input').length, 0, 'a generic failure must not open the rename box');
+  assert.equal(m.goCalls.length, 0);
+});
+
 test('a taken name in the ticket flow shows the rename box and retries the same room', async () => {
   m.roomRow = { id: 'WXYZ', state: 'lobby', config: { game: 'impostor' } };
   m.rpcError = { message: 'Ese nombre ya está en la sala. Elige otro.' };

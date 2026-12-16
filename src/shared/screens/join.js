@@ -70,8 +70,19 @@ registerScreen('join', ({ roomCode } = {}) => {
       p_avatar: normalizeAvatar(state.playerAvatar ?? loadAvatar()),
     });
     if (joinErr) {
-      hint.replaceChildren(icons.alert('ic-inline'), ` ${joinErr.message}`);
-      if (/ya está en la sala/.test(joinErr.message)) showRename();
+      const raw = String(joinErr.message ?? '');
+      const taken = /ya está en la sala/i.test(raw);
+      const message = taken
+        ? 'Ese nombre ya está en la sala. Elige otro.'
+        : joinErr.code === '42501' || /versión nueva|recarga/i.test(raw)
+          ? OUTDATED_MSG
+          : /ya empezó|empezó/i.test(raw)
+            ? 'La partida ya empezó.'
+            : /no existe/i.test(raw)
+              ? 'Esa sala ya no existe.'
+              : 'No se pudo entrar a la sala. Intenta de nuevo.';
+      hint.replaceChildren(icons.alert('ic-inline'), ` ${message}`);
+      if (taken) showRename();
       return;
     }
 

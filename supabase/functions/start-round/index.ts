@@ -167,7 +167,7 @@ async function fillBank(rawCategory: unknown, rawLevel: unknown, count: number, 
   if (!category) return { ok: false, message: 'Escribe una categoría de al menos 2 letras.' };
 
   const key = Deno.env.get('GEMINI_API_KEY');
-  if (!key) return { ok: false, message: 'La IA no está configurada en el servidor (falta GEMINI_API_KEY).' };
+  if (!key) return { ok: false, message: 'La generación de palabras no está configurada.' };
 
   const retry = 'Intenta de nuevo o elige una categoría de la lista.';
   const ask = async (n: number, avoid: string[]): Promise<{ ok: true; items: any[] } | { ok: false; message: string }> => {
@@ -184,15 +184,15 @@ async function fillBank(rawCategory: unknown, rawLevel: unknown, count: number, 
           signal: AbortSignal.timeout(20000),
         },
       );
-      if (res.status === 429) return { ok: false, message: `La IA llegó a su límite por ahora. ${retry}` };
+      if (res.status === 429) return { ok: false, message: `El generador de palabras llegó a su límite por ahora. ${retry}` };
       if (!res.ok) {
         console.error(`gemini http ${res.status}`);
-        return { ok: false, message: `La IA no respondió (error ${res.status}). ${retry}` };
+        return { ok: false, message: `El generador de palabras no respondió (error ${res.status}). ${retry}` };
       }
       return { ok: true, items: parseBank(extractText(await res.json()), { avoid }) };
     } catch (e) {
       console.error('gemini call failed', (e as Error).name);
-      return { ok: false, message: `No se pudo contactar a la IA. ${retry}` };
+      return { ok: false, message: `No se pudo contactar al generador de palabras. ${retry}` };
     }
   };
 
@@ -204,6 +204,6 @@ async function fillBank(rawCategory: unknown, rawLevel: unknown, count: number, 
     const more = await ask(count - bank.length, [...recent, ...bank.map((e: any) => e.personaje)]);
     if (more.ok) bank = [...bank, ...more.items.filter((e: any) => !isRepeat(e.personaje, bank.map((b: any) => b.personaje)))];
   }
-  if (bank.length < MIN_BANK) return { ok: false, message: `La IA no dio suficientes personajes válidos. ${retry}` };
+  if (bank.length < MIN_BANK) return { ok: false, message: `El generador de palabras no dio suficientes personajes válidos. ${retry}` };
   return { ok: true, bank };
 }

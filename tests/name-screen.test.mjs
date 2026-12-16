@@ -389,3 +389,24 @@ test('a repeated room-creation failure is shown without mentioning a room code',
   assert.equal(submit.disabled, false);
   assert.match(textOf(submit), /Continuar/);
 });
+
+test('a raw server failure never leaks IA/AI wording to the player', async () => {
+  m.supabase.rooms.insertError = {
+    code: 'XX000',
+    message: 'La IA no está configurada en el servidor (falta GEMINI_API_KEY).',
+  };
+  const tree = m.screens['name']({ mode: 'host' });
+  const input = findAll(tree, (n) => n.tag === 'input')[0];
+  input.value = 'Mari';
+  const submit = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Continuar'))[0];
+  submit.dispatchEvent({ type: 'click' });
+  await settle();
+
+  const status = findAll(tree, (n) => hasClass(n, 'status-line'))[0];
+  assert.equal(textOf(status).trim(), 'No se pudo crear la sala. Intenta de nuevo.');
+  assert.doesNotMatch(textOf(tree), /\bIA\b|\bAI\b|inteligencia artificial|GEMINI_API_KEY/i);
+  assert.doesNotMatch(textOf(tree), /código/i);
+  assert.equal(m.goCalls.length, 0);
+  assert.equal(submit.disabled, false);
+  assert.match(textOf(submit), /Continuar/);
+});

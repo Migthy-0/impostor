@@ -96,7 +96,7 @@ registerScreen('vote', () => {
         waiting.replaceChildren(
           el('p', { class: 'waiting-chip vote-error' },
             icons.alert('ic-inline'),
-            ` No se pudo votar: ${fnErr?.message ?? data?.error ?? 'desconocido'}`),
+            ' No se pudo votar. Intenta de nuevo.'),
         );
         btn.classList.remove('chosen');
         voted = false;
@@ -322,7 +322,7 @@ registerScreen('result', () => {
       controls.append(
         el('p', { class: 'waiting-chip vote-error' },
           icons.alert('ic-inline'),
-          ` No se pudo: ${error?.message ?? data?.error ?? 'desconocido'}`),
+          ' No se pudo continuar. Intenta de nuevo.'),
       );
       return;
     }

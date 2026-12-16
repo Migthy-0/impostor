@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
 import {
   MIN_THEME,
   MAX_THEME,
@@ -8,6 +9,70 @@ import {
   catalogCount,
   friendlyCatalogError,
 } from '../src/games/subasta/config-rules.js';
+
+// Mount the real subasta-catalog edge function offline: Deno.serve is captured
+// and the Supabase client is replaced by an in-memory query stub.
+const env = {};
+let catalogHandler = null;
+globalThis.Deno = {
+  serve(fn) { catalogHandler = fn; },
+  env: { get: (key) => env[key] },
+};
+const SUPABASE_STUB = `export function createClient() { return globalThis.__subastaAdmin; }`;
+registerHooks({
+  load(url, context, nextLoad) {
+    if (url.includes('supabase-js')) {
+      return { format: 'module', shortCircuit: true, source: SUPABASE_STUB };
+    }
+    return nextLoad(url, context);
+  },
+});
+await import('../supabase/functions/subasta-catalog/index.ts');
+
+function queryNode(result) {
+  const node = {
+    select() { return node; },
+    update() { return node; },
+    insert() { return node; },
+    delete() { return node; },
+    upsert() { return node; },
+    eq() { return node; },
+    order() { return node; },
+    limit() { return node; },
+    maybeSingle: async () => result,
+    single: async () => result,
+    then(onFulfilled, onRejected) { return Promise.resolve(result).then(onFulfilled, onRejected); },
+  };
+  return node;
+}
+
+function installSubastaAdmin() {
+  const tables = {
+    rooms: { data: { id: 'ABCD', config: { auction_theme: 'Tacos mexicanos' } }, error: null },
+    players: { data: [{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }], error: null },
+    auction_scores: { data: null, error: null },
+  };
+  globalThis.__subastaAdmin = {
+    from(table) { return queryNode(tables[table] ?? { data: null, error: null }); },
+  };
+}
+
+function invokeCatalog(body = { room_code: 'ABCD' }) {
+  return catalogHandler(new Request('http://local/subasta-catalog', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  }));
+}
+
+function validCatalogText() {
+  const items = [1, 2, 3, 4].map((i) => ({
+    nombre: `Personaje ${i}`,
+    nota: `Nota del personaje ${i}.`,
+    puntos: { aura: 5, trayectoria: 5, utilidad: 5, quimica: 5, legado: 5 },
+  }));
+  return JSON.stringify(items);
+}
 
 test('themeValid requires at least 3 non-space letters', () => {
   assert.equal(MIN_THEME, 3);
@@ -65,4 +130,80 @@ test('friendlyCatalogError maps server failures to natural Spanish without IA co
   assert.match(friendlyCatalogError(samples[7]), /No se pudo guardar el tema/i);
   assert.match(friendlyCatalogError(samples[10]), /No se pudo entrar a la subasta/i);
   assert.equal(friendlyCatalogError('Escribe un tema de al menos 3 letras.'), ERROR_COPY);
+});
+
+test('subasta-catalog user-visible failure copy is free of IA/AI and still maps to friendly Spanish', async (t) => {
+  const cases = [
+    {
+      name: 'missing provider key',
+      env: {},
+      fetchImpl: async () => { throw new Error('unexpected fetch'); },
+      serverPattern: /configurad/i,
+      friendlyPattern: /no está disponible/i,
+    },
+    {
+      name: 'rate limit',
+      env: { NAN_API_KEY: 'test-key' },
+      fetchImpl: async () => ({ status: 429, ok: false }),
+      serverPattern: /l[íi]mite/i,
+      friendlyPattern: /ocupado/i,
+    },
+    {
+      name: 'provider http error',
+      env: { NAN_API_KEY: 'test-key' },
+      fetchImpl: async () => ({ status: 500, ok: false }),
+      serverPattern: /no respondi[óo]/i,
+      friendlyPattern: /No se pudo armar el catálogo/i,
+    },
+    {
+      name: 'network failure',
+      env: { NAN_API_KEY: 'test-key' },
+      fetchImpl: async () => { throw new Error('offline'); },
+      serverPattern: /contactar/i,
+      friendlyPattern: /No se pudo armar el catálogo/i,
+    },
+    {
+      name: 'invalid catalog answer',
+      env: { NAN_API_KEY: 'test-key' },
+      fetchImpl: async () => ({
+        status: 200,
+        ok: true,
+        json: async () => ({ choices: [{ message: { content: 'sin json' } }] }),
+      }),
+      serverPattern: /catálogo válido/i,
+      friendlyPattern: /No se pudo armar el catálogo/i,
+    },
+    {
+      name: 'too few valid catalog items',
+      env: { NAN_API_KEY: 'test-key' },
+      fetchImpl: async () => ({
+        status: 200,
+        ok: true,
+        json: async () => ({ choices: [{ message: { content: validCatalogText() } }] }),
+      }),
+      serverPattern: /suficientes ítems/i,
+      friendlyPattern: /No se pudo armar el catálogo/i,
+    },
+  ];
+
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      for (const key of Object.keys(env)) delete env[key];
+      Object.assign(env, c.env);
+      installSubastaAdmin();
+      globalThis.fetch = c.fetchImpl;
+
+      const res = await invokeCatalog();
+      assert.equal(res.status, 200);
+      const body = await res.json();
+      assert.equal(body.ok, false);
+      assert.equal(typeof body.error, 'string');
+      assert.ok(body.error.length > 0);
+      assert.doesNotMatch(body.error, /\bIA\b|\bAI\b|inteligencia artificial/i, `server leaked: ${body.error}`);
+      assert.match(body.error, c.serverPattern);
+      const friendly = friendlyCatalogError(body.error);
+      assert.doesNotMatch(friendly, /\bIA\b|\bAI\b|inteligencia artificial/i);
+      assert.match(friendly, c.friendlyPattern);
+    });
+  }
 });

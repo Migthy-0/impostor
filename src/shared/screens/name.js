@@ -259,7 +259,7 @@ registerScreen('name', ({ mode, roomCode } = {}) => {
       // Any failure is shown to the player instead of dying in a promise.
       // 42501 = the database refused a page that predates the protocol header (migration 0014).
       if (error?.code === '42501') fail(OUTDATED_MSG);
-      else fail(`No se pudo entrar: ${error?.message ?? error}`);
+      else fail(isJoin ? 'No se pudo entrar. Intenta de nuevo.' : 'No se pudo crear la sala. Intenta de nuevo.');
       submit.disabled = false;
       submit.textContent = label;
     } finally {

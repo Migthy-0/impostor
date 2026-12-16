@@ -636,6 +636,47 @@ test('custom-topic validation error is friendly and free of IA/AI', async () => 
   assert.doesNotMatch(err.textContent, /\bIA\b|\bAI\b|inteligencia artificial/i, `leaked IA error: ${err.textContent}`);
 });
 
+test('ready-button failure maps the raw server error to friendly copy and re-enables the button', async () => {
+  const container = mountCard();
+  await flush();
+  mock.timers.tick(5000);
+  const ready = findButtonByText(container, 'Todos listos');
+  assert.ok(ready, 'ready button missing');
+  assert.equal(ready.disabled, false, 'ready button must unlock after 5 s');
+
+  m.supabase.rpc = async () => ({
+    error: { message: 'La IA no está configurada en el servidor (falta GEMINI_API_KEY).' },
+  });
+  await ready.onclick({ currentTarget: ready });
+  await flush();
+
+  const msg = findByClass(container, 'redeal-error');
+  assert.ok(msg, 'inline error missing');
+  assert.equal(msg.textContent.trim(), 'No se pudo marcar listo. Intenta de nuevo.');
+  assert.doesNotMatch(msg.textContent, /\bIA\b|\bAI\b|inteligencia artificial|GEMINI_API_KEY/i);
+  assert.equal(ready.disabled, false);
+  assert.equal(m.goCalls.length, 0);
+  assert.equal(document.body.children.length, 0, 'a failed ready must not open a sheet');
+});
+
+test('ready button still opens the vote screen when the server accepts', async () => {
+  const calls = [];
+  m.supabase.rpc = async (name, args) => {
+    calls.push({ name, args });
+    return { error: null };
+  };
+  const container = mountCard();
+  await flush();
+  mock.timers.tick(5000);
+  const ready = findButtonByText(container, 'Todos listos');
+  assert.ok(ready, 'ready button missing');
+  await ready.onclick({ currentTarget: ready });
+  await flush();
+
+  assert.deepEqual(calls, [{ name: 'vote_ready', args: { p_code: 'CODE' } }]);
+  assert.deepEqual(m.goCalls, [{ name: 'vote', params: {} }]);
+});
+
 test('successful same-category redeal still navigates to the countdown', async () => {
   m.supabase.functions.invoke = async () => ({
     data: { ok: true, round: { started_at: '2026-01-01T00:01:00.000Z' } },
