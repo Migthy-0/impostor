@@ -1107,7 +1107,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
           el(
             'div',
             { class: 'fix-head-txt' },
-            el('p', { class: 'sheet-kicker' }, 'Registro D · corregir'),
+            el('p', { class: 'sheet-kicker' }, 'Corrección'),
             title,
           ),
           el(
@@ -1182,51 +1182,25 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
     );
   }
 
-  function renderHead(lot, index) {
+  function renderLoteHead(index) {
     const num = index + 1;
     const total = lots.length;
     return el(
       'section',
-      { class: 'head head--d', 'aria-labelledby': 'titulo-lote' },
-      el('span', { class: 'kicker' }, 'Registro D · recomendado'),
+      { class: 'lote-head', 'aria-labelledby': 'titulo-lote' },
+      el('h1', { class: 'sr-only', id: 'titulo-lote' }, 'Subasta en juego'),
       el(
-        'div',
-        { class: 'head-row' },
-        el('h1', { class: 'heading', id: 'titulo-lote' }, '¿Quién ', el('br'), 'se lo queda?'),
-        el(
-          'span',
-          { class: 'stamp', 'aria-label': `Lote ${num} de ${total}` },
-          el('span', { class: 'stamp-num' }, String(num)),
-          el('span', { class: 'stamp-label' }, `de ${total}`),
-        ),
+        'p',
+        { class: 'lote-tema' },
+        el('span', { class: 'lote-tema__lab' }, 'Tema'),
+        el('span', { class: 'lote-tema__name' }, themeOf() || 'Sin tema'),
       ),
-    );
-  }
-
-  function renderOrderBar(starter) {
-    return el(
-      'div',
-      { class: 'order-bar', role: 'list', 'aria-label': 'Orden de la oferta' },
-      ...gameState.order
-        .map((idx) => {
-          const p = gameState.players[idx];
-          if (!p) return null;
-          const isStarter = starter && p.id === starter.id;
-          return el(
-            'span',
-            { class: `order-chip${isStarter ? ' starter' : ''}`, role: 'listitem' },
-            isStarter
-              ? el(
-                  'span',
-                  { class: 'turn', 'aria-hidden': 'true' },
-                  gameIcons.play('ic'),
-                )
-              : null,
-            avNode(p, 'av av-xs'),
-            el('span', {}, p.name),
-          );
-        })
-        .filter(Boolean),
+      el(
+        'span',
+        { class: 'lote-progress', 'aria-label': `Lote ${num} de ${total}` },
+        el('span', { class: 'lote-progress__num' }, String(num)),
+        el('span', { class: 'lote-progress__label' }, `de ${total}`),
+      ),
     );
   }
 
@@ -1572,15 +1546,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
       : el(
           'main',
           { class: 'stage stage--toast stage--d' },
-          el(
-            'p',
-            { class: 'toques toques--rec' },
-            icons.zap('ic'),
-            el('span', {}, el('strong', {}, '1 toque'), ' · recomendado'),
-          ),
-          themeChip(true),
-          renderHead(lot, index),
-          renderOrderBar(starter),
+          renderLoteHead(index),
           renderLotTicket(lot, starter, maxPrice),
           renderTargetList(stats),
           renderHistory(finished),

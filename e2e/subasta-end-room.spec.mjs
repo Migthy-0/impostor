@@ -118,7 +118,8 @@ test('host "Volver a la sala" brings both players back to the room lobby', async
     for (const p of players) {
       await expect(p.page.locator('.item-name')).toHaveText(CATALOG[0].name, { timeout: 40_000 });
       // The shared snapshot has landed: both players are on this table.
-      await expect(p.page.locator('.order-chip')).toHaveCount(2, { timeout: 40_000 });
+      await expect(p.page.locator('.lote-head')).toBeVisible({ timeout: 40_000 });
+      await expect(p.page.locator('.target-row')).toHaveCount(2, { timeout: 40_000 });
     }
 
     // ---- play the two items through the Registro D one-tap flow ----------

@@ -458,21 +458,34 @@ afterEach(() => {
 
 // ---- live lot + theme + turn order + no code/IA ----------------------------
 
-test('the live screen shows the theme chip, turn order, live price group and no room code or IA copy', () => {
+test('the live screen shows a compact theme and lot progress header, the starter in the lot stub and no internal jargon', () => {
   const items = itemsOf(['Goku', 'Vegeta']);
   const screen = mountDemo({ players: PLAYERS.slice(0, 2), items });
 
-  assert.equal(text(firstClass(screen, 'theme-name')), 'Personajes de Dragon Ball');
-  assert.equal(text(firstClass(screen, 'kicker')), 'Registro D · recomendado');
-  assert.equal(text(firstClass(screen, 'stamp-num')), '1');
-  assert.equal(text(firstClass(screen, 'stamp-label')), 'de 2');
-  assert.equal(text(firstClass(screen, 'item-name')), 'Goku');
+  const head = firstClass(screen, 'lote-head');
+  assert.ok(head, 'the compact lot header is missing');
+  assert.equal(head.getAttribute('aria-labelledby'), 'titulo-lote');
+  const h1 = byId(screen, 'titulo-lote');
+  assert.ok(h1, 'the screen-reader heading is missing');
+  assert.equal(h1.tagName, 'H1');
+  assert.equal(h1.className, 'sr-only');
+  assert.equal(text(h1), 'Subasta en juego');
+  assert.equal(text(firstClass(head, 'lote-tema__lab')), 'Tema');
+  assert.equal(text(firstClass(head, 'lote-tema__name')), 'Personajes de Dragon Ball');
+  const progress = firstClass(head, 'lote-progress');
+  assert.ok(progress, 'the lot progress pill is missing');
+  assert.equal(text(firstClass(progress, 'lote-progress__num')), '1');
+  assert.equal(text(firstClass(progress, 'lote-progress__label')), 'de 2');
+  assert.equal(progress.getAttribute('aria-label'), 'Lote 1 de 2');
 
-  const order = firstClass(screen, 'order-bar');
-  assert.ok(order, 'the turn order bar is missing');
-  assert.equal(byClass(order, 'order-chip').length, 2);
-  assert.equal(byClass(order, 'order-chip')[0].className.includes('starter'), true);
-  assert.equal(text(firstClass(order, 'stub-name')) || text(firstClass(screen, 'stub-name')), 'Alex');
+  assert.equal(firstClass(screen, 'theme'), undefined, 'the standalone theme card must be gone');
+  assert.equal(firstClass(screen, 'kicker'), undefined, 'the red kicker pill must be gone');
+  assert.equal(firstClass(screen, 'toques'), undefined, 'the 1-toque strip must be gone');
+  assert.equal(firstClass(screen, 'order-bar'), undefined, 'the order chips row must be gone');
+  assert.equal(text(firstClass(screen, 'item-name')), 'Goku');
+  assert.equal(text(firstClass(screen, 'stub-label')), 'Arranca con');
+  assert.equal(text(firstClass(screen, 'stub-name')), 'Alex');
+  assert.doesNotMatch(text(screen), /\bRegistro D\b|recomendado/i);
 
   const priceGroup = byAttr(screen, 'aria-label', 'Precio actual')[0];
   assert.ok(priceGroup, 'the live price group is missing');
@@ -561,7 +574,7 @@ test('one tap saves the winner at the live price, advances to the next lot and o
   await flushAll(3);
 
   assert.equal(text(firstClass(screen, 'item-name')), 'Vegeta', 'the lot advanced automatically');
-  assert.equal(text(firstClass(screen, 'stamp-num')), '2');
+  assert.equal(text(firstClass(screen, 'lote-progress__num')), '2');
   assert.equal(liveValue(screen), '$1', 'the live price resets for the next lot');
 
   const toast = firstClass(screen, 'toast');
@@ -579,7 +592,7 @@ test('one tap saves the winner at the live price, advances to the next lot and o
   click(undo);
   await flushAll(3);
   assert.equal(text(firstClass(screen, 'item-name')), 'Goku');
-  assert.equal(text(firstClass(screen, 'stamp-num')), '1');
+  assert.equal(text(firstClass(screen, 'lote-progress__num')), '1');
   assert.equal(text(firstClass(targetRow(screen, 'alex'), 'mr-left')), 'Le queda$20');
   assert.equal(firstClass(screen, 'toast').hidden, true);
 });
@@ -655,6 +668,8 @@ test('Corregir opens the sheet, recomputes money/slots live, blocks invalid stat
 
   const layer = byId(screen, 'fix-layer');
   assert.equal(layer.hidden, false);
+  assert.equal(text(firstClass(layer, 'sheet-kicker')), 'Corrección');
+  assert.doesNotMatch(text(layer), /\bRegistro D\b|recomendado/i);
   assert.equal(text(byId(screen, 'fix-title')), 'Corregir lote: D');
   assert.equal(text(byId(screen, 'fix-value')), '$5');
 
@@ -748,7 +763,7 @@ test('Quitar registro asks inline for confirmation, can be cancelled, and return
   await flushAll(3);
   assert.equal(byId(screen, 'fix-layer').hidden, true);
   assert.equal(text(firstClass(screen, 'item-name')), 'D');
-  assert.equal(text(firstClass(screen, 'stamp-num')), '4');
+  assert.equal(text(firstClass(screen, 'lote-progress__num')), '4');
   assert.equal(text(firstClass(screen, 'toast-text')), 'Registro quitado: D vuelve a pendientes');
   assert.equal(liveValue(screen), '$1');
   assert.equal(
