@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Basta · Modo de juego — 01 · Boletos lado a lado</title>
+<!-- Nota de copy (no visible en la UI): nombre propuesto «Revoltijo» para el modo Scattergories. Alternativas fáciles de cambiar: «Basta Mix» y «Ruleta de categorías». -->
+<style>
+:root {
+  --bg: #0d0b1e; --surface: #16122e; --surface-2: #1f1a45; --surface-3: #2a2358;
+  --accent: #ff4d6d; --accent-deep: #c9184a; --accent-2: #4dc9ff; --gold: #f7c948;
+  --win: #4ade80; --text: #f4f2ff; --text-dim: #9b94c0; --violet: #a855f7; --lilac: #d8b4fe;
+  --line: rgb(168 85 247 / 0.5);
+  --line-soft: rgb(168 85 247 / 0.28);
+  --radius: 16px; --radius-sticker: 12px; --radius-btn: 10px;
+  --glow-v: 0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3);
+  --glow-r: 0 0 16px rgb(255 77 109 / 0.55), 0 0 36px rgb(255 77 109 / 0.3);
+  --neon-soft: 0 0 10px rgb(216 180 254 / 0.55), 0 0 26px rgb(168 85 247 / 0.55);
+  --panel: linear-gradient(180deg, var(--surface-2), var(--surface));
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; min-height: 100dvh; }
+body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1000px 520px at 50% -12%, rgb(168 85 247 / 0.2), transparent 62%),
+    radial-gradient(800px 400px at 85% 112%, rgb(232 121 249 / 0.08), transparent 55%),
+    linear-gradient(transparent, rgb(0 0 0 / 0.4));
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: system-ui, -apple-system, sans-serif;
+  display: flex; justify-content: center;
+}
+button { font-family: inherit; }
+svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+svg.ic { width: 1.15rem; height: 1.15rem; }
+:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+.phone { position: relative; width: 100%; max-width: 390px; height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+@media (min-width: 480px) {
+  body { align-items: center; padding: 1.5rem 0; }
+  .phone {
+    height: min(844px, calc(100dvh - 3rem));
+    border-radius: 26px; border: 1.5px solid var(--surface-3);
+    box-shadow: 0 18px 40px rgb(0 0 0 / 0.45), 0 0 26px rgb(168 85 247 / 0.2), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  }
+}
+
+/* ---- Switcher de estados ---- */
+.switcher {
+  flex: none; position: relative; z-index: 30; display: flex; gap: 0;
+  padding: calc(.45rem + env(safe-area-inset-top, 0px)) max(.35rem, env(safe-area-inset-right, 0px)) .35rem max(.35rem, env(safe-area-inset-left, 0px));
+  background: rgb(13 11 30 / 0.78); backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgb(244 242 255 / 0.08);
+}
+.switcher [role="tab"] {
+  flex: 1 1 auto; min-width: 0; min-height: 2.75rem; padding: 0 .1rem; background: transparent; border: 0;
+  border-bottom: 2px solid transparent; color: var(--text-dim); cursor: pointer;
+  font-size: clamp(.5rem, 2.05vw, .62rem); font-weight: 800; text-transform: uppercase; letter-spacing: .02em; line-height: 1.1; white-space: nowrap;
+  transition: color .15s ease, border-color .15s ease;
+}
+.switcher [role="tab"]:hover { color: var(--text); }
+.switcher [role="tab"][aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+
+/* ---- Pantalla ---- */
+.screen { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.topbar {
+  flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .5rem;
+  padding: .45rem max(.75rem, env(safe-area-inset-right, 0px)) .2rem max(.75rem, env(safe-area-inset-left, 0px));
+}
+.btn-back {
+  justify-self: start; display: inline-flex; align-items: center; gap: .35rem; min-height: 2.75rem; padding: 0 .55rem;
+  background: transparent; border: 0; border-radius: var(--radius-btn); color: var(--lilac);
+  font-size: .95rem; font-weight: 700; cursor: pointer;
+}
+.btn-back:hover { color: var(--text); text-shadow: 0 0 12px rgb(168 85 247 / 0.8); }
+.topbar-title { margin: 0; text-align: center; font-size: .9rem; font-weight: 800; text-transform: uppercase; letter-spacing: .12em; text-shadow: var(--neon-soft); }
+.music-btn {
+  justify-self: end; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0;
+  border-radius: 50%; border: 1.5px solid rgb(168 85 247 / 0.4); background: rgb(0 0 0 / 0.35);
+  color: var(--text-dim); cursor: pointer; transition: color .15s ease, border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.music-btn:hover { color: var(--text); border-color: var(--lilac); }
+.music-btn[aria-pressed="true"] { color: var(--lilac); border-color: var(--violet); background: rgb(168 85 247 / 0.18); box-shadow: var(--glow-v); }
+.music-btn__on { display: none; }
+.music-btn[aria-pressed="true"] .music-btn__on { display: block; }
+.music-btn[aria-pressed="true"] .music-btn__off { display: none; }
+
+.stage {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: .8rem;
+  padding: .3rem max(1rem, env(safe-area-inset-right, 0px)) 1.2rem max(1rem, env(safe-area-inset-left, 0px));
+}
+.stage > * { flex: none; }
+
+/* ---- Cabecera póster ---- */
+.head { display: flex; flex-direction: column; gap: .35rem; }
+.kicker {
+  align-self: flex-start; display: inline-flex; padding: .25rem .65rem; border-radius: 999px;
+  border: 1.5px solid var(--accent); color: var(--accent); background: rgb(255 77 109 / 0.08);
+  font-size: .68rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
+  transform: rotate(-2deg);
+}
+.heading {
+  margin: 0; font-size: clamp(1.7rem, 8.6vw, 2.5rem); line-height: .9; font-weight: 900;
+  letter-spacing: -.025em; text-transform: uppercase;
+  background: linear-gradient(95deg, var(--text) 22%, var(--lilac) 66%, var(--accent) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.head-sub { margin: 0; font-size: .88rem; font-weight: 600; line-height: 1.3; color: var(--text-dim); }
+
+/* ---- Boletos de modo ---- */
+.tickets { display: flex; flex-direction: column; gap: .75rem; }
+.ticket {
+  --stub: 5.4rem;
+  --gc: var(--accent-2); --gc-soft: rgb(77 201 255 / 0.14); --gc-line: rgb(77 201 255 / 0.55); --gc-glow: rgb(77 201 255 / 0.35);
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) var(--stub);
+  width: 100%; padding: 0; overflow: hidden; text-align: left;
+  border: 1.5px solid var(--surface-3); border-radius: var(--radius);
+  background: var(--panel); color: var(--text); cursor: pointer;
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.ticket--revoltijo { --gc: var(--violet); --gc-soft: rgb(168 85 247 / 0.16); --gc-line: rgb(168 85 247 / 0.65); --gc-glow: rgb(168 85 247 / 0.4); }
+.ticket::before, .ticket::after {
+  content: ""; position: absolute; z-index: 3; width: 18px; height: 18px; border-radius: 50%;
+  left: calc(100% - var(--stub) - 9px); background: var(--bg);
+}
+.ticket::before { top: -9px; }
+.ticket::after { bottom: -9px; }
+.ticket:focus-visible { outline: 2px solid var(--lilac); outline-offset: 3px; }
+.ticket[aria-checked="true"] {
+  border-color: var(--lilac);
+  box-shadow: var(--glow-v), 0 12px 28px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.08);
+}
+.t-band {
+  position: absolute; inset: 0 0 auto 0; height: 7px; z-index: 1;
+  background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 6px, transparent 6px 12px), var(--gc);
+  box-shadow: 0 2px 16px var(--gc);
+}
+.t-main { display: flex; flex-direction: column; gap: .35rem; min-width: 0; padding: 1.15rem .8rem .95rem .95rem; }
+.t-top { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.t-ic {
+  display: grid; place-items: center; width: 2.15rem; height: 2.15rem; flex: none;
+  border-radius: var(--radius-btn); border: 1.5px solid var(--gc-line); background: var(--gc-soft); color: var(--gc);
+  box-shadow: 0 0 14px var(--gc-glow); transform: rotate(-3deg);
+}
+.t-ic svg { width: 1.15rem; height: 1.15rem; }
+.t-name { font-size: 1.12rem; font-weight: 900; line-height: .95; text-transform: uppercase; letter-spacing: -.01em; text-shadow: var(--neon-soft); }
+.t-line { font-size: .95rem; font-weight: 800; line-height: 1.2; color: var(--text); }
+.t-desc { font-size: .79rem; font-weight: 500; line-height: 1.32; color: var(--text-dim); }
+
+.t-stub {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3rem;
+  padding: 1.05rem .3rem .9rem; border-left: 2px dashed rgb(216 180 254 / 0.3); background: rgb(0 0 0 / 0.18);
+  text-align: center; transition: background .15s ease;
+}
+.ticket[aria-checked="true"] .t-stub { background: rgb(168 85 247 / 0.16); }
+.t-stub-num { font-size: 1.95rem; font-weight: 900; line-height: .9; letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--text); }
+.t-stub-label { font-size: .54rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--text-dim); line-height: 1.15; }
+.t-picked {
+  display: none; align-items: center; gap: .15rem; margin-top: .1rem; padding: .18rem .38rem;
+  border-radius: 999px; background: var(--lilac); color: var(--bg);
+  font-size: .52rem; font-weight: 900; text-transform: uppercase; letter-spacing: .03em; line-height: 1.1;
+  box-shadow: 0 0 12px rgb(168 85 247 / 0.6);
+}
+.t-picked svg { width: .68rem; height: .68rem; stroke-width: 3.5; }
+.ticket[aria-checked="true"] .t-picked { display: inline-flex; }
+
+/* ---- Pista de letra y memoria ---- */
+.letter-hint {
+  display: flex; align-items: center; gap: .45rem; margin: .1rem 0 0;
+  font-size: .78rem; font-weight: 600; line-height: 1.25; color: var(--text-dim);
+}
+.letter-tile {
+  display: grid; place-items: center; width: 1.65rem; height: 1.65rem; flex: none;
+  border-radius: 6px; border: 1.5px dashed rgb(247 201 72 / 0.55); background: rgb(0 0 0 / 0.35);
+  color: var(--gold); font-size: .92rem; font-weight: 900; line-height: 1;
+  text-shadow: 0 0 10px rgb(247 201 72 / 0.4);
+}
+.remember-chip {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: .4rem; margin: 0;
+  min-height: 2.75rem; padding: .4rem .75rem; border-radius: 999px;
+  border: 1.5px solid var(--line-soft); background: rgb(0 0 0 / 0.35);
+  color: var(--lilac); font-size: .78rem; font-weight: 700; line-height: 1.2;
+}
+.remember-chip svg { width: 1rem; height: 1rem; }
+
+/* ---- Dock con botón gigante ---- */
+.dock {
+  flex: none; width: 100%; display: grid; gap: .6rem; justify-items: center;
+  padding: .9rem max(1rem, env(safe-area-inset-right, 0px)) calc(.85rem + max(.75rem, env(safe-area-inset-bottom, 0px))) max(1rem, env(safe-area-inset-left, 0px));
+  background: var(--panel); border-top: 1.5px solid var(--violet);
+  border-radius: var(--radius) var(--radius) 0 0;
+  box-shadow: 0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px rgb(168 85 247 / 0.35);
+}
+.start-hint {
+  margin: 0; min-height: 1.2em; display: flex; align-items: center; justify-content: center; gap: .4rem;
+  font-size: .88rem; font-weight: 600; line-height: 1.3; color: var(--text-dim); text-align: center; padding: 0 .25rem;
+}
+.start-btn {
+  width: 100%; display: flex; align-items: center; gap: .7rem; min-height: 3.9rem;
+  padding: .55rem .75rem; border-radius: var(--radius); border: 2px solid var(--accent-deep);
+  background: linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--accent);
+  color: var(--bg); cursor: pointer;
+  box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2);
+  transition: transform .12s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.start-btn:hover:not(:disabled) { border-color: var(--accent); }
+.start-btn:active:not(:disabled) { transform: scale(0.97); }
+.start-btn:disabled { cursor: not-allowed; opacity: .55; box-shadow: none; filter: saturate(.7); }
+.start-ic {
+  display: grid; place-items: center; width: 2.75rem; height: 2.75rem; flex: none;
+  border-radius: var(--radius-sticker); background: rgb(13 11 30 / 0.2); border: 1.5px solid rgb(13 11 30 / 0.35);
+  color: var(--bg);
+}
+.start-ic svg { width: 1.45rem; height: 1.45rem; stroke-width: 2.6; }
+.start-copy { font-size: 1.15rem; font-weight: 900; text-transform: uppercase; letter-spacing: .04em; line-height: 1; text-align: left; }
+svg.start-go { margin-left: auto; width: 1.4rem; height: 1.4rem; stroke-width: 3; opacity: .85; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .start-btn:not(:disabled) { animation: start-pulse 2.8s ease-in-out infinite; }
+  .ticket:hover:not([aria-checked="true"]) {
+    border-color: var(--gc-line);
+    transform: translateY(-3px);
+    box-shadow: 0 0 18px var(--gc-glow), 0 14px 30px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.08);
+  }
+  .ticket:active:not([aria-checked="true"]) { transform: scale(0.98); }
+  .ticket[aria-checked="true"] .t-picked { animation: pick-pop .22s cubic-bezier(0.2, 1.2, 0.4, 1); }
+  @keyframes start-pulse {
+    0%, 100% { box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 0 rgb(255 77 109 / 0.55); }
+    50% { box-shadow: 0 0 26px rgb(255 77 109 / 0.85), 0 0 64px rgb(255 77 109 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 4px rgb(255 77 109 / 0.18); }
+  }
+  @keyframes pick-pop { from { transform: scale(0.7); opacity: 0; } to { transform: none; opacity: 1; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="ic-pencil" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/><path d="m15 5 3 3"/></symbol>
+    <symbol id="ic-shuffle" viewBox="0 0 24 24"><path d="m18 14 4 4-4 4"/><path d="m18 2 4 4-4 4"/><path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22"/><path d="M2 6h1.972a4 4 0 0 1 3.6 2.2"/><path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45"/></symbol>
+    <symbol id="ic-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="ic-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+    <symbol id="ic-log-out" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></symbol>
+    <symbol id="ic-volume-on" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></symbol>
+    <symbol id="ic-volume-off" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="m16.5 14.5 5-5"/><path d="m16.5 9.5 5 5"/></symbol>
+    <symbol id="ic-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+  </defs>
+</svg>
+
+<main class="phone">
+  <div class="switcher" role="tablist" aria-label="Estados de la elección de modo">
+    <button role="tab" id="tab-elegir" type="button" aria-selected="true" aria-controls="panel-modes" tabindex="0">Elegir</button>
+    <button role="tab" id="tab-listo" type="button" aria-selected="false" aria-controls="panel-modes" tabindex="-1">Listo</button>
+    <button role="tab" id="tab-ultima" type="button" aria-selected="false" aria-controls="panel-modes" tabindex="-1">Última ronda</button>
+  </div>
+
+  <div class="screen" id="panel-modes" role="tabpanel" aria-labelledby="tab-elegir">
+    <header class="topbar">
+      <button class="btn-back" type="button">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-log-out"/></svg>
+        <span>Salir</span>
+      </button>
+      <span class="topbar-title">Basta</span>
+      <button class="music-btn" type="button" aria-pressed="false" aria-label="Música">
+        <svg class="ic music-btn__on" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-volume-on"/></svg>
+        <svg class="ic music-btn__off" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-volume-off"/></svg>
+      </button>
+    </header>
+
+    <div class="stage">
+      <section class="head" aria-labelledby="mode-title">
+        <span class="kicker">Modo de juego</span>
+        <h1 class="heading" id="mode-title">Elige tu modo</h1>
+        <p class="head-sub">Dos formas de jugar Basta. Se acuerda de tu último modo.</p>
+      </section>
+
+      <div class="tickets" role="radiogroup" aria-labelledby="mode-title" aria-orientation="vertical">
+        <button class="ticket ticket--trad" type="button" role="radio" aria-checked="false" data-mode="trad" tabindex="0">
+          <span class="t-band" aria-hidden="true"></span>
+          <span class="t-main">
+            <span class="t-top">
+              <span class="t-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-pencil"/></svg></span>
+              <span class="t-name">Basta tradicional</span>
+            </span>
+            <span class="t-line">Las 6 de siempre</span>
+            <span class="t-desc">Nombre, apellido, lugar, flor o fruto, animal y cosa.</span>
+          </span>
+          <span class="t-stub" aria-hidden="true">
+            <span class="t-stub-num">6</span>
+            <span class="t-stub-label">categorías<br>fijas</span>
+            <span class="t-picked"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-check"/></svg>Elegido</span>
+          </span>
+        </button>
+
+        <button class="ticket ticket--revoltijo" type="button" role="radio" aria-checked="false" data-mode="revoltijo" tabindex="-1">
+          <span class="t-band" aria-hidden="true"></span>
+          <span class="t-main">
+            <span class="t-top">
+              <span class="t-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-shuffle"/></svg></span>
+              <span class="t-name">Revoltijo</span>
+            </span>
+            <span class="t-line">10 categorías al azar de más de 600</span>
+            <span class="t-desc">Cada ronda se sortea del montón grande: nunca sabes qué te toca.</span>
+          </span>
+          <span class="t-stub" aria-hidden="true">
+            <span class="t-stub-num">10</span>
+            <span class="t-stub-label">categorías<br>al azar</span>
+            <span class="t-picked"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-check"/></svg>Elegido</span>
+          </span>
+        </button>
+      </div>
+
+      <p class="remember-chip" id="remember-chip" hidden>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-history"/></svg>
+        <span id="remember-text"></span>
+      </p>
+
+      <p class="letter-hint">
+        <span class="letter-tile" aria-hidden="true">?</span>
+        <span>La letra se sortea al empezar la ronda</span>
+      </p>
+    </div>
+
+    <footer class="dock">
+      <p class="start-hint" id="dock-hint" role="status">Elige un modo para jugar</p>
+      <button class="start-btn" id="play-btn" type="button" disabled>
+        <span class="start-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" focusable="false"><use href="#ic-pencil"/></svg></span>
+        <span class="start-copy" id="play-label">Jugar</span>
+        <svg class="ic start-go" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-arrow-right"/></svg>
+      </button>
+    </footer>
+
+    <p class="sr-only" id="status-msg" role="status" aria-live="polite"></p>
+  </div>
+</main>
+
+<script>
+(function () {
+  var MODES = [
+    { id: 'trad', name: 'Basta tradicional', hint: 'Listo: Basta tradicional' },
+    { id: 'revoltijo', name: 'Revoltijo', hint: 'Listo: Revoltijo' }
+  ];
+  var STATES = [
+    {
+      tab: 'elegir', selected: -1, remember: false, rememberText: '',
+      status: 'Elige un modo para jugar.'
+    },
+    {
+      tab: 'listo', selected: 0, remember: false, rememberText: '',
+      status: 'Basta tradicional seleccionado. Pulsa Jugar para arrancar la ronda.'
+    },
+    {
+      tab: 'ultima', selected: 1, remember: true, rememberText: 'Tu última ronda fue con Revoltijo',
+      status: 'Revoltijo seleccionado, igual que tu última ronda.'
+    }
+  ];
+
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+  var panel = document.getElementById('panel-modes');
+  var group = document.querySelector('[role="radiogroup"]');
+  var radios = Array.prototype.slice.call(document.querySelectorAll('[role="radio"]'));
+  var statusMsg = document.getElementById('status-msg');
+  var rememberChip = document.getElementById('remember-chip');
+  var rememberText = document.getElementById('remember-text');
+  var dockHint = document.getElementById('dock-hint');
+  var playBtn = document.getElementById('play-btn');
+  var playLabel = document.getElementById('play-label');
+  var selected = -1;
+
+  function setSelected(index, announce) {
+    selected = index;
+    radios.forEach(function (radio, i) {
+      var on = i === index;
+      radio.setAttribute('aria-checked', on ? 'true' : 'false');
+      radio.tabIndex = on || (index === -1 && i === 0) ? 0 : -1;
+    });
+    playLabel.textContent = 'Jugar';
+    if (index === -1) {
+      dockHint.textContent = 'Elige un modo para jugar';
+      playBtn.disabled = true;
+    } else {
+      dockHint.textContent = MODES[index].hint;
+      playBtn.disabled = false;
+    }
+    if (announce) {
+      statusMsg.textContent = index === -1
+        ? 'Ningún modo seleccionado.'
+        : 'Modo seleccionado: ' + MODES[index].name + '.';
+    }
+  }
+
+  function applyState(index) {
+    var st = STATES[index];
+    tabs.forEach(function (tab, i) {
+      var on = i === index;
+      tab.setAttribute('aria-selected', on ? 'true' : 'false');
+      tab.tabIndex = on ? 0 : -1;
+    });
+    panel.setAttribute('aria-labelledby', tabs[index].id);
+    rememberChip.hidden = !st.remember;
+    rememberText.textContent = st.rememberText;
+    setSelected(st.selected, false);
+    statusMsg.textContent = st.status;
+  }
+
+  radios.forEach(function (radio, index) {
+    radio.addEventListener('click', function () {
+      setSelected(index, true);
+    });
+  });
+
+  group.addEventListener('keydown', function (event) {
+    var current = radios.indexOf(document.activeElement);
+    if (current === -1) return;
+    var next = null;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (current + 1) % radios.length;
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (current - 1 + radios.length) % radios.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = radios.length - 1;
+    if (next !== null) {
+      event.preventDefault();
+      radios[next].focus();
+      setSelected(next, true);
+    }
+  });
+
+  tabs.forEach(function (tab, index) {
+    tab.addEventListener('click', function () { applyState(index); });
+    tab.addEventListener('keydown', function (event) {
+      var next = null;
+      if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+      else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabs.length - 1;
+      if (next !== null) {
+        event.preventDefault();
+        tabs[next].focus();
+        applyState(next);
+      }
+    });
+  });
+
+  playBtn.addEventListener('click', function () {
+    if (selected === -1) return;
+    playLabel.textContent = 'Preparando…';
+    playBtn.disabled = true;
+    dockHint.textContent = 'Sorteando letra y categorías…';
+    statusMsg.textContent = 'Arrancando ronda con ' + MODES[selected].name + '. La letra se sortea al empezar.';
+  });
+
+  applyState(0);
+})();
+</script>
+</body>
+</html>

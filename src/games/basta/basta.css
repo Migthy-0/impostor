@@ -8,12 +8,13 @@
 /* Topbar: Salir / Basta / clock, mapped onto the project .topbar shell. */
 .topbar.basta-topbar {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 0.5rem;
 }
 .basta-topbar .btn.ghost.back { justify-self: start; }
-.basta-topbar .topbar-title { text-align: center; }
+.basta-topbar .topbar-title { justify-self: center; text-align: center; }
+.basta-topbar-gap { justify-self: end; width: 2.75rem; height: 2.75rem; flex: none; }
 .basta-clock {
   display: inline-flex;
   align-items: center;
@@ -134,7 +135,7 @@
 }
 .basta-row {
   display: grid;
-  grid-template-columns: 5.6rem minmax(0, 1fr);
+  grid-template-columns: 8.5rem minmax(0, 1fr);
   align-items: start;
   gap: 0.55rem;
   padding: 0.5rem 0.75rem;
@@ -238,7 +239,7 @@
 
 @media (max-width: 360px) {
   .basta-row {
-    grid-template-columns: 4.9rem minmax(0, 1fr);
+    grid-template-columns: 7rem minmax(0, 1fr);
     padding-inline: 0.6rem;
   }
   .basta-cat { font-size: 0.76rem; }
@@ -263,6 +264,380 @@
   .basta-answer,
   .basta-kicker,
   .basta-stamp {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ---- Mode screen (design/basta-modos/02-selector-segmentado.html) ---- */
+.basta-mode-screen .stage {
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0.7rem;
+  padding: 0.25rem 1rem 1.1rem;
+}
+.basta-mode-screen .stage > :first-child { margin-top: 0; }
+.basta-mode-screen .stage > :last-child { margin-bottom: 0; }
+.basta-mode-head { display: flex; flex-direction: column; gap: 0.3rem; }
+.basta-mode-heading {
+  margin: 0;
+  font-size: clamp(1.6rem, 8vw, 2.3rem);
+  line-height: 0.9;
+  font-weight: 900;
+  letter-spacing: -0.025em;
+  text-transform: uppercase;
+  background: linear-gradient(95deg, var(--text) 22%, var(--lilac) 66%, var(--accent) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.basta-mode-sub {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text-dim);
+}
+
+/* Segmented mode control: radios with roving tabindex. */
+.basta-segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25rem;
+  width: 100%;
+  padding: 0.25rem;
+  border-radius: 14px;
+  border: 1.5px solid var(--line-soft);
+  background: rgb(0 0 0 / 0.4);
+  box-shadow: inset 0 2px 8px rgb(0 0 0 / 0.35);
+}
+.basta-seg-opt {
+  --gc-line: rgb(77 201 255 / 0.55);
+  --gc-soft: rgb(77 201 255 / 0.12);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.18rem;
+  min-width: 0;
+  min-height: 4.3rem;
+  padding: 0.55rem 0.55rem 0.5rem;
+  text-align: left;
+  border-radius: 11px;
+  border: 1.5px solid transparent;
+  background: transparent;
+  color: var(--text-dim);
+  font-family: inherit;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.basta-seg-opt--revoltijo { --gc-line: rgb(168 85 247 / 0.65); --gc-soft: rgb(168 85 247 / 0.18); }
+.basta-seg-opt:hover { color: var(--text); border-color: var(--gc-line); }
+.basta-seg-opt:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+.basta-seg-opt[aria-checked="true"] {
+  border-color: var(--lilac);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.06), transparent), rgb(168 85 247 / 0.2);
+  color: var(--text);
+  box-shadow: 0 0 14px rgb(168 85 247 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.08);
+}
+.basta-seg-head { display: flex; align-items: center; gap: 0.3rem; width: 100%; }
+.basta-seg-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.78rem;
+  font-weight: 900;
+  line-height: 1.05;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  color: inherit;
+}
+.basta-seg-check {
+  display: none;
+  place-items: center;
+  width: 1.05rem;
+  height: 1.05rem;
+  flex: none;
+  border-radius: 50%;
+  background: var(--lilac);
+  color: var(--bg);
+  border: 1.5px solid var(--surface);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.55);
+}
+.basta-seg-check svg { width: 0.65rem; height: 0.65rem; stroke-width: 3.5; }
+.basta-seg-opt[aria-checked="true"] .basta-seg-check { display: grid; }
+.basta-seg-sub {
+  font-size: 0.65rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text-dim);
+}
+.basta-seg-opt[aria-checked="true"] .basta-seg-sub { color: var(--lilac); }
+
+/* Remembered last-round chip. */
+.basta-remember-chip {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--line-soft);
+  background: rgb(0 0 0 / 0.35);
+  color: var(--lilac);
+  font-size: 0.77rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.basta-remember-chip svg { width: 1rem; height: 1rem; }
+
+/* Live preview: the sample shown here is exactly the round. */
+.basta-preview {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  width: 100%;
+  overflow: hidden;
+  padding: 0.95rem 0.85rem 0.8rem;
+  border-radius: var(--radius);
+  border: 1.5px solid var(--surface-3);
+  background: var(--panel);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.basta-preview::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 7px;
+  background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 6px, transparent 6px 12px), var(--pc, var(--accent-2));
+  box-shadow: 0 2px 16px var(--pc, var(--accent-2));
+}
+.basta-preview[data-mode="trad"] { --pc: var(--accent-2); }
+.basta-preview[data-mode="revoltijo"] { --pc: var(--violet); }
+.basta-p-top { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.15rem; }
+.basta-p-kicker {
+  font-size: 0.64rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--text-dim);
+}
+.basta-p-pill {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--line-soft);
+  background: rgb(0 0 0 / 0.35);
+  color: var(--lilac);
+  font-size: 0.58rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+.basta-preview .basta-p-title {
+  margin: 0;
+  text-align: left;
+  font-size: 1.25rem;
+  font-weight: 900;
+  line-height: 0.95;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  text-shadow: var(--neon-soft);
+}
+.basta-p-line {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text);
+}
+.basta-sample-line {
+  margin: 0;
+  font-size: 0.74rem;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--lilac);
+}
+.basta-p-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-top: 0.35rem;
+}
+.basta-cat-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.3rem;
+}
+.basta-cat-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  min-height: 2.1rem;
+  padding: 0.3rem 0.45rem;
+  border-radius: 8px;
+  border: 1px solid var(--line-soft);
+  background: rgb(0 0 0 / 0.3);
+  color: var(--text);
+  font-size: 0.73rem;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.basta-cat-chip span { min-width: 0; overflow-wrap: anywhere; }
+.basta-cat-chip svg { width: 0.85rem; height: 0.85rem; color: var(--accent-2); flex: none; }
+.basta-cat-list--random .basta-cat-chip svg { color: var(--lilac); }
+.basta-cat-chip--sm { min-height: 2rem; font-size: 0.7rem; }
+.basta-p-note {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text-dim);
+}
+.basta-shuffle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  background: rgb(0 0 0 / 0.35);
+  color: var(--lilac);
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.basta-shuffle-btn:hover { color: var(--text); border-color: var(--lilac); box-shadow: var(--glow-v); }
+.basta-shuffle-btn:active { transform: scale(0.98); }
+.basta-shuffle-btn:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+.basta-shuffle-btn svg { width: 1rem; height: 1rem; }
+.basta-letter-hint {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0.45rem 0 0;
+  font-size: 0.77rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text-dim);
+}
+.basta-letter-tile {
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  flex: none;
+  border-radius: 6px;
+  border: 1.5px dashed rgb(247 201 72 / 0.55);
+  background: rgb(0 0 0 / 0.35);
+  color: var(--gold);
+  font-size: 0.9rem;
+  font-weight: 900;
+  line-height: 1;
+  text-shadow: 0 0 10px rgb(247 201 72 / 0.4);
+}
+
+/* Mode dock: same giant red action, reachable above safe areas. */
+.basta-mode-screen .basta-mode-dock {
+  gap: 0.55rem;
+  padding: 0.85rem max(1rem, env(safe-area-inset-right, 0px))
+    calc(0.8rem + max(0.75rem, env(safe-area-inset-bottom, 0px)))
+    max(1rem, env(safe-area-inset-left, 0px));
+}
+.basta-mode-hint {
+  margin: 0;
+  min-height: 1.2em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-dim);
+  text-align: center;
+  padding: 0 0.25rem;
+}
+.basta-start-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 3.9rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius);
+  border: 2px solid var(--accent-deep);
+  background: linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--accent);
+  color: var(--bg);
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2);
+  transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.basta-start-btn:hover:not(:disabled) { border-color: var(--accent); }
+.basta-start-btn:active:not(:disabled) { transform: scale(0.97); }
+.basta-start-btn:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+.basta-start-btn:disabled { cursor: not-allowed; opacity: 0.55; box-shadow: none; filter: saturate(0.7); }
+.basta-start-ic {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  border-radius: var(--radius-sticker);
+  background: rgb(13 11 30 / 0.2);
+  border: 1.5px solid rgb(13 11 30 / 0.35);
+  color: var(--bg);
+}
+.basta-start-ic svg { width: 1.45rem; height: 1.45rem; stroke-width: 2.6; }
+.basta-start-copy {
+  font-size: 1.15rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-align: left;
+}
+.basta-start-go {
+  margin-left: auto;
+  width: 1.4rem;
+  height: 1.4rem;
+  stroke-width: 3;
+  opacity: 0.85;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .basta-start-btn:not(:disabled) { animation: basta-start-pulse 2.8s ease-in-out infinite; }
+  .basta-p-body.is-fresh { animation: basta-prev-in 0.22s ease both; }
+  @keyframes basta-start-pulse {
+    0%, 100% { box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 0 rgb(255 77 109 / 0.55); }
+    50% { box-shadow: 0 0 26px rgb(255 77 109 / 0.85), 0 0 64px rgb(255 77 109 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 4px rgb(255 77 109 / 0.18); }
+  }
+  @keyframes basta-prev-in {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .basta-start-btn,
+  .basta-p-body,
+  .basta-seg-opt,
+  .basta-shuffle-btn {
     animation: none !important;
     transition: none !important;
   }

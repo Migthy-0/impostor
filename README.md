@@ -115,23 +115,42 @@ and never writes, but it still needs a running deployed build.
 
 ## Basta (local)
 
-Local single-device slice of classic Basta at `/basta/`: a round letter is
-picked from the Spanish alphabet (minus the hard initials K, W, X, Y, Ñ, Q and
-Z) and the answer sheet asks for the six classic categories in order — Nombre,
-Apellido, Lugar, Flor o fruto, Animal and Cosa. Answers validate live (trimmed,
-case- and accent-insensitive: «Álvaro» starts with A) with a warning on a wrong
-first letter; BASTA stays disabled until all six are filled and start with the
-round letter. Pressing it shows «Ronda terminada» with the six answers and an
-«Otra ronda» button that picks a new letter. Multiplayer and scoring are out of
-scope: the other players are static UI state, and `?demo=1` shows the 10 s
-«¡Alguien gritó BASTA! Te quedan 10 s» banner.
+Local single-device slice of Basta at `/basta/` with two modes, chosen on a
+mode screen before each round (artboard
+`design/basta-modos/02-selector-segmentado.html`):
+
+- **Basta tradicional** — the six fixed categories in order: Nombre, Apellido,
+  Lugar, Flor o fruto, Animal and Cosa (the first six of the pool in
+  `src/games/basta/categories.js`).
+- **Revoltijo** — 10 random categories drawn from the 612-entry pool. The 10
+  chips shown in the live preview are exactly the categories played; «Otra
+  muestra» redraws them and «Esta muestra es la que vas a jugar» confirms that
+  pressing «Jugar» keeps the sample in the same order. The mode screen warns
+  «La letra se sortea al empezar la ronda»; the letter is drawn when the round
+  starts.
+
+The segmented control is an accessible radiogroup (roving tabindex, arrow keys,
+`aria-checked`), the last chosen mode is remembered in localStorage under
+`basta-mode` with a safe fallback to Tradicional, and «Otra ronda» at the end
+returns to the mode screen with the remembered mode (fresh Revoltijo sample).
+Answers validate live (trimmed, case- and accent-insensitive: «Álvaro» starts
+with A) with a warning on a wrong first letter; BASTA stays disabled until all
+categories of the round are filled and start with the round letter. Pressing it
+shows «Ronda terminada» with the answers and «Otra ronda». Multiplayer and
+scoring are out of scope: the other players are static UI state, and `?demo=1`
+shows the 10 s «¡Alguien gritó BASTA! Te quedan 10 s» banner on the first round.
 
 - `src/pages/basta.astro` — `/basta/` page shell (no Supabase).
 - `src/games/basta/boot.js` — mount guard; boots the screen once per `#app[data-game="basta"]` on `astro:page-load`.
-- `src/games/basta/screen.js` — vanilla JS screen mounted into `#app`.
-- `src/games/basta/basta.js` — pure round logic (categories, letter pick, validation, banner countdown).
-- `src/games/basta/basta.css` — answer-sheet styles imported by the page (shared tokens/components come from `src/shared/styles/game-shell.css`).
-- `tests/basta.test.mjs` — unit tests for the pure rules.
+- `src/games/basta/screen.js` — vanilla JS mode screen and paper-sheet round mounted into `#app`.
+- `src/games/basta/categories.js` — hand-written 612-entry category pool and `drawCategories`.
+- `src/games/basta/modes.js` — pure mode config, sample draw (`drawSample`) and safe `basta-mode` persistence.
+- `src/games/basta/basta.js` — pure round rules (classic categories, letter pick, validation, banner countdown).
+- `src/games/basta/basta.css` — mode-screen and answer-sheet styles imported by the page (shared tokens/components come from `src/shared/styles/game-shell.css`).
+- `tests/basta.test.mjs` — unit tests for the pure round rules.
+- `tests/basta-categories.test.mjs` — category pool and draw tests.
+- `tests/basta-modes.test.mjs` — mode config, sample draw and persistence tests.
+- `tests/basta-screen.test.mjs` — mounted mode-screen and round tests (fake DOM).
 
 ## Layout
 
@@ -142,7 +161,7 @@ scope: the other players are static UI state, and `?demo=1` shows the 10 s
 - `src/games/<game>/` — one folder per game:
   - `src/games/impostor/` — Impostor (`main.js` boot + `screens/`, word packs, wiki/description helpers).
   - `src/games/subasta/` — Subasta (`boot.js` + `screens/` and `components/`).
-  - `src/games/basta/` — Basta (`boot.js`, `screen.js`, `basta.js`, `basta.css`).
+  - `src/games/basta/` — Basta (`boot.js`, `screen.js`, `basta.js`, `modes.js`, `categories.js`, `basta.css`).
 - `src/styles/tailwind.css` — Tailwind 4 entry and `@theme` tokens (hub-only); `src/styles/global.css` — hub component styles Tailwind utilities do not express; `src/shared/styles/game-shell.css` — shared game tokens/components.
 - `src/shared/lifecycle.js` — ClientRouter lifecycle owner: `pageInterval`/`pageTimeout` track timers, `onPageLeave` registers cleanup, and `runPageLeave()` (wired to `astro:before-swap`) clears those timers, drops every realtime channel (`removeAllChannels`) and runs the leave callbacks.
 

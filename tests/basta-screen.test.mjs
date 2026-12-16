@@ -1,7 +1,8 @@
 // Basta — mounts the real local screen in Node with a minimal fake DOM and
-// mocked Vite/astro modules. A round must show 10 distinct random categories,
-// keep the live hint/validation copy, gate BASTA on all 10 and draw a fresh
-// 10-category round on «Otra ronda».
+// mocked Vite/astro modules. The flow is: mode screen first (Tradicional by
+// default, Revoltijo shows the exact 10-category sample that will be played),
+// then the paper-sheet round with validation, BASTA gating and «Otra ronda»
+// returning to the mode screen with the remembered mode.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
@@ -117,6 +118,11 @@ function findAll(node, match, out = []) {
 }
 
 const byClass = (node, cls) => findAll(node, (n) => n.classList?.contains?.(cls));
+const byRole = (node, role) => findAll(node, (n) => n.getAttribute?.('role') === role)[0];
+const radiosOf = (root) => findAll(root, (n) => n.getAttribute?.('role') === 'radio');
+const radioByMode = (root, mode) => radiosOf(root).find((r) => r.getAttribute('data-mode') === mode);
+const chipsOf = (root) => byClass(root, 'basta-cat-chip');
+const chipLabels = (root) => chipsOf(root).map((chip) => textOf(chip).trim());
 
 // ---- module mocks ----------------------------------------------------------
 
@@ -168,6 +174,9 @@ const { mountBasta } = await import('../src/games/basta/screen.js');
 
 const allKeys = new Set(ALL.map((category) => category.key));
 const labelByKey = new Map(ALL.map((category) => [category.key, category.label]));
+const FIXED_KEYS = ['nombre', 'apellido', 'lugar', 'fruto', 'animal', 'cosa'];
+const FIXED_LABELS = ['Nombre', 'Apellido', 'Lugar', 'Flor o fruto', 'Animal', 'Cosa'];
+const STORAGE_KEY = 'basta-mode';
 
 function seeded(seed) {
   let state = seed >>> 0;
@@ -177,29 +186,287 @@ function seeded(seed) {
   };
 }
 
+function memoryStorage(initial = {}) {
+  const data = new Map(Object.entries(initial));
+  return {
+    getItem(key) { return data.has(key) ? data.get(key) : null; },
+    setItem(key, value) { data.set(key, String(value)); },
+    snapshot() { return Object.fromEntries(data); },
+  };
+}
+
 let activeController = null;
 after(() => activeController?.stop?.());
 
-function mount(seed = 11) {
+function mount({ seed = 11, storage, demo = false } = {}) {
   activeController?.stop?.();
+  globalThis.document.activeElement = null;
   const root = makeNode('div');
-  const controller = mountBasta(root, { now: () => 1_000_000, rng: seeded(seed) });
+  const controller = mountBasta(root, { now: () => 1_000_000, rng: seeded(seed), storage, demo });
   activeController = controller;
   return { root, controller };
 }
 
 const rowsOf = (root) => byClass(root, 'basta-row');
 const inputsOf = (root) => byClass(root, 'basta-answer');
-const dockHint = (root) => byClass(root, 'dock-hint')[0];
+const dockHint = (root) => byClass(root, 'dock-hint')[0] ?? byClass(root, 'start-hint')[0];
 const bastaBtn = (root) => byClass(root, 'basta-btn')[0];
+const startBtn = (root) => byClass(root, 'basta-start-btn')[0];
+const shuffleBtn = (root) => byClass(root, 'basta-shuffle-btn')[0];
+const rememberChip = (root) => byClass(root, 'basta-remember-chip')[0];
 
 function fill(input, value) {
   input.value = value;
   input.dispatchEvent({ type: 'input' });
 }
 
-test('a round shows 10 random category rows with labels, icons, hints and 44px inputs', () => {
+function selectMode(root, mode) {
+  radioByMode(root, mode).dispatchEvent({ type: 'click' });
+}
+
+function startRound(root) {
+  startBtn(root).dispatchEvent({ type: 'click' });
+}
+
+/** Fill all rows with valid answers for the current letter and press BASTA. */
+function finishRound(root, controller) {
+  const { letter } = controller.getState();
+  inputsOf(root).forEach((input, index) => fill(input, `${letter}cosa${index}`));
+  bastaBtn(root).dispatchEvent({ type: 'click' });
+}
+
+// ---- mode screen -----------------------------------------------------------
+
+test('default Tradicional: mode screen first, 6 fixed chips with icons, sample line and letter hint', () => {
   const { root, controller } = mount();
+  const state = controller.getState();
+  assert.equal(state.screen, 'mode', 'the mode screen shows before the round');
+  assert.equal(state.mode, 'trad');
+  assert.equal(state.letter, undefined, 'the letter is not drawn until Jugar');
+  assert.equal(rowsOf(root).length, 0, 'no round sheet before Jugar');
+
+  const radios = radiosOf(root);
+  assert.equal(radios.length, 2, 'segmented control is a radiogroup with two radios');
+  assert.equal(byRole(root, 'radiogroup')?.getAttribute('aria-labelledby'), 'basta-mode-title');
+  const trad = radioByMode(root, 'trad');
+  const revoltijo = radioByMode(root, 'revoltijo');
+  assert.equal(trad.getAttribute('aria-checked'), 'true');
+  assert.equal(revoltijo.getAttribute('aria-checked'), 'false');
+  assert.equal(trad.getAttribute('tabindex'), '0', 'selected radio is the roving tab stop');
+  assert.equal(revoltijo.getAttribute('tabindex'), '-1');
+  assert.match(radios[0].textContent, /Basta tradicional/);
+  assert.match(radios[1].textContent, /Revoltijo/);
+
+  assert.deepEqual(chipLabels(root), FIXED_LABELS);
+  for (const chip of chipsOf(root)) {
+    assert.equal(findAll(chip, (node) => node.tag === 'svg').length, 1, 'each fixed chip has its icon');
+  }
+  assert.equal(byClass(root, 'basta-p-title')[0].textContent, 'Basta tradicional');
+  assert.equal(byClass(root, 'basta-p-pill')[0].textContent, '6 fijas');
+  assert.equal(
+    byClass(root, 'basta-sample-line')[0].textContent.trim(),
+    'Esta muestra es la que vas a jugar',
+  );
+  assert.match(root.textContent, /La letra se sortea al empezar la ronda/);
+  assert.match(root.textContent, /Las mismas seis en cada ronda/);
+  assert.equal(dockHint(root).textContent, 'Listo: Basta tradicional');
+  assert.ok(startBtn(root), 'Jugar button exists');
+  assert.equal(startBtn(root).disabled, false);
+  assert.equal(rememberChip(root).hidden, true, 'no last-round chip on a first visit');
+  assert.equal(shuffleBtn(root), undefined, 'Tradicional has no Otra muestra button');
+});
+
+test('switching to Revoltijo shows 10 random chips and persists basta-mode', () => {
+  const storage = memoryStorage();
+  const { root, controller } = mount({ storage });
+  selectMode(root, 'revoltijo');
+
+  const revoltijo = radioByMode(root, 'revoltijo');
+  const trad = radioByMode(root, 'trad');
+  assert.equal(revoltijo.getAttribute('aria-checked'), 'true');
+  assert.equal(trad.getAttribute('aria-checked'), 'false');
+  assert.equal(revoltijo.getAttribute('tabindex'), '0');
+  assert.equal(trad.getAttribute('tabindex'), '-1');
+
+  const state = controller.getState();
+  assert.equal(state.mode, 'revoltijo');
+  assert.equal(state.sample.length, ROUND_CATEGORY_COUNT);
+  assert.equal(state.sample.length, 10);
+  assert.equal(new Set(state.sample.map((category) => category.key)).size, 10, 'distinct categories');
+  for (const category of state.sample) assert.ok(allKeys.has(category.key));
+  assert.deepEqual(chipLabels(root), state.sample.map((category) => category.label));
+  assert.equal(chipsOf(root).length, 10);
+  assert.equal(byClass(root, 'basta-p-title')[0].textContent, 'Revoltijo');
+  assert.equal(byClass(root, 'basta-p-pill')[0].textContent, 'Al azar');
+  assert.equal(
+    byClass(root, 'basta-sample-line')[0].textContent.trim(),
+    'Esta muestra es la que vas a jugar',
+  );
+  assert.equal(dockHint(root).textContent, 'Listo: Revoltijo');
+  assert.ok(shuffleBtn(root), 'Revoltijo shows Otra muestra');
+  assert.equal(storage.snapshot()[STORAGE_KEY], 'revoltijo', 'mode is remembered');
+});
+
+test('Otra muestra redraws the 10 previewed categories', () => {
+  const { root, controller } = mount({ storage: memoryStorage() });
+  selectMode(root, 'revoltijo');
+  const beforeKeys = controller.getState().sample.map((category) => category.key);
+  const beforeLabels = chipLabels(root);
+
+  shuffleBtn(root).dispatchEvent({ type: 'click' });
+  const afterKeys = controller.getState().sample.map((category) => category.key);
+  const afterLabels = chipLabels(root);
+  assert.equal(afterKeys.length, 10);
+  assert.equal(new Set(afterKeys).size, 10);
+  assert.notDeepEqual(afterKeys, beforeKeys, 'Otra muestra draws a new sample');
+  assert.notDeepEqual(afterLabels, beforeLabels);
+  assert.deepEqual(afterLabels, controller.getState().sample.map((category) => category.label));
+  assert.equal(byClass(root, 'basta-p-title')[0].textContent, 'Revoltijo');
+});
+
+test('Jugar starts a round whose rows are the previewed sample in exact order', () => {
+  const storage = memoryStorage();
+  const { root, controller } = mount({ storage });
+  selectMode(root, 'revoltijo');
+  const previewSample = controller.getState().sample;
+  const previewLabels = chipLabels(root);
+  assert.equal(previewLabels.length, 10);
+
+  startRound(root);
+  const state = controller.getState();
+  assert.equal(state.screen, 'round');
+  assert.equal(state.mode, 'revoltijo');
+  assert.match(state.letter, /^[A-Z]$/, 'letter drawn when the round starts');
+  assert.deepEqual(
+    state.categories.map((category) => category.key),
+    previewSample.map((category) => category.key),
+  );
+  const rows = rowsOf(root);
+  assert.equal(rows.length, 10);
+  assert.deepEqual(
+    rows.map((row) => row.getAttribute('data-field')),
+    previewSample.map((category) => category.key),
+    'round rows match the previewed sample order',
+  );
+  assert.deepEqual(
+    rows.map((row) => byClass(row, 'basta-cat')[0].textContent.trim()),
+    previewLabels,
+  );
+  assert.equal(storage.snapshot()[STORAGE_KEY], 'revoltijo');
+});
+
+test('Tradicional uses the 6 fixed categories when Jugar starts the round', () => {
+  const { root, controller } = mount();
+  startRound(root);
+  const state = controller.getState();
+  assert.equal(state.screen, 'round');
+  assert.equal(state.mode, 'trad');
+  assert.deepEqual(state.categories.map((category) => category.key), FIXED_KEYS);
+  const rows = rowsOf(root);
+  assert.equal(rows.length, 6);
+  assert.deepEqual(rows.map((row) => row.getAttribute('data-field')), FIXED_KEYS);
+  assert.deepEqual(
+    rows.map((row) => byClass(row, 'basta-cat')[0].textContent.trim()),
+    FIXED_LABELS,
+  );
+  const inputs = inputsOf(root);
+  assert.equal(inputs.length, 6);
+  inputs.forEach((input, index) => {
+    assert.equal(input.getAttribute('enterkeyhint'), index === 5 ? 'done' : 'next');
+  });
+});
+
+test('keyboard arrows move selection and roving tabindex in the radiogroup', () => {
+  const { root, controller } = mount();
+  const group = byRole(root, 'radiogroup');
+  const trad = radioByMode(root, 'trad');
+  const revoltijo = radioByMode(root, 'revoltijo');
+
+  trad.focus();
+  group.dispatchEvent({ type: 'keydown', key: 'ArrowRight' });
+  assert.equal(document.activeElement, revoltijo, 'focus moves to the next radio');
+  assert.equal(revoltijo.getAttribute('aria-checked'), 'true');
+  assert.equal(revoltijo.getAttribute('tabindex'), '0');
+  assert.equal(trad.getAttribute('aria-checked'), 'false');
+  assert.equal(trad.getAttribute('tabindex'), '-1');
+  assert.equal(controller.getState().mode, 'revoltijo');
+  assert.equal(chipsOf(root).length, 10);
+
+  group.dispatchEvent({ type: 'keydown', key: 'ArrowLeft' });
+  assert.equal(document.activeElement, trad);
+  assert.equal(trad.getAttribute('aria-checked'), 'true');
+  assert.equal(trad.getAttribute('tabindex'), '0');
+  assert.equal(revoltijo.getAttribute('aria-checked'), 'false');
+  assert.equal(revoltijo.getAttribute('tabindex'), '-1');
+  assert.equal(controller.getState().mode, 'trad');
+  assert.equal(chipsOf(root).length, 6);
+
+  group.dispatchEvent({ type: 'keydown', key: 'ArrowUp' });
+  assert.equal(controller.getState().mode, 'revoltijo', 'ArrowUp wraps to Revoltijo');
+  group.dispatchEvent({ type: 'keydown', key: 'Home' });
+  assert.equal(controller.getState().mode, 'trad', 'Home picks the first mode');
+  group.dispatchEvent({ type: 'keydown', key: 'End' });
+  assert.equal(controller.getState().mode, 'revoltijo', 'End picks the last mode');
+});
+
+test('remembered mode is restored on mount and the last-round chip explains it', () => {
+  const storage = memoryStorage({ [STORAGE_KEY]: 'revoltijo' });
+  const { root, controller } = mount({ storage });
+  const state = controller.getState();
+  assert.equal(state.screen, 'mode');
+  assert.equal(state.mode, 'revoltijo');
+  assert.equal(radioByMode(root, 'revoltijo').getAttribute('aria-checked'), 'true');
+  assert.equal(radioByMode(root, 'trad').getAttribute('aria-checked'), 'false');
+  assert.equal(chipsOf(root).length, 10);
+  assert.equal(rememberChip(root).hidden, false);
+  assert.match(rememberChip(root).textContent, /Tu última ronda fue con Revoltijo/);
+});
+
+test('localStorage failure is tolerated: default Tradicional, live switching and playing still work', () => {
+  const throwing = {
+    getItem() { throw new Error('blocked'); },
+    setItem() { throw new Error('blocked'); },
+  };
+  const { root, controller } = mount({ storage: throwing });
+  assert.equal(controller.getState().screen, 'mode');
+  assert.equal(controller.getState().mode, 'trad');
+  assert.equal(chipsOf(root).length, 6);
+  selectMode(root, 'revoltijo');
+  assert.equal(chipsOf(root).length, 10);
+  startRound(root);
+  assert.equal(rowsOf(root).length, 10);
+  assert.equal(controller.getState().screen, 'round');
+});
+
+test('a throwing localStorage global also falls back to Tradicional', () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    get() { throw new Error('denied'); },
+  });
+  try {
+    const { root, controller } = mount();
+    assert.equal(controller.getState().mode, 'trad');
+    assert.equal(chipsOf(root).length, 6);
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor);
+    else delete globalThis.localStorage;
+  }
+});
+
+test('mode screen player copy contains no IA/AI mention', () => {
+  const { root } = mount();
+  assert.doesNotMatch(root.textContent, /\b(ia|ai)\b/i);
+  selectMode(root, 'revoltijo');
+  assert.doesNotMatch(root.textContent, /\b(ia|ai)\b/i);
+});
+
+// ---- round screen (existing behavior preserved) ----------------------------
+
+test('a Revoltijo round shows 10 random category rows with labels, icons, hints and 44px inputs', () => {
+  const { root, controller } = mount();
+  selectMode(root, 'revoltijo');
+  startRound(root);
   const rows = rowsOf(root);
   assert.equal(rows.length, ROUND_CATEGORY_COUNT);
   assert.equal(rows.length, 10);
@@ -225,7 +492,9 @@ test('a round shows 10 random category rows with labels, icons, hints and 44px i
 });
 
 test('BASTA enables only with all 10 valid answers and keeps the exact hint copy', () => {
-  const { root, controller } = mount(23);
+  const { root, controller } = mount({ seed: 23 });
+  selectMode(root, 'revoltijo');
+  startRound(root);
   const { letter } = controller.getState();
   const inputs = inputsOf(root);
   for (let i = 0; i < 9; i += 1) fill(inputs[i], `${letter}cosa${i}`);
@@ -245,33 +514,105 @@ test('BASTA enables only with all 10 valid answers and keeps the exact hint copy
   assert.equal(bastaBtn(root).disabled, false);
 });
 
-test('Otra ronda clears answers and draws a fresh 10-category round', () => {
-  const { root, controller } = mount(31);
+test('Otra ronda after a Revoltijo round returns to the mode screen with the remembered mode and a fresh sample', () => {
+  const storage = memoryStorage();
+  const { root, controller } = mount({ seed: 31, storage });
+  selectMode(root, 'revoltijo');
+  startRound(root);
   const first = controller.getState();
   assert.equal(first.categories.length, 10);
-  const inputs = inputsOf(root);
-  for (let i = 0; i < 10; i += 1) fill(inputs[i], `${first.letter}cosa${i}`);
-  assert.equal(bastaBtn(root).disabled, false);
+  finishRound(root, controller);
 
-  bastaBtn(root).dispatchEvent({ type: 'click' });
   const endRows = rowsOf(root);
   assert.equal(endRows.length, 10, 'end screen lists the 10 categories');
   assert.ok(root.textContent.includes('Ronda terminada'));
+  const roundKeys = first.categories.map((category) => category.key);
 
   bastaBtn(root).dispatchEvent({ type: 'click' });
-  const next = controller.getState();
-  assert.equal(next.categories.length, 10);
-  assert.equal(new Set(next.categories.map((category) => category.key)).size, 10);
-  assert.equal(rowsOf(root).length, 10);
-  assert.deepEqual(Object.values(next.answers), Array(10).fill(''));
+  const back = controller.getState();
+  assert.equal(back.screen, 'mode', 'Otra ronda goes back to the mode screen');
+  assert.equal(back.mode, 'revoltijo', 'the remembered mode is preselected');
+  assert.equal(radioByMode(root, 'revoltijo').getAttribute('aria-checked'), 'true');
+  assert.equal(dockHint(root).textContent, 'Listo: Revoltijo');
+  assert.equal(rowsOf(root).length, 0);
+  assert.equal(back.sample.length, 10);
+  assert.equal(new Set(back.sample.map((category) => category.key)).size, 10);
   assert.notDeepEqual(
-    next.categories.map((category) => category.key),
-    first.categories.map((category) => category.key),
-    'a new round redraws categories',
+    back.sample.map((category) => category.key),
+    roundKeys,
+    'Revoltijo draws a fresh sample when returning',
   );
+  assert.deepEqual(chipLabels(root), back.sample.map((category) => category.label));
+  assert.equal(rememberChip(root).hidden, false);
+  assert.match(rememberChip(root).textContent, /Tu última ronda fue con Revoltijo/);
+  assert.equal(storage.snapshot()[STORAGE_KEY], 'revoltijo');
+
+  startRound(root);
+  const next = controller.getState();
+  assert.equal(next.screen, 'round');
+  assert.equal(rowsOf(root).length, 10);
+  assert.deepEqual(
+    rowsOf(root).map((row) => row.getAttribute('data-field')),
+    back.sample.map((category) => category.key),
+    'the new round uses the fresh previewed sample',
+  );
+  assert.deepEqual(Object.values(next.answers), Array(10).fill(''));
 });
 
-test('player copy contains no IA/AI mention', () => {
+test('Otra ronda after a Tradicional round returns to the mode screen with Tradicional remembered', () => {
+  const storage = memoryStorage();
+  const { root, controller } = mount({ seed: 37, storage });
+  startRound(root);
+  assert.equal(controller.getState().categories.length, 6);
+  finishRound(root, controller);
+  assert.ok(root.textContent.includes('Ronda terminada'));
+  bastaBtn(root).dispatchEvent({ type: 'click' });
+
+  const back = controller.getState();
+  assert.equal(back.screen, 'mode');
+  assert.equal(back.mode, 'trad');
+  assert.equal(radioByMode(root, 'trad').getAttribute('aria-checked'), 'true');
+  assert.deepEqual(chipLabels(root), FIXED_LABELS);
+  assert.equal(dockHint(root).textContent, 'Listo: Basta tradicional');
+  assert.equal(shuffleBtn(root), undefined);
+});
+
+test('Tradicional round validates live, gates BASTA on all six and uses the paper sheet', () => {
+  const { root, controller } = mount({ seed: 41 });
+  startRound(root);
+  const { letter } = controller.getState();
+  assert.ok(byClass(root, 'basta-hoja')[0], 'paper-sheet round screen stays');
+  const inputs = inputsOf(root);
+  assert.equal(inputs.length, 6);
+  for (let i = 0; i < 5; i += 1) fill(inputs[i], `${letter}cosa${i}`);
+  assert.equal(dockHint(root).textContent, 'Te falta 1 categoría');
+  assert.equal(bastaBtn(root).disabled, true);
+  fill(inputs[5], 'otra');
+  assert.equal(inputs[5].getAttribute('aria-invalid'), 'true');
+  assert.equal(byClass(root, 'basta-hint')[5].hidden, false);
+  fill(inputs[5], `${letter}cosa5`);
+  assert.equal(dockHint(root).textContent, '¡Todo listo! Grita BASTA');
+  assert.equal(bastaBtn(root).disabled, false);
+  bastaBtn(root).dispatchEvent({ type: 'click' });
+  assert.ok(root.textContent.includes('Ronda terminada'));
+  assert.equal(rowsOf(root).length, 6);
+});
+
+test('?demo behavior stays: the first round after Jugar shows the 10 s BASTA banner', () => {
+  const { root, controller } = mount({ seed: 43, demo: true });
+  selectMode(root, 'revoltijo');
+  startRound(root);
+  const state = controller.getState();
+  assert.equal(state.finished, 4);
+  assert.equal(state.totalPlayers, 5);
+  assert.match(root.textContent, /4 de 5 ya terminaron/);
+  const banner = byClass(root, 'basta-banner')[0];
+  assert.equal(banner.hidden, false);
+  assert.match(banner.textContent, /¡Alguien gritó BASTA! Te quedan 10 s/);
+});
+
+test('round player copy contains no IA/AI mention', () => {
   const { root } = mount();
+  startRound(root);
   assert.doesNotMatch(root.textContent, /\b(ia|ai)\b/i);
 });

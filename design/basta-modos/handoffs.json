@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "chosen": "02-selector-segmentado.html",
+  "handoffs": {
+    "02-selector-segmentado.html": {
+      "status": "in_progress",
+      "queued": true,
+      "sentAt": "2026-12-16T02:55:46.835Z",
+      "startedAt": "2026-12-16T02:56:10.546Z",
+      "implementedAt": null,
+      "note": "Implementación en curso en feature/basta-categorias: la muestra de «Otra muestra» es la que se juega."
+    }
+  }
+}

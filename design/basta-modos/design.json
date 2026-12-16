@@ -1,0 +1,27 @@
+{
+  "title": "Basta — elegir modo de juego",
+  "brief": "Pantalla de selección de modo antes de arrancar la ronda de Basta (juego local de un solo dispositivo, sin salas ni códigos). Exactamente dos modos: «Basta tradicional» (las 6 categorías fijas de siempre: Nombre, Apellido, Lugar, Flor o fruto, Animal, Cosa, como en la hoja actual) y el modo estilo Scattergories, llamado aquí «Revoltijo» (nombre propuesto; alternativas de copy fuera de la UI: «Basta Mix» y «Ruleta de categorías»), que sortea 10 categorías al azar de un pozo de 612. La letra se sortea al empezar la ronda en ambos. Móvil primero 390x844, lenguaje de cartelera (boletos con muescas y perforación, tipografía 800-900, bandas de color, kicker rotado) y tokens de design/system.md. Cada artboard trae estados en tablist (Elegir, Listo y Última ronda recordada; Foco o Voltear según el caso), radiogroup accesible con aria-checked, objetivos táctiles de 44px o más, foco visible, prefers-reduced-motion, safe areas y memoria del último modo.",
+  "artboards": [
+    {
+      "file": "01-tickets-lado-a-lado.html",
+      "title": "Boletos lado a lado",
+      "tradeoff": "Dos boletos grandes apilados, uno por modo, con el lenguaje de la cartelera: elección clarísima y dedo fácil con una mano; ocupa más alto y no enseña la muestra de categorías al azar.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "02-selector-segmentado.html",
+      "title": "Selector segmentado",
+      "tradeoff": "Control segmentado compacto con previa en vivo de la ronda (las 6 fijas o 10 al azar con «Otra muestra»): la más informativa y la que menos alto gasta; el texto de cada segmento va más chico y los dos modos pesan casi igual.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "03-baraja.html",
+      "title": "Baraja",
+      "tradeoff": "Dos cartas altas de baraja con muestra mini y volteo para ver la lista completa: la más lúdica y táctil; los nombres y categorías van más apretados y el volteo agrega un toque extra antes de elegir.",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "arrangement": "free",
+  "positions": {
+    "system": {
+      "x": 0,
+      "y": 3
+    },
+    "01-tickets-lado-a-lado.html": {
+      "x": 470,
+      "y": 3
+    },
+    "02-selector-segmentado.html": {
+      "x": 940,
+      "y": 3
+    },
+    "03-baraja.html": {
+      "x": 1400,
+      "y": 0
+    }
+  }
+}
