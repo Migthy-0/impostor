@@ -107,11 +107,12 @@ gated behind `import.meta.env.DEV` and never reaches Supabase:
 - `http://localhost:4321/impostor/?demo=rooms` — fake open/playing/full rooms.
 - `http://localhost:4321/impostor/?demo=rooms&lobby=blocked|ready|waiting|closed` — lobby states.
 
-Do **not** run the live `e2e/` specs as part of safe verification:
-`game.spec.mjs`, `two-impostors.spec.mjs`, `duplicate-name.spec.mjs` and
-`subasta-end-room.spec.mjs` create and delete real rooms in a real Supabase.
-`mobile.spec.mjs` is read-only (layout and tap-target checks against `E2E_URL`)
-and never writes, but it still needs a running deployed build.
+The browser `e2e/` specs are safe too: they run against a local `pnpm dev`
+server and the in-memory `e2e/support/fake-supabase.mjs` backend, so Supabase
+calls are mocked, no request leaves the machine, and no real rooms or players
+are created or deleted (see `e2e/README.md`). `mobile.spec.mjs` uses local demo
+data. They still need Playwright and a running dev server; run them explicitly
+with the commands in `e2e/README.md`.
 
 ## Basta (local)
 
@@ -203,16 +204,15 @@ keep running. Every game therefore has a small boot module
 
 ## Deploy
 
-Production runs on Vercel. The primary domain is <https://play.migthy.dev>.
-`vercel.json` declares permanent (308) host-aware redirects from `migthy.dev`
-and `www.migthy.dev` to `https://play.migthy.dev`, preserving the path and query
-string. Because the rules match only those two hosts, `play.migthy.dev` itself,
-Vercel preview deployment URLs and localhost are unaffected.
+Production runs on Vercel. <https://play.migthy.dev> is the only custom domain
+for this games app. `vercel.json` declares no host redirects, so
+`play.migthy.dev`, the `.vercel.app` aliases, Vercel preview deployment URLs and
+localhost are all served directly.
 
-Project-level domain settings are outside this repository: in Vercel, attach
-`play.migthy.dev`, `migthy.dev` and `www.migthy.dev` to the project and set
-`play.migthy.dev` as the production domain (the legacy two must be attached for
-their redirects to take effect).
+`migthy.dev` and `www.migthy.dev` belong to Ale's portfolio, not to this games
+project: they are not served or redirected by this repository. They must stay
+unattached here; if either host is still attached to this Vercel project,
+detach it in the Vercel project settings → Domains.
 
 The production deployment is also reachable through its Vercel aliases:
 <https://gaming-migthy.vercel.app>, <https://migthy-gaming.vercel.app> and
