@@ -336,13 +336,41 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
     lastSnapJson = JSON.stringify(config.game_state);
   }
 
+  /** Host-only item-clear RPC: removes every phone's row for one lot. */
+  async function clearItemRegistrations(index) {
+    if (!isRoomMode) return true;
+    if (!state.isHost) return false;
+    const { error } = await supabase.rpc('subasta_clear_item', {
+      p_code: code,
+      p_item_index: index,
+    });
+    if (error) {
+      console.error('subasta clear item', error.message);
+      return false;
+    }
+    return true;
+  }
+
   async function clearAllRegistrations() {
-    if (!isRoomMode) return;
-    const { error } = await supabase
+    if (!isRoomMode || !state.isHost) return;
+    const { data: rows, error: readError } = await supabase
       .from('subasta_registrations')
-      .delete()
+      .select('item_index')
       .eq('room_code', code);
-    if (error) console.error('subasta clear registrations', error.message);
+    if (readError) {
+      console.error('subasta read registrations', readError.message);
+      return;
+    }
+    const indices = [
+      ...new Set(
+        (Array.isArray(rows) ? rows : [])
+          .map((row) => Number(row?.item_index))
+          .filter((index) => Number.isInteger(index) && index >= 0),
+      ),
+    ];
+    for (const index of indices) {
+      if (!(await clearItemRegistrations(index))) return;
+    }
   }
 
   async function writeRegistration(index, winnerId, price) {
@@ -365,13 +393,14 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
     return true;
   }
 
-  async function removeRegistration(index) {
+  async function removeOwnRegistration(index) {
     if (!isRoomMode) return true;
     const { error } = await supabase
       .from('subasta_registrations')
       .delete()
       .eq('room_code', code)
-      .eq('item_index', index);
+      .eq('item_index', index)
+      .eq('player_id', state.playerId);
     if (error) {
       console.error('subasta remove registration', error.message);
       return false;
@@ -687,7 +716,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
     if (isFinished(lots, gameState.players)) return;
     showToast(`${itemName} → ${player.name} por $${price} ·`, async () => {
       livePrice = beforePrice;
-      await removeRegistration(index);
+      await removeOwnRegistration(index);
       if (state.isHost) await reconcileRegistrations();
       else render();
     });
@@ -909,7 +938,11 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
     }
 
     // Keep the sheet open (and its confirm state) when the delete is rejected.
-    const ok = await removeRegistration(index);
+    // The host clears every phone's rows for the lot through the scoped RPC;
+    // anyone else can only delete their own row (RLS enforces the same rule).
+    const ok = state.isHost
+      ? await clearItemRegistrations(index)
+      : await removeOwnRegistration(index);
     if (!ok) {
       showFixError('No se pudo guardar. Intenta de nuevo.');
       return;

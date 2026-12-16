@@ -171,8 +171,21 @@ function makeSupabase() {
     roomUpdates: [],
     regUpserts: [],
     regDeletes: 0,
+    regDeleteFilters: [],
     regUpsertError: null,
     regDeleteError: null,
+    rpcCalls: [],
+    rpcError: null,
+    rpc(name, args) {
+      client.rpcCalls.push({ name, args });
+      if (client.rpcError) return Promise.resolve({ data: null, error: client.rpcError });
+      if (name === 'subasta_clear_item') {
+        client.registrations = client.registrations.filter(
+          (row) => !(row.room_code === args?.p_code && row.item_index === args?.p_item_index),
+        );
+      }
+      return Promise.resolve({ data: null, error: null });
+    },
     channels: [],
     from(table) {
       const q = { table, select: null, filters: [], orders: [], deleting: false };
@@ -216,7 +229,10 @@ function makeSupabase() {
         },
         delete() {
           q.deleting = true;
-          if (table === 'subasta_registrations') client.regDeletes += 1;
+          if (table === 'subasta_registrations') {
+            client.regDeletes += 1;
+            client.regDeleteFilters.push(q.filters);
+          }
           return builder;
         },
         then(onF, onR) {
@@ -944,7 +960,21 @@ test('room mode correction updates the registration row and removal deletes it',
   click(byId(screen, 'fix-remove-btn'));
   click(byId(screen, 'fix-confirm-yes'));
   await flushAll(20);
-  assert.ok(m.supabase.regDeletes >= 1, 'removing a lot must delete its registration rows');
+  const clearCall = m.supabase.rpcCalls.find(
+    (c) => c.name === 'subasta_clear_item' && c.args?.p_item_index === 1,
+  );
+  assert.ok(clearCall, 'host removal must clear the item through the scoped RPC');
+  assert.deepEqual(clearCall.args, { p_code: 'CODE', p_item_index: 1 });
+  assert.equal(
+    m.supabase.registrations.some((r) => r.item_index === 1),
+    false,
+    'removing a lot must delete its registration rows',
+  );
+  assert.equal(
+    m.supabase.registrations.some((r) => r.item_index === 0),
+    true,
+    'clearing one item must not delete registrations for another item',
+  );
   const removedSave = [...m.supabase.roomUpdates].reverse().find((p) => p.config);
   assert.equal(removedSave.config.game_state.lots[1].winner_id, null);
   assert.equal(text(firstClass(screen, 'item-name')), 'B', 'the removed lot becomes the current pending lot');
@@ -1076,10 +1106,235 @@ test('room mode undo deletes the registration row and the host mirrors the lot b
   click(firstClass(firstClass(screen, 'toast'), 'toast-undo'));
   await flushAll(20);
   assert.ok(m.supabase.regDeletes >= 1, 'undo must delete the registration row');
+  const undoFilters = m.supabase.regDeleteFilters.at(-1) ?? [];
+  assert.ok(undoFilters.some(([col, val]) => col === 'room_code' && val === 'CODE'));
+  assert.ok(undoFilters.some(([col, val]) => col === 'item_index' && val === 2));
+  assert.ok(
+    undoFilters.some(([col, val]) => col === 'player_id' && val === 'p1'),
+    'undo must delete only the caller own row',
+  );
+  assert.equal(
+    m.supabase.rpcCalls.filter((c) => c.name === 'subasta_clear_item').length,
+    0,
+    'normal undo uses own-row DELETE, not the host item-clear RPC',
+  );
   const after = [...m.supabase.roomUpdates].reverse().find((p) => p.config);
   assert.equal(after.config.game_state.lots[2].winner_id, null);
   assert.equal(text(firstClass(screen, 'item-name')), 'C');
   assert.ok(m.supabase.roomUpdates.length > before);
+});
+
+test('host item-clear clears every phone row for that item through the scoped RPC and preserves invariants', async () => {
+  const items = itemsOf(['A', 'B', 'C']);
+  const room = {
+    id: 'CODE',
+    state: 'playing',
+    config: {
+      game: 'subasta',
+      auction_theme: 'Dragon Ball',
+      catalog: items,
+      game_state: {
+        item_index: 2,
+        players: [
+          { id: 'host', name: 'Hosta', money: 18, items: [{ name: 'A', cost: 2 }], slots: 4 },
+          { id: 'p2', name: 'Beto', money: 17, items: [{ name: 'B', cost: 3 }], slots: 4 },
+        ],
+        order: [0, 1],
+        starter_index: 0,
+        lots: [
+          { index: 0, name: 'A', winner_id: 'host', price: 2, auto: false },
+          { index: 1, name: 'B', winner_id: 'p2', price: 3, auto: false },
+          { index: 2, name: 'C', winner_id: null, price: 0, auto: false },
+        ],
+      },
+    },
+  };
+  m.supabase.registrations = [
+    { room_code: 'CODE', item_index: 0, player_id: 'host', winner_id: 'host', price: 2, confirmed: true, created_at: '2026-01-01T00:00:00Z' },
+    { room_code: 'CODE', item_index: 1, player_id: 'host', winner_id: 'p2', price: 3, confirmed: true, created_at: '2026-01-01T00:00:01Z' },
+    { room_code: 'CODE', item_index: 1, player_id: 'p2', winner_id: 'p2', price: 3, confirmed: true, created_at: '2026-01-01T00:00:02Z' },
+  ];
+  const screen = await mountRoom({ host: true, room, playerId: 'host' });
+  await flushAll(8);
+
+  const fixB = byClass(screen, 'hist-fix').find((b) => b.getAttribute('data-lot') === '1');
+  click(fixB);
+  click(byId(screen, 'fix-remove-btn'));
+  click(byId(screen, 'fix-confirm-yes'));
+  await flushAll(20);
+
+  const clearCalls = m.supabase.rpcCalls.filter((c) => c.name === 'subasta_clear_item');
+  assert.deepEqual(clearCalls, [{ name: 'subasta_clear_item', args: { p_code: 'CODE', p_item_index: 1 } }]);
+  assert.equal(m.supabase.regDeletes, 0, 'host item-clear must use the RPC, not a broad table DELETE');
+  assert.equal(m.supabase.registrations.some((r) => r.item_index === 1), false);
+  assert.equal(m.supabase.registrations.some((r) => r.item_index === 0), true);
+  const saved = [...m.supabase.roomUpdates].reverse().find((p) => p.config).config.game_state;
+  assert.equal(saved.lots[0].winner_id, 'host');
+  assert.equal(saved.lots[0].price, 2);
+  assert.equal(saved.lots[1].winner_id, null);
+  assert.equal(saved.lots[1].price, 0);
+  assert.equal(saved.players.find((p) => p.id === 'host').money, 18);
+  assert.equal(saved.players.find((p) => p.id === 'p2').money, 20);
+  assert.deepEqual(saved.players.find((p) => p.id === 'p2').items, []);
+});
+
+test('a joiner removal deletes only its own row via DELETE and never calls item-clear', async () => {
+  const items = itemsOf(['A', 'B', 'C']);
+  const room = {
+    id: 'CODE',
+    state: 'playing',
+    config: {
+      game: 'subasta',
+      auction_theme: 'Dragon Ball',
+      catalog: items,
+      game_state: {
+        item_index: 2,
+        players: [
+          { id: 'p1', name: 'Ana', money: 18, items: [{ name: 'A', cost: 2 }], slots: 4 },
+          { id: 'p2', name: 'Beto', money: 17, items: [{ name: 'B', cost: 3 }], slots: 4 },
+        ],
+        order: [0, 1],
+        starter_index: 0,
+        lots: [
+          { index: 0, name: 'A', winner_id: 'p1', price: 2, auto: false },
+          { index: 1, name: 'B', winner_id: 'p2', price: 3, auto: false },
+          { index: 2, name: 'C', winner_id: null, price: 0, auto: false },
+        ],
+      },
+    },
+  };
+  m.supabase.registrations = [
+    { room_code: 'CODE', item_index: 1, player_id: 'p1', winner_id: 'p2', price: 3, confirmed: true, created_at: '2026-01-01T00:00:01Z' },
+    { room_code: 'CODE', item_index: 1, player_id: 'p2', winner_id: 'p2', price: 3, confirmed: true, created_at: '2026-01-01T00:00:02Z' },
+  ];
+  const screen = await mountRoom({ host: false, room, playerId: 'p2' });
+  await flushAll(8);
+
+  const fixB = byClass(screen, 'hist-fix').find((b) => b.getAttribute('data-lot') === '1');
+  click(fixB);
+  click(byId(screen, 'fix-remove-btn'));
+  click(byId(screen, 'fix-confirm-yes'));
+  await flushAll(20);
+
+  assert.equal(
+    m.supabase.rpcCalls.filter((c) => c.name === 'subasta_clear_item').length,
+    0,
+    'a joiner is not allowed to run the host item-clear RPC',
+  );
+  const filters = m.supabase.regDeleteFilters.at(-1) ?? [];
+  assert.ok(filters.some(([col, val]) => col === 'room_code' && val === 'CODE'));
+  assert.ok(filters.some(([col, val]) => col === 'item_index' && val === 1));
+  assert.ok(
+    filters.some(([col, val]) => col === 'player_id' && val === 'p2'),
+    'joiner removal must be scoped to its own player_id',
+  );
+  assert.deepEqual(
+    m.supabase.registrations.map((r) => [r.item_index, r.player_id]),
+    [[1, 'p1']],
+    'the other phone registration must survive an own-row removal',
+  );
+});
+
+test('a failed host item-clear keeps the correction sheet open, keeps rows and shows the error', async () => {
+  const items = itemsOf(['A', 'B', 'C']);
+  const room = {
+    id: 'CODE',
+    state: 'playing',
+    config: {
+      game: 'subasta',
+      auction_theme: 'Dragon Ball',
+      catalog: items,
+      game_state: {
+        item_index: 2,
+        players: [
+          { id: 'host', name: 'Hosta', money: 18, items: [{ name: 'A', cost: 2 }], slots: 4 },
+          { id: 'p2', name: 'Beto', money: 17, items: [{ name: 'B', cost: 3 }], slots: 4 },
+        ],
+        order: [0, 1],
+        starter_index: 0,
+        lots: [
+          { index: 0, name: 'A', winner_id: 'host', price: 2, auto: false },
+          { index: 1, name: 'B', winner_id: 'p2', price: 3, auto: false },
+          { index: 2, name: 'C', winner_id: null, price: 0, auto: false },
+        ],
+      },
+    },
+  };
+  m.supabase.registrations = [
+    { room_code: 'CODE', item_index: 1, player_id: 'host', winner_id: 'p2', price: 3, confirmed: true, created_at: '2026-01-01T00:00:01Z' },
+    { room_code: 'CODE', item_index: 1, player_id: 'p2', winner_id: 'p2', price: 3, confirmed: true, created_at: '2026-01-01T00:00:02Z' },
+  ];
+  const screen = await mountRoom({ host: true, room, playerId: 'host' });
+  await flushAll(8);
+  m.supabase.rpcError = { message: 'not the host of this room' };
+
+  const fixB = byClass(screen, 'hist-fix').find((b) => b.getAttribute('data-lot') === '1');
+  click(fixB);
+  click(byId(screen, 'fix-remove-btn'));
+  click(byId(screen, 'fix-confirm-yes'));
+  await flushAll(20);
+
+  assert.deepEqual(
+    m.supabase.rpcCalls.filter((c) => c.name === 'subasta_clear_item'),
+    [{ name: 'subasta_clear_item', args: { p_code: 'CODE', p_item_index: 1 } }],
+  );
+  assert.equal(byId(screen, 'fix-layer').hidden, false, 'failure must keep the correction sheet open');
+  const warning = byId(screen, 'fix-error');
+  assert.equal(warning.hidden, false);
+  assert.match(text(warning), /No se pudo guardar/);
+  assert.equal(
+    m.supabase.registrations.filter((r) => r.item_index === 1).length,
+    2,
+    'the registration rows survive a rejected item-clear',
+  );
+  const configSaves = m.supabase.roomUpdates.filter((p) => p.config);
+  assert.equal(configSaves.length, 0, 'a failed clear must not save a removed lot');
+  assert.equal(
+    byClass(screen, 'hist-row').some((r) => text(firstClass(r, 'hist-item')) === 'B'),
+    true,
+    'the lot stays recorded in Últimos lotes on failure',
+  );
+});
+
+test('host startup clears stale registrations through item-clear RPC for each existing item only', async () => {
+  const items = itemsOf(['A', 'B', 'C']);
+  const room = {
+    id: 'CODE',
+    state: 'playing',
+    config: { game: 'subasta', auction_theme: 'Dragon Ball', catalog: items },
+  };
+  m.supabase.registrations = [
+    { room_code: 'CODE', item_index: 2, player_id: 'p2', winner_id: 'p2', price: 4, confirmed: true, created_at: '2026-01-01T00:00:01Z' },
+    { room_code: 'CODE', item_index: 0, player_id: 'p2', winner_id: 'host', price: 2, confirmed: true, created_at: '2026-01-01T00:00:02Z' },
+    { room_code: 'OTHER', item_index: 1, player_id: 'p2', winner_id: 'p2', price: 1, confirmed: true, created_at: '2026-01-01T00:00:03Z' },
+  ];
+  await mountRoom({
+    host: true,
+    room,
+    playerId: 'host',
+    roster: [
+      { id: 'host', name: 'Hosta' },
+      { id: 'p2', name: 'Beto' },
+    ],
+  });
+  await flushAll(30);
+
+  assert.deepEqual(
+    m.supabase.rpcCalls
+      .filter((c) => c.name === 'subasta_clear_item')
+      .map((c) => c.args)
+      .sort((a, b) => a.p_item_index - b.p_item_index),
+    [
+      { p_code: 'CODE', p_item_index: 0 },
+      { p_code: 'CODE', p_item_index: 2 },
+    ],
+  );
+  assert.equal(m.supabase.regDeletes, 0, 'startup clear must not use an open table DELETE');
+  assert.deepEqual(
+    m.supabase.registrations.map((r) => [r.room_code, r.item_index]),
+    [['OTHER', 1]],
+    'other rooms stay untouched',
+  );
 });
 
 // ---- host conflict feedback on rejected reconcile candidates --------------

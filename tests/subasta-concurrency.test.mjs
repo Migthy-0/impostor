@@ -257,3 +257,49 @@ test('(6) an over-budget correction is rejected and keeps the valid previous lot
   assert.deepEqual(accepted.rejected, []);
   assert.equal(accepted.lots[0].price, 12, 'a correction that leaves exactly $0 is accepted');
 });
+
+test('(7) own-row removal keeps another phone proposal authoritative and host item-clear releases the lot', () => {
+  const lots = buildLots(ITEMS_2);
+  lots[0] = { ...lots[0], winner_id: 'p1', price: 4, auto: false };
+  const otherPhoneRow = {
+    item_index: 0,
+    player_id: 'p2',
+    winner_id: 'p2',
+    price: 6,
+    confirmed: true,
+    created_at: '2026-01-01T00:00:02Z',
+  };
+
+  // p1 deleted only its own row; the remaining p2 row still reconciles by
+  // consensus and conserves money/slots.
+  const afterOwnRemoval = reconcileLots({
+    lots,
+    rows: [otherPhoneRow],
+    seenIndices: [0],
+    maxIndex: ITEMS_2.length,
+    players: PLAYERS,
+  });
+  assert.deepEqual(afterOwnRemoval.corrected, [0]);
+  assert.equal(afterOwnRemoval.lots[0].winner_id, 'p2');
+  assert.equal(afterOwnRemoval.lots[0].price, 6);
+  assert.equal(playerStats(afterOwnRemoval.lots, PLAYERS).p1.money, BASE_MONEY);
+  assert.equal(playerStats(afterOwnRemoval.lots, PLAYERS).p2.money, BASE_MONEY - 6);
+
+  // The host's scoped item-clear removes every row for that item: the lot
+  // returns to pending and the previous winner's money/items are released.
+  const afterHostClear = reconcileLots({
+    lots: afterOwnRemoval.lots,
+    rows: [],
+    seenIndices: afterOwnRemoval.seen,
+    maxIndex: ITEMS_2.length,
+    players: PLAYERS,
+  });
+  assert.deepEqual(afterHostClear.removed, [0]);
+  assert.equal(afterHostClear.lots[0].winner_id, null);
+  assert.equal(afterHostClear.lots[0].price, 0);
+  const rebuilt = recomputePlayers(PLAYERS, afterHostClear.lots);
+  for (const player of rebuilt) {
+    assert.equal(player.money, BASE_MONEY);
+    assert.deepEqual(player.items, []);
+  }
+});
