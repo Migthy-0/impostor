@@ -79,17 +79,13 @@ registerScreen('result', () => {
     );
   };
 
-  /** Resolve impostor rows from the reveal payload (old result rows as fallback). */
+  /** Resolve impostor rows from the reveal payload (old result names as fallback). */
   const impostorPlayers = (res) => {
     if (Array.isArray(res.impostor_players) && res.impostor_players.length) {
       return res.impostor_players;
     }
     const names = Array.isArray(res.impostors) ? res.impostors : [];
-    const votes = Array.isArray(res.votes) ? res.votes : [];
-    return names.map((name) => {
-      const row = votes.find((v) => v.name === name);
-      return { id: row?.id ?? name, name, avatar: row?.avatar ?? null };
-    });
+    return names.map((name) => ({ id: name, name, avatar: null }));
   };
 
   const renderResult = (res) => {

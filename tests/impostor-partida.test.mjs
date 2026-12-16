@@ -333,7 +333,7 @@ test('reparto renders the cartelera count ticket with the preserved countdown ho
     { id: 'p4', name: 'Chuy' },
     { id: 'p5', name: 'Mamá' },
   ];
-  m.state.room = { config: { impostors: 1, vote_seconds: 25 } };
+  m.state.room = { config: { impostors: 1 } };
   const startedAt = new Date(Date.now() + 2000).toISOString();
   const shell = m.screens['countdown']({ startedAt });
 
@@ -373,7 +373,7 @@ test('reparto renders the cartelera count ticket with the preserved countdown ho
 async function mountCard({ isImpostor = false, word = 'tacos', companions = null, playersCount = 5 } = {}) {
   m.tables = {
     hands: { data: { word, is_impostor: isImpostor, room_code: 'K7Q2', companions, hint: '' }, error: null },
-    rooms: { data: { config: { category: 'comida', impostors: 1, vote_seconds: 25 } }, error: null },
+    rooms: { data: { config: { category: 'comida', impostors: 1 } }, error: null },
     players: { data: null, count: playersCount, error: null },
   };
   const shell = m.screens['card']();
@@ -550,7 +550,6 @@ test('resultado reveals the impostor player with avatar and the word, with no vo
       impostors: ['Beto'],
       impostor_players: [{ id: 'p2', name: 'Beto', avatar: 'cat' }],
       word: 'Tacos',
-      votes: [],
     },
   });
 
@@ -594,7 +593,6 @@ test('resultado lists multiple impostors and keeps the guest waiting on the host
         { id: 'p5', name: 'Dany', avatar: null },
       ],
       word: 'Tacos',
-      votes: [],
     },
   });
   const rows = findAllByClass(findByClass(shell, 'result-ticket'), 'impostor-row');
@@ -643,8 +641,6 @@ test('legacy voting copy and screens are gone from the Impostor client', () => {
     /Perdiste/,
     /Omitir voto/,
     /¿Quién es el impostor\?/,
-    /cast-vote/,
-    /vote_ready/,
     /Revelar impostor al expulsar/,
     /registerScreen\('vote'/,
     /vote-ticket/,
@@ -691,7 +687,6 @@ test('carta y resultado label the room exit «Salir de la sala» and keep leavin
       impostors: ['Beto'],
       impostor_players: [{ id: 'p2', name: 'Beto', avatar: 'cat' }],
       word: 'Tacos',
-      votes: [],
     },
   });
   const resultBack = findByClass(resultShell, 'back');

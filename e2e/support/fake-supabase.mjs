@@ -12,20 +12,13 @@
  *     `{ blocked }`, a list of any external request it had to abort (a test can
  *     assert it stays empty — a leaked Supabase call would show up there);
  *   - when a `backend` is passed, also fakes auth, PostgREST (rooms/players/
- *     hands/votes/subasta_registrations + join_room/vote_ready/subasta_scores),
- *     the Impostor edge functions (start-round/cast-vote/round-action) and the
- *     Phoenix realtime channel, so several browser contexts can share one room
- *     like real phones on one Supabase project.
+ *     hands/subasta_registrations/auction_scores + join_room/subasta_scores),
+ *     the Impostor edge functions (start-round/round-action) and the Phoenix
+ *     realtime channel, so several browser contexts can share one room like
+ *     real phones on one Supabase project.
  */
 
-import {
-  alivePlayers,
-  resolveVote,
-  finalResult,
-  revealResult,
-  publicElimination,
-  SKIP,
-} from '../../supabase/functions/_shared/round-rules.js';
+import { revealResult } from '../../supabase/functions/_shared/round-rules.js';
 
 const GALLERY = new Set([
   'cat', 'dog', 'rabbit', 'ghost', 'skull', 'crown', 'flame', 'star',
@@ -36,7 +29,6 @@ const TABLES = new Set([
   'rooms',
   'players',
   'hands',
-  'votes',
   'subasta_registrations',
   'auction_scores',
 ]);
@@ -45,9 +37,8 @@ const TABLES = new Set([
 export function createFakeSupabaseBackend() {
   const backend = {
     rooms: new Map(), // id -> room row
-    players: [], // [{ room_code, id, name, avatar, joined_at, ready_at }]
+    players: [], // [{ room_code, id, name, avatar, joined_at }]
     hands: [], // [{ room_code, player_id, word, is_impostor, companions, hint }]
-    votes: [], // [{ room_code, voter, target, created_at }]
     registrations: [], // subasta_registrations rows
     scores: [], // auction_scores rows
     tokens: new Map(), // access token -> user id
@@ -59,7 +50,6 @@ export function createFakeSupabaseBackend() {
       this.rooms.clear();
       this.players.length = 0;
       this.hands.length = 0;
-      this.votes.length = 0;
       this.registrations.length = 0;
       this.scores.length = 0;
       this.tokens.clear();
@@ -182,7 +172,6 @@ function rowsFor(backend, table) {
   if (table === 'rooms') return [...backend.rooms.values()];
   if (table === 'players') return [...backend.players];
   if (table === 'hands') return [...backend.hands];
-  if (table === 'votes') return [...backend.votes];
   if (table === 'subasta_registrations') return [...backend.registrations];
   if (table === 'auction_scores') return [...backend.scores];
   return [];
@@ -191,15 +180,6 @@ function rowsFor(backend, table) {
 function tokenUser(request, backend) {
   const auth = request.headers()['authorization'] ?? '';
   return backend.userForToken(auth.replace(/^Bearer\s+/i, ''));
-}
-
-function clearReady(backend, roomCode) {
-  for (const player of backend.players.filter((p) => p.room_code === roomCode)) {
-    if (player.ready_at === null || player.ready_at === undefined) continue;
-    const prev = { ...player };
-    player.ready_at = null;
-    backend.emit({ table: 'players', type: 'UPDATE', record: { ...player }, old_record: prev });
-  }
 }
 
 function updateRoom(backend, room, patch) {
@@ -325,7 +305,6 @@ function restInsertOne(backend, table, body) {
       name: body.name,
       avatar: GALLERY.has(body.avatar) ? body.avatar : null,
       joined_at: body.joined_at ?? new Date().toISOString(),
-      ready_at: body.ready_at ?? null,
     };
     backend.players.push(player);
     backend.emit({ table: 'players', type: 'INSERT', record: { ...player }, old_record: {} });
@@ -346,21 +325,6 @@ function restInsertOne(backend, table, body) {
       (p) => p.room_code === row.room_code && p.player_id === row.player_id,
     );
     backend.emit({ table: 'hands', type, record: { ...saved }, old_record: prev });
-    return { row: saved };
-  }
-  if (table === 'votes') {
-    const row = {
-      room_code: body.room_code,
-      voter: body.voter,
-      target: body.target,
-      created_at: body.created_at ?? new Date().toISOString(),
-    };
-    const { row: saved, prev, type } = upsertInto(
-      backend.votes,
-      row,
-      (v) => v.room_code === row.room_code && v.voter === row.voter,
-    );
-    backend.emit({ table: 'votes', type, record: { ...saved }, old_record: prev });
     return { row: saved };
   }
   if (table === 'subasta_registrations') {
@@ -422,13 +386,6 @@ function restUpdate(route, request, backend, table, params) {
       updated.push(row);
       backend.emit({ table: 'subasta_registrations', type: 'UPDATE', record: { ...row }, old_record: prev });
     }
-  } else if (table === 'votes') {
-    for (const row of applyFilters([...backend.votes], params)) {
-      const prev = { ...row };
-      Object.assign(row, body);
-      updated.push(row);
-      backend.emit({ table: 'votes', type: 'UPDATE', record: { ...row }, old_record: prev });
-    }
   }
   return json(route, 200, updated);
 }
@@ -439,12 +396,10 @@ function restDelete(route, request, backend, table, params) {
     for (const room of applyFilters([...backend.rooms.values()], params)) {
       const players = backend.players.filter((p) => p.room_code === room.id);
       const hands = backend.hands.filter((h) => h.room_code === room.id);
-      const votes = backend.votes.filter((v) => v.room_code === room.id);
       const registrations = backend.registrations.filter((r) => r.room_code === room.id);
       const scores = backend.scores.filter((s) => s.room_code === room.id);
       backend.players = backend.players.filter((p) => p.room_code !== room.id);
       backend.hands = backend.hands.filter((h) => h.room_code !== room.id);
-      backend.votes = backend.votes.filter((v) => v.room_code !== room.id);
       backend.registrations = backend.registrations.filter((r) => r.room_code !== room.id);
       backend.scores = backend.scores.filter((s) => s.room_code !== room.id);
       for (const player of players) {
@@ -452,9 +407,6 @@ function restDelete(route, request, backend, table, params) {
       }
       for (const hand of hands) {
         backend.emit({ table: 'hands', type: 'DELETE', record: {}, old_record: hand });
-      }
-      for (const vote of votes) {
-        backend.emit({ table: 'votes', type: 'DELETE', record: {}, old_record: vote });
       }
       for (const registration of registrations) {
         backend.emit({ table: 'subasta_registrations', type: 'DELETE', record: {}, old_record: registration });
@@ -485,13 +437,6 @@ function restDelete(route, request, backend, table, params) {
     backend.hands = backend.hands.filter((h) => !matches.includes(h));
     for (const row of matches) {
       backend.emit({ table: 'hands', type: 'DELETE', record: {}, old_record: row });
-      deleted.push(row);
-    }
-  } else if (table === 'votes') {
-    const matches = applyFilters([...backend.votes], params);
-    backend.votes = backend.votes.filter((v) => !matches.includes(v));
-    for (const row of matches) {
-      backend.emit({ table: 'votes', type: 'DELETE', record: {}, old_record: row });
       deleted.push(row);
     }
   }
@@ -540,54 +485,12 @@ function rpcJoinRoom(route, request, backend) {
       name,
       avatar,
       joined_at: new Date().toISOString(),
-      ready_at: null,
     };
     backend.players.push(player);
     backend.emit({ table: 'players', type: 'INSERT', record: { ...player }, old_record: {} });
   }
   // join_room returns void in the real schema.
   return route.fulfill({ status: 200, contentType: 'application/json', body: '' });
-}
-
-function rpcVoteReady(route, request, backend) {
-  const body = JSON.parse(request.postData() || '{}');
-  const user = tokenUser(request, backend);
-  if (!user) {
-    return json(route, 400, { code: 'P0001', message: 'not signed in', details: null, hint: null });
-  }
-  const code = String(body.p_code ?? '').trim().toUpperCase();
-  const room = backend.rooms.get(code);
-  if (!room) {
-    return json(route, 400, { code: 'P0001', message: 'room not found', details: null, hint: null });
-  }
-  if (room.state !== 'playing') {
-    return json(route, 400, { code: 'P0001', message: 'the round is not running', details: null, hint: null });
-  }
-  const player = backend.players.find((p) => p.room_code === code && p.id === user.id);
-  if (!player) {
-    return json(route, 400, { code: 'P0001', message: 'not a player in this room', details: null, hint: null });
-  }
-  const gone = Array.isArray(room.config?.eliminated) ? room.config.eliminated : [];
-  if (gone.includes(user.id)) {
-    return json(route, 400, { code: 'P0001', message: 'you were eliminated from this game', details: null, hint: null });
-  }
-
-  const prev = { ...player };
-  player.ready_at = new Date().toISOString();
-  backend.emit({ table: 'players', type: 'UPDATE', record: { ...player }, old_record: prev });
-
-  const alive = backend.players.filter((p) => p.room_code === code && !gone.includes(p.id));
-  const ready = alive.filter((p) => p.ready_at).length;
-  if (room.config?.vote_deadline == null && ready >= alive.length && alive.length > 0) {
-    const seconds = Number(room.config?.vote_seconds ?? 25);
-    const deadline = Date.now() + Math.max(0, seconds) * 1000;
-    updateRoom(backend, room, { config: { ...(room.config ?? {}), vote_deadline: deadline } });
-  }
-  return json(route, 200, {
-    ready,
-    of: alive.length,
-    deadline: room.config?.vote_deadline ?? null,
-  });
 }
 
 function rpcSubastaScores(route, request, backend) {
@@ -611,7 +514,6 @@ function restHandler(route, request, backend) {
   if (rpc) {
     if (method !== 'POST') return json(route, 405, { message: 'method not allowed' });
     if (rpc[1] === 'join_room') return rpcJoinRoom(route, request, backend);
-    if (rpc[1] === 'vote_ready') return rpcVoteReady(route, request, backend);
     if (rpc[1] === 'subasta_scores') return rpcSubastaScores(route, request, backend);
     return json(route, 400, { code: 'P0001', message: `unknown rpc ${rpc[1]}`, details: null, hint: null });
   }
@@ -658,14 +560,9 @@ function startRound(route, request, backend) {
   const impostorIds = players.filter((p) => impostorSet.has(p.id)).map((p) => p.id);
   const nameOf = new Map(players.map((p) => [p.id, p.name]));
 
-  clearReady(backend, code);
   for (const old of backend.hands.filter((h) => h.room_code === code)) {
     backend.hands = backend.hands.filter((h) => h !== old);
     backend.emit({ table: 'hands', type: 'DELETE', record: {}, old_record: old });
-  }
-  for (const old of backend.votes.filter((v) => v.room_code === code)) {
-    backend.votes = backend.votes.filter((v) => v !== old);
-    backend.emit({ table: 'votes', type: 'DELETE', record: {}, old_record: old });
   }
 
   for (const player of players) {
@@ -687,12 +584,9 @@ function startRound(route, request, backend) {
   const startedAt = new Date().toISOString();
   const nextConfig = {
     ...config,
-    eliminated: [],
     result: null,
-    votes_cast: 0,
     recent_words: recent,
   };
-  delete nextConfig.vote_deadline;
   updateRoom(backend, room, {
     state: 'playing',
     started_at: startedAt,
@@ -701,163 +595,12 @@ function startRound(route, request, backend) {
   return json(route, 200, { ok: true, round: { started_at: startedAt } });
 }
 
-function castVote(route, request, backend) {
-  const body = JSON.parse(request.postData() || '{}');
-  const code = String(body.room_code ?? '').trim().toUpperCase();
-  const target = body.target;
-  if (!code || !target) return json(route, 400, { error: 'room_code and target required' });
-  const user = tokenUser(request, backend);
-  if (!user) return json(route, 400, { error: 'unauthorized' });
-  const room = backend.rooms.get(code);
-  if (!room) return json(route, 400, { error: 'room not found' });
-  const players = backend.players.filter((p) => p.room_code === code);
-  const ids = players.map((p) => p.id);
-  if (!ids.includes(user.id)) return json(route, 400, { error: 'not a player in this room' });
-  const eliminated = Array.isArray(room.config?.eliminated) ? room.config.eliminated : [];
-  const alive = alivePlayers(ids, eliminated);
-  if (!alive.includes(user.id)) return json(route, 400, { error: 'you were eliminated from this game' });
-
-  const choice = target === 'skip' ? SKIP : target;
-  if (choice !== SKIP && !alive.includes(choice)) {
-    return json(route, 400, { error: 'target is not a player' });
-  }
-  if (choice === user.id) return json(route, 400, { error: 'you cannot vote for yourself' });
-
-  const deadline = Number(room.config?.vote_deadline ?? 0);
-  const expired = deadline > 0 && Date.now() > deadline;
-  if (expired) {
-    const cast = new Set(backend.votes.filter((v) => v.room_code === code).map((v) => v.voter));
-    for (const id of alive) {
-      if (cast.has(id)) continue;
-      const row = {
-        room_code: code,
-        voter: id,
-        target: SKIP,
-        created_at: new Date().toISOString(),
-      };
-      backend.votes.push(row);
-      backend.emit({ table: 'votes', type: 'INSERT', record: { ...row }, old_record: {} });
-    }
-  } else {
-    const row = {
-      room_code: code,
-      voter: user.id,
-      target: choice,
-      created_at: new Date().toISOString(),
-    };
-    const existing = backend.votes.find((v) => v.room_code === code && v.voter === user.id);
-    if (existing) {
-      const prev = { ...existing };
-      Object.assign(existing, row);
-      backend.emit({ table: 'votes', type: 'UPDATE', record: { ...existing }, old_record: prev });
-    } else {
-      backend.votes.push(row);
-      backend.emit({ table: 'votes', type: 'INSERT', record: { ...row }, old_record: {} });
-    }
-  }
-
-  const voteRows = backend.votes.filter((v) => v.room_code === code);
-  const votes = voteRows.map((v) => ({ voter: v.voter, target: v.target }));
-  const config = { ...(room.config ?? {}), votes_cast: votes.length };
-  const updates = { config };
-  const closeVoteTimer = () => {
-    delete config.vote_deadline;
-    clearReady(backend, code);
-  };
-
-  const hands = backend.hands.filter((h) => h.room_code === code);
-  const impostorIds = hands.filter((h) => h.is_impostor).map((h) => h.player_id);
-  const word = hands.find((h) => !h.is_impostor)?.word ?? '';
-
-  const r = resolveVote({ playerIds: ids, impostorIds, eliminated, votes });
-  if (r.kind === 'pending') {
-    if (config.result?.phase === 'tie') config.result = null;
-    updateRoom(backend, room, updates);
-    return json(route, 200, {
-      ok: true,
-      votes_cast: votes.length,
-      expected: r.expected,
-      done: false,
-    });
-  }
-
-  const nameOf = (id) => players.find((p) => p.id === id)?.name ?? id;
-  const tally = players.map((p) => ({
-    id: p.id,
-    name: p.name,
-    avatar: p.avatar ?? null,
-    votes: r.counts[p.id] ?? 0,
-  }));
-
-  if (r.kind === 'tie') {
-    backend.votes = backend.votes.filter((v) => v.room_code !== code);
-    for (const old of voteRows) {
-      backend.emit({ table: 'votes', type: 'DELETE', record: {}, old_record: old });
-    }
-    config.votes_cast = 0;
-    config.next_screen = 'card';
-    config.result = { phase: 'tie', votes: tally };
-    updates.state = 'playing';
-    closeVoteTimer();
-    updateRoom(backend, room, updates);
-    return json(route, 200, {
-      ok: true,
-      votes_cast: votes.length,
-      expected: alive.length,
-      done: false,
-      tie: true,
-    });
-  }
-
-  if (r.kind === 'eliminated' && r.continues) {
-    config.eliminated = [...eliminated, r.target];
-    const { revealed, impostors_left } = publicElimination({
-      revealOnEliminate: !!room.config?.reveal_on_eliminate,
-      wasImpostor: r.wasImpostor,
-      impostorsLeft: r.impostorsLeft,
-    });
-    config.result = {
-      phase: 'eliminated',
-      eliminated: {
-        id: r.target,
-        name: nameOf(r.target),
-        ...(revealed ? { revealed } : {}),
-      },
-      ...(impostors_left !== undefined ? { impostors_left } : {}),
-      votes: tally,
-      tie: false,
-    };
-    updates.state = 'result';
-  } else {
-    const caught = r.wasImpostor;
-    config.result = finalResult({
-      players,
-      impostorIds,
-      word,
-      counts: r.counts,
-      winners: [r.target],
-      tie: false,
-      caught,
-    });
-    updates.state = 'result';
-  }
-
-  closeVoteTimer();
-  updateRoom(backend, room, updates);
-  return json(route, 200, {
-    ok: true,
-    votes_cast: votes.length,
-    expected: alive.length,
-    done: true,
-  });
-}
-
 function roundAction(route, request, backend) {
   const body = JSON.parse(request.postData() || '{}');
   const code = String(body.room_code ?? '').trim().toUpperCase();
   const action = body.action;
   if (!code || !action) return json(route, 400, { error: 'room_code and action required' });
-  if (action !== 'next-vote' && action !== 'continue' && action !== 'reveal') {
+  if (action !== 'reveal') {
     return json(route, 400, { error: `unknown action: ${action}` });
   }
   const user = tokenUser(request, backend);
@@ -882,33 +625,12 @@ function roundAction(route, request, backend) {
     const result = revealResult({ players, impostorIds, word });
     const config = {
       ...(room.config ?? {}),
-      votes_cast: 0,
       result,
       next_screen: 'card',
     };
-    delete config.vote_deadline;
     updateRoom(backend, room, { config, state: 'result' });
     return json(route, 200, { ok: true });
   }
-  if (room.config?.result?.phase !== 'eliminated') {
-    return json(route, 400, { error: 'no elimination is waiting for an answer' });
-  }
-
-  const oldVotes = backend.votes.filter((v) => v.room_code === code);
-  backend.votes = backend.votes.filter((v) => v.room_code !== code);
-  for (const vote of oldVotes) {
-    backend.emit({ table: 'votes', type: 'DELETE', record: {}, old_record: vote });
-  }
-  const config = {
-    ...(room.config ?? {}),
-    votes_cast: 0,
-    result: null,
-    next_screen: 'card',
-  };
-  delete config.vote_deadline;
-  clearReady(backend, code);
-  updateRoom(backend, room, { config, state: 'playing' });
-  return json(route, 200, { ok: true });
 }
 
 function functionsHandler(route, request, backend) {
@@ -918,7 +640,6 @@ function functionsHandler(route, request, backend) {
     return route.fulfill({ status: 200, contentType: 'text/plain', body: 'ok' });
   }
   if (name === 'start-round') return startRound(route, request, backend);
-  if (name === 'cast-vote') return castVote(route, request, backend);
   if (name === 'round-action') return roundAction(route, request, backend);
   return json(route, 404, { error: `unknown function ${name ?? ''}` });
 }

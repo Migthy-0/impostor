@@ -7,7 +7,6 @@ import copy from 'lucide-static/icons/copy.svg?raw';
 import check from 'lucide-static/icons/check.svg?raw';
 import eye from 'lucide-static/icons/eye.svg?raw';
 import eyeOff from 'lucide-static/icons/eye-off.svg?raw';
-import vote from 'lucide-static/icons/vote.svg?raw';
 import trophy from 'lucide-static/icons/trophy.svg?raw';
 import refreshCcw from 'lucide-static/icons/refresh-ccw.svg?raw';
 import info from 'lucide-static/icons/info.svg?raw';
@@ -101,7 +100,6 @@ export const icons = {
   check: (c) => icon(check, c),
   eye: (c) => icon(eye, c),
   eyeOff: (c) => icon(eyeOff, c),
-  vote: (c) => icon(vote, c),
   trophy: (c) => icon(trophy, c),
   refresh: (c) => icon(refreshCcw, c),
   info: (c) => icon(info, c),

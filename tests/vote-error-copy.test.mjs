@@ -29,8 +29,6 @@ test('Impostor screens contain no voting UI, vote timer, elimination or win/lose
     /Perdiste/,
     /Omitir voto/,
     /¿Quién es el impostor\?/,
-    /cast-vote/,
-    /vote_ready/,
     /Revelar impostor al expulsar/,
     /registerScreen\('vote'/,
   ]) {

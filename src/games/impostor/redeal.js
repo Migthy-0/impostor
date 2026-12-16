@@ -1,6 +1,6 @@
 /**
- * A re-deal is recognised ONLY by a changed rooms.started_at. The host's
- * "continue" after an elimination also sets state 'playing' but keeps it.
+ * A re-deal is recognised ONLY by a changed rooms.started_at. Returning to
+ * the lobby or playing without a new deal keeps it.
  * `known` empty means the caller has nothing to compare with and must adopt
  * `incoming` instead of reacting.
  */

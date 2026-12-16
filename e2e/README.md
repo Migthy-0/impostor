@@ -3,9 +3,9 @@
 All browser specs here are safe and mocked: they run locally against `pnpm dev`
 and no request leaves the machine. `e2e/support/fake-supabase.mjs` provides an
 in-memory Supabase backend that fakes auth, PostgREST (`rooms`, `players`,
-`hands`, `votes`, `subasta_registrations`, `auction_scores`), the RPCs
-(`join_room`, `vote_ready`, `subasta_scores`), the Impostor edge functions
-(`start-round`, `cast-vote`, `round-action`) and the Phoenix realtime channel.
+`hands`, `subasta_registrations`, `auction_scores`), the RPCs
+(`join_room`, `subasta_scores`), the Impostor edge functions
+(`start-round`, `round-action`) and the Phoenix realtime channel.
 Every other external HTTP request and WebSocket is denied by default and any
 leak fails the spec's `blocked` assertion. `mobile.spec.mjs` also points at
 `?demo=rooms` (local sample data, no Supabase at all).

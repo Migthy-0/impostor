@@ -33,10 +33,6 @@ Deno.serve(async (req) => {
       .single();
     if (roomErr || !room) throw new Error('room not found');
 
-    // "Listo" from a previous round must not count for this one.
-    const { error: readyErr } = await admin.from('players').update({ ready_at: null }).eq('room_code', room_code);
-    if (readyErr) throw readyErr;
-
     const { data: players, error: playersErr } = await admin
       .from('players')
       .select('id, name')
@@ -100,12 +96,7 @@ Deno.serve(async (req) => {
       word = pool[Math.floor(Math.random() * pool.length)];
     }
 
-    // A new round must start from zero: votes persist across rounds, and stale
-    // rows made cast-vote reach "everyone voted" after the first fresh vote.
-    const { error: voteClearErr } = await admin.from('votes').delete().eq('room_code', room_code);
-    if (voteClearErr) throw voteClearErr;
-    // Same for hands: a player who left the room keeps a stale hand that the
-    // tally would count as an impostor.
+    // A player who left the room keeps a stale hand from the previous round.
     const { error: handClearErr } = await admin.from('hands').delete().eq('room_code', room_code);
     if (handClearErr) throw handClearErr;
 
@@ -126,13 +117,13 @@ Deno.serve(async (req) => {
     if (handErr) throw handErr;
 
     const startedAt = new Date().toISOString();
-    // A new round starts with no eliminations, result or vote counter.
+    // A new round starts with no previous result.
     await admin
       .from('rooms')
       .update({
         state: 'playing',
         started_at: startedAt,
-        config: { ...room.config, eliminated: [], result: null, votes_cast: 0, recent_words: recent, vote_deadline: undefined },
+        config: { ...room.config, result: null, recent_words: recent },
       })
       .eq('id', room_code);
 

@@ -5,8 +5,8 @@ import { registerHooks } from 'node:module';
 /**
  * Mounts the real supabase/functions/round-action edge function offline with
  * Deno.serve captured and the Supabase admin client replaced by an in-memory
- * stub. Proves the new host-only `reveal` action and that the legacy
- * next-vote/continue actions stay backward compatible.
+ * stub. Proves the host-only `reveal` action and that the removed legacy
+ * vote actions are rejected.
  */
 
 let handler = null;
@@ -32,8 +32,7 @@ const state = {
   players: [],
   hands: [],
   updates: [],
-  deletes: [],
-  readyUpdates: [],
+  playerUpdates: [],
 };
 
 globalThis.__roundActionAdmin = {
@@ -47,7 +46,7 @@ globalThis.__roundActionAdmin = {
       delete() { return query; },
       update(payload) {
         if (table === 'rooms') state.updates.push(payload);
-        if (table === 'players') state.readyUpdates.push(payload);
+        if (table === 'players') state.playerUpdates.push(payload);
         return query;
       },
       eq(col, value) { query._filters.push([col, value]); return query; },
@@ -56,16 +55,8 @@ globalThis.__roundActionAdmin = {
         let result = { data: null, error: null };
         if (table === 'players') result = { data: state.players, error: null };
         if (table === 'hands') result = { data: state.hands, error: null };
-        if (table === 'votes' && query._deleted) {
-          state.deletes.push({ table, filters: query._filters });
-        }
         return Promise.resolve(result).then(onFulfilled, onRejected);
       },
-    };
-    const deleteFn = query.delete;
-    query.delete = () => {
-      query._deleted = true;
-      return deleteFn.call(query);
     };
     return query;
   },
@@ -95,11 +86,10 @@ beforeEach(() => {
     { word: 'IMPOSTOR', is_impostor: true, player_id: 'p2' },
   ];
   state.updates = [];
-  state.deletes = [];
-  state.readyUpdates = [];
+  state.playerUpdates = [];
 });
 
-test('host reveal moves the room to result with impostor players and word, without votes or win framing', async () => {
+test('host reveal moves the room to result with impostor players and word, without a tally or win framing', async () => {
   const res = await invoke({ room_code: 'ABCD', action: 'reveal' });
   assert.equal(res.status, 200);
   assert.deepEqual(await res.json(), { ok: true });
@@ -117,8 +107,15 @@ test('host reveal moves the room to result with impostor players and word, witho
     caught: false,
   });
   assert.equal(update.config.result.votes.length, 0);
-  assert.equal(update.config.category, 'custom');
-  assert.equal(update.config.votes_cast, 0);
+  assert.deepEqual(Object.keys(update.config).sort(), [
+    'category',
+    'custom_category',
+    'impostors',
+    'next_screen',
+    'recent_words',
+    'result',
+  ]);
+  assert.equal(state.playerUpdates.length, 0, 'reveal must not rewrite player rows');
 });
 
 test('only the host can reveal the impostor', async () => {
@@ -137,21 +134,13 @@ test('reveal is refused once the round is no longer playing', async () => {
   assert.equal(state.updates.length, 0);
 });
 
-test('legacy next-vote action still works after an elimination (old clients stay compatible)', async () => {
-  state.room.state = 'result';
-  state.room.config.result = {
-    phase: 'eliminated',
-    eliminated: { id: 'p2', name: 'Beto' },
-    votes: [],
-  };
-  const res = await invoke({ room_code: 'ABCD', action: 'next-vote' });
-  assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { ok: true });
-  assert.equal(state.deletes.length, 1);
-  assert.equal(state.updates.length, 1);
-  const update = state.updates[0];
-  assert.equal(update.state, 'playing');
-  assert.equal(update.config.result, null);
-  assert.equal(update.config.votes_cast, 0);
-  assert.equal(update.config.next_screen, 'card');
+test('removed legacy vote actions are rejected as unknown actions without mutating the room', async () => {
+  for (const action of ['next-vote', 'continue']) {
+    const res = await invoke({ room_code: 'ABCD', action });
+    assert.equal(res.status, 400);
+    const body = await res.json();
+    assert.match(body.error, /unknown action/);
+  }
+  assert.equal(state.updates.length, 0);
+  assert.equal(state.playerUpdates.length, 0);
 });

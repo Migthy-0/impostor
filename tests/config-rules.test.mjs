@@ -31,12 +31,12 @@ registerHooks({
 });
 await import('../supabase/functions/start-round/index.ts');
 
-function queryNode(result) {
+function queryNode(table, result, calls) {
   const node = {
     select() { return node; },
-    update() { return node; },
+    update(payload) { calls.updates.push({ table, payload }); return node; },
     insert() { return node; },
-    delete() { return node; },
+    delete() { calls.deletes.push({ table }); return node; },
     upsert() { return node; },
     eq() { return node; },
     order() { return node; },
@@ -66,11 +66,15 @@ function installStartRoundAdmin({ config } = {}) {
     players: { data: players, error: null },
     hands: { data: null, error: null },
     round_banks: { data: null, error: null },
-    votes: { data: null, error: null },
   };
+  const calls = { tables: [], updates: [], deletes: [] };
   globalThis.__startRoundAdmin = {
-    from(table) { return queryNode(tables[table] ?? { data: null, error: null }); },
+    from(table) {
+      calls.tables.push(table);
+      return queryNode(table, tables[table] ?? { data: null, error: null }, calls);
+    },
   };
+  return calls;
 }
 
 function invokeStartRound(body = { room_code: 'ABCD' }) {
@@ -117,7 +121,7 @@ test('levelLabel maps the three levels with easy fallback', () => {
   assert.equal(levelLabel('nope'), 'Fácil');
 });
 
-test('buildConfig maps the single prompt to the custom category path without vote settings', () => {
+test('buildConfig maps the single prompt to the custom category path', () => {
   const cfg = buildConfig({
     recentWords: ['Goku'],
     prompt: '  Personajes de Dragon Ball  ',
@@ -131,9 +135,6 @@ test('buildConfig maps the single prompt to the custom category path without vot
     custom_category: 'Personajes de Dragon Ball',
     custom_level: 'medium',
   });
-  assert.equal('vote_seconds' in cfg, false, 'vote time is dead in the IRL voting flow');
-  assert.equal('reveal_on_eliminate' in cfg, false, 'elimination reveal is dead in the IRL voting flow');
-
   const fallback = buildConfig({
     prompt: 'a'.repeat(80),
     level: 'weird',
@@ -227,6 +228,30 @@ test('start-round user-visible failure copy is free of IA/AI and still maps to f
       assert.match(friendly, c.friendlyPattern);
     });
   }
+});
+
+test('start-round begins a clean round without touching votes or ready_at and resets dead config keys', async () => {
+  for (const key of Object.keys(env)) delete env[key];
+  const calls = installStartRoundAdmin({
+    config: { category: 'comida', impostors: 1, recent_words: [] },
+  });
+  globalThis.fetch = async () => { throw new Error('unexpected fetch'); };
+
+  const res = await invokeStartRound();
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.ok, true);
+  assert.equal(calls.tables.includes('votes'), false, 'start-round must not query votes');
+  assert.equal(calls.deletes.some((d) => d.table === 'votes'), false, 'start-round must not delete votes');
+  assert.equal(calls.updates.some((u) => u.table === 'players'), false, 'start-round must not reset ready_at');
+  const roomUpdate = calls.updates.find((u) => u.table === 'rooms');
+  assert.ok(roomUpdate, 'start-round must update the room');
+  assert.deepEqual(roomUpdate.payload.config, {
+    category: 'comida',
+    impostors: 1,
+    recent_words: [],
+    result: null,
+  });
 });
 
 test('start-round keeps its existing validation message for a short custom category', async () => {

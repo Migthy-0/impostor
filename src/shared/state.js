@@ -78,7 +78,7 @@ export function loadSession() {
 
 /**
  * Leave the current room for real: the host DESTROYS the whole room (FK
- * cascade wipes players/hands/votes and realtime evicts the joiners), a
+ * cascade wipes players and hands and realtime evicts the joiners), a
  * joiner just removes themselves. Then everything resets to home state.
  */
 export async function leaveRoom() {

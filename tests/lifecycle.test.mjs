@@ -92,7 +92,7 @@ test('pageTimeout still fires normally when the page stays', async () => {
 
 test('runPageLeave calls removeAllChannels: every tracked channel is dropped and the count is 0', () => {
   const a = freshChannel('room:CODE');
-  const b = freshChannel('vote:CODE');
+  const b = freshChannel('result:CODE');
   assert.equal(supabase.getChannels().length, 2, 'freshChannel did not track the channels');
 
   runPageLeave();

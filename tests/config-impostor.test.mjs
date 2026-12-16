@@ -765,7 +765,7 @@ test('config save error restores the button and never invokes start-round', asyn
   assert.equal(m.goCalls.length, 0);
 });
 
-test('saved custom prompt and settings restore on mount, ignoring dead vote settings', async () => {
+test('saved custom prompt and settings restore on mount', async () => {
   const root = await mount({
     roomConfig: {
       game: 'impostor',
@@ -773,8 +773,6 @@ test('saved custom prompt and settings restore on mount, ignoring dead vote sett
       custom_category: 'Animales de la selva',
       custom_level: 'hard',
       impostors: 2,
-      reveal_on_eliminate: true,
-      vote_seconds: 45,
     },
     players: PLAYERS.slice(0, 5),
   });
@@ -782,8 +780,6 @@ test('saved custom prompt and settings restore on mount, ignoring dead vote sett
   assert.equal(norm(textOf(byId(root, 'diff-caption'))), 'Difícil');
   assert.equal(byRole(root, 'radio')[2].getAttribute('aria-checked'), 'true');
   assert.equal(norm(textOf(byId(root, 'imp-gauge'))), '2');
-  assert.equal(byId(root, 'cfg-reveal'), null);
-  assert.equal(byId(root, 'vote-input'), null);
 });
 
 // ---- quick theme chips ------------------------------------------------------
