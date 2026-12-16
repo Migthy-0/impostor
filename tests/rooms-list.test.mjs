@@ -341,6 +341,7 @@ test('fetchLiveRooms queries fresh public rooms (lobby AND playing), orders play
   const playersCall = client.calls.find((c) => c.table === 'players');
   assert.ok(playersCall, 'players query not run');
   assert.match(playersCall.select, /joined_at/);
+  assert.match(playersCall.select, /avatar/, 'players query must load the chosen icon');
   assert.deepEqual(
     playersCall.filters.find((f) => f[0] === 'in'),
     ['in', 'room_code', ['OPEN', 'PLAY', 'OTHER']],

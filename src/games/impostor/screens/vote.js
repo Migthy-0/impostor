@@ -76,7 +76,7 @@ registerScreen('result', () => {
     controls.replaceChildren(
       state.isHost
         ? el('button', { class: 'btn primary', onclick: restartRound }, icons.refresh('ic-inline'), ' Jugar otra ronda')
-        : el('p', { class: 'waiting-chip' }, icons.timer('ic-inline'), ' Esperando al host para otra ronda…'),
+        : el('p', { class: 'waiting-chip' }, icons.timer('ic-inline'), ' Esperando la siguiente ronda…'),
     );
   };
 
@@ -153,7 +153,7 @@ registerScreen('result', () => {
       await roundReady;
       if (gone) return true;
       if (isNewRound(state.roundStartedAt, row.started_at)) {
-        routeAway('countdown', { startedAt: row.started_at, label: 'El host está cambiando la palabra…' });
+        routeAway('countdown', { startedAt: row.started_at, label: 'Cambiando la palabra…' });
         return true;
       }
       routeAway('card');
@@ -226,7 +226,7 @@ registerScreen('result', () => {
     startHostWatch(state.roomCode, () => {
       gone = true;
       stop();
-      state.notice = 'El host salió de la sala.';
+      state.notice = 'La sala se cerró.';
       leaveRoom().finally(() => go('home'));
     });
   }

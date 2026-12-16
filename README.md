@@ -60,7 +60,7 @@ and only then drops its `game-shell.css` dependency.
 hub (`/`) → choose a game, or open the **Salas** tab in the hub header
 (`/salas/`). The Salas tab is the global cartelera: every live public room of
 every game mixed together, with Todas / Impostor / Subasta filters, the
-«N en vivo» badge, loading skeleton, empty state and error with «Reintentar».
+«Toca para entrar» label, loading skeleton, empty state and error with «Reintentar».
 Each game home (`/impostor/`, `/subasta/`) keeps its own **Crear sala** button
 and lists only that game's open rooms (no cross-game chips), plus a small
 «Ver todas las salas» link to `/salas/` (10 s poll via
@@ -236,7 +236,7 @@ so no `.env` file is committed. `dist/` is generated, never committed.
 
 ### Version
 
-The discreet footer version (`v2.11.0` on the hub and every game screen) is
+The discreet footer version (`v2.11.1` on the hub and every game screen) is
 read at build time from `package.json` (`"version"`): that file is the single
 source of truth, so there is nothing else to edit. The number changes only when
 asked; there is no automatic bump. To release a new version:

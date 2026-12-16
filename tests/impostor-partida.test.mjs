@@ -424,8 +424,8 @@ test('carta uses the compact ticket: head, word, stub and dock hooks preserved',
   assert.equal(findButtonByText(shell, 'Todos listos'), undefined, 'in-app voting entry must be gone');
   const guestHint = findByClass(shell, 'reveal-hint');
   assert.ok(guestHint, 'guest calm hint missing');
-  assert.equal(norm(guestHint.textContent), 'El host revela al impostor');
-  assert.equal((norm(shell.textContent).match(/\bhost\b/gi) || []).length, 1, 'guest carta names the host exactly once');
+  assert.equal(norm(guestHint.textContent), 'El impostor se revela pronto');
+  assert.doesNotMatch(norm(shell.textContent), /\bhost\b/i, 'guest carta never mentions host');
   assert.equal(findButtonByText(shell, 'Revelar impostor'), undefined, 'guests must not get the host reveal button');
 
   card.dispatch('click');
@@ -506,7 +506,8 @@ test('host sees «Revelar impostor»; tapping it writes the reveal immediately w
 test('guests have no reveal button and follow the room to the result screen', async () => {
   const shell = await mountCard();
   assert.equal(findButtonByText(shell, 'Revelar impostor'), undefined);
-  assert.equal(norm(findByClass(shell, 'reveal-hint')?.textContent), 'El host revela al impostor');
+  assert.equal(norm(findByClass(shell, 'reveal-hint')?.textContent), 'El impostor se revela pronto');
+  assert.doesNotMatch(norm(shell.textContent), /\bhost\b/i);
   const ch = m.channels.at(-1);
   assert.ok(ch, 'card realtime channel missing');
   await ch.handlers[0].cb({
@@ -536,6 +537,7 @@ test('card screen still follows a new round and a closed room through realtime',
   });
   await flush();
   assert.equal(m.goCalls.at(-1).name, 'countdown');
+  assert.equal(m.goCalls.at(-1).params.label, 'Cambiando la palabra…');
   void shell;
 });
 
@@ -610,8 +612,8 @@ test('resultado lists multiple impostors and keeps the guest waiting on the host
   assert.match(norm(rows[0].textContent), /Beto/);
   assert.match(norm(rows[1].textContent), /Dany/);
   const waiting = findByClass(shell, 'waiting-chip');
-  assert.equal(norm(waiting?.textContent), 'Esperando al host para otra ronda…');
-  assert.equal((norm(shell.textContent).match(/\bhost\b/gi) || []).length, 1, 'guest resultado names the host exactly once');
+  assert.equal(norm(waiting?.textContent), 'Esperando la siguiente ronda…');
+  assert.doesNotMatch(norm(shell.textContent), /\bhost\b/i, 'guest resultado never mentions host');
   assert.equal(findButtonByText(shell, 'Jugar otra ronda'), undefined);
 });
 
@@ -627,6 +629,61 @@ test('resultado follows the host back to the lobby', async () => {
   });
   await flush();
   assert.deepEqual(m.goCalls.at(-1), { name: 'lobby', params: {} });
+});
+
+test('resultado follows a new round to countdown without host wording', async () => {
+  await mountResult({
+    isHost: false,
+    result: { phase: 'reveal', impostor_players: [{ id: 'p2', name: 'Beto', avatar: null }], word: 'Tacos' },
+  });
+  const ch = m.channels.at(-1);
+  await ch.handlers[0].cb({
+    eventType: 'UPDATE',
+    new: { state: 'playing', started_at: '2026-01-01T01:00:00.000Z', config: {} },
+  });
+  await flush();
+  assert.equal(m.goCalls.at(-1).name, 'countdown');
+  assert.equal(m.goCalls.at(-1).params.label, 'Cambiando la palabra…');
+  assert.doesNotMatch(m.goCalls.at(-1).params.label, /\bhost\b/i);
+});
+
+test('Impostor guest-facing screens contain no «host» copy', async () => {
+  m.state.roomPlayers = [{ id: 'p1', name: 'Ana' }, { id: 'p2', name: 'Beto' }, { id: 'p3', name: 'Caro' }];
+  m.state.room = { config: { impostors: 1 } };
+  const countdown = m.screens['countdown']({ startedAt: new Date(Date.now() + 2000).toISOString() });
+  const card = await mountCard();
+  const result = await mountResult({
+    isHost: false,
+    result: {
+      phase: 'reveal',
+      impostors: ['Beto'],
+      impostor_players: [{ id: 'p2', name: 'Beto', avatar: 'cat' }],
+      word: 'Tacos',
+    },
+  });
+  for (const [name, tree] of [['reparto', countdown], ['carta', card], ['resultado', result]]) {
+    const copy = walk(tree)
+      .flatMap((n) => [n.textContent ?? '', ...Object.values(n.attrs ?? {})])
+      .join(' ');
+    assert.doesNotMatch(norm(copy), /\bhost\b/i, `${name} guest copy must not mention host`);
+  }
+});
+
+test('card loading placeholder is a centered envelope card with seal and label, not a full-width band', async () => {
+  const shell = m.screens['card']();
+  const loading = findByClass(shell, 'card-loading');
+  assert.ok(loading, 'card loading placeholder missing');
+  assert.ok(findByClass(loading, 'env-seal'), 'loading placeholder keeps the wax seal');
+  assert.equal(norm(findByClass(loading, 'card-loading__label')?.textContent), 'Repartiendo cartas…');
+  await flush();
+
+  const css = readFileSync(new URL('../src/games/impostor/partida.css', import.meta.url), 'utf8');
+  const start = css.indexOf('.screen.card-screen .card.card-loading');
+  assert.ok(start >= 0, 'card-loading rule missing');
+  const rule = css.slice(start, css.indexOf('}', start));
+  assert.match(rule, /width:\s*min\(100%,\s*20rem\)/, 'loading card is a contained ticket, not full width');
+  assert.doesNotMatch(rule, /width:\s*100%/, 'loading card must not span edge to edge');
+  assert.doesNotMatch(rule, /height:\s*7\.75rem/, 'loading card must size to its envelope content');
 });
 
 test('legacy voting copy and screens are gone from the Impostor client', () => {

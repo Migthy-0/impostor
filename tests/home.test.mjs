@@ -310,7 +310,10 @@ export function musicButton(...args) { return g().musicButton(...args); }
 `;
 const ICONS_SRC = `
 const g = () => globalThis.__homeMocks;
-export const icons = new Proxy({}, { get(_t, prop) { return () => g().makeIcon(prop); } });
+export const icons = new Proxy({}, { get(_t, prop) {
+  if (prop === 'avatar') return (id) => g().makeIcon('avatar:' + id);
+  return () => g().makeIcon(prop);
+} });
 export const CATEGORY_ICONS = {};
 `;
 const STATE_SRC = `
@@ -421,6 +424,10 @@ test('home renders the loading skeleton, then exactly ONE primary Crear sala but
 
   const sub = findAll(tree, (n) => hasClass(n, 'rooms-head__sub'))[0];
   assert.equal(textOf(sub).trim(), 'Toca una sala para entrar.');
+  const listTitle = findAll(tree, (n) => hasClass(n, 'rooms-list__title'))[0];
+  assert.equal(textOf(listTitle).trim(), 'Toca para entrar', 'cartelera label is just Toca para entrar');
+  assert.equal(findAll(tree, (n) => hasClass(n, 'rooms-live')).length, 0, 'live count badge is gone');
+  assert.doesNotMatch(wireText(tree), /EN VIVO|en vivo|Cartelera/i, 'no live badge or Cartelera label remains');
   assert.equal(m.intervals.length, 1, 'home must start one lifecycle poll interval');
   assert.equal(m.intervals[0].ms, 10000);
 
@@ -593,6 +600,31 @@ test('without a saved name a ticket goes straight to the ONE name screen with th
   assert.equal(findAll(tree, (n) => n.getAttribute('role') === 'dialog').length, 0, 'no confirmation sheet first');
   assert.deepEqual(m.goCalls, [{ name: 'name', params: { mode: 'join', roomCode: 'MARI' } }]);
   assert.equal(m.cleared.length, 1);
+});
+
+test('room ticket mini avatars show the chosen icon and a blank colored circle without initials when no icon is picked', async () => {
+  m.supabase.store.rooms = [room('AV')];
+  m.supabase.store.players = [
+    { room_code: 'AV', id: 'p-icon', name: 'Mari', avatar: 'cat', joined_at: ago(10) },
+    { room_code: 'AV', id: 'p-dot', name: 'Chuy', avatar: null, joined_at: ago(9) },
+  ];
+
+  const tree = mountHome();
+  await settle();
+  const avatars = findAll(
+    ticketsOf(tree)[0],
+    (n) => hasClass(n, 'rooms-av') && !hasClass(n, 'rooms-av--more'),
+  );
+  assert.equal(avatars.length, 2, 'one mini avatar per shown player');
+  assert.equal(
+    findAll(avatars[0], (n) => n.tag === 'svg')[0]?.getAttribute('data-icon'),
+    'avatar:cat',
+    'the player icon renders instead of initials',
+  );
+  assert.equal(textOf(avatars[0]).trim(), '', 'icon avatar has no initials');
+  assert.equal(findAll(avatars[1], (n) => n.tag === 'svg').length, 0, 'no-icon player shows no icon');
+  assert.equal(textOf(avatars[1]).trim(), '', 'no-icon player shows no letter initials');
+  assert.match(avatars[1].getAttribute('style') ?? '', /--av:#/, 'no-icon player keeps the colored circle');
 });
 
 test('home shows the saved identity chip only when a name is saved, with avatar, «Jugando como» and Cambiar', async () => {

@@ -72,7 +72,7 @@ test('four phones: IRL vote, host reveals in one tap and every phone shows the r
       await expect(p.page.getByText(`Entras a la sala de ${NAMES[0]}`)).toBeVisible({ timeout: 20_000 });
       await p.page.getByPlaceholder('Tu nombre').fill(name);
       await p.page.getByRole('button', { name: 'Continuar' }).click();
-      await expect(p.page.getByText('Esperando al host…')).toBeVisible({ timeout: 20_000 });
+      await expect(p.page.getByText('Esperando a que empiece la partida…')).toBeVisible({ timeout: 20_000 });
     }
 
     // Host starts the round once the lobby shows all four.
@@ -98,7 +98,7 @@ test('four phones: IRL vote, host reveals in one tap and every phone shows the r
 
     // Host sees the reveal action; guests see only the calm hint.
     await expect(host.page.getByRole('button', { name: 'Revelar impostor' })).toBeVisible();
-    await expect(players[1].page.getByText('El host revela al impostor')).toBeVisible();
+    await expect(players[1].page.getByText('El impostor se revela pronto')).toBeVisible();
     await expect(players[1].page.getByRole('button', { name: 'Revelar impostor' })).toHaveCount(0);
     await phoneCheck(host.page, 'card-host-reveal');
 
@@ -123,7 +123,7 @@ test('four phones: IRL vote, host reveals in one tap and every phone shows the r
       } else if (!crewWord) {
         crewWord = (await table[i].page.locator('.card .word').textContent()).trim();
       }
-      await table[i].page.getByRole('button', { name: 'Toca para ocultar' }).click().catch(() => {});
+      await table[i].page.locator('.card').click({ position: { x: 12, y: 12 } });
     }
     expect(impostor, 'exactly one player is the impostor').toBeGreaterThanOrEqual(0);
     expect(crewWord, 'crew secret word captured from the card').toBeTruthy();
@@ -146,7 +146,7 @@ test('four phones: IRL vote, host reveals in one tap and every phone shows the r
     await table[0].page.getByRole('button', { name: /Jugar otra ronda/ }).click();
     await expect(table[0].page.getByRole('button', { name: 'Configurar partida' })).toBeVisible({ timeout: 30_000 });
     for (const p of table.slice(1)) {
-      await expect(p.page.getByText('Esperando al host…')).toBeVisible({ timeout: 30_000 });
+      await expect(p.page.getByText('Esperando a que empiece la partida…')).toBeVisible({ timeout: 30_000 });
     }
 
     // Host leaves: the room is deleted, so every phone is sent home.

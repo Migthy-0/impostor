@@ -24,7 +24,8 @@ registerScreen('card', () => {
   const container = el('main', { class: 'screen card-screen has-dock partida-screen', 'data-game': 'impostor' });
   // While the hand loads, show the face-down card itself: the swap is card to card, not text to card.
   container.append(el('div', { class: 'card face-down card-loading', 'aria-hidden': 'true' },
-    el('div', { class: 'env', 'aria-hidden': 'true' }, el('span', { class: 'env-seal' }, icons.secret('ic')))));
+    el('div', { class: 'env' }, el('span', { class: 'env-seal' }, icons.secret('ic'))),
+    el('p', { class: 'card-loading__label' }, 'Repartiendo cartas…')));
   let sheet = null;
   let infoAbort = null;
   let roomWatch = null;
@@ -92,7 +93,7 @@ registerScreen('card', () => {
       await roundReady;
       if (gone) return true;
       if (isNewRound(state.roundStartedAt, next.started_at)) {
-        routeAway('countdown', { startedAt: next.started_at, label: 'El host está cambiando la palabra…' });
+        routeAway('countdown', { startedAt: next.started_at, label: 'Cambiando la palabra…' });
         return true;
       }
       if (!state.roundStartedAt && next.started_at) state.roundStartedAt = next.started_at;
@@ -489,7 +490,7 @@ registerScreen('card', () => {
       el('div', { class: 'dock' },
         state.isHost
           ? revealBtn
-          : el('p', { class: 'waiting-chip reveal-hint' }, 'El host revela al impostor'),
+          : el('p', { class: 'waiting-chip reveal-hint' }, 'El impostor se revela pronto'),
         readyMsg,
         redealButton(),
       ),
@@ -533,7 +534,7 @@ registerScreen('card', () => {
         await roundReady;
         if (gone) return;
         if (isNewRound(state.roundStartedAt, row.started_at)) {
-          routeAway('countdown', { startedAt: row.started_at, label: 'El host está cambiando la palabra…' });
+          routeAway('countdown', { startedAt: row.started_at, label: 'Cambiando la palabra…' });
         }
       }
     };
@@ -579,7 +580,7 @@ registerScreen('card', () => {
       clearPageInterval(pollTimer);
       pollTimer = null;
       roomWatch?.unsubscribe();
-      state.notice = 'El host salió de la sala.';
+      state.notice = 'La sala se cerró.';
       leaveRoom().finally(() => go('home'));
     });
   }

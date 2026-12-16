@@ -302,7 +302,10 @@ export function musicButton(...args) { return g().musicButton(...args); }
 `;
 const ICONS_SRC = `
 const g = () => globalThis.__homeScreenMocks;
-export const icons = new Proxy({}, { get(_t, prop) { return () => g().makeIcon(prop); } });
+export const icons = new Proxy({}, { get(_t, prop) {
+  if (prop === 'avatar') return (id) => g().makeIcon('avatar:' + id);
+  return () => g().makeIcon(prop);
+} });
 export const CATEGORY_ICONS = {};
 `;
 const STATE_SRC = `
@@ -433,6 +436,10 @@ test('global Salas abiertas list mixes Impostor and Subasta, labels each game an
   assert.match(wireText(tickets[1]), /Impostor/, 'Impostor room must identify its game');
   assert.match(tickets[0].getAttribute('aria-label'), /Subasta/);
   assert.match(tickets[1].getAttribute('aria-label'), /Impostor/);
+  const listTitle = findAll(tree, (n) => hasClass(n, 'rooms-list__title'))[0];
+  assert.equal(textOf(listTitle).trim(), 'Toca para entrar', 'global salas label is just Toca para entrar');
+  assert.equal(findAll(tree, (n) => hasClass(n, 'rooms-live')).length, 0, 'global salas drops the live badge');
+  assert.doesNotMatch(wireText(tree), /EN VIVO|en vivo|Cartelera/i);
   assertNoBannedCopy(tree, 'global mixed list');
 
   const roomsCall = m.supabase.calls.find((c) => c.table === 'rooms');

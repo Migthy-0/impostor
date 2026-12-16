@@ -57,7 +57,7 @@ test('a taken name is refused and the player picks another one in place', async 
     await expect(dos.page.getByText('Entras a la sala de QaHost')).toBeVisible({ timeout: 20_000 });
     await dos.page.getByPlaceholder('Tu nombre').fill('QaDos');
     await dos.page.getByRole('button', { name: 'Continuar' }).click();
-    await expect(dos.page.getByText('Esperando al host…')).toBeVisible({ timeout: 20_000 });
+    await expect(dos.page.getByText('Esperando a que empiece la partida…')).toBeVisible({ timeout: 20_000 });
     await expect(dos.page.getByText('QaHost', { exact: true })).toBeVisible({ timeout: 20_000 });
 
     // Third player types the host's name with different case and spaces: the
@@ -76,7 +76,7 @@ test('a taken name is refused and the player picks another one in place', async 
     // Same room, another name: gets in without going back to the cartelera.
     await tres.page.getByPlaceholder('Tu nombre').fill('QaTres');
     await tres.page.getByRole('button', { name: 'Continuar' }).click();
-    await expect(tres.page.getByText('Esperando al host…')).toBeVisible({ timeout: 20_000 });
+    await expect(tres.page.getByText('Esperando a que empiece la partida…')).toBeVisible({ timeout: 20_000 });
     await expect(tres.page.getByText('QaHost', { exact: true })).toBeVisible({ timeout: 20_000 });
 
     // The host's lobby follows along (realtime, shared mock backend).

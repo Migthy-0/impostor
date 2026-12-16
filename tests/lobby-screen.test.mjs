@@ -5,7 +5,7 @@ import { registerHooks } from 'node:module';
 /**
  * Mounts the real src/shared/screens/lobby.js in Node with a minimal fake DOM
  * and a fake supabase (realtime payloads fired by hand). Asserts the cartelera
- * lobby: game banner, player ticket rows, free slots, dock states, closed
+ * lobby: game banner, player ticket rows, capacity pill, dock states, closed
  * notice and code-free copy.
  */
 
@@ -349,7 +349,7 @@ beforeEach(() => {
   globalThis.localStorage._store = {};
 });
 
-test('host lobby has the game banner, tiquet rows with crown, dashed free slots and the real Configurar partida action', async () => {
+test('host lobby has the game banner, player tickets, capacity pill and the real Configurar partida action', async () => {
   m.state.isHost = true;
   m.state.playerId = 'p1';
   m.supabase.initialRoom = ROOM();
@@ -379,8 +379,7 @@ test('host lobby has the game banner, tiquet rows with crown, dashed free slots 
 
   const count = findAll(tree, (n) => hasClass(n, 'count-sticker'))[0];
   assert.ok(count);
-  assert.match(textOf(count), /2/);
-  assert.match(textOf(count), /en sala/);
+  assert.equal(textOf(count).replace(/\s+/g, ' ').trim(), '2 / 10 en sala', 'capacity shows once in the count pill');
 
   const hostRow = findAll(tree, (n) =>
     n.tag === 'li' && hasClass(n, 'player-ticket') && hasClass(n, 'player-ticket--host'),
@@ -396,12 +395,11 @@ test('host lobby has the game banner, tiquet rows with crown, dashed free slots 
   assert.ok(findAll(dotRow, (n) => hasClass(n, 'player-dot'))[0], 'fallback dot missing');
   assert.ok(findAll(dotRow, (n) => hasClass(n, 'dot-core'))[0], 'dot core missing');
 
-  const freeRows = findAll(tree, (n) =>
-    n.tag === 'li' && hasClass(n, 'player-ticket') && hasClass(n, 'player-ticket--empty'),
-  );
-  assert.equal(freeRows.length, 2, 'two free slots complete the 4-row preview');
-  assert.ok(freeRows.every((r) => r.getAttribute('aria-hidden') === 'true'));
-  assert.ok(freeRows.every((r) => /Lugar libre/.test(textOf(r))));
+  const playerRows = findAll(tree, (n) => n.tag === 'li' && hasClass(n, 'player-ticket'));
+  assert.equal(playerRows.length, 2, 'only real players render; no placeholder slots');
+  assert.equal(findAll(tree, (n) => hasClass(n, 'player-ticket--empty')).length, 0);
+  assert.equal(findAll(tree, (n) => hasClass(n, 'player-empty')).length, 0);
+  assert.doesNotMatch(text, /Lugar libre/i, 'empty slot placeholder copy is gone');
 
   const config = buttonWithText(tree, 'Configurar partida');
   assert.equal(config.length, 1, 'host action keeps its real label');
@@ -449,7 +447,27 @@ test('host lobby ready state shows the ready hint and no free slots; subasta ban
   assert.deepEqual(m.goCalls, [{ name: 'subasta-config', params: {} }]);
 });
 
-test('guest lobby waits for the host with the waiting chip and no host action', async () => {
+test('subasta lobby shares the fix: no placeholder slots and the same capacity pill, host copy untouched', async () => {
+  m.state.isHost = true;
+  m.state.playerId = 'p1';
+  m.state.game = 'subasta';
+  m.supabase.initialRoom = ROOM({ config: { game: 'subasta' } });
+  m.supabase.initialPlayers = [
+    { id: 'p1', name: 'Mari', avatar: 'star' },
+    { id: 'p2', name: 'Chuy', avatar: 'pizza' },
+  ];
+  const tree = mountLobby();
+  await settle();
+
+  const text = textOf(tree);
+  assert.match(text, /Eres el host/, 'Subasta lobby copy stays unchanged');
+  const count = findAll(tree, (n) => hasClass(n, 'count-sticker'))[0];
+  assert.equal(textOf(count).replace(/\s+/g, ' ').trim(), '2 / 10 en sala');
+  assert.equal(findAll(tree, (n) => hasClass(n, 'player-ticket--empty')).length, 0);
+  assert.doesNotMatch(text, /Lugar libre/i);
+});
+
+test('impostor guest lobby waits for the game to start with no host wording and no host action', async () => {
   m.state.isHost = false;
   m.supabase.initialRoom = ROOM();
   m.supabase.initialPlayers = [
@@ -463,13 +481,28 @@ test('guest lobby waits for the host with the waiting chip and no host action', 
 
   const text = textOf(tree);
   assert.doesNotMatch(text, /En espera/, 'guest wait is a single line, not a kicker + chip');
-  assert.equal((text.match(/\bhost\b/gi) || []).length, 1, 'guest lobby states the host role exactly once');
-  assert.match(text, /Esperando al host…/);
+  assert.doesNotMatch(text, /\bhost\b/i, 'guest lobby never mentions host');
+  assert.match(text, /Esperando a que empiece la partida…/);
   assert.equal(findAll(tree, (n) => hasClass(n, 'lobby-kicker')).length, 0);
   assert.equal(buttonWithText(tree, 'Configurar partida').length, 0);
   assert.equal(buttonWithText(tree, 'Empezar').length, 0);
   const chip = findAll(tree, (n) => hasClass(n, 'waiting-chip'))[0];
   assert.ok(chip, 'waiting chip missing');
+});
+
+test('subasta guest lobby keeps its original waiting copy', async () => {
+  m.state.isHost = false;
+  m.state.game = 'subasta';
+  m.supabase.initialRoom = ROOM({ config: { game: 'subasta' } });
+  m.supabase.initialPlayers = [
+    { id: 'p1', name: 'Mari', avatar: 'star' },
+    { id: 'p2', name: 'Alex', avatar: null },
+  ];
+  const tree = mountLobby();
+  await settle();
+  const text = textOf(tree);
+  assert.match(text, /Esperando al host…/);
+  assert.match(text, /En espera/);
 });
 
 test('room closed keeps the player in the lobby with the Sala cerrada notice until Volver al inicio', async () => {
@@ -493,8 +526,9 @@ test('room closed keeps the player in the lobby with the Sala cerrada notice unt
   assert.equal(dialog.getAttribute('aria-modal'), 'true');
   const dialogText = textOf(dialog);
   assert.match(dialogText, /Sala cerrada/);
-  assert.match(dialogText, /El host salió de la sala\./);
-  assert.equal((textOf(tree).match(/\bhost\b/gi) || []).length, 1, 'closed lobby explains the host exit once');
+  assert.doesNotMatch(dialogText, /\bhost\b/i, 'Impostor closed-room notice never mentions host');
+  assert.match(dialogText, /La sala se cerró\./);
+  assert.doesNotMatch(textOf(tree), /\bhost\b/i);
   const homeBtn = buttonWithText(dialog, 'Volver al inicio')[0];
   assert.ok(homeBtn);
   assert.equal(localStorage.getItem('impostor:session'), null);

@@ -54,7 +54,7 @@ test('five phones, two impostors: one host reveal shows both impostors and the w
       await expect(p.page.getByText(`Entras a la sala de ${NAMES[0]}`)).toBeVisible({ timeout: 20_000 });
       await p.page.getByPlaceholder('Tu nombre').fill(name);
       await p.page.getByRole('button', { name: 'Continuar' }).click();
-      await expect(p.page.getByText('Esperando al host…')).toBeVisible({ timeout: 20_000 });
+      await expect(p.page.getByText('Esperando a que empiece la partida…')).toBeVisible({ timeout: 20_000 });
     }
 
     // Two impostors.
@@ -84,7 +84,7 @@ test('five phones, two impostors: one host reveal shows both impostors and the w
       } else if (!crewWord) {
         crewWord = (await players[i].page.locator('.card .word').textContent()).trim();
       }
-      await players[i].page.getByRole('button', { name: 'Toca para ocultar' }).click().catch(() => {});
+      await players[i].page.locator('.card').click({ position: { x: 12, y: 12 } });
     }
     expect(impostors, 'exactly two impostors').toHaveLength(2);
     expect(crewWord, 'crew secret word captured from the card').toBeTruthy();
@@ -92,7 +92,7 @@ test('five phones, two impostors: one host reveal shows both impostors and the w
 
     // Host taps reveal once; every phone shows both impostor names and the word.
     await expect(host.page.getByRole('button', { name: 'Revelar impostor' })).toBeVisible();
-    await expect(players[1].page.getByText('El host revela al impostor')).toBeVisible();
+    await expect(players[1].page.getByText('El impostor se revela pronto')).toBeVisible();
     await host.page.getByRole('button', { name: 'Revelar impostor' }).click();
     for (const p of players) {
       await expect(p.page.getByText('El impostor era…')).toBeVisible({ timeout: 30_000 });
@@ -104,7 +104,7 @@ test('five phones, two impostors: one host reveal shows both impostors and the w
     }
     await phoneCheck(host.page, 'two-imp-result-host');
     await phoneCheck(players[1].page, 'two-imp-result-player');
-    await expect(players[1].page.getByText('Esperando al host para otra ronda…')).toBeVisible();
+    await expect(players[1].page.getByText('Esperando la siguiente ronda…')).toBeVisible();
 
     // Host leaves: the room is deleted.
     await host.page.getByRole('button', { name: 'Salir de la sala' }).first().click();

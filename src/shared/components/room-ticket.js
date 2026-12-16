@@ -7,6 +7,7 @@
  */
 import { el } from '../ui.js';
 import { icons } from '../icons.js';
+import { normalizeAvatar } from '../avatars.js';
 
 export function gameIcon(game, cls = 'ic') {
   if (game === 'subasta') return icons.gavel(cls);
@@ -65,7 +66,11 @@ export function roomTicket(ticket, { onOpen = () => {} } = {}) {
       el(
         'span',
         { class: 'rooms-avatars', 'aria-hidden': 'true' },
-        ...shown.map((p) => el('span', { class: 'rooms-av', style: `--av:${p.color}` }, p.initials)),
+        ...shown.map((p) => {
+          const avatar = normalizeAvatar(p.avatar);
+          const icon = avatar ? icons.avatar(avatar, 'rooms-av__ic') : null;
+          return el('span', { class: 'rooms-av', style: `--av:${p.color}` }, icon);
+        }),
         extra > 0 ? el('span', { class: 'rooms-av rooms-av--more' }, `+${extra}`) : null,
       ),
     ),

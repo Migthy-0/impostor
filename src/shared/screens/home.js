@@ -137,24 +137,14 @@ function buildRoomsScreen({
   let currentTickets = [];
   let entering = false;
 
-  const liveNum = el('span', { class: 'rooms-live__num' }, '…');
-  const liveLabel = el('span', { class: 'rooms-live__label' });
   const listBody = el('div', { class: 'rooms-list__body' });
   const listSection = el(
     'section',
     { class: 'rooms-list', 'aria-label': 'Salas abiertas', 'aria-busy': 'true' },
-    el('h2', { class: 'rooms-list__title' }, 'Cartelera · toca para entrar'),
+    el('h2', { class: 'rooms-list__title' }, 'Toca para entrar'),
     listBody,
   );
   const status = el('p', { class: 'sr-only', role: 'status', 'aria-live': 'polite' }, '');
-
-  const setLive = (num, label) => {
-    liveNum.textContent = num;
-    liveLabel.replaceChildren(
-      el('span', { class: 'rooms-live__dot', 'aria-hidden': 'true' }),
-      el('span', {}, label),
-    );
-  };
 
   // ---- Filtros de la cartelera global (Todas / Impostor / Subasta) ---------
   const chipState = new Map();
@@ -217,14 +207,12 @@ function buildRoomsScreen({
     currentTickets = [];
     listSection.setAttribute('aria-busy', 'true');
     filters?.setAttribute('hidden', '');
-    setLive('…', 'buscando');
     status.textContent = 'Cargando salas…';
     listBody.replaceChildren(loadingBlock());
   };
 
   const showEmpty = (gameLabelForFilter = null) => {
     listSection.setAttribute('aria-busy', 'false');
-    setLive('0', 'en vivo');
     if (gameLabelForFilter) {
       status.textContent = `No hay salas de ${gameLabelForFilter} abiertas.`;
       listBody.replaceChildren(
@@ -266,7 +254,6 @@ function buildRoomsScreen({
     listSection.setAttribute('aria-busy', 'false');
     filters?.setAttribute('hidden', '');
     currentTickets = [];
-    setLive('—', 'reintenta');
     status.textContent = 'No se pudieron cargar las salas.';
     const retry = el(
       'button',
@@ -303,7 +290,6 @@ function buildRoomsScreen({
 
   const renderTickets = (tickets) => {
     listSection.setAttribute('aria-busy', 'false');
-    setLive(String(tickets.length), 'en vivo');
     status.textContent = `${tickets.length} ${
       tickets.length === 1 ? 'sala abierta' : 'salas abiertas'
     }. Toca una para entrar.`;
@@ -461,7 +447,6 @@ function buildRoomsScreen({
             { class: 'rooms-heading', id: 'rooms-title' },
             ...(Array.isArray(heading) ? heading : [heading]),
           ),
-          el('span', { class: 'rooms-live' }, liveNum, liveLabel),
         ),
         el('p', { class: 'rooms-head__sub' }, sub),
       ),

@@ -7,10 +7,15 @@ import { gameIcon } from '../components/room-ticket.js';
 import { generatingOverlay } from '../components/generating-overlay.js';
 import { pageInterval, clearPageInterval, pageTimeout, onPageLeave } from '../lifecycle.js';
 import { catalogOverlayActive } from '../../games/subasta/config-rules.js';
+import { MAX_PLAYERS } from '../rooms-list.js';
 
 const GAME_LABELS = { impostor: 'Impostor', subasta: 'Subasta' };
 const MIN_TO_START = 3;
-const PREVIEW_SLOTS = 4;
+
+/** Guest waiting copy: Impostor avoids host wording; Subasta keeps its own. */
+function waitingCopy(game) {
+  return game === 'impostor' ? 'Esperando a que empiece la partida…' : 'Esperando al host…';
+}
 
 function resolveGame(row) {
   const game = row?.config?.game ?? state.game;
@@ -89,13 +94,14 @@ registerScreen('lobby', () => {
       )
     : null;
 
+  const waitingLabel = state.isHost ? null : el('span', {}, waitingCopy(initialGame));
   const waitingChip = state.isHost
     ? null
     : el(
         'p',
         { class: 'waiting-chip' },
         icons.timer('ic'),
-        el('span', {}, 'Esperando al host…'),
+        waitingLabel,
       );
 
   const dock = el(
@@ -222,6 +228,7 @@ registerScreen('lobby', () => {
     gameName.textContent = GAME_LABELS[game];
     gameIconSlot.classList?.toggle?.('medallion', game === 'impostor');
     gameIconSlot.replaceChildren(gameIcon(game, 'ic'));
+    if (waitingLabel) waitingLabel.textContent = waitingCopy(game);
     return game;
   };
 
@@ -273,24 +280,6 @@ registerScreen('lobby', () => {
     );
   };
 
-  const freeSlotRow = () =>
-    el(
-      'li',
-      { class: 'player-ticket player-ticket--empty', 'aria-hidden': 'true' },
-      el('span', { class: 'player-ticket__band', 'aria-hidden': 'true' }),
-      el(
-        'span',
-        { class: 'player-ticket__main' },
-        el(
-          'span',
-          { class: 'player-empty', 'aria-hidden': 'true' },
-          icons.users('ic'),
-        ),
-        el('span', { class: 'player-ticket__name' }, 'Lugar libre'),
-      ),
-      el('span', { class: 'player-ticket__stub' }, icons.users('ic')),
-    );
-
   const updateDock = (count) => {
     const missing = Math.max(0, MIN_TO_START - count);
     if (state.isHost && startHint) {
@@ -328,11 +317,9 @@ registerScreen('lobby', () => {
     state.roomPlayers = playerRows;
     const game = applyGame(roomRow);
     const count = playerRows.length;
-    countNum.textContent = String(count);
+    countNum.textContent = `${count} / ${MAX_PLAYERS}`;
     const hostId = roomRow?.host_id;
     const rows = playerRows.map((p) => playerRow(p, hostId, game));
-    const free = Math.max(0, PREVIEW_SLOTS - count);
-    for (let i = 0; i < free; i += 1) rows.push(freeSlotRow());
     list.replaceChildren(...rows);
     updateDock(count);
   };
@@ -373,7 +360,9 @@ registerScreen('lobby', () => {
     closedNeedsLeave = needsLeave;
     closedLayer.hidden = false;
     closedLayer.removeAttribute?.('hidden');
-    closedDesc.textContent = 'El host salió de la sala.';
+    closedDesc.textContent = currentGame === 'impostor'
+      ? 'La sala se cerró.'
+      : 'El host salió de la sala.';
     if (currentGame === 'impostor') {
       if (waitingChip) {
         waitingChip.hidden = true;

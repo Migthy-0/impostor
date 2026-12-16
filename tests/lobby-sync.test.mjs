@@ -464,11 +464,10 @@ test('the lobby row shows the picked icon, and the classic dot when none was pic
   const tree = mountLobby();
   await flush();
 
-  // Ticket rows carry the player (the dashed free-slot rows are aria-hidden
-  // placeholders, not players).
+  // Ticket rows carry the player (placeholder slots are gone).
   const rows = findAll(
     tree,
-    (n) => n.tag === 'li' && n.className.includes('player-ticket') && !n.className.includes('player-ticket--empty'),
+    (n) => n.tag === 'li' && n.className.includes('player-ticket'),
   );
   assert.equal(rows.length, 2, 'expected one player ticket per player');
 

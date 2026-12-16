@@ -129,40 +129,6 @@
   text-align: center;
   font-size: clamp(1.8rem, 9.3vw, 2.3rem);
 }
-.rooms-screen[data-game="impostor"] .rooms-live {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.35rem;
-  min-width: 0;
-  margin: 0;
-  padding: 0.2rem 0.6rem;
-  border-radius: 999px;
-  border: 1px solid rgb(247 201 72 / 0.45);
-  background: rgb(247 201 72 / 0.08);
-  color: var(--gold);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.66rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  transform: none;
-  box-shadow: none;
-}
-.rooms-screen[data-game="impostor"] .rooms-live__num {
-  font-size: 0.9rem;
-  font-weight: 900;
-  color: var(--gold);
-}
-.rooms-screen[data-game="impostor"] .rooms-live__label {
-  display: inline-flex;
-  flex-direction: row-reverse;
-  align-items: center;
-  gap: 0.35rem;
-}
-.rooms-screen[data-game="impostor"] .rooms-live__dot {
-  background: var(--win);
-  box-shadow: 0 0 10px var(--win);
-}
 .rooms-screen[data-game="impostor"] .rooms-all-link { align-self: center; }
 .rooms-screen[data-game="impostor"] .rooms-crear__copy strong { font-size: 1.15rem; }
 .rooms-screen[data-game="impostor"] .rooms-list__title {
@@ -424,8 +390,6 @@
   opacity: 0.55;
   box-shadow: 0 0 8px rgb(247 201 72 / 0.6);
 }
-.lobby-screen[data-game="impostor"] .player-ticket--empty .player-ticket__stub { display: none; }
-.lobby-screen[data-game="impostor"] .player-ticket--empty .player-ticket__main { padding-bottom: 0.55rem; }
 
 /* ---- Config ---- */
 .config-screen[data-game="impostor"] .stage { gap: 0.45rem; }
