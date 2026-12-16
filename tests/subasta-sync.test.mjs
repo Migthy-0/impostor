@@ -213,6 +213,7 @@ export const showRegisterSheet = (players) => g().showRegisterSheet(players);
 
 const LOTERIA_SRC = `
 const g = () => globalThis.__subastaMocks;
+export const REVEAL_COUNTDOWN_MS = 5000;
 export const loteriaCards = (teams) => g().loteriaCards(teams);
 `;
 
@@ -560,6 +561,11 @@ test('a non-host phone renders the read-only live board and never writes registr
   assert.equal(m.supabase.regUpserts.length, 0, 'a guest never upserts registrations');
   assert.equal(m.supabase.regDeletes, 0, 'a guest never deletes registrations');
   assert.equal(m.supabase.roomUpdates.filter((p) => p.config).length, 0, 'a guest never mirrors the snapshot');
+  assert.equal(
+    m.supabase.roomUpdates.some((p) => p.config && 'reveal_at' in p.config),
+    false,
+    'a guest never writes reveal_at',
+  );
 });
 
 // ---- finished save keeps its exact contract --------------------------------
@@ -586,7 +592,56 @@ test('finished saveRemote sets rooms.state=result with the current snapshot', as
   ], 'winner keeps the auctioned item and the auto-assigned remainder');
   assert.equal(beto.money, 15, 'winner paid the registered price');
   assert.deepEqual(save.config.catalog, CATALOG, 'finished save must keep the catalog too');
+  assert.equal(
+    save.config.reveal_at,
+    '1970-01-01T00:00:05.000Z',
+    'the host sets the shared reveal timestamp once (now + 5 s countdown)',
+  );
   assert.ok(m.goCalls.some((c) => c.name === 'subasta-end'), 'host must route to the shared end screen');
+});
+
+test('host writes reveal_at into the freshest room config and never overwrites a key another writer added', async () => {
+  const screen = mountSubasta({
+    host: true,
+    stateRoom: { config: { game: 'subasta' } },
+    room: { id: 'CODE', state: 'playing', config: { game: 'subasta', catalog: CATALOG, game_state: snap() } },
+  });
+  await flush();
+  await flush();
+
+  // Another writer touched the room row after this phone mounted: the finished
+  // save must merge into the freshest config instead of replacing it.
+  m.supabase.initialRoom.config.recent_catalog = ['Goku', 'Vegeta'];
+  m.supabase.initialRoom.config.auction_theme = 'Dragon Ball';
+
+  const save = await hostRegistersLastItem(screen);
+  assert.ok(save, 'host never saved the result');
+  assert.equal(save.state, 'result');
+  assert.equal(save.config.reveal_at, '1970-01-01T00:00:05.000Z');
+  assert.deepEqual(save.config.recent_catalog, ['Goku', 'Vegeta'], 'a fresher key was overwritten');
+  assert.equal(save.config.auction_theme, 'Dragon Ball', 'a fresher key was overwritten');
+  assert.deepEqual(save.config.catalog, CATALOG);
+});
+
+test('host never rewrites an existing reveal_at when the finished save runs again', async () => {
+  const room = {
+    id: 'CODE',
+    state: 'playing',
+    config: {
+      game: 'subasta',
+      catalog: CATALOG,
+      reveal_at: '2026-01-01T00:00:05.000Z',
+      game_state: snap(),
+    },
+  };
+  const screen = mountSubasta({ host: true, stateRoom: { config: { game: 'subasta' } }, room });
+  await flush();
+  await flush();
+
+  const save = await hostRegistersLastItem(screen);
+  assert.ok(save, 'host never saved the result');
+  assert.equal(save.state, 'result');
+  assert.equal(save.config.reveal_at, '2026-01-01T00:00:05.000Z', 'reveal_at must be idempotent');
 });
 
 // ---- the room coming back to the lobby brings a parked player inside ------

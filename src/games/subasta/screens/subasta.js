@@ -4,7 +4,7 @@ import { supabase, freshChannel } from '../../../shared/supabase.js';
 import { state, leaveRoom, isRoomDeleted, startRoomHeartbeat, startHostWatch } from '../../../shared/state.js';
 import { colorFor } from '../../../shared/avatar.js';
 import { initialsFor } from '../../../shared/rooms-list.js';
-import { loteriaCards } from '../components/loteria-cards.js';
+import { loteriaCards, REVEAL_COUNTDOWN_MS } from '../components/loteria-cards.js';
 import { gameIcons } from '../game-icons.js';
 import * as uiModule from '../../../shared/ui.js';
 import { pageInterval, clearPageInterval, pageTimeout, clearPageTimeout } from '../../../shared/lifecycle.js';
@@ -74,6 +74,16 @@ export function endRoute({ deleted = false, state: roomState } = {}) {
   return roomState === 'lobby' ? 'lobby' : 'stay';
 }
 
+/** Short wait for a missing/invalid reveal_at before showing the tables anyway. */
+const REVEAL_GRACE_MS = 2000;
+
+/** True only when a reveal timestamp parses to a real instant. */
+function validRevealAt(value) {
+  if (typeof value === 'number') return Number.isFinite(value);
+  if (typeof value !== 'string' || !value.trim()) return false;
+  return Number.isFinite(Date.parse(value));
+}
+
 /**
  * Config after a finished Subasta goes back to the lobby: the finished game's
  * data (snapshot, catalog, item count, theme) belongs to ONE game and must not
@@ -84,7 +94,7 @@ export function endRoute({ deleted = false, state: roomState } = {}) {
  */
 export function resetRoomConfig(config) {
   const next = { ...(config ?? {}) };
-  for (const key of ['game_state', 'catalog', 'auction_items', 'auction_theme']) delete next[key];
+  for (const key of ['game_state', 'catalog', 'auction_items', 'auction_theme', 'reveal_at']) delete next[key];
   next.game = 'subasta';
   return next;
 }
@@ -350,9 +360,28 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
 
   async function saveRemote(finished = false) {
     if (!isRoomMode) return;
-    const base = { ...(state.room?.config ?? {}), ...(remote?.config ?? {}) };
+    // The finished save merges into the freshest room row so keys another
+    // writer added after this phone mounted survive, and reveal_at is written
+    // exactly once by the host (only when it is still absent).
+    let freshConfig = {};
+    if (finished) {
+      const { data: fresh } = await supabase
+        .from('rooms')
+        .select('config')
+        .eq('id', code)
+        .maybeSingle();
+      if (fresh?.config && typeof fresh.config === 'object') freshConfig = fresh.config;
+    }
+    const base = {
+      ...(state.room?.config ?? {}),
+      ...(remote?.config ?? {}),
+      ...freshConfig,
+    };
     if (!base.catalog?.length && remote?.items?.length) base.catalog = remote.items;
     const config = { ...base, game_state: snapshot() };
+    if (finished && state.isHost && (config.reveal_at === undefined || config.reveal_at === null)) {
+      config.reveal_at = new Date(Date.now() + REVEAL_COUNTDOWN_MS).toISOString();
+    }
     const patch = { config };
     if (finished) patch.state = 'result';
     const { error } = await supabase.from('rooms').update(patch).eq('id', code);
@@ -682,6 +711,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
         goHome();
       }, 'Salir'),
       loteriaCards(gameState.players, [], {
+        revealAt: new Date(Date.now() + REVEAL_COUNTDOWN_MS).toISOString(),
         reducedMotion: prefersReducedMotion(),
         schedule: pageTimeout,
         cancel: clearPageTimeout,
@@ -1715,11 +1745,19 @@ registerScreen('subasta-end', ({ fromRoom } = {}) => {
   let busy = false;
   let pollTimer = null;
   let channel = null;
+  let graceTimer = null;
+  let waitingReveal = false;
+  let teams = [];
+  let scores = [];
 
   const stopWatch = () => {
     if (pollTimer) {
       clearPageInterval(pollTimer);
       pollTimer = null;
+    }
+    if (graceTimer) {
+      clearPageTimeout(graceTimer);
+      graceTimer = null;
     }
     const ch = channel;
     channel = null;
@@ -1819,14 +1857,44 @@ registerScreen('subasta-end', ({ fromRoom } = {}) => {
   );
 
   const note = el('p', { class: 'status-line', role: 'status' });
-  // The way out lives in the screen's own dock and appears with the closing
-  // line after the last table: «Volver a la sala» (or «Volver al inicio») plus
-  // the discreet «Salir» in the topbar.
+  // The way out lives in the screen's own dock and appears with the tables at
+  // reveal time: «Volver a la sala» (or «Volver al inicio») plus the discreet
+  // «Salir» in the topbar.
   const actions = el('div', { class: 'end-actions' }, button);
+  const topbarEl = roomMode
+    ? topbar(() => {
+        gone = true;
+        stopWatch();
+        document.querySelector('.gen-overlay')?.remove();
+        leaveRoom().finally(() => go('home'));
+      }, 'Salir')
+    : null;
+
+  const renderReveal = (revealAt) => {
+    if (gone) return;
+    const reveal = loteriaCards(teams, scores, {
+      revealAt: revealAt ?? undefined,
+      reducedMotion: prefersReducedMotion(),
+      schedule: pageTimeout,
+      cancel: clearPageTimeout,
+      actions,
+    });
+    screen.replaceChildren(...(topbarEl ? [topbarEl] : []), reveal);
+  };
+
+  const applyRevealAt = (value) => {
+    if (!waitingReveal || !validRevealAt(value)) return;
+    waitingReveal = false;
+    if (graceTimer) {
+      clearPageTimeout(graceTimer);
+      graceTimer = null;
+    }
+    renderReveal(value);
+  };
 
   (async () => {
-    let teams = [];
     let roomState = null;
+    let rawRevealAt = null;
     if (roomMode) {
       const { data: room } = await supabase
         .from('rooms')
@@ -1834,6 +1902,7 @@ registerScreen('subasta-end', ({ fromRoom } = {}) => {
         .eq('id', code)
         .single();
       roomState = room?.state ?? null;
+      rawRevealAt = room?.config?.reveal_at ?? null;
       const snap = room?.config?.game_state;
       if (snap?.players) {
         teams = snap.players.map((p) => ({
@@ -1847,24 +1916,26 @@ registerScreen('subasta-end', ({ fromRoom } = {}) => {
     }
     if (gone) return;
     // The private scores, once: they are what this screen is about.
-    const scores = await loadScores();
+    scores = await loadScores();
     if (gone) return;
-    const reveal = loteriaCards(teams, scores, {
-      reducedMotion: prefersReducedMotion(),
-      schedule: pageTimeout,
-      cancel: clearPageTimeout,
-      actions,
-    });
-    screen.replaceChildren(
-      ...(roomMode ? [topbar(() => {
-        gone = true;
-        stopWatch();
-        document.querySelector('.gen-overlay')?.remove();
-        leaveRoom().finally(() => go('home'));
-      }, 'Salir')] : []),
-      reveal,
-    );
-    if (!roomMode) return;
+    if (!roomMode) {
+      renderReveal(new Date(Date.now() + REVEAL_COUNTDOWN_MS).toISOString());
+      return;
+    }
+    if (validRevealAt(rawRevealAt)) {
+      renderReveal(rawRevealAt);
+    } else if (prefersReducedMotion()) {
+      renderReveal(undefined);
+    } else {
+      // A missing or invalid timestamp gets a short grace for the host's
+      // write/realtime update, then shows the tables instead of blocking.
+      waitingReveal = true;
+      renderReveal(new Date(Date.now() + REVEAL_GRACE_MS).toISOString());
+      graceTimer = pageTimeout(() => {
+        graceTimer = null;
+        waitingReveal = false;
+      }, REVEAL_GRACE_MS);
+    }
 
     // The host got here first: follow the room right away.
     follow(endRoute({ state: roomState }));
@@ -1877,6 +1948,7 @@ registerScreen('subasta-end', ({ fromRoom } = {}) => {
           { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${code}` },
           (payload) => {
             follow(endRoute({ deleted: isRoomDeleted(payload), state: payload?.new?.state }));
+            if (!gone) applyRevealAt(payload?.new?.config?.reveal_at);
           },
         )
         .subscribe();
@@ -1907,10 +1979,11 @@ registerScreen('subasta-end', ({ fromRoom } = {}) => {
       }
       const { data: row } = await supabase
         .from('rooms')
-        .select('state')
+        .select('state, config')
         .eq('id', code)
         .maybeSingle();
       follow(endRoute({ deleted: !row, state: row?.state }));
+      if (!gone) applyRevealAt(row?.config?.reveal_at);
     }, 6000);
   })();
 

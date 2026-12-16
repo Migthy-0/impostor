@@ -988,3 +988,13 @@
     transition: none !important;
   }
 }
+
+/* ---- Subasta end: synchronized countdown before the tables ---- */
+.screen.subasta-end .subasta-reveal {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 45vh;
+  padding-top: 0.5rem;
+}
+.screen.subasta-end .subasta-reveal-count { text-align: center; }

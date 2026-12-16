@@ -314,6 +314,7 @@ const finishedRoom = () => ({
       { name: 'QaUno', note: 'uno', tier: 'popular' },
       { name: 'QaDos', note: 'dos', tier: 'medio' },
     ],
+    reveal_at: '1970-01-01T00:00:05.000Z',
     game_state: {
       item_index: 2,
       players: [
@@ -387,10 +388,10 @@ test('endRoute: a room back in the lobby is followed, anything else keeps waitin
   assert.equal(endRoute(), 'stay');
 });
 
-test('resetRoomConfig drops the finished game data and keeps the room a Subasta room', () => {
+test('resetRoomConfig drops the finished game data, including reveal_at, and keeps the room a Subasta room', () => {
   const before = finishedRoom().config;
   const after = resetRoomConfig(before);
-  for (const key of ['game_state', 'catalog', 'auction_items', 'auction_theme']) {
+  for (const key of ['game_state', 'catalog', 'auction_items', 'auction_theme', 'reveal_at']) {
     assert.equal(key in after, false, `resetRoomConfig kept ${key}`);
   }
   assert.equal(after.game, 'subasta', 'the lobby must still offer the Subasta setup');
@@ -415,6 +416,7 @@ test('host "Volver a la sala" rewinds the room to the lobby and stays in it', as
   assert.equal(save.config.game, 'subasta');
   assert.equal('game_state' in save.config, false, 'the finished snapshot survived');
   assert.equal('catalog' in save.config, false, 'the old catalog survived');
+  assert.equal('reveal_at' in save.config, false, 'the finished game reveal timestamp survived');
   assert.equal(m.supabase.roomDeletes, 0, 'the host must NOT destroy the room');
   assert.equal(m.supabase.playerDeletes, 0, 'the host must NOT delete players');
   assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }]);
@@ -503,36 +505,96 @@ test('topbar "Salir" keeps today\'s behaviour: the host destroys the room and go
   assert.deepEqual(m.goCalls, [{ name: 'home', params: {} }]);
 });
 
-// ---- suspense reveal «mesa por mesa» --------------------------------------
+// ---- synchronized countdown reveal ----------------------------------------
 
-test('the end screen reveals one table at a time in room order, then the closing line and actions', async () => {
+test('the end screen shows the synced countdown first and reveals every table at once at zero', async () => {
   window.matchMedia = () => ({ matches: false });
   const screen = await mountEnd({ host: true });
 
   assert.equal(findByClass(screen, 'headline-kicker').textContent, 'Y el ganador es…');
-  assert.equal(findAllByClass(screen, 'mesa').length, 0, 'no table is shown before its moment');
-  assert.equal(findByClass(screen, 'headline-title'), undefined, 'the closing line waits for the last table');
-  assert.equal(primaryButton(screen), undefined, 'the actions wait for the last table');
-  assert.doesNotMatch(screen.textContent, /Que empiece el debate/i);
-
-  mock.timers.tick(2500);
-  assert.deepEqual(mesaNames(screen), ['Hosta'], 'first table in room order');
+  assert.equal(findByClass(screen, 'countdown')?.textContent, '3');
+  assert.equal(findAllByClass(screen, 'mesa').length, 0, 'no table is shown during the countdown');
+  assert.equal(findByClass(screen, 'key-card'), undefined, 'the legend waits for the reveal');
+  assert.equal(primaryButton(screen), undefined, 'the actions wait for the reveal');
   assert.equal(findByClass(screen, 'headline-title'), undefined);
+  assert.doesNotMatch(screen.textContent, /9\.1|QaUno/, 'scores stay hidden during the countdown');
+
+  mock.timers.tick(1666);
+  assert.equal(findByClass(screen, 'countdown')?.textContent, '2');
+  assert.equal(findAllByClass(screen, 'mesa').length, 0);
   assert.equal(primaryButton(screen), undefined);
 
-  mock.timers.tick(2500);
-  assert.deepEqual(mesaNames(screen), ['Hosta', 'Beto'], 'last table in room order');
-  assert.equal(findByClass(screen, 'headline-title').textContent, '¡Lo deciden ustedes!');
+  mock.timers.tick(1667);
+  assert.equal(findByClass(screen, 'countdown')?.textContent, '1');
+  assert.equal(findAllByClass(screen, 'mesa').length, 0);
+
+  mock.timers.tick(1667);
+  assert.deepEqual(mesaNames(screen), ['Hosta', 'Beto'], 'all tables appear at once');
+  assert.ok(findByClass(screen, 'key-card'), 'the legend appears with the tables');
+  assert.equal(findByClass(screen, 'countdown'), undefined, 'the countdown is gone at zero');
   assert.equal(label(primaryButton(screen)), 'Volver a la sala');
+  assert.equal(findByClass(screen, 'headline-title'), undefined);
 });
 
-test('the end screen respects prefers-reduced-motion: all tables at once, no delays', async () => {
+test('the end screen respects prefers-reduced-motion: straight to all tables, no countdown timers', async () => {
   window.matchMedia = () => ({ matches: true });
   const screen = await mountEnd({ host: true });
+  assert.equal(findByClass(screen, 'countdown'), undefined, 'reduced motion never shows the countdown');
   assert.deepEqual(mesaNames(screen), ['Hosta', 'Beto']);
-  assert.equal(findByClass(screen, 'headline-title').textContent, '¡Lo deciden ustedes!');
+  assert.ok(findByClass(screen, 'key-card'));
   assert.equal(label(primaryButton(screen)), 'Volver a la sala');
+  assert.equal(findByClass(screen, 'headline-title'), undefined);
   assert.doesNotMatch(screen.textContent, /Que empiece el debate/i);
+});
+
+test('a guest reads reveal_at from rooms.config, never writes it, and reaches zero at the same instant', async () => {
+  window.matchMedia = () => ({ matches: false });
+  const room = finishedRoom();
+  // The host wrote reveal_at two seconds before this phone arrived: 3 s remain.
+  room.config.reveal_at = '1970-01-01T00:00:03.000Z';
+  const screen = await mountEnd({ host: false, room });
+
+  assert.equal(findByClass(screen, 'countdown')?.textContent, '2');
+  assert.equal(findAllByClass(screen, 'mesa').length, 0);
+  mock.timers.tick(3000);
+  assert.deepEqual(mesaNames(screen), ['Hosta', 'Beto']);
+  assert.equal(label(primaryButton(screen)), 'Volver a la sala');
+  assert.equal(findByClass(screen, 'headline-title'), undefined);
+  assert.equal(m.supabase.roomUpdates.length, 0, 'a guest must not write reveal_at or the room');
+});
+
+test('late arrival (reveal_at already past) shows all tables immediately, no countdown', async () => {
+  window.matchMedia = () => ({ matches: false });
+  const room = finishedRoom();
+  room.config.reveal_at = '1969-12-31T23:59:50.000Z';
+  const screen = await mountEnd({ host: false, room });
+
+  assert.equal(findByClass(screen, 'countdown'), undefined);
+  assert.deepEqual(mesaNames(screen), ['Hosta', 'Beto']);
+  assert.ok(findByClass(screen, 'key-card'));
+  assert.equal(label(primaryButton(screen)), 'Volver a la sala');
+  assert.equal(findByClass(screen, 'headline-title'), undefined);
+});
+
+test('missing or invalid reveal_at waits a short grace, then shows the tables instead of blocking forever', async () => {
+  window.matchMedia = () => ({ matches: false });
+  for (const revealAt of [undefined, 'basura']) {
+    m.supabase = makeSupabase();
+    const room = finishedRoom();
+    if (revealAt === undefined) delete room.config.reveal_at;
+    else room.config.reveal_at = revealAt;
+    const screen = await mountEnd({ host: false, room });
+    assert.equal(findByClass(screen, 'headline-kicker').textContent, 'Y el ganador es…');
+    assert.equal(findAllByClass(screen, 'mesa').length, 0, 'grace has not elapsed yet');
+    assert.equal(primaryButton(screen), undefined);
+
+    mock.timers.tick(1999);
+    assert.equal(findAllByClass(screen, 'mesa').length, 0, 'still inside the short grace');
+    mock.timers.tick(1);
+    assert.deepEqual(mesaNames(screen), ['Hosta', 'Beto']);
+    assert.equal(findByClass(screen, 'countdown'), undefined);
+    assert.equal(label(primaryButton(screen)), 'Volver a la sala');
+  }
 });
 
 // ---- local / offline mode is untouched ------------------------------------
@@ -616,7 +678,7 @@ test('a local game never asks for scores: its mesas are all dashes', async () =>
 
   assert.deepEqual(m.supabase.rpcCalls, [], 'a local game has no room to score');
   assert.equal(findAllByClass(screen, 'mesa').length, 0, 'no room means no tables here');
-  assert.equal(findByClass(screen, 'headline-title').textContent, '¡Lo deciden ustedes!');
+  assert.equal(findByClass(screen, 'headline-title'), undefined);
 });
 
 test('demo game over paints the same mesas and goes home without the RPC', async () => {
@@ -639,7 +701,7 @@ test('demo game over paints the same mesas and goes home without the RPC', async
   assert.deepEqual(mesaNames(screen), ['Yo'], 'the same mesas component');
   assert.equal(findAllByClass(screen, 'cname').length, 4, 'all four won characters are listed');
   assert.ok(noteValues(screen).every((v) => v === '—'), 'a demo game has no scores');
-  assert.equal(findByClass(screen, 'headline-title').textContent, '¡Lo deciden ustedes!');
+  assert.equal(findByClass(screen, 'headline-title'), undefined);
   assert.doesNotMatch(screen.textContent, /Que empiece el debate/i);
 
   const home = primaryButton(screen);

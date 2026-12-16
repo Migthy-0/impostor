@@ -150,22 +150,40 @@ test('host "Volver a la sala" brings both players back to the room lobby', async
     step('ítem 2: el host registra a QaDos (fin del juego)');
     await tapWinner(host, GUEST);
 
-    // ---- reveal mesa por mesa, then the closing line and actions ---------
-    step('pantalla final: revelación mesa por mesa');
+    // ---- synchronized countdown, then the complete table at once ---------
+    step('pantalla final: conteo sincronizado y todas las mesas de golpe');
     await expect(host.page.getByText('Y el ganador es…')).toBeVisible({ timeout: 60_000 });
-    await expect(host.page.locator('.mesa')).toHaveCount(1, { timeout: 20_000 });
-    await host.page.screenshot({ path: 'e2e/shots/subasta-reveal-first-table.png', fullPage: true });
-    await expect(host.page.locator('.mesa')).toHaveCount(2, { timeout: 20_000 });
-    await expect(host.page.locator('.mesa-name')).toHaveText([HOST, GUEST]);
-    await expect(host.page.getByRole('heading', { name: '¡Lo deciden ustedes!' })).toBeVisible({ timeout: 20_000 });
+    await expect(host.page.locator('.countdown')).toBeVisible({ timeout: 20_000 });
+    await expect(host.page.locator('.mesa')).toHaveCount(0);
+    await expect(host.page.locator('.key-card')).toHaveCount(0);
+    await expect(host.page.getByRole('button', { name: 'Volver a la sala' })).toHaveCount(0);
+    // 390x844 countdown screenshot (project viewport); let the entrance
+    // animation finish while the 5 s countdown is still running.
     await host.page.waitForTimeout(600);
+    await expect(host.page.locator('.countdown')).toBeVisible();
+    await host.page.screenshot({ path: 'e2e/shots/subasta-countdown.png', fullPage: true });
+
+    await expect(guest.page.locator('.countdown')).toBeVisible({ timeout: 20_000 });
+    await expect(guest.page.locator('.mesa')).toHaveCount(0);
+    await expect(guest.page.getByRole('button', { name: 'Volver a la sala' })).toHaveCount(0);
+
+    // At zero every table, the legend and the exit action appear at once.
+    await expect(host.page.locator('.mesa')).toHaveCount(2, { timeout: 20_000 });
+    await expect(guest.page.locator('.mesa')).toHaveCount(2, { timeout: 20_000 });
+    await expect(host.page.locator('.mesa-name')).toHaveText([HOST, GUEST]);
+    await expect(host.page.locator('.key-card')).toBeVisible();
+    await expect(host.page.locator('.countdown')).toHaveCount(0);
+    await host.page.waitForTimeout(400);
     await host.page.screenshot({ path: 'e2e/shots/subasta-reveal-final.png', fullPage: true });
 
     for (const p of players) {
       await expect(p.page.getByRole('button', { name: 'Volver a la sala' })).toBeVisible({ timeout: 60_000 });
       await expect(p.page.getByText('Y el ganador es…')).toBeVisible();
-      await expect(p.page.getByRole('heading', { name: '¡Lo deciden ustedes!' })).toBeVisible();
+      await expect(p.page.locator('.headline-title')).toHaveCount(0);
+      await expect(p.page.locator('.headline > *')).toHaveCount(1, { timeout: 5_000 });
       await expect(p.page.getByRole('heading', { name: '¡Que empiece el debate!' })).toHaveCount(0);
+      await expect(p.page.locator('.countdown')).toHaveCount(0);
+      await expect(p.page.locator('.key-card')).toBeVisible();
       // One table per player with the characters they won, in room order.
       await expect(p.page.locator('.mesa-name')).toHaveText([HOST, GUEST]);
       await expect(p.page.locator('.mesa-count')).toHaveText(['1 personaje', '1 personaje']);
@@ -215,7 +233,7 @@ test('host "Volver a la sala" brings both players back to the room lobby', async
     const row = read?.rows?.[0] ?? null;
     expect(row?.state, JSON.stringify(read)).toBe('lobby');
     expect(row?.config?.game).toBe('subasta');
-    for (const key of ['game_state', 'catalog', 'auction_items', 'auction_theme']) {
+    for (const key of ['game_state', 'catalog', 'auction_items', 'auction_theme', 'reveal_at']) {
       expect(row?.config, `config kept ${key}`).not.toHaveProperty(key);
     }
     step('el host abre la configuración otra vez');

@@ -4,10 +4,11 @@
  *
  * Visual spec: design/subasta-veredicto/01-mesas.html (Ale's handoff). The
  * notes are the AI's private verdict, revealed only here: no money, no sums,
- * no ranking and no computed winner. The tables appear one by one, in room
- * order, then the screen closes with «¡Lo deciden ustedes!». A note that never
- * arrived (demo game, the RPC not deployed yet, a character the AI left out)
- * is a «—», never an error.
+ * no ranking and no computed winner. Before the result every phone shows the
+ * kicker and a synchronized 3-2-1 countdown; when it hits zero every table,
+ * the criteria legend and the exit actions appear at once. There is no
+ * headline text after the kicker. A note that never arrived (demo game, the
+ * RPC not deployed yet, a character the AI left out) is a «—», never an error.
  */
 
 import { el } from '../../../shared/ui.js';
@@ -122,8 +123,23 @@ const mesa = (team, scores) => {
   );
 };
 
-/** Delay between revealed tables in the «mesa por mesa» sequence. */
-export const REVEAL_DELAY_MS = 2500;
+/** Countdown length used when the host stamps rooms.config.reveal_at. */
+export const REVEAL_COUNTDOWN_MS = 5000;
+/** Each of the 3, 2, 1 numbers lasts one third of the countdown. */
+const COUNTDOWN_STEP_MS = Math.ceil(REVEAL_COUNTDOWN_MS / 3);
+
+/** Parse an ISO/number reveal timestamp into epoch ms, or NaN when invalid. */
+const revealTargetMs = (value) => {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : Number.NaN;
+  if (typeof value === 'string' && value.trim()) return Date.parse(value);
+  return Number.NaN;
+};
+
+const countdownNumber = (remainingMs) => {
+  if (remainingMs > COUNTDOWN_STEP_MS * 2) return 3;
+  if (remainingMs > COUNTDOWN_STEP_MS) return 2;
+  return 1;
+};
 
 /**
  * @param {Array<{id?: string, name: string, avatar?: string|null, items?: Array<{name: string}>}>} teams
@@ -131,26 +147,29 @@ export const REVEAL_DELAY_MS = 2500;
  * @param {Array<{name: string, aura?: number, trayectoria?: number, utilidad?: number, quimica?: number, legado?: number}>} [scores]
  *   Rows from `subasta_scores(p_code)`; omitted in demo mode (all «—»).
  * @param {object} [options]
- * @param {boolean} [options.reducedMotion=false] show every table immediately,
- *   without timers (prefers-reduced-motion).
- * @param {number} [options.delay=2500] ms between tables.
+ * @param {string|number} [options.revealAt] shared absolute timestamp
+ *   (`rooms.config.reveal_at`); absent/invalid or already past shows the
+ *   tables immediately instead of blocking.
+ * @param {boolean} [options.reducedMotion=false] skip the countdown and show
+ *   every table immediately, without timers (prefers-reduced-motion).
+ * @param {() => number} [options.now] injectable clock.
  * @param {(fn: Function, ms: number) => any} [options.schedule] injectable timer.
  * @param {(id: any) => void} [options.cancel] injectable timer cleanup.
- * @param {HTMLElement|null} [options.actions] exit actions mounted after the
- *   last table together with the closing line.
+ * @param {HTMLElement|null} [options.actions] exit actions mounted together
+ *   with the tables at reveal time.
  * @returns {HTMLElement}
  */
 export function loteriaCards(teams = [], scores = [], options = {}) {
   const list = Array.isArray(teams) ? teams : [];
   const opts = options ?? {};
   const reducedMotion = opts.reducedMotion === true;
-  const delay = Number.isFinite(opts.delay) ? opts.delay : REVEAL_DELAY_MS;
   const schedule = typeof opts.schedule === 'function'
     ? opts.schedule
     : (fn, ms) => setTimeout(fn, ms);
   const cancel = typeof opts.cancel === 'function'
     ? opts.cancel
     : (id) => clearTimeout(id);
+  const now = typeof opts.now === 'function' ? opts.now : () => Date.now();
   const actions = opts.actions ?? null;
 
   const headline = el(
@@ -158,39 +177,63 @@ export function loteriaCards(teams = [], scores = [], options = {}) {
     { class: 'headline' },
     el('p', { class: 'headline-kicker kicker-accent' }, 'Y el ganador es…'),
   );
-  const mesas = el('section', {
-    class: 'mesas',
-    'aria-label': 'Personajes y criterios de cada jugador',
-  });
-  const root = el('div', { class: 'subasta-end-main' }, headline, keyCard(), mesas);
-
-  let finished = false;
+  const root = el('div', { class: 'subasta-end-main' });
+  const targetMs = revealTargetMs(opts.revealAt);
+  let revealed = false;
   let timerId = null;
 
-  const finish = () => {
-    if (finished) return;
-    finished = true;
-    timerId = null;
-    headline.append(el('h1', { class: 'headline-title end-final' }, '¡Lo deciden ustedes!'));
-    if (actions) root.append(actions);
-  };
-
-  const revealNext = (index) => {
-    timerId = null;
-    mesas.append(mesa(list[index], scores));
-    if (index + 1 >= list.length) {
-      finish();
-      return;
+  const showTables = () => {
+    if (revealed) return;
+    revealed = true;
+    if (timerId !== null) {
+      cancel(timerId);
+      timerId = null;
     }
-    timerId = schedule(() => revealNext(index + 1), delay);
+    const mesas = el(
+      'section',
+      { class: 'mesas', 'aria-label': 'Personajes y criterios de cada jugador' },
+      ...list.map((team) => mesa(team, scores)),
+    );
+    root.replaceChildren(
+      headline,
+      keyCard(),
+      mesas,
+      ...(actions ? [actions] : []),
+    );
   };
 
-  if (reducedMotion || list.length === 0) {
-    for (const team of list) mesas.append(mesa(team, scores));
-    finish();
-  } else {
-    timerId = schedule(() => revealNext(0), delay);
+  if (reducedMotion || !Number.isFinite(targetMs) || targetMs <= now()) {
+    showTables();
+    return root;
   }
 
+  const countEl = el(
+    'div',
+    { class: 'countdown subasta-reveal-count', role: 'timer', 'aria-live': 'assertive' },
+    '3',
+  );
+  root.replaceChildren(
+    headline,
+    el('div', { class: 'subasta-reveal' }, countEl),
+  );
+
+  let shown = null;
+  const tick = () => {
+    timerId = null;
+    if (revealed) return;
+    const remaining = targetMs - now();
+    if (remaining <= 0) {
+      showTables();
+      return;
+    }
+    const num = countdownNumber(remaining);
+    if (num !== shown) {
+      shown = num;
+      countEl.textContent = String(num);
+    }
+    const boundary = num === 3 ? COUNTDOWN_STEP_MS * 2 : num === 2 ? COUNTDOWN_STEP_MS : 0;
+    timerId = schedule(tick, Math.max(1, remaining - boundary));
+  };
+  tick();
   return root;
 }

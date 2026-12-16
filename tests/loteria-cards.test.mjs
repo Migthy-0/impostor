@@ -10,7 +10,9 @@ import { registerHooks } from 'node:module';
  *
  * Rules from the spec that this file pins: no money, no sums, no ranking or
  * winner, «—» when a score is missing (demo games, an RPC not deployed yet),
- * and the two canvas comments about the removed subtitle and footer.
+ * the shared countdown before the reveal (all tables at once at zero, with no
+ * headline text after the kicker), and the two canvas comments about the
+ * removed subtitle and footer.
  *
  * The real component is mounted with only its DOM/UI helpers mocked, so the
  * assertions read the public output (what a player sees), never internals.
@@ -30,9 +32,15 @@ function makeNode(tag, attrs = {}) {
       node.children.push(kid);
     }
   };
+  node.replaceChildren = (...kids) => {
+    for (const old of node.children) if (old && typeof old === 'object') old.parent = null;
+    node.children = flatten(kids);
+    for (const kid of node.children) if (kid && typeof kid === 'object') kid.parent = node;
+  };
   node.setAttribute = (name, value) => { node.attrs[name] = value; };
   Object.defineProperty(node, 'textContent', {
     get() { return node.children.map((c) => (typeof c === 'string' ? c : c.textContent)).join(''); },
+    set(v) { node.children = [String(v)]; },
     configurable: true,
   });
   return node;
@@ -141,18 +149,19 @@ const ROWS = [
 const ALL = { reducedMotion: true };
 const render = (teams = TEAMS, rows = ROWS) => loteriaCards(teams, rows, ALL);
 
-// ---- hero: the handoff copy, minus the two removed lines -------------------
+// ---- hero: the handoff copy, minus the removed lines ----------------------
 
-test('the hero is exactly Ale\'s kicker and title, with no IA subtitle', () => {
+test('after the reveal the hero is only Ale\'s kicker: no headline, no subtitle, no closing line', () => {
   const root = render();
 
   const kicker = findByClass(root, 'headline-kicker');
   assert.ok(kicker, 'the kicker is missing');
   assert.equal(text(kicker), 'Y el ganador es…');
 
-  const title = findByClass(root, 'headline-title');
-  assert.ok(title, 'the closing line is missing');
-  assert.equal(text(title), '¡Lo deciden ustedes!');
+  assert.equal(findByClass(root, 'headline-title'), undefined, 'there must be no headline after the reveal');
+  assert.equal(findAllByTag(root, 'h1').length, 0, 'no h1 title may follow the kicker');
+  const headline = findByClass(root, 'headline');
+  assert.equal(headline.children.length, 1, 'only the kicker lives in the headline');
   assert.doesNotMatch(text(root), /Que empiece el debate/i, 'the old debate headline must be gone');
 
   // Canvas comment yov2ujs9: «Los puntos son de la IA. El veredicto es suyo.»
@@ -303,27 +312,29 @@ test('no money, no sums, no ranking and no winner', () => {
   );
 });
 
-test('a game with no characters still renders the hero, the final line and the key card', () => {
-  const root = loteriaCards([]);
+test('a game with no characters still renders the kicker and the key card without a headline', () => {
+  const root = loteriaCards([], [], ALL);
   assert.equal(text(findByClass(root, 'headline-kicker')), 'Y el ganador es…');
-  assert.equal(text(findByClass(root, 'headline-title')), '¡Lo deciden ustedes!');
+  assert.equal(findByClass(root, 'headline-title'), undefined);
   assert.ok(findByClass(root, 'key-card'));
   assert.equal(findAllByClass(root, 'mesa').length, 0);
   assert.doesNotMatch(text(root), /Que empiece el debate/i);
 });
 
-// ---- suspense reveal, table by table --------------------------------------
+// ---- synchronized countdown reveal -----------------------------------------
 
-/** Deterministic scheduler: records delays and runs callbacks on demand. */
-function makeScheduler() {
+/** Deterministic clock + scheduler: advances `now` to the scheduled instant. */
+function makeClock() {
+  let nowMs = 0;
   let next = 1;
   const queue = new Map();
   return {
+    now: () => nowMs,
     delays: [],
     pending: () => queue.size,
     schedule(fn, ms) {
       const id = next++;
-      queue.set(id, fn);
+      queue.set(id, { fn, at: nowMs + ms });
       this.delays.push(ms);
       return id;
     },
@@ -331,84 +342,115 @@ function makeScheduler() {
     runNext() {
       const entry = queue.entries().next();
       if (entry.done) return false;
-      queue.delete(entry.value[0]);
-      entry.value[1]();
+      const [id, item] = entry.value;
+      queue.delete(id);
+      nowMs = item.at;
+      item.fn();
       return true;
     },
   };
 }
 
-test('the reveal shows one table at a time in room order, then «¡Lo deciden ustedes!» and the actions', () => {
-  const scheduler = makeScheduler();
+const countdownText = (root) => text(findByClass(root, 'countdown'));
+
+test('before the reveal only the kicker and countdown 3-2-1 are shown; at zero every table, the legend and the actions appear at once', () => {
+  const clock = makeClock();
   const actions = el('div', { class: 'end-actions' });
   const root = loteriaCards(TEAMS, ROWS, {
-    schedule: (fn, ms) => scheduler.schedule(fn, ms),
-    cancel: (id) => scheduler.cancel(id),
+    revealAt: new Date(5000).toISOString(),
+    now: () => clock.now(),
+    schedule: (fn, ms) => clock.schedule(fn, ms),
+    cancel: (id) => clock.cancel(id),
     actions,
   });
 
-  // Kicker first, no tables, no closing line and no actions yet.
+  // Countdown view: kicker + big number, nothing else of the results.
   assert.equal(text(findByClass(root, 'headline-kicker')), 'Y el ganador es…');
+  assert.equal(countdownText(root), '3');
+  assert.equal(findAllByClass(root, 'mesa').length, 0, 'no table before the reveal');
+  assert.equal(findByClass(root, 'key-card'), undefined, 'the legend waits for the reveal');
+  assert.equal(findByClass(root, 'end-actions'), undefined, 'the exit actions wait for the reveal');
+  assert.doesNotMatch(text(root), /Hosta|Beto|9\.1|Vegeta/, 'scores and players stay hidden during the countdown');
+  assert.equal(clock.pending(), 1);
+  assert.deepEqual(clock.delays, [1666]);
+
+  // 3 -> 2: still no table.
+  assert.equal(clock.runNext(), true);
+  assert.equal(countdownText(root), '2');
   assert.equal(findAllByClass(root, 'mesa').length, 0);
-  assert.equal(findByClass(root, 'headline-title'), undefined);
-  assert.equal(findByClass(root, 'end-actions'), undefined);
-  assert.equal(scheduler.pending(), 1);
-  assert.deepEqual(scheduler.delays, [2500]);
+  assert.equal(findByClass(root, 'key-card'), undefined);
 
-  // First table arrives with its 5-criteria notes; the closing line waits.
-  assert.equal(scheduler.runNext(), true);
-  let mesas = findAllByClass(root, 'mesa');
-  assert.equal(mesas.length, 1);
-  assert.equal(text(findByClass(mesas[0], 'mesa-name')), 'Hosta');
-  const hostRow = findAllByTag(findByTag(mesas[0], 'tbody'), 'tr')[0];
-  assert.deepEqual(notes(hostRow), ['9.1', '9.4', '8.6', '7.9', '9.5']);
-  assert.equal(findByClass(root, 'headline-title'), undefined);
+  // 2 -> 1: still no table.
+  assert.equal(clock.runNext(), true);
+  assert.equal(countdownText(root), '1');
+  assert.equal(findAllByClass(root, 'mesa').length, 0);
   assert.equal(findByClass(root, 'end-actions'), undefined);
-  assert.equal(scheduler.pending(), 1);
 
-  // Last table: now the closing line and the exit actions appear.
-  assert.equal(scheduler.runNext(), true);
-  mesas = findAllByClass(root, 'mesa');
+  // Zero: every table, the legend and the actions at once, no headline.
+  assert.equal(clock.runNext(), true);
+  assert.equal(findByClass(root, 'countdown'), undefined, 'the countdown is gone after the reveal');
+  const mesas = findAllByClass(root, 'mesa');
   assert.deepEqual(mesas.map((m) => text(findByClass(m, 'mesa-name'))), ['Hosta', 'Beto']);
-  assert.equal(text(findByClass(root, 'headline-title')), '¡Lo deciden ustedes!');
-  assert.ok(findByClass(root, 'end-actions'), 'the exit actions appear after the last table');
-  assert.equal(scheduler.pending(), 0);
-  assert.doesNotMatch(text(root), /Que empiece el debate/i);
+  assert.ok(findByClass(root, 'key-card'), 'the legend appears with the tables');
+  assert.ok(findByClass(root, 'end-actions'), 'the exit actions appear with the tables');
+  assert.equal(text(findByClass(root, 'headline-kicker')), 'Y el ganador es…');
+  assert.equal(findByClass(root, 'headline-title'), undefined);
+  assert.equal(clock.pending(), 0);
 });
 
-test('the reveal keeps room order, never sorting tables by score', () => {
-  const scheduler = makeScheduler();
-  const teams = [
-    { id: 'a', name: 'Primero', items: [{ name: 'Vegeta' }] },
-    { id: 'b', name: 'Segundo', items: [{ name: 'Radar del dragón' }] },
-  ];
-  const scores = [
-    { name: 'Vegeta', aura: 1, trayectoria: 1, utilidad: 1, quimica: 1, legado: 1 },
-    { name: 'Radar del dragón', aura: 10, trayectoria: 10, utilidad: 10, quimica: 10, legado: 10 },
-  ];
-  const root = loteriaCards(teams, scores, {
-    schedule: (fn, ms) => scheduler.schedule(fn, ms),
-    cancel: (id) => scheduler.cancel(id),
-  });
-  const seen = [];
-  while (scheduler.runNext()) {
-    const mesas = findAllByClass(root, 'mesa');
-    seen.push(text(findByClass(mesas.at(-1), 'mesa-name')));
-  }
-  assert.deepEqual(seen, ['Primero', 'Segundo']);
-});
-
-test('prefers-reduced-motion shows every table and the closing line at once with no timers', () => {
+test('late arrival (reveal_at already past) shows all tables immediately with no timer', () => {
   let scheduled = 0;
   const actions = el('div', { class: 'end-actions' });
   const root = loteriaCards(TEAMS, ROWS, {
+    revealAt: new Date(1000).toISOString(),
+    now: () => 5000,
+    schedule: () => { scheduled += 1; },
+    cancel: () => {},
+    actions,
+  });
+  assert.equal(scheduled, 0, 'a past reveal must not schedule any timer');
+  assert.equal(findByClass(root, 'countdown'), undefined);
+  assert.deepEqual(findAllByClass(root, 'mesa').map((m) => text(findByClass(m, 'mesa-name'))), ['Hosta', 'Beto']);
+  assert.ok(findByClass(root, 'key-card'));
+  assert.ok(findByClass(root, 'end-actions'));
+  assert.equal(findByClass(root, 'headline-title'), undefined);
+});
+
+test('missing or invalid reveal_at never blocks: all tables appear immediately with no timer', () => {
+  for (const revealAt of [undefined, null, '', 'basura']) {
+    let scheduled = 0;
+    const actions = el('div', { class: 'end-actions' });
+    const root = loteriaCards(TEAMS, ROWS, {
+      revealAt,
+      now: () => 5000,
+      schedule: () => { scheduled += 1; },
+      cancel: () => {},
+      actions,
+    });
+    assert.equal(scheduled, 0, `revealAt=${JSON.stringify(revealAt)} must not schedule a timer`);
+    assert.equal(findByClass(root, 'countdown'), undefined);
+    assert.equal(findAllByClass(root, 'mesa').length, 2);
+    assert.ok(findByClass(root, 'key-card'));
+    assert.ok(findByClass(root, 'end-actions'));
+  }
+});
+
+test('prefers-reduced-motion skips the countdown and shows every table at once with no timers', () => {
+  let scheduled = 0;
+  const clock = makeClock();
+  const actions = el('div', { class: 'end-actions' });
+  const root = loteriaCards(TEAMS, ROWS, {
+    revealAt: new Date(5000).toISOString(),
+    now: () => clock.now(),
     reducedMotion: true,
     schedule: () => { scheduled += 1; },
     cancel: () => {},
     actions,
   });
   assert.equal(scheduled, 0, 'reduced motion must not schedule any delay');
+  assert.equal(findByClass(root, 'countdown'), undefined, 'reduced motion goes straight to the tables');
   assert.equal(findAllByClass(root, 'mesa').length, 2);
-  assert.equal(text(findByClass(root, 'headline-title')), '¡Lo deciden ustedes!');
+  assert.ok(findByClass(root, 'key-card'));
   assert.ok(findByClass(root, 'end-actions'));
+  assert.equal(findByClass(root, 'headline-title'), undefined);
 });

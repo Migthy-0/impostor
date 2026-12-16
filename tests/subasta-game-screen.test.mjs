@@ -312,6 +312,7 @@ export const gameIcons = new Proxy({}, {
 `;
 const LOTERIA_SRC = `
 const g = () => globalThis.__gameScreen;
+export const REVEAL_COUNTDOWN_MS = 5000;
 export const loteriaCards = (teams, scores, options = {}) => {
   g().loteria = { teams, scores, options };
   const node = g().el('div', { class: 'loteria' });
@@ -910,6 +911,11 @@ test('room mode writes the registration row, mirrors the new lot into rooms.conf
   assert.equal(savedLots[4].winner_id, 'p2');
   assert.equal(savedLots[4].price, 1);
   assert.equal(save.state, 'result');
+  assert.equal(
+    save.config.reveal_at,
+    '1970-01-01T00:00:05.000Z',
+    'finishing the game writes the shared reveal timestamp once',
+  );
   assert.ok(m.goCalls.some((c) => c.name === 'subasta-end'));
   // The auto-assigned remainder still exists when there are extra catalog lots.
   assert.deepEqual(

@@ -17,8 +17,9 @@ leak fails the spec's `blocked` assertion. `mobile.spec.mjs` also points at
 - `subasta-end-room.spec.mjs` — Subasta end-room flow: the test writes a tiny
   catalog through the fake PostgREST (no AI call), plays the host-only one-tap
   Registro D flow with host controls and a read-only guest phone, verifies the
-  «mesa por mesa» reveal and «Volver a la sala» reopening the same lobby while
-  the guest waits; it also checks the room row and cleanup.
+  synchronized 3-2-1 countdown revealing every table at once and «Volver a la
+  sala» reopening the same lobby while the guest waits; it also checks the
+  room row and cleanup.
 - `duplicate-name.spec.mjs` — a taken name is refused on the name screen and
   the player picks another one in place.
 - `mobile.spec.mjs` — phone layout, safe areas and UI checks (mostly demo data).
