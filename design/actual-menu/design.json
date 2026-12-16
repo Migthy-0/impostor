@@ -1,0 +1,27 @@
+{
+  "title": "Menú y salas — como se ve hoy",
+  "brief": "Reproducción fiel de las pantallas compartidas del hub tal como están hoy en la app en ejecución (http://127.0.0.1:4321/), en móvil primero (390x844), usando los tokens reales de design/system.md y el copy literal en español: el menú principal (cabecera, hero, cartelera de boletos de juegos) y la mesa global de salas abiertas con filtros por juego. Sirve de referencia para revisión del estado actual en el canvas.",
+  "artboards": [
+    {
+      "file": "01-menu-principal.html",
+      "title": "Menú principal (hub)",
+      "tradeoff": "Fiel al estado actual: cabecera con solo el botón de música (el botón Instalar está oculto por defecto), hero y cuatro boletos de juego incluido «Próximamente». Sin añadidos de diseño; el estado de instalación vive en el artboard 03.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "02-mesa-global.html",
+      "title": "Mesa global: salas abiertas con filtros",
+      "tradeoff": "Fiel al estado actual de /impostor/?demo=rooms: topbar con Salir y Música, póster «¿A qué jugamos?», contador en vivo, CTA Crear sala, chips Todas/Impostor/Subasta y los seis boletos de ejemplo (abiertos, jugando y llenos). El listado completo hace scroll dentro del escenario.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "03-instalar-app.html",
+      "title": "Instalar app (hoja iOS)",
+      "tradeoff": "Estado real que solo aparece en iPhone/iPad (o con beforeinstallprompt): la píldora Instalar en la cabecera y la hoja inferior con el texto de Compartir. Es la única otra pantalla compartida del hub que existe hoy; no hay pantalla de ajustes.",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

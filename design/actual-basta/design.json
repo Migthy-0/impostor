@@ -1,0 +1,27 @@
+{
+  "title": "Basta — como se ve hoy",
+  "brief": "Captura fiel del estado actual de la app en /basta/ (juego local de un solo dispositivo, sin salas ni Supabase): selector de modo Basta tradicional / Revoltijo con previa de la ronda, hoja de respuestas en ronda y pantalla de fin de ronda. No existen pantallas de config ni lobby propias de Basta: la elección de modo es su única configuración previa y la partida arranca directo en la hoja. Cada artboard usa el CSS y los tokens reales de src/shared/styles/game-shell.css y src/games/basta/basta.css, copy en español verbatim y viewport móvil 390x844.",
+  "artboards": [
+    {
+      "file": "01-elegir-modo.html",
+      "title": "Elegir modo (tradicional / revoltijo)",
+      "tradeoff": "Reproduce la pantalla real inicial con Basta tradicional seleccionado; el selector es interactivo como en la app para ver la previa de Revoltijo y «Otra muestra», sin agregar controles de estado ajenos a la pantalla.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "02-hoja-de-respuestas.html",
+      "title": "Hoja de respuestas en ronda",
+      "tradeoff": "Reproduce la hoja real tal como aparece al pulsar Jugar (letra C, campos vacíos, BASTA deshabilitado) y mantiene la validación en vivo al escribir; el aviso de otro jugador (?demo=1) no está en este estado.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "03-fin-de-ronda.html",
+      "title": "Fin de ronda",
+      "tradeoff": "Reproduce la pantalla real «Ronda terminada» con las seis respuestas de la ronda de ejemplo y la acción «Otra ronda».",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

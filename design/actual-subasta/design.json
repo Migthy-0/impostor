@@ -1,0 +1,48 @@
+{
+  "title": "Subasta — como se ve hoy",
+  "brief": "Reproducción fiel de las pantallas actuales del juego Subasta tal como corren hoy en la app (http://127.0.0.1:4321/subasta/, con los modos demo y el backend simulado de e2e), en móvil primero (390x844): CSS real inlineado de src/shared/styles/game-shell.css, src/shared/styles/rooms.css, src/games/subasta/subasta-game.css y src/games/subasta/subasta-config.css, markup y copy literal en español, SVG de Lucide y el badge de versión v2.5.0. Sirve para que el dueño revise el estado real en el canvas y deje comentarios. Mapeo con el flujo real: /subasta/ aterriza en la Mesa global compartida (ya reproducida en design/actual-menu/02-mesa-global.html) y pasa por «Ponte un nombre» (también compartida); la entrada propia de Subasta es la sala «Sala de Subasta» (01). La configuración del host muestra el formulario de tema y catálogo con el tipo de lote opcional (02) y, tras generar, el estado «Tablero listo» (06). No existe hoy una pantalla independiente de «sheet de registro» para dar de alta un objeto: el alta es el toque único del Registro D dentro de 04 y la única hoja de registro de un objeto es «Registro D · corregir» (03).",
+  "artboards": [
+    {
+      "file": "01-entrada.html",
+      "title": "Entrada: Sala de Subasta (lobby del host)",
+      "tradeoff": "Fiel al estado real de la sala de Subasta con 4 jugadores listos: boleto dorado «Sala de Subasta» con martillo, «Eres el host», sello «4 en sala», filas-boleto de Mari (host, corona), Chuy, Pau y Alex, y dock «Configurar partida» con «4 en sala · mínimo 3». Capturado con el backend simulado de e2e (mismo DOM que en una sala real). No se reproduce la variante de invitado («Esperando al host…») ni la hoja «Sala cerrada».",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "02-config-tema-y-catalogo.html",
+      "title": "Configurar subasta (tema y catálogo)",
+      "tradeoff": "Fiel al estado inicial de «Configurar subasta»: kicker «Subasta · tema y catálogo», boleto de tema con placeholder «Personajes de Dragon Ball», chips de ejemplo (Dragon Ball / Tacos mexicanos / Superhéroes), fila opcional de tipo de lote «Tipo de lote (opcional)» con chips de selección única (Personajes / Objetos / Lugares / Sagas), leyenda «Un tema claro da mejores ítems. Máx. 60 caracteres.», talón «Caracteres 0/60», reglas «Todos tienen $20 y 4 espacios (4 jugadores)» y dock «Generar catálogo». Los chips de tema, los de tipo de lote (selección única con aria-pressed), el contador y la validación de menos de 3 letras funcionan como en la app; el overlay «Creando el catálogo» no se reproduce y el estado «Catálogo listo» vive en el artboard 06.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "03-registro-de-objetos.html",
+      "title": "Registro de objetos (hoja «Registro D · corregir»)",
+      "tradeoff": "La hoja real de registro/corrección de un objeto abierta sobre el juego (lote 2 «Goten» de fondo, atenuado): «Registro D · corregir», «Corregir lote: Androide 18», chips «Se lo quedó» (Alex seleccionado), stepper «Precio» $1, «Le queda $19» + «Lugares 1 de 4», «Guardar cambio» y «Quitar registro». Es la única hoja de registro de un objeto que existe hoy: el alta de cada lote se hace con un toque en 04. No se reproduce la confirmación «¿Quitar el registro…?» ni los estados de error.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "04-en-juego-casa-de-subastas.html",
+      "title": "En juego: Registro D (casa de subastas)",
+      "tradeoff": "Fiel a /subasta/?demo=1 (4 jugadores, 12 lotes, tema «Personajes de Dragon Ball»): topbar «Salir / SUBASTA / Música», cabecera en una sola fila compacta con la línea «Tema · Personajes de Dragon Ball» y la píldora «1 de 12» (ya sin «1 toque · recomendado», sin tarjeta de tema, sin «Registro D · recomendado» ni título extra), orden de la oferta con Alex de arranque, boleto del lote «Androide 18» con «En juego», precio vivo $1 y «Arranca con Alex», «Toca al ganador» con los 4 jugadores en $20 y «Últimos lotes» vacío, sobre el escenario «Casa de subastas». El stepper de precio funciona como en la app ($1–$20). No se reproduce el toast «Deshacer» posterior a registrar ni el paso de lote.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "05-fin-de-partida-veredicto.html",
+      "title": "Fin de partida: Las mesas (veredicto)",
+      "tradeoff": "Fiel a la pantalla final de sala (subasta-end) con 4 jugadores y notas de la IA: topbar «Salir» + Música, «Y el ganador es…», «¡Que empiece el debate!», tarjeta «Los 5 criterios», una mesa por jugador (avatar, nombre, «4 personajes») con sus 4 personajes y notas A/T/U/Q/L con un decimal, y «Volver a la sala». Datos y notas son de ejemplo (backend simulado). No se reproducen la variante local del demo («Volver al inicio», notas «—») ni el estado de espera del invitado.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "06-tablero-listo.html",
+      "title": "Tablero listo (catálogo generado)",
+      "tradeoff": "Fiel al estado «ready» de «Configurar subasta» con el tema «Personajes de Dragon Ball» y 14 lotes: misma cabecera «Subasta · tema y catálogo», boleto de tema con badge «Subasta» y sello «Catálogo listo» (punto verde), «Tema elegido» con el tema en mayúsculas, bloque «Tablero listo» con icono de candado y «14 objetos secretos», talón «Lotes listos» con el contador grande 14 y dock con CTA «Entrar a la subasta» e icono de check. No muestra nombres de objetos ni niveles; no se reproducen el overlay «Creando el catálogo» ni los estados de error.",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

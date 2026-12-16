@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Instalar app — Menú y salas, como se ve hoy</title>
+<style>
+:root {
+  --bg: #0d0b1e;
+  --surface: #16122e;
+  --surface-2: #1f1a45;
+  --surface-3: #2a2358;
+  --accent: #ff4d6d;
+  --accent-deep: #c9184a;
+  --accent-2: #4dc9ff;
+  --gold: #f7c948;
+  --win: #4ade80;
+  --text: #f4f2ff;
+  --text-dim: #9b94c0;
+  --violet: #a855f7;
+  --lilac: #d8b4fe;
+  --magenta: #e879f9;
+  --violet-lit: #c084fc;
+  --line: rgb(168 85 247 / 0.5);
+  --line-soft: rgb(168 85 247 / 0.28);
+  --radius: 16px;
+  --radius-hub: 18px;
+  --radius-ticket: 16px;
+  --radius-sticker: 12px;
+  --radius-btn: 10px;
+  --font-sans: system-ui, -apple-system, sans-serif;
+  --shadow-hub: 0 18px 40px rgb(0 0 0 / 0.45);
+  --shadow-card: 0 12px 28px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --shadow-glow-v: 0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3);
+  --glow-v: 0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3);
+  --glow-r: 0 0 16px rgb(255 77 109 / 0.55), 0 0 36px rgb(255 77 109 / 0.3);
+  --neon-soft: 0 0 10px rgb(216 180 254 / 0.55), 0 0 26px rgb(168 85 247 / 0.55);
+  --panel: linear-gradient(180deg, var(--surface-2), var(--surface));
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --app-h: 100dvh;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: var(--app-h, 100dvh); }
+body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1100px 480px at 50% -12%, rgb(255 77 109 / 0.16), transparent 60%),
+    radial-gradient(800px 420px at 88% 108%, rgb(77 201 255 / 0.1), transparent 55%),
+    linear-gradient(transparent, rgb(0 0 0 / 0.35));
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-sans);
+  line-height: normal;
+  display: flex;
+  justify-content: center;
+}
+button, a { font-family: inherit; }
+svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+.phone {
+  position: relative;
+  width: 100%;
+  max-width: 390px;
+  height: var(--app-h, 100dvh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+@media (min-width: 480px) {
+  body { align-items: center; padding: 1.5rem 0; }
+  .phone {
+    height: min(844px, calc(100dvh - 3rem));
+    border-radius: 26px;
+    border: 1.5px solid var(--surface-3);
+    box-shadow: var(--shadow-hub), 0 0 26px rgb(168 85 247 / 0.2), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  }
+}
+
+/* ---- Cabecera del hub ---- */
+.hub-header {
+  position: relative;
+  z-index: 10;
+  flex: none;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem 1.25rem;
+  background: rgb(13 11 30 / 0.72);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgb(244 242 255 / 0.08);
+}
+.hub-brand {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.hub-brand__mark { display: inline-flex; color: var(--accent); }
+.hub-brand__mark svg { width: 1.4em; height: 1.4em; }
+.hub-brand__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-actions { display: flex; flex: none; align-items: center; gap: 0.5rem; margin-left: auto; }
+
+.install-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  height: 2.75rem;
+  padding: 0 0.9rem;
+  border-radius: 999px;
+  border: 1.5px solid rgb(168 85 247 / 0.5);
+  background: rgb(168 85 247 / 0.1);
+  color: var(--lilac);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.install-btn__icon { display: inline-flex; color: currentColor; }
+.install-btn__icon svg { width: 1.05rem; height: 1.05rem; }
+.install-btn:hover { color: var(--text); border-color: var(--lilac); box-shadow: var(--shadow-glow-v); }
+.install-btn:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+
+.music-btn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgb(168 85 247 / 0.4);
+  background: rgb(0 0 0 / 0.35);
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.music-btn__ic { display: grid; place-items: center; }
+.music-btn__ic svg { width: 1.25rem; height: 1.25rem; }
+.music-btn .music-btn__on { display: none; }
+.music-btn .music-btn__off { display: grid; }
+.music-btn:hover { color: var(--text); border-color: var(--lilac); }
+.music-btn[aria-pressed="true"] {
+  color: var(--lilac);
+  border-color: var(--violet);
+  background: rgb(168 85 247 / 0.18);
+  box-shadow: var(--shadow-glow-v);
+}
+.music-btn[aria-pressed="true"] .music-btn__on { display: grid; }
+.music-btn[aria-pressed="true"] .music-btn__off { display: none; }
+.music-btn:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+
+/* ---- Escenario desplazable ---- */
+.hub-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 0.15rem 1rem calc(2rem + var(--sab));
+}
+
+.hero { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.2rem 0.1rem 0; }
+.kicker {
+  align-self: flex-start;
+  display: inline-flex;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--accent);
+  color: var(--accent);
+  background: rgb(255 77 109 / 0.08);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  transform: rotate(-2deg);
+}
+.hero__title {
+  margin: 0;
+  font-size: clamp(2.25rem, 11.8vw, 3rem);
+  line-height: 0.86;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  background: linear-gradient(95deg, var(--text) 22%, var(--lilac) 66%, var(--accent) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.hero__sub {
+  margin: 0.15rem 0 0;
+  max-width: 34rem;
+  transform: rotate(-0.6deg);
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-dim);
+}
+
+.games { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 0.15rem; }
+.games__title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.25rem 0 0;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.games__title::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--line-soft), transparent);
+}
+.game-list { display: flex; flex-direction: column; gap: 0.85rem; }
+
+.game-card {
+  --stub: 5.2rem;
+  --rot: 0deg;
+  --gc: var(--accent);
+  --gc-soft: rgb(255 77 109 / 0.14);
+  --gc-line: rgb(255 77 109 / 0.55);
+  --gc-glow: rgb(255 77 109 / 0.35);
+  position: relative;
+  top: 0;
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) var(--stub);
+  overflow: hidden;
+  text-decoration: none;
+  border: 1.5px solid var(--surface-3);
+  border-radius: var(--radius-ticket);
+  background: linear-gradient(180deg, var(--surface-2), var(--surface));
+  color: var(--text);
+  transform: rotate(var(--rot));
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transition: top 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.game-card::before, .game-card::after {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  left: calc(100% - var(--stub) - 9px);
+  background: var(--bg);
+}
+.game-card::before { top: -9px; }
+.game-card::after { bottom: -9px; }
+.game-list > :nth-child(1) { --rot: -0.8deg; }
+.game-list > :nth-child(2) { --rot: 0.6deg; }
+.game-list > :nth-child(3) { --rot: -0.5deg; }
+.game-list > :nth-child(4) { --rot: 0.8deg; }
+a.game-card:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 3px; }
+
+.game-card--impostor { --gc: var(--accent); --gc-soft: rgb(255 77 109 / 0.14); --gc-line: rgb(255 77 109 / 0.55); --gc-glow: rgb(255 77 109 / 0.35); }
+.game-card--subasta { --gc: var(--gold); --gc-soft: rgb(247 201 72 / 0.14); --gc-line: rgb(247 201 72 / 0.55); --gc-glow: rgb(247 201 72 / 0.35); }
+.game-card--basta { --gc: var(--accent-2); --gc-soft: rgb(77 201 255 / 0.14); --gc-line: rgb(77 201 255 / 0.55); --gc-glow: rgb(77 201 255 / 0.35); }
+.game-card--soon { --gc: var(--surface-3); --gc-soft: rgb(244 242 255 / 0.06); --gc-line: rgb(155 148 192 / 0.45); --gc-glow: transparent; }
+
+.game-card__band {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 1;
+  height: 7px;
+  background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 6px, transparent 6px 12px), var(--gc);
+  box-shadow: 0 2px 16px var(--gc);
+}
+.game-card__main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 1.05rem 0.75rem 0.8rem 0.85rem;
+}
+.game-card__top { display: flex; min-width: 0; align-items: center; gap: 0.55rem; }
+.game-card__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: var(--radius-btn);
+  border: 1.5px solid var(--gc-line);
+  background: var(--gc-soft);
+  color: var(--gc);
+}
+.game-card__icon svg { width: 1.3rem; height: 1.3rem; }
+.game-card__name {
+  font-size: 1.4rem;
+  line-height: 0.95;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  text-shadow: var(--neon-soft);
+  overflow-wrap: anywhere;
+}
+.game-card__desc { font-size: 0.8rem; line-height: 1.3; color: var(--text-dim); }
+.game-card__stub {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28rem;
+  padding: 0.85rem 0.3rem 0.75rem;
+  border-left: 2px dashed rgb(216 180 254 / 0.3);
+  background: rgb(0 0 0 / 0.18);
+}
+.game-card__cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  width: 100%;
+  margin-top: 0.1rem;
+  padding: 0.42rem 0.15rem;
+  border-radius: 8px;
+  background: var(--gc);
+  color: var(--bg);
+  font-size: 0.64rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  text-transform: uppercase;
+  box-shadow: 0 0 14px var(--gc-line), inset 0 1px 0 rgb(255 255 255 / 0.35);
+}
+.game-card__cta svg { width: 0.72rem; height: 0.72rem; stroke-width: 3; }
+
+.game-card--soon {
+  pointer-events: none;
+  opacity: 0.62;
+  background: var(--surface);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.4);
+}
+.game-card--soon .game-card__band { background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 6px, transparent 6px 12px), var(--surface-3); box-shadow: none; }
+.game-card--soon .game-card__icon { border-color: rgb(155 148 192 / 0.45); background: rgb(244 242 255 / 0.06); color: var(--text-dim); }
+.game-card--soon .game-card__name { text-shadow: none; }
+.game-card--soon .game-card__badge {
+  align-self: flex-start;
+  display: inline-flex;
+  margin-top: 0.1rem;
+  padding: 0.32rem 0.6rem;
+  border-radius: 6px;
+  border: 1.5px dashed rgb(244 242 255 / 0.14);
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.game-card--soon .game-card__stub {
+  border-left-color: rgb(155 148 192 / 0.3);
+  background: rgb(0 0 0 / 0.28);
+}
+.game-card__lock {
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 8px;
+  border: 1.5px dashed rgb(155 148 192 / 0.5);
+  background: rgb(0 0 0 / 0.3);
+  color: var(--text-dim);
+}
+.game-card__lock svg { width: 1rem; height: 1rem; }
+
+/* ---- Hoja inferior de instalación (iOS) ---- */
+.install-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: end center;
+  padding: 1rem 1rem calc(var(--sab) + 1rem);
+  background: rgb(13 11 30 / 0.72);
+  backdrop-filter: blur(6px);
+}
+.install-sheet__card {
+  width: min(100%, 24rem);
+  display: grid;
+  justify-items: center;
+  gap: 0.85rem;
+  padding: 1.35rem 1.25rem 1.2rem;
+  border-radius: var(--radius-hub);
+  border: 1.5px solid var(--violet);
+  background: linear-gradient(160deg, var(--surface-2), var(--surface));
+  box-shadow: var(--shadow-hub), var(--shadow-glow-v);
+  text-align: center;
+}
+.install-sheet__icon {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  color: var(--lilac);
+  background: rgb(168 85 247 / 0.16);
+}
+.install-sheet__icon svg { width: 1.5rem; height: 1.5rem; }
+.install-sheet__text { margin: 0; font-size: 1rem; line-height: 1.4; }
+.install-sheet__close {
+  min-height: 2.75rem;
+  padding: 0.55rem 1.2rem;
+  border-radius: 999px;
+  border: 1.5px solid rgb(168 85 247 / 0.5);
+  background: transparent;
+  color: var(--lilac);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.install-sheet__close:hover { color: var(--text); border-color: var(--lilac); }
+.install-sheet__close:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+
+/* ---- Insignia de versión ---- */
+.app-version {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--sab) + 0.0625rem);
+  transform: translateX(-50%);
+  z-index: 6;
+  pointer-events: none;
+  user-select: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.625rem;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+}
+@media (max-height: 700px) {
+  .app-version { bottom: var(--sab); font-size: 0.5rem; line-height: 0.7; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  a.game-card:hover {
+    top: -3px;
+    border-color: var(--gc-line);
+    box-shadow: 0 0 18px var(--gc-glow), 0 14px 30px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.08);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="ic-sparkles" viewBox="0 0 24 24"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/></symbol>
+    <symbol id="ic-download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
+    <symbol id="ic-volume-on" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></symbol>
+    <symbol id="ic-volume-off" viewBox="0 0 24 24"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z"/><path d="m16.5 14.5 5-5"/><path d="m16.5 9.5 5 5"/></symbol>
+    <symbol id="ic-mask" viewBox="0 0 24 24"><path d="M18 11c-1.5 0-2.5.5-3 2"/><path d="M4 6a2 2 0 0 0-2 2v4a5 5 0 0 0 5 5 8 8 0 0 1 5 2 8 8 0 0 1 5-2 5 5 0 0 0 5-5V8a2 2 0 0 0-2-2h-3a8 8 0 0 0-5 2 8 8 0 0 0-5-2z"/><path d="M6 11c1.5 0 2.5.5 3 2"/></symbol>
+    <symbol id="ic-gavel" viewBox="0 0 24 24"><path d="m14 13-8.381 8.38a1 1 0 0 1-3.001-3l8.384-8.381"/><path d="m16 16 6-6"/><path d="m21.5 10.5-8-8"/><path d="m8 8 6-6"/><path d="m8.5 7.5 8 8"/></symbol>
+    <symbol id="ic-pencil-line" viewBox="0 0 24 24"><path d="M13 21h8"/><path d="m15 5 4 4"/><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/></symbol>
+    <symbol id="ic-circle-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9.5a3 2.5 0 016 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/></symbol>
+    <symbol id="ic-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+    <symbol id="ic-share" viewBox="0 0 24 24"><path d="M12 2v13"/><path d="m16 6-4-4-4 4"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></symbol>
+  </defs>
+</svg>
+
+<div class="phone">
+  <header class="hub-header">
+    <a class="hub-brand" href="#inicio">
+      <span class="hub-brand__mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><use href="#ic-sparkles"/></svg></span>
+      <span class="hub-brand__name">Migthy Games</span>
+    </a>
+    <div class="hub-actions">
+      <button class="install-btn" type="button" aria-label="Instalar app">
+        <span class="install-btn__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><use href="#ic-download"/></svg></span>
+        <span class="install-btn__label">Instalar</span>
+      </button>
+      <button class="music-btn" type="button" aria-label="Música" aria-pressed="true">
+        <span class="music-btn__ic music-btn__on" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><use href="#ic-volume-on"/></svg></span>
+        <span class="music-btn__ic music-btn__off" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><use href="#ic-volume-off"/></svg></span>
+      </button>
+    </div>
+  </header>
+
+  <main class="hub-main">
+    <section class="hero" aria-labelledby="hero-title">
+      <span class="kicker">Noche de juegos</span>
+      <h1 class="hero__title" id="hero-title">Bienvenidos<br>a ciudad<br>batallas</h1>
+      <p class="hero__sub">Castiguense solitos...</p>
+    </section>
+
+    <section class="games" aria-labelledby="juegos-title">
+      <h2 class="games__title" id="juegos-title">Elige un juego</h2>
+      <div class="game-list">
+        <a class="game-card game-card--impostor" href="#impostor">
+          <span class="game-card__band" aria-hidden="true"></span>
+          <span class="game-card__main">
+            <span class="game-card__top">
+              <span class="game-card__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><use href="#ic-mask"/></svg></span>
+              <span class="game-card__name">Impostor</span>
+            </span>
+            <span class="game-card__desc">Miente bonito… o delátate solito.</span>
+          </span>
+          <span class="game-card__stub">
+            <span class="game-card__cta">Jugar<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#ic-arrow-right"/></svg></span>
+          </span>
+        </a>
+
+        <a class="game-card game-card--subasta" href="#subasta">
+          <span class="game-card__band" aria-hidden="true"></span>
+          <span class="game-card__main">
+            <span class="game-card__top">
+              <span class="game-card__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><use href="#ic-gavel"/></svg></span>
+              <span class="game-card__name">Subasta</span>
+            </span>
+            <span class="game-card__desc">Cómprate lo mejor… o quédate con lo que nadie quiso.</span>
+          </span>
+          <span class="game-card__stub">
+            <span class="game-card__cta">Jugar<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#ic-arrow-right"/></svg></span>
+          </span>
+        </a>
+
+        <a class="game-card game-card--basta" href="#basta">
+          <span class="game-card__band" aria-hidden="true"></span>
+          <span class="game-card__main">
+            <span class="game-card__top">
+              <span class="game-card__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><use href="#ic-pencil-line"/></svg></span>
+              <span class="game-card__name">Basta</span>
+            </span>
+            <span class="game-card__desc">Demuéstralo... basta</span>
+          </span>
+          <span class="game-card__stub">
+            <span class="game-card__cta">Jugar<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#ic-arrow-right"/></svg></span>
+          </span>
+        </a>
+
+        <div class="game-card game-card--soon" role="group" aria-label="Coming soon: próximamente" aria-disabled="true">
+          <span class="game-card__band" aria-hidden="true"></span>
+          <span class="game-card__main">
+            <span class="game-card__top">
+              <span class="game-card__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><use href="#ic-circle-help"/></svg></span>
+              <span class="game-card__name">Coming soon</span>
+            </span>
+            <span class="game-card__desc">proximamente pa los que no saben ingles...</span>
+            <span class="game-card__badge">Próximamente</span>
+          </span>
+          <span class="game-card__stub">
+            <span class="game-card__lock" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><use href="#ic-circle-help"/></svg></span>
+          </span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="install-sheet" role="dialog" aria-modal="true" aria-label="Instalar Migthy Games">
+    <div class="install-sheet__card">
+      <span class="install-sheet__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><use href="#ic-share"/></svg></span>
+      <p class="install-sheet__text">Toca Compartir y luego "Agregar a inicio"</p>
+      <button class="install-sheet__close" type="button">Cerrar</button>
+    </div>
+  </div>
+
+  <div class="app-version" aria-hidden="true">v2.6.0</div>
+</div>
+</body>
+</html>

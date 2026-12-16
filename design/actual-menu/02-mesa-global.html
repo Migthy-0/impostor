@@ -1,0 +1,920 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mesa global: salas abiertas — Menú y salas, como se ve hoy</title>
+<style>
+:root {
+  --bg: #0d0b1e;
+  --surface: #16122e;
+  --surface-2: #1f1a45;
+  --surface-3: #2a2358;
+  --accent: #ff4d6d;
+  --accent-deep: #c9184a;
+  --accent-2: #4dc9ff;
+  --gold: #f7c948;
+  --win: #4ade80;
+  --text: #f4f2ff;
+  --text-dim: #9b94c0;
+  --violet: #a855f7;
+  --lilac: #d8b4fe;
+  --magenta: #e879f9;
+  --violet-lit: #c084fc;
+  --line: rgb(168 85 247 / 0.5);
+  --line-soft: rgb(168 85 247 / 0.28);
+  --radius: 16px;
+  --radius-hub: 18px;
+  --radius-ticket: 16px;
+  --radius-sticker: 12px;
+  --radius-btn: 10px;
+  --font-sans: system-ui, -apple-system, sans-serif;
+  --shadow: 0 10px 34px rgb(0 0 0 / 0.5);
+  --shadow-hub: 0 18px 40px rgb(0 0 0 / 0.45);
+  --shadow-glow-v: 0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3);
+  --glow-v: 0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3);
+  --glow-r: 0 0 16px rgb(255 77 109 / 0.55), 0 0 36px rgb(255 77 109 / 0.3);
+  --neon-soft: 0 0 10px rgb(216 180 254 / 0.55), 0 0 26px rgb(168 85 247 / 0.55);
+  --panel: linear-gradient(180deg, var(--surface-2), var(--surface));
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --topbar-h: calc(3.3rem + var(--sat));
+  --app-h: 100dvh;
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  overflow-x: clip;
+  min-height: var(--app-h, 100dvh);
+  color: var(--text);
+  font-family: var(--font-sans);
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1000px 520px at 50% -12%, rgb(168 85 247 / 0.2), transparent 62%),
+    radial-gradient(800px 400px at 85% 112%, rgb(232 121 249 / 0.08), transparent 55%),
+    linear-gradient(transparent, rgb(0 0 0 / 0.4));
+  background-attachment: fixed;
+}
+body { display: flex; justify-content: center; }
+button { font-family: inherit; }
+svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.ic { width: 1.25em; height: 1.25em; flex: none; }
+
+.phone {
+  position: relative;
+  width: 100%;
+  max-width: 390px;
+  height: var(--app-h, 100dvh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+@media (min-width: 480px) {
+  body { align-items: center; padding: 1.5rem 0; }
+  .phone {
+    height: min(844px, calc(100dvh - 3rem));
+    border-radius: 26px;
+    border: 1.5px solid var(--surface-3);
+    box-shadow: var(--shadow-hub), 0 0 26px rgb(168 85 247 / 0.2), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  }
+}
+
+/* ---- Pantalla (game-shell base + rooms-screen) ---- */
+.screen {
+  position: relative;
+  isolation: isolate;
+  height: var(--app-h, 100dvh);
+  min-height: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0;
+  padding: var(--topbar-h) 0 0;
+  overflow: hidden;
+  background: radial-gradient(ellipse 70% 38% at 50% 55%, rgb(168 85 247 / 0.2), transparent 70%);
+}
+.screen::before {
+  content: '';
+  position: absolute; top: 0; left: 50%; width: min(100%, 560px); height: 55%;
+  transform: translateX(-50%); pointer-events: none; z-index: -1;
+  background: linear-gradient(180deg, rgb(216 180 254 / 0.16), rgb(168 85 247 / 0.03) 80%, transparent);
+  clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%);
+}
+
+/* ---- Topbar ---- */
+.topbar {
+  position: absolute; top: 0; left: 0; right: 0;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: var(--sat) max(1rem, env(safe-area-inset-left)) 0.5rem;
+  background: rgb(13 11 30 / 0.88);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line-soft);
+  box-shadow: 0 4px 24px rgb(168 85 247 / 0.14);
+  z-index: 10;
+}
+.topbar > * { pointer-events: auto; }
+.topbar .topbar-title {
+  min-width: 0;
+  text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-weight: 800; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.12em;
+}
+.topbar .btn.back { flex: none; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.55rem;
+  min-height: 3.1rem; padding: 0.8rem 1.25rem;
+  border-radius: var(--radius-btn); border: 1.5px solid var(--line);
+  background: linear-gradient(rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.12)), var(--surface);
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  color: var(--text); font-size: 1.05rem; font-weight: 700; font-family: inherit; cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+.btn:hover { border-color: var(--lilac); box-shadow: var(--glow-v); }
+.btn:active { transform: scale(0.97); }
+.btn:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+.btn.primary {
+  background: linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--accent);
+  border-color: var(--accent-deep); color: var(--bg);
+  box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2);
+}
+.btn.primary:hover { border-color: var(--accent); box-shadow: 0 0 22px rgb(255 77 109 / 0.75), 0 0 48px rgb(255 77 109 / 0.35); }
+.btn.ghost { background: transparent; border-color: transparent; box-shadow: none; }
+.btn.ghost:hover { border-color: var(--line); }
+.btn.ghost.back { color: var(--lilac); padding: 0.55rem 0.85rem; font-size: 0.95rem; min-height: 2.8rem; }
+.btn.ghost.back:hover { color: var(--text); text-shadow: 0 0 12px rgb(168 85 247 / 0.8); }
+.btn > .ic:first-child { width: 1.3em; height: 1.3em; }
+
+.music-btn {
+  display: grid; place-items: center; flex: none;
+  width: 2.75rem; height: 2.75rem; padding: 0;
+  border-radius: 50%; border: 1.5px solid var(--line-soft);
+  background: rgb(0 0 0 / 0.35); color: var(--text-dim); cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.music-btn .music-btn__ic { display: grid; place-items: center; }
+.music-btn .music-btn__ic svg { width: 1.25rem; height: 1.25rem; }
+.music-btn .music-btn__on { display: none; }
+.music-btn .music-btn__off { display: grid; }
+.music-btn:hover { color: var(--text); border-color: var(--lilac); }
+.music-btn[aria-pressed="true"] {
+  color: var(--lilac); border-color: var(--violet);
+  background: rgb(168 85 247 / 0.18); box-shadow: var(--glow-v);
+}
+.music-btn[aria-pressed="true"] .music-btn__on { display: grid; }
+.music-btn[aria-pressed="true"] .music-btn__off { display: none; }
+.music-btn:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+.topbar > .music-btn { margin-left: 0; }
+
+/* ---- Escenario de la cartelera ---- */
+.rooms-stage {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.85rem;
+  padding: 0.2rem 1rem calc(1.4rem + var(--sab));
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+
+.rooms-head { display: flex; flex-direction: column; gap: 0.4rem; }
+.rooms-kicker {
+  align-self: flex-start;
+  display: inline-flex;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--accent);
+  color: var(--accent);
+  background: rgb(255 77 109 / 0.08);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  transform: rotate(-2deg);
+}
+.rooms-head__row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+.rooms-heading {
+  margin: 0;
+  font-size: clamp(2.5rem, 12.5vw, 3.1rem);
+  line-height: 0.88;
+  font-weight: 900;
+  letter-spacing: -0.025em;
+  text-transform: uppercase;
+  background: linear-gradient(95deg, var(--text) 22%, var(--lilac) 66%, var(--accent) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.rooms-live {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  min-width: 3.8rem;
+  margin-bottom: 0.25rem;
+  padding: 0.4rem 0.55rem 0.35rem;
+  border-radius: var(--radius-sticker);
+  border: 2px solid var(--win);
+  background: rgb(74 222 128 / 0.1);
+  color: var(--win);
+  transform: rotate(4deg);
+  box-shadow: 0 0 18px rgb(74 222 128 / 0.25), 0 8px 18px rgb(0 0 0 / 0.4);
+}
+.rooms-live__num {
+  font-size: 1.7rem;
+  font-weight: 900;
+  line-height: 0.9;
+  font-variant-numeric: tabular-nums;
+}
+.rooms-live__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.58rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.rooms-live__dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--win);
+  box-shadow: 0 0 10px var(--win);
+}
+.rooms-head__sub {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-dim);
+}
+
+/* ---- Botón gigante Crear sala ---- */
+.rooms-crear {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.7rem;
+  min-height: 4.3rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--radius);
+  border: 2px solid var(--accent-deep);
+  background: linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--accent);
+  color: var(--bg);
+  cursor: pointer;
+  box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2);
+  transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.rooms-crear:hover { border-color: var(--accent); }
+.rooms-crear:active { transform: scale(0.97); }
+.rooms-crear__ic {
+  display: grid;
+  place-items: center;
+  width: 2.9rem;
+  height: 2.9rem;
+  flex: none;
+  border-radius: var(--radius-sticker);
+  background: rgb(13 11 30 / 0.2);
+  border: 1.5px solid rgb(13 11 30 / 0.35);
+  color: var(--bg);
+}
+.rooms-crear__ic svg { width: 1.5rem; height: 1.5rem; stroke-width: 3; }
+.rooms-crear__copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.08rem;
+  text-align: left;
+  min-width: 0;
+}
+.rooms-crear__copy strong {
+  font-size: 1.4rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+.rooms-crear__go { margin-left: auto; width: 1.5rem; height: 1.5rem; stroke-width: 3; opacity: 0.85; }
+
+/* ---- Filtros por juego ---- */
+.rooms-filters { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.rooms-filters[hidden] { display: none; }
+.rooms-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--line-soft);
+  background: rgb(0 0 0 / 0.35);
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.rooms-chip:hover { color: var(--text); border-color: var(--lilac); }
+.rooms-chip:active { transform: scale(0.97); }
+.rooms-chip:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 3px; }
+.rooms-chip__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  flex: none;
+  background: var(--lilac);
+}
+.rooms-chip--impostor .rooms-chip__dot {
+  background: var(--accent);
+  box-shadow: 0 0 8px rgb(255 77 109 / 0.8);
+}
+.rooms-chip--subasta .rooms-chip__dot {
+  background: var(--gold);
+  box-shadow: 0 0 8px rgb(247 201 72 / 0.8);
+}
+.rooms-chip__count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+  margin-left: 0.05rem;
+}
+.rooms-chip[aria-pressed="true"] {
+  color: var(--text);
+  border-color: var(--lilac);
+  background: rgb(168 85 247 / 0.22);
+  box-shadow: 0 0 14px rgb(168 85 247 / 0.45), inset 0 0 0 1px rgb(216 180 254 / 0.25);
+}
+
+/* ---- Lista de salas ---- */
+.rooms-list { display: flex; flex-direction: column; gap: 0.75rem; }
+.rooms-list__title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.3rem 0 0;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: var(--text-dim);
+  text-shadow: none;
+}
+.rooms-list__title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--line-soft), transparent);
+}
+.rooms-list__body { display: flex; flex-direction: column; gap: 0.75rem; }
+.rooms-tickets {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.rooms-tickets__item:nth-child(1) { --rot: -0.8deg; }
+.rooms-tickets__item:nth-child(2) { --rot: 0.6deg; }
+.rooms-tickets__item:nth-child(3) { --rot: -0.5deg; }
+.rooms-tickets__item:nth-child(4) { --rot: 0.8deg; }
+.rooms-tickets__item:nth-child(5) { --rot: -0.6deg; }
+
+.ticket--impostor { --gc: var(--accent); --gc-soft: rgb(255 77 109 / 0.14); --gc-line: rgb(255 77 109 / 0.55); --gc-glow: rgb(255 77 109 / 0.35); }
+.ticket--subasta { --gc: var(--gold); --gc-soft: rgb(247 201 72 / 0.14); --gc-line: rgb(247 201 72 / 0.55); --gc-glow: rgb(247 201 72 / 0.35); }
+.ticket--basta { --gc: var(--accent-2); --gc-soft: rgb(77 201 255 / 0.14); --gc-line: rgb(77 201 255 / 0.55); --gc-glow: rgb(77 201 255 / 0.35); }
+
+.rooms-ticket {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5.5rem;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  border: 1.5px solid var(--surface-3);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  transform: rotate(var(--rot, 0deg));
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.rooms-ticket::before, .rooms-ticket::after {
+  content: '';
+  position: absolute;
+  z-index: 3;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  left: calc(100% - 5.5rem - 9px);
+  background: var(--bg);
+}
+.rooms-ticket::before { top: -9px; }
+.rooms-ticket::after { bottom: -9px; }
+.rooms-ticket .ic { width: 1.1rem; height: 1.1rem; }
+.rooms-ticket:not([aria-disabled="true"]):hover { border-color: var(--gc-line); }
+.rooms-ticket:not([aria-disabled="true"]):active { transform: rotate(var(--rot, 0deg)) scale(0.98); }
+.rooms-ticket:focus-visible { outline: 2px solid var(--lilac); outline-offset: 3px; }
+.rooms-ticket[aria-disabled="true"] {
+  cursor: not-allowed;
+  border-color: rgb(155 148 192 / 0.28);
+  background: linear-gradient(180deg, var(--surface), var(--surface));
+}
+.rooms-ticket__band {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 7px;
+  z-index: 1;
+  background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 6px, transparent 6px 12px), var(--gc);
+  box-shadow: 0 2px 16px var(--gc);
+}
+.rooms-ticket[aria-disabled="true"] .rooms-ticket__band {
+  background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 6px, transparent 6px 12px), var(--surface-3);
+  box-shadow: none;
+}
+.rooms-ticket__main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+  min-width: 0;
+  padding: 1rem 0.75rem 0.78rem 0.85rem;
+}
+.rooms-ticket__top { display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; }
+.rooms-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.26rem 0.5rem;
+  border-radius: 6px;
+  border: 1.5px solid var(--gc-line);
+  background: var(--gc-soft);
+  color: var(--gc);
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.rooms-badge .ic { width: 0.95rem; height: 0.95rem; }
+.rooms-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.24rem 0.48rem;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  white-space: nowrap;
+}
+.rooms-state--open {
+  color: var(--win);
+  border: 1.5px solid rgb(74 222 128 / 0.5);
+  background: rgb(74 222 128 / 0.12);
+}
+.rooms-state__dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--win);
+  box-shadow: 0 0 8px var(--win);
+}
+.rooms-state--locked {
+  color: var(--text-dim);
+  border: 1.5px solid rgb(155 148 192 / 0.45);
+  background: rgb(0 0 0 / 0.35);
+}
+.rooms-state--locked .ic { width: 0.8rem; height: 0.8rem; }
+.rooms-hostline { display: flex; flex-direction: column; min-width: 0; }
+.rooms-ticket__label {
+  font-size: 0.58rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: var(--text-dim);
+}
+.rooms-host {
+  font-size: 1.7rem;
+  font-weight: 900;
+  line-height: 0.95;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  text-shadow: var(--neon-soft);
+  overflow-wrap: anywhere;
+}
+.rooms-avatars { display: flex; align-items: center; margin-top: 0.4rem; }
+.rooms-av {
+  width: 1.85rem;
+  height: 1.85rem;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--av, var(--surface-3));
+  color: var(--bg);
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0;
+  border: 2px solid var(--surface);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+.rooms-av + .rooms-av { margin-left: -0.4rem; }
+.rooms-av--more { background: var(--surface-3); color: var(--lilac); font-size: 0.58rem; font-weight: 800; }
+.rooms-ticket__stub {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28rem;
+  padding: 0.95rem 0.4rem 0.8rem;
+  border-left: 2px dashed rgb(216 180 254 / 0.3);
+  background: rgb(0 0 0 / 0.18);
+}
+.rooms-count {
+  font-size: 1.65rem;
+  font-weight: 900;
+  line-height: 0.9;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.rooms-count small { font-size: 0.75rem; font-weight: 800; color: var(--text-dim); letter-spacing: 0; margin-left: 1px; }
+.rooms-players-label {
+  font-size: 0.58rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-dim);
+  margin-top: -0.12rem;
+}
+.rooms-enter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  width: 100%;
+  margin-top: 0.15rem;
+  padding: 0.38rem 0.3rem;
+  border-radius: 8px;
+  border: 0;
+  background: var(--gc);
+  color: var(--bg);
+  font-size: 0.7rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  box-shadow: 0 0 14px var(--gc-line), inset 0 1px 0 rgb(255 255 255 / 0.35);
+}
+.rooms-enter .ic { width: 0.8rem; height: 0.8rem; stroke-width: 3; }
+.rooms-lock {
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  margin-top: 0.15rem;
+  border-radius: 8px;
+  border: 1.5px dashed rgb(155 148 192 / 0.5);
+  background: rgb(0 0 0 / 0.3);
+  color: var(--text-dim);
+}
+.rooms-lock .ic { width: 1rem; height: 1rem; }
+.rooms-stubtext {
+  font-size: 0.58rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+.rooms-ticket[aria-disabled="true"] .rooms-ticket__main { color: var(--text-dim); }
+.rooms-ticket[aria-disabled="true"] .rooms-host { color: var(--text-dim); text-shadow: none; }
+.rooms-ticket[aria-disabled="true"] .rooms-badge {
+  color: var(--text-dim);
+  background: rgb(0 0 0 / 0.3);
+  border-color: rgb(155 148 192 / 0.35);
+}
+.rooms-ticket[aria-disabled="true"] .rooms-avatars { filter: grayscale(0.9); opacity: 0.55; }
+.rooms-ticket[aria-disabled="true"] .rooms-count { color: var(--text-dim); }
+.rooms-ticket[aria-disabled="true"] .rooms-ticket__stub {
+  background: rgb(0 0 0 / 0.28);
+  border-left-color: rgb(155 148 192 / 0.3);
+}
+
+/* ---- Versión ---- */
+.app-version {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--sab) + 0.0625rem);
+  transform: translateX(-50%);
+  z-index: 6;
+  pointer-events: none;
+  user-select: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.625rem;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+}
+@media (max-height: 700px) {
+  .app-version { bottom: var(--sab); font-size: 0.5rem; line-height: 0.7; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rooms-crear { animation: rooms-crear-pulse 2.8s ease-in-out infinite; }
+  .rooms-live__dot { animation: rooms-pulse-soft 1.6s ease-in-out infinite; }
+  .rooms-ticket:not([aria-disabled="true"]):hover {
+    transform: rotate(var(--rot, 0deg)) translateY(-3px);
+    box-shadow: 0 0 18px var(--gc-glow), 0 14px 30px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.08);
+  }
+  .rooms-crear:hover {
+    box-shadow: 0 0 22px rgb(255 77 109 / 0.75), 0 0 48px rgb(255 77 109 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.2);
+  }
+  @keyframes rooms-crear-pulse {
+    0%, 100% { box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 0 rgb(255 77 109 / 0.55); }
+    50% { box-shadow: 0 0 26px rgb(255 77 109 / 0.85), 0 0 64px rgb(255 77 109 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 4px rgb(255 77 109 / 0.18); }
+  }
+  @keyframes rooms-pulse-soft { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="ic-log-out" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></symbol>
+    <symbol id="ic-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+    <symbol id="ic-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+    <symbol id="ic-mask" viewBox="0 0 24 24"><path d="M18 11c-1.5 0-2.5.5-3 2"/><path d="M4 6a2 2 0 0 0-2 2v4a5 5 0 0 0 5 5 8 8 0 0 1 5 2 8 8 0 0 1 5-2 5 5 0 0 0 5-5V8a2 2 0 0 0-2-2h-3a8 8 0 0 0-5 2 8 8 0 0 0-5-2z"/><path d="M6 11c1.5 0 2.5.5 3 2"/></symbol>
+    <symbol id="ic-gavel" viewBox="0 0 24 24"><path d="m14 13-8.381 8.38a1 1 0 0 1-3.001-3l8.384-8.381"/><path d="m16 16 6-6"/><path d="m21.5 10.5-8-8"/><path d="m8 8 6-6"/><path d="m8.5 7.5 8 8"/></symbol>
+    <symbol id="ic-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="ic-volume-on" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></symbol>
+    <symbol id="ic-volume-off" viewBox="0 0 24 24"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z"/><path d="m16.5 14.5 5-5"/><path d="m16.5 9.5 5 5"/></symbol>
+  </defs>
+</svg>
+
+<div class="phone">
+  <main class="screen rooms-screen">
+    <nav class="topbar" aria-label="Barra superior">
+      <button class="btn ghost back" type="button">
+        <svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#ic-log-out"/></svg>
+        <span>Salir</span>
+      </button>
+      <span class="topbar-title">Mesa global</span>
+      <button class="music-btn" type="button" aria-label="Música" aria-pressed="true">
+        <span class="music-btn__ic music-btn__on" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><use href="#ic-volume-on"/></svg></span>
+        <span class="music-btn__ic music-btn__off" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><use href="#ic-volume-off"/></svg></span>
+      </button>
+    </nav>
+
+    <div class="rooms-stage">
+      <section class="rooms-head" aria-labelledby="rooms-title">
+        <span class="rooms-kicker">Noche de juegos</span>
+        <div class="rooms-head__row">
+          <h1 class="rooms-heading" id="rooms-title">¿A qué<br>jugamos?</h1>
+          <span class="rooms-live">
+            <span class="rooms-live__num">6</span>
+            <span class="rooms-live__label"><span class="rooms-live__dot" aria-hidden="true"></span><span>en vivo</span></span>
+          </span>
+        </div>
+        <p class="rooms-head__sub">Toca una sala para entrar.</p>
+      </section>
+
+      <button type="button" class="btn primary rooms-crear">
+        <span class="rooms-crear__ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" width="24" height="24"><use href="#ic-plus"/></svg></span>
+        <span class="rooms-crear__copy"><strong>Crear sala</strong></span>
+        <svg class="ic rooms-crear__go" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#ic-arrow-right"/></svg>
+      </button>
+
+      <div class="rooms-filters" role="group" aria-label="Filtrar salas por juego">
+        <button type="button" class="rooms-chip" data-filter="all" aria-pressed="true">
+          <span class="rooms-chip__label">Todas</span>
+          <span class="rooms-chip__count">6</span>
+        </button>
+        <button type="button" class="rooms-chip rooms-chip--impostor" data-filter="impostor" aria-pressed="false">
+          <span class="rooms-chip__dot" aria-hidden="true"></span>
+          <span class="rooms-chip__label">Impostor</span>
+          <span class="rooms-chip__count">3</span>
+        </button>
+        <button type="button" class="rooms-chip rooms-chip--subasta" data-filter="subasta" aria-pressed="false">
+          <span class="rooms-chip__dot" aria-hidden="true"></span>
+          <span class="rooms-chip__label">Subasta</span>
+          <span class="rooms-chip__count">3</span>
+        </button>
+      </div>
+
+      <section class="rooms-list" aria-label="Salas abiertas" aria-busy="false">
+        <h2 class="rooms-list__title">Cartelera · toca para entrar</h2>
+        <div class="rooms-list__body">
+          <ul class="rooms-tickets">
+            <li class="rooms-tickets__item">
+              <button type="button" class="rooms-ticket ticket--impostor" data-room="D3MO" data-game="impostor" aria-label="Entrar a la sala de Mari, Impostor, 4 de 10 jugadores">
+                <span class="rooms-ticket__band" aria-hidden="true"></span>
+                <span class="rooms-ticket__main">
+                  <span class="rooms-ticket__top">
+                    <span class="rooms-badge"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#ic-mask"/></svg>Impostor</span>
+                    <span class="rooms-state rooms-state--open"><span class="rooms-state__dot" aria-hidden="true"></span>En lobby</span>
+                  </span>
+                  <span class="rooms-hostline">
+                    <span class="rooms-ticket__label">Sala de</span>
+                    <span class="rooms-host">Mari</span>
+                  </span>
+                  <span class="rooms-avatars" aria-hidden="true">
+                    <span class="rooms-av" style="--av:#7aa2ff">Ma</span>
+                    <span class="rooms-av" style="--av:#ffcc66">An</span>
+                    <span class="rooms-av" style="--av:#4fd1c5">Lu</span>
+                    <span class="rooms-av" style="--av:#ff9f5a">Ch</span>
+                  </span>
+                </span>
+                <span class="rooms-ticket__stub">
+                  <span class="rooms-count">4<small>/10</small></span>
+                  <span class="rooms-enter">Entrar<svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#ic-arrow-right"/></svg></span>
+                  <span class="rooms-players-label">jugadores</span>
+                </span>
+              </button>
+            </li>
+
+            <li class="rooms-tickets__item">
+              <button type="button" class="rooms-ticket ticket--subasta" data-room="S3MO" data-game="subasta" aria-label="Entrar a la sala de Chuy, Subasta, 4 de 10 jugadores">
+                <span class="rooms-ticket__band" aria-hidden="true"></span>
+                <span class="rooms-ticket__main">
+                  <span class="rooms-ticket__top">
+                    <span class="rooms-badge"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#ic-gavel"/></svg>Subasta</span>
+                    <span class="rooms-state rooms-state--open"><span class="rooms-state__dot" aria-hidden="true"></span>En lobby</span>
+                  </span>
+                  <span class="rooms-hostline">
+                    <span class="rooms-ticket__label">Sala de</span>
+                    <span class="rooms-host">Chuy</span>
+                  </span>
+                  <span class="rooms-avatars" aria-hidden="true">
+                    <span class="rooms-av" style="--av:#ffcc66">Ch</span>
+                    <span class="rooms-av" style="--av:#7aa2ff">Pa</span>
+                    <span class="rooms-av" style="--av:#ff9f5a">Da</span>
+                    <span class="rooms-av" style="--av:#4fd1c5">So</span>
+                  </span>
+                </span>
+                <span class="rooms-ticket__stub">
+                  <span class="rooms-count">4<small>/10</small></span>
+                  <span class="rooms-enter">Entrar<svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#ic-arrow-right"/></svg></span>
+                  <span class="rooms-players-label">jugadores</span>
+                </span>
+              </button>
+            </li>
+
+            <li class="rooms-tickets__item">
+              <button type="button" class="rooms-ticket ticket--impostor is-locked" data-room="PL4Y" data-game="impostor" aria-label="Sala de Ale, Impostor, 6 de 10 jugadores, jugando, no se puede entrar" aria-disabled="true">
+                <span class="rooms-ticket__band" aria-hidden="true"></span>
+                <span class="rooms-ticket__main">
+                  <span class="rooms-ticket__top">
+                    <span class="rooms-badge"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#ic-mask"/></svg>Impostor</span>
+                    <span class="rooms-state rooms-state--locked"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#ic-lock"/></svg>Jugando</span>
+                  </span>
+                  <span class="rooms-hostline">
+                    <span class="rooms-ticket__label">Sala de</span>
+                    <span class="rooms-host">Ale</span>
+                  </span>
+                  <span class="rooms-avatars" aria-hidden="true">
+                    <span class="rooms-av" style="--av:#4fd1c5">Al</span>
+                    <span class="rooms-av" style="--av:#ff9f5a">Ri</span>
+                    <span class="rooms-av" style="--av:#7aa2ff">To</span>
+                    <span class="rooms-av" style="--av:#ffcc66">Ve</span>
+                    <span class="rooms-av rooms-av--more">+2</span>
+                  </span>
+                </span>
+                <span class="rooms-ticket__stub">
+                  <span class="rooms-count">6<small>/10</small></span>
+                  <span class="rooms-lock" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" width="24" height="24"><use href="#ic-lock"/></svg></span>
+                  <span class="rooms-stubtext">En partida</span>
+                </span>
+              </button>
+            </li>
+
+            <li class="rooms-tickets__item">
+              <button type="button" class="rooms-ticket ticket--subasta is-locked" data-room="SL4Y" data-game="subasta" aria-label="Sala de Ema, Subasta, 6 de 10 jugadores, jugando, no se puede entrar" aria-disabled="true">
+                <span class="rooms-ticket__band" aria-hidden="true"></span>
+                <span class="rooms-ticket__main">
+                  <span class="rooms-ticket__top">
+                    <span class="rooms-badge"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#ic-gavel"/></svg>Subasta</span>
+                    <span class="rooms-state rooms-state--locked"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#ic-lock"/></svg>Jugando</span>
+                  </span>
+                  <span class="rooms-hostline">
+                    <span class="rooms-ticket__label">Sala de</span>
+                    <span class="rooms-host">Ema</span>
+                  </span>
+                  <span class="rooms-avatars" aria-hidden="true">
+                    <span class="rooms-av" style="--av:#ff9f5a">Em</span>
+                    <span class="rooms-av" style="--av:#4fd1c5">Al</span>
+                    <span class="rooms-av" style="--av:#ffcc66">Ri</span>
+                    <span class="rooms-av" style="--av:#7aa2ff">To</span>
+                    <span class="rooms-av rooms-av--more">+2</span>
+                  </span>
+                </span>
+                <span class="rooms-ticket__stub">
+                  <span class="rooms-count">6<small>/10</small></span>
+                  <span class="rooms-lock" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" width="24" height="24"><use href="#ic-lock"/></svg></span>
+                  <span class="rooms-stubtext">En partida</span>
+                </span>
+              </button>
+            </li>
+
+            <li class="rooms-tickets__item">
+              <button type="button" class="rooms-ticket ticket--impostor is-locked" data-room="F1LL" data-game="impostor" aria-label="Sala de Dani, Impostor, 10 de 10 jugadores, llena, no se puede entrar" aria-disabled="true">
+                <span class="rooms-ticket__band" aria-hidden="true"></span>
+                <span class="rooms-ticket__main">
+                  <span class="rooms-ticket__top">
+                    <span class="rooms-badge"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#ic-mask"/></svg>Impostor</span>
+                    <span class="rooms-state rooms-state--locked"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#ic-lock"/></svg>Llena</span>
+                  </span>
+                  <span class="rooms-hostline">
+                    <span class="rooms-ticket__label">Sala de</span>
+                    <span class="rooms-host">Dani</span>
+                  </span>
+                  <span class="rooms-avatars" aria-hidden="true">
+                    <span class="rooms-av" style="--av:#7aa2ff">Da</span>
+                    <span class="rooms-av" style="--av:#ffcc66">So</span>
+                    <span class="rooms-av" style="--av:#4fd1c5">Be</span>
+                    <span class="rooms-av" style="--av:#ff9f5a">Le</span>
+                    <span class="rooms-av rooms-av--more">+6</span>
+                  </span>
+                </span>
+                <span class="rooms-ticket__stub">
+                  <span class="rooms-count">10<small>/10</small></span>
+                  <span class="rooms-lock" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" width="24" height="24"><use href="#ic-lock"/></svg></span>
+                  <span class="rooms-stubtext">Llena</span>
+                </span>
+              </button>
+            </li>
+
+            <li class="rooms-tickets__item">
+              <button type="button" class="rooms-ticket ticket--subasta is-locked" data-room="SF1LL" data-game="subasta" aria-label="Sala de Pau, Subasta, 10 de 10 jugadores, llena, no se puede entrar" aria-disabled="true">
+                <span class="rooms-ticket__band" aria-hidden="true"></span>
+                <span class="rooms-ticket__main">
+                  <span class="rooms-ticket__top">
+                    <span class="rooms-badge"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#ic-gavel"/></svg>Subasta</span>
+                    <span class="rooms-state rooms-state--locked"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#ic-lock"/></svg>Llena</span>
+                  </span>
+                  <span class="rooms-hostline">
+                    <span class="rooms-ticket__label">Sala de</span>
+                    <span class="rooms-host">Pau</span>
+                  </span>
+                  <span class="rooms-avatars" aria-hidden="true">
+                    <span class="rooms-av" style="--av:#ffcc66">Pa</span>
+                    <span class="rooms-av" style="--av:#7aa2ff">Da</span>
+                    <span class="rooms-av" style="--av:#ff9f5a">So</span>
+                    <span class="rooms-av" style="--av:#4fd1c5">Be</span>
+                    <span class="rooms-av rooms-av--more">+6</span>
+                  </span>
+                </span>
+                <span class="rooms-ticket__stub">
+                  <span class="rooms-count">10<small>/10</small></span>
+                  <span class="rooms-lock" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" width="24" height="24"><use href="#ic-lock"/></svg></span>
+                  <span class="rooms-stubtext">Llena</span>
+                </span>
+              </button>
+            </li>
+          </ul>
+        </div>
+      </section>
+    </div>
+
+    <p class="sr-only" role="status" aria-live="polite">6 salas abiertas. Toca una para entrar.</p>
+  </main>
+
+  <div class="app-version" aria-hidden="true">v2.6.0</div>
+</div>
+</body>
+</html>

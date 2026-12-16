@@ -1,0 +1,55 @@
+{
+  "title": "Impostor — como se ve hoy",
+  "brief": "Captura fiel del estado actual de la app en /impostor/: nombre y avatar, lobby de sala, configuración de la partida, reparto (cuenta regresiva), carta, votación y resultado, tal como los renderiza hoy el juego en viewport móvil 390x844. Cada artboard usa el CSS real de src/shared/styles/game-shell.css, src/shared/styles/rooms.css, src/games/impostor/config.css y src/games/impostor/partida.css, el DOM que renderiza la app (capturado con Playwright sobre el backend falso de e2e/), copy en español verbatim e íconos Lucide en línea.",
+  "artboards": [
+    {
+      "file": "01-nombre-y-avatar.html",
+      "title": "Nombre y avatar",
+      "tradeoff": "Reproduce la pantalla inicial real de quien crea una sala: nombre vacío, contador 0/16, corona por defecto en el sticker y galería de íconos. El campo, el contador, la galería y el aviso «Escribe tu nombre para continuar» responden como en la app; no muestra el estado de entrar a una sala ajena.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "02-lobby-de-sala.html",
+      "title": "Lobby de sala",
+      "tradeoff": "Reproduce el lobby real del host con sala XCNF y cuatro jugadores (Mari, Chuy, Pau y Alex), la corona de host y «Configurar partida» habilitado con «4 en sala · mínimo 3». No muestra la vista del invitado («Esperando al host…») ni el aviso de sala cerrada.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "03-config-de-impostor.html",
+      "title": "Config de Impostor",
+      "tradeoff": "Reproduce la configuración real con el tema «Personajes de Dragon Ball» escrito, dificultad Fácil, 1 impostor, 25 s y los cuatro jugadores en sala. Dificultad, palanca de impostores, aviso de demasiados impostores y tiempo de voto responden como en la app; el botón de iniciar no navega a la partida.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "04-reparto.html",
+      "title": "Reparto",
+      "tradeoff": "Reproduce el reparto real: sin topbar, con el botón de música en la esquina, el boleto de cuenta regresiva y el número congelado en 3, más la línea «4 jugadores · 1 impostor · 25 s para votar».",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "05-carta.html",
+      "title": "Carta",
+      "tradeoff": "Reproduce la carta real de un tripulante ya revelada, con la palabra, el ojo de información, el talón «1 impostor», las reglas de la ronda y el dock con «Todos listos, a votar» y «Cambiar palabra». El backend de pruebas devolvía la palabra «QaPalabra» y «0 jugadores»; aquí se muestran «Goku» y «4 jugadores» como en la app real. No muestra la carta boca abajo ni la de impostor.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "06-votacion.html",
+      "title": "Votación",
+      "tradeoff": "Reproduce la votación real del host: tres candidatos en boletos, «Omitir voto», el reloj en «Tiempo para votar: 25 s» y el chip «Elige a quién acusan…», sin votar todavía. No muestra el estado de voto registrado ni el de jugador expulsado.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "07-resultado.html",
+      "title": "Resultado",
+      "tradeoff": "Reproduce el resultado real de la tripulación: «¡Ganaste!», impostor Chuy, la palabra, los votos recibidos y el dock del host «Jugar otra ronda». La palabra de pruebas «QaPalabra» se muestra como «Goku». No muestra el resultado de impostor, la derrota ni la pausa de expulsión.",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}
