@@ -202,7 +202,15 @@ const doc = {
 };
 
 function makeSupabaseClient() {
-  const store = { rooms: [], players: [], roomsError: null, playersError: null };
+  const store = {
+    rooms: [],
+    players: [],
+    roomsError: null,
+    playersError: null,
+    roomsInsertError: null,
+    playersInsertError: null,
+    inserts: [],
+  };
   const calls = [];
   const compare = (row, [op, col, val]) => {
     const cell = row[col];
@@ -239,6 +247,20 @@ function makeSupabaseClient() {
       in(col, vals) { q.filters.push(['in', col, vals]); return builder; },
       order(col, opts) { q.orders.push([col, opts]); return builder; },
       limit(n) { q.limit = n; return builder; },
+      insert: async (row) => {
+        store.inserts.push({ table, row });
+        if (table === 'rooms') {
+          if (store.roomsInsertError) return { error: store.roomsInsertError };
+          store.rooms.push(row);
+          return { error: null };
+        }
+        if (table === 'players') {
+          if (store.playersInsertError) return { error: store.playersInsertError };
+          store.players.push(row);
+          return { error: null };
+        }
+        return { error: null };
+      },
       then(onFulfilled, onRejected) { return resolve().then(onFulfilled, onRejected); },
     };
     return builder;
@@ -251,13 +273,22 @@ const m = {
   goCalls: [],
   navigateCalls: [],
   identityCalls: 0,
+  saveSessionCalls: 0,
   intervals: [],
   cleared: [],
   timeouts: [],
   nextTimeoutId: 1,
   pageLeave: [],
   channels: [],
-  state: { game: 'impostor', notice: null },
+  state: {
+    playerId: null,
+    playerName: null,
+    playerAvatar: null,
+    roomCode: null,
+    isHost: false,
+    game: 'impostor',
+    notice: null,
+  },
   supabase: null,
   registerScreen(name, render) { m.screens[name] = render; },
   go(name, params = {}) { m.goCalls.push({ name, params }); },
@@ -340,7 +371,9 @@ export const CATEGORY_ICONS = {};
 const STATE_SRC = `
 const g = () => globalThis.__homeScreenMocks;
 export const state = g().state;
+export function saveSession() { g().saveSessionCalls += 1; }
 `;
+const VERSION_SRC = `export const isOutdated = async () => false; export const OUTDATED_MSG = 'old';`;
 const LIFECYCLE_SRC = `
 const g = () => globalThis.__homeScreenMocks;
 export function pageInterval(fn, ms) { g().intervals.push({ fn, ms }); return g().intervals.length; }
@@ -362,6 +395,7 @@ function pickMock(url) {
   if (url.endsWith('/src/shared/icons.js')) return ICONS_SRC;
   if (url.endsWith('/src/shared/state.js')) return STATE_SRC;
   if (url.endsWith('/src/shared/lifecycle.js')) return LIFECYCLE_SRC;
+  if (url.endsWith('/src/shared/version.js')) return VERSION_SRC;
   return null;
 }
 registerHooks({
@@ -415,12 +449,18 @@ beforeEach(() => {
   m.navigateCalls.length = 0;
   m.identityCalls = 0;
   m.identityError = null;
+  m.saveSessionCalls = 0;
   m.intervals.length = 0;
   m.cleared.length = 0;
   m.timeouts.length = 0;
   m.nextTimeoutId = 1;
   m.pageLeave.length = 0;
   m.channels.length = 0;
+  m.state.playerId = null;
+  m.state.playerName = null;
+  m.state.playerAvatar = null;
+  m.state.roomCode = null;
+  m.state.isHost = false;
   m.state.game = 'impostor';
   m.state.notice = null;
   m.supabase = makeSupabaseClient();
@@ -734,6 +774,123 @@ test('salas page sends each open ticket to the join route of its own game in one
     assert.equal(findAll(tree, (n) => n.getAttribute('role') === 'dialog').length, 0, 'no sheet between tap and game');
     assert.equal(m.navigateCalls.at(-1), href, `room ${roomId} must join inside its own game`);
   }
+});
+
+test('Crear sala from a game home with a saved name creates the room directly for every game and lands in the lobby', async () => {
+  globalThis.localStorage.setItem('impostor:name', 'Mari');
+  globalThis.localStorage.setItem('impostor:avatar', 'skull');
+
+  for (const game of ['impostor', 'subasta', 'basta']) {
+    m.supabase = makeSupabaseClient();
+    m.goCalls.length = 0;
+    m.identityCalls = 0;
+    m.saveSessionCalls = 0;
+    m.state.playerId = null;
+    m.state.playerName = null;
+    m.state.playerAvatar = null;
+    m.state.roomCode = null;
+    m.state.isHost = false;
+    m.state.game = game;
+
+    const tree = m.screens['home']({});
+    await settle();
+    const createBtn = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Crear sala'))[0];
+    assert.ok(createBtn, `Crear sala button missing for ${game}`);
+    createBtn.dispatchEvent({ type: 'click' });
+    await settle();
+
+    assert.equal(
+      m.goCalls.some((c) => c.name === 'name'),
+      false,
+      `${game}: saved name must skip the name screen`,
+    );
+    assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }], `${game}: must land in the lobby`);
+    assert.equal(
+      m.identityCalls,
+      2,
+      `${game}: one identity call for the home list and one for the direct create`,
+    );
+
+    const roomInsert = m.supabase.store.inserts.find((i) => i.table === 'rooms');
+    const playerInsert = m.supabase.store.inserts.find((i) => i.table === 'players');
+    assert.ok(roomInsert, `${game}: rooms insert missing`);
+    assert.match(roomInsert.row.id, /^[A-Z]{4}$/);
+    assert.equal(new Set(roomInsert.row.id).size, 4, 'room code letters must be distinct');
+    assert.equal(roomInsert.row.host_id, 'player-1');
+    assert.equal(roomInsert.row.state, 'lobby');
+    assert.deepEqual(roomInsert.row.config, { game });
+    assert.equal(roomInsert.row.is_public, true);
+    assert.ok(playerInsert, `${game}: players insert missing`);
+    assert.deepEqual(playerInsert.row, {
+      room_code: roomInsert.row.id,
+      id: 'player-1',
+      name: 'Mari',
+      avatar: 'skull',
+    });
+    assert.equal(m.state.playerId, 'player-1');
+    assert.equal(m.state.playerName, 'Mari');
+    assert.equal(m.state.playerAvatar, 'skull');
+    assert.equal(m.state.roomCode, roomInsert.row.id);
+    assert.equal(m.state.isHost, true);
+    assert.equal(m.saveSessionCalls, 1);
+  }
+});
+
+test('Crear sala without a saved name still opens the name screen and creates nothing', async () => {
+  const tree = m.screens['home']({});
+  await settle();
+  const createBtn = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Crear sala'))[0];
+  assert.ok(createBtn);
+  createBtn.dispatchEvent({ type: 'click' });
+  await settle();
+
+  assert.deepEqual(m.goCalls, [{ name: 'name', params: { mode: 'host' } }]);
+  assert.equal(m.supabase.store.inserts.length, 0);
+  assert.equal(m.saveSessionCalls, 0);
+});
+
+test('a duplicate-name failure creating with the saved identity opens the name screen with the calm message', async () => {
+  globalThis.localStorage.setItem('impostor:name', 'Mari');
+  globalThis.localStorage.setItem('impostor:avatar', 'cat');
+  const tree = m.screens['home']({});
+  await settle();
+  m.supabase.store.playersInsertError = {
+    message: 'Ese nombre ya está en la sala. Elige otro.',
+  };
+  const createBtn = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Crear sala'))[0];
+  createBtn.dispatchEvent({ type: 'click' });
+  await settle();
+
+  assert.equal(m.supabase.store.inserts.filter((i) => i.table === 'players').length, 1);
+  assert.deepEqual(m.goCalls, [
+    {
+      name: 'name',
+      params: { mode: 'host', message: 'Ese nombre ya está en la sala. Elige otro.' },
+    },
+  ]);
+  assert.equal(m.saveSessionCalls, 0, 'a failed create must not write a room session');
+});
+
+test('a generic create failure with the saved identity keeps the calm create error and never leaves a blank screen', async () => {
+  globalThis.localStorage.setItem('impostor:name', 'Mari');
+  globalThis.localStorage.setItem('impostor:avatar', 'cat');
+  const tree = m.screens['home']({});
+  await settle();
+  m.supabase.store.roomsInsertError = {
+    code: 'XX000',
+    message: 'La IA no está configurada en el servidor (falta GEMINI_API_KEY).',
+  };
+  const createBtn = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Crear sala'))[0];
+  createBtn.dispatchEvent({ type: 'click' });
+  await settle();
+
+  assert.deepEqual(m.goCalls, [
+    {
+      name: 'name',
+      params: { mode: 'host', message: 'No se pudo crear la sala. Intenta de nuevo.' },
+    },
+  ]);
+  assert.equal(m.saveSessionCalls, 0);
 });
 
 test('salas shows the saved identity chip only with a saved name and Cambiar opens the edit route', async () => {

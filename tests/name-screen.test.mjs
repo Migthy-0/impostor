@@ -478,6 +478,64 @@ test('join name screen shows a clear Spanish error on a network failure and keep
   assert.ok(back, 'a way back must stay available');
 });
 
+test('name screen opened after a duplicate-name failure is prefilled with the saved name and shows the calm message', async () => {
+  m.storedName = 'Mari';
+  m.storedAvatar = 'skull';
+  m.supabase.rooms.data = { host_id: 'p-host', state: 'lobby', config: { game: 'impostor' } };
+  m.supabase.players.data = [{ id: 'p-host', name: 'Mari' }];
+  const tree = m.screens['name']({
+    mode: 'join',
+    roomCode: 'ABCD',
+    message: 'Ese nombre ya está en la sala. Elige otro.',
+  });
+  await settle();
+
+  const input = findAll(tree, (n) => n.tag === 'input')[0];
+  assert.equal(input.value, 'Mari', 'name input must be prefilled with the saved name');
+  const status = findAll(tree, (n) => hasClass(n, 'status-line'))[0];
+  assert.match(textOf(status), /Ese nombre ya está en la sala\. Elige otro\./);
+  assert.equal(
+    findAll(tree, (n) => hasClass(n, 'name-ticket'))[0].getAttribute('data-state'),
+    'error',
+  );
+  assert.doesNotMatch(textOf(tree), /código/i);
+
+  input.value = 'Alex';
+  input.dispatchEvent({ type: 'input' });
+  const submit = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Continuar'))[0];
+  submit.dispatchEvent({ type: 'click' });
+  await settle();
+
+  assert.equal(m.supabase.rpcCalls.length, 1);
+  assert.deepEqual(m.supabase.rpcCalls[0], {
+    name: 'join_room',
+    args: { p_code: 'ABCD', p_name: 'Alex', p_avatar: 'skull' },
+  });
+  assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }]);
+});
+
+test('name screen opened after a direct create failure shows the calm create error and lets the host retry', async () => {
+  m.storedName = 'Mari';
+  const tree = m.screens['name']({
+    mode: 'host',
+    message: 'No se pudo crear la sala. Intenta de nuevo.',
+  });
+  await settle();
+
+  const input = findAll(tree, (n) => n.tag === 'input')[0];
+  assert.equal(input.value, 'Mari');
+  const status = findAll(tree, (n) => hasClass(n, 'status-line'))[0];
+  assert.match(textOf(status), /No se pudo crear la sala\. Intenta de nuevo\./);
+  assert.doesNotMatch(textOf(tree), /código/i);
+
+  const submit = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Continuar'))[0];
+  submit.dispatchEvent({ type: 'click' });
+  await settle();
+
+  assert.equal(m.supabase.rooms.inserts.length, 1);
+  assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }]);
+});
+
 test('a repeated room-creation failure is shown without mentioning a room code', async () => {
   m.supabase.rooms.insertError = { code: 'XX000', message: 'boom' };
   const tree = m.screens['name']({ mode: 'host' });

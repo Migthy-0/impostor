@@ -342,30 +342,38 @@ test('a room that no longer exists is refused with a clear Spanish error', async
   assert.equal(m.goCalls.length, 0);
 });
 
-test('a taken name in the ticket flow shows the rename box and retries the same room', async () => {
+test('a taken name with the saved identity goes to the name screen with the calm duplicate message', async () => {
   m.roomRow = { id: 'WXYZ', state: 'lobby', config: { game: 'impostor' } };
   m.rpcError = { message: 'Ese nombre ya está en la sala. Elige otro.' };
   const tree = m.screens['join']({ roomCode: 'WXYZ' });
   await settle();
 
-  assert.equal(m.goCalls.length, 0, 'must not enter the lobby with a refused name');
-  const other = findAll(tree, (n) => n.tag === 'input' && n.getAttribute('placeholder') === 'Otro nombre')[0];
-  assert.ok(other, 'rename input missing after a taken name');
-  assertNoBannedCopy(tree, 'rename flow');
-  other.value = 'Mari2';
-  const retry = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Entrar con otro nombre'))[0];
-  assert.ok(retry, 'rename retry button missing');
+  assert.equal(m.state.roomCode, null, 'must not enter the lobby with a refused name');
+  assert.equal(
+    findAll(tree, (n) => n.tag === 'input' && n.getAttribute('placeholder') === 'Otro nombre').length,
+    0,
+    'a taken name goes back to the name screen instead of an inline rename box',
+  );
+  assert.deepEqual(m.goCalls, [
+    {
+      name: 'name',
+      params: {
+        mode: 'join',
+        roomCode: 'WXYZ',
+        message: 'Ese nombre ya está en la sala. Elige otro.',
+      },
+    },
+  ]);
+});
 
-  m.rpcError = null;
-  retry.onclick();
+test('join without any saved name sends the player to the name screen instead of joining', async () => {
+  m.savedName = '';
+  m.state.playerName = null;
+  m.roomRow = { id: 'WXYZ', state: 'lobby', config: { game: 'impostor' } };
+  m.screens['join']({ roomCode: 'WXYZ' });
   await settle();
 
-  assert.equal(m.rpcCalls.length, 2);
-  assert.equal(m.rpcCalls[1].args.p_code, 'WXYZ');
-  assert.equal(m.rpcCalls[1].args.p_name, 'Mari2');
-  assert.equal(m.state.roomCode, 'WXYZ');
-  assert.equal(m.state.playerName, 'Mari2');
-  assert.ok(m.savedNames.includes('Mari2'), 'the replacement name is remembered for next time');
-  assert.equal(m.savedName, 'Mari2', 'the saved identity itself is updated to the new name');
-  assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }]);
+  assert.equal(m.identityCalls, 0, 'must not touch Supabase without a name');
+  assert.equal(m.rpcCalls.length, 0);
+  assert.deepEqual(m.goCalls, [{ name: 'name', params: { mode: 'join', roomCode: 'WXYZ' } }]);
 });

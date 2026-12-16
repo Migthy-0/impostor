@@ -10,7 +10,7 @@ import {
 } from '../rooms-list.js';
 import { pageInterval, clearPageInterval, pageTimeout, clearPageTimeout, onPageLeave } from '../lifecycle.js';
 import { roomTicket } from '../components/room-ticket.js';
-import { savedIdentity } from '../saved-name.js';
+import { savedIdentity, loadName, loadAvatar } from '../saved-name.js';
 
 const ROOM_GAMES = ['impostor', 'subasta', 'basta'];
 
@@ -461,6 +461,8 @@ function buildRoomsScreen({
           type: 'button',
           class: 'btn primary rooms-crear',
           onclick: () => {
+            if (entering) return;
+            entering = true;
             stop();
             onCreate?.();
           },
@@ -560,7 +562,26 @@ registerScreen('home', () => {
       const destination = joinDestination(room.id);
       go(destination.name, destination.params);
     },
-    onCreate: () => go('name', { mode: 'host' }),
+    onCreate: async () => {
+      const name = String(loadName() ?? '').trim();
+      if (!name) {
+        go('name', { mode: 'host' });
+        return;
+      }
+      try {
+        // Loaded on demand so the home screen stays light when the phone has
+        // no saved name and simply opens the name screen.
+        const { hostRoom } = await import('./join.js');
+        const result = await hostRoom({ playerName: name, avatar: loadAvatar(), game });
+        if (!result.ok) {
+          go('name', { mode: 'host', message: result.message });
+          return;
+        }
+        go('lobby');
+      } catch {
+        go('name', { mode: 'host', message: 'No se pudo crear la sala. Intenta de nuevo.' });
+      }
+    },
     onEdit: () => go('name', { mode: 'edit' }),
   });
 });

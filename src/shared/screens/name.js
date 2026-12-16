@@ -1,5 +1,5 @@
 import { registerScreen, go, el, musicButton, navigateTo } from '../ui.js';
-import { supabase, ensurePlayerIdentity } from '../supabase.js';
+import { supabase } from '../supabase.js';
 import { state, saveSession } from '../state.js';
 import { icons } from '../icons.js';
 import { loadName, saveName, loadAvatar, saveAvatar, savedIdentity } from '../saved-name.js';
@@ -7,7 +7,7 @@ import { normalizeAvatar } from '../avatars.js';
 import { avatarPicker } from '../components/avatar-picker.js';
 import { isOutdated, OUTDATED_MSG } from '../version.js';
 import { MAX_PLAYERS, demoTickets } from '../rooms-list.js';
-import { joinRoom } from './join.js';
+import { joinRoom, hostRoom } from './join.js';
 
 /** Dev-only (?demo=rooms): lets the cartelera demo walk into the name screen
  *  without ever calling Supabase. Stripped from production builds. */
@@ -17,7 +17,7 @@ function isDevDemo() {
   return new URLSearchParams(location.search).get('demo') === 'rooms';
 }
 
-registerScreen('name', ({ mode, roomCode, returnTo } = {}) => {
+registerScreen('name', ({ mode, roomCode, returnTo, message } = {}) => {
   const isJoin = mode === 'join';
   const isEdit = mode === 'edit';
   const game = ['impostor', 'subasta', 'basta'].includes(state.game) ? state.game : 'impostor';
@@ -31,7 +31,7 @@ registerScreen('name', ({ mode, roomCode, returnTo } = {}) => {
     placeholder: 'Tu nombre',
     autocomplete: 'off',
     enterkeyhint: 'go',
-    value: isEdit ? (saved?.name ?? loadName()) : state.playerName || loadName(),
+    value: isEdit ? (saved?.name ?? loadName()) : loadName() || state.playerName || '',
   });
 
   const count = el('span', { class: 'name-count' }, '');
@@ -165,6 +165,9 @@ registerScreen('name', ({ mode, roomCode, returnTo } = {}) => {
     }
   };
 
+  const initialMessage = typeof message === 'string' ? message.trim() : '';
+  if (initialMessage) fail(initialMessage, /ya está en la sala/i.test(initialMessage));
+
   const next = async () => {
     if (busy) return;
     const name = input.value.trim();
@@ -247,53 +250,20 @@ registerScreen('name', ({ mode, roomCode, returnTo } = {}) => {
         return;
       }
 
-      // Reuse this device's existing anonymous identity: signing in again would
-      // mint a brand-new user on every visit and burn the per-IP signup limit.
-      state.playerId = await ensurePlayerIdentity();
       state.playerName = name;
       saveName(name);
 
-      const pick = () => {
-        // 4 DIFFERENT random letters (repeated-letter codes like UUUU confused everyone).
-        let code = '';
-        while (code.length < 4) {
-          const c = String.fromCharCode(65 + Math.floor(Math.random() * 26));
-          if (!code.includes(c)) code += c;
-        }
-        return code;
-      };
-
-      let created = false;
-      for (let attempt = 0; attempt < 3 && !created; attempt++) {
-        const code = pick();
-        const { error: roomErr } = await supabase.from('rooms').insert({
-          id: code,
-          host_id: state.playerId,
-          state: 'lobby',
-          config: { game },
-          // Rooms are public by default; the host flips it in Config.
-          is_public: true,
-        });
-        if (roomErr?.code === '23505') continue; // code taken: try another
-        if (roomErr) throw roomErr;
-
-        const { error: playerErr } = await supabase
-          .from('players')
-          .insert({
-            room_code: code,
-            id: state.playerId,
-            name,
-            avatar: normalizeAvatar(state.playerAvatar),
-          });
-        if (playerErr) throw playerErr;
-
-        state.roomCode = code;
-        created = true;
+      const result = await hostRoom({
+        playerName: name,
+        avatar: normalizeAvatar(state.playerAvatar),
+        game,
+      });
+      if (!result.ok) {
+        fail(result.message);
+        submit.disabled = false;
+        submit.textContent = label;
+        return;
       }
-      if (!created) throw new Error('No se pudo crear la sala. Intenta de nuevo.');
-
-      state.isHost = true;
-      saveSession();
       go('lobby');
     } catch (error) {
       // Any failure is shown to the player instead of dying in a promise.

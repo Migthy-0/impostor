@@ -14,6 +14,11 @@ const FULL_MSG = 'La sala está llena.';
 const GENERIC_MSG = 'No se pudo entrar a la sala. Intenta de nuevo.';
 const SESSION_MSG = 'Error de sesión. Intenta de nuevo.';
 
+function nameTaken(error) {
+  const raw = String(error?.message ?? '');
+  return /ya está en la sala/i.test(raw) || (/nombre/i.test(raw) && /ya existe|existe|duplic/i.test(raw));
+}
+
 function rpcFailure(error) {
   const raw = String(error?.message ?? '');
   if (/ya está en la sala/i.test(raw)) return { kind: 'taken', message: TAKEN_MSG };
@@ -94,37 +99,96 @@ export async function joinRoom({ roomCode, playerName, avatar } = {}) {
   return { ok: true, playerId, room, code, name, avatar: cleanAvatar };
 }
 
+/**
+ * Create a new public lobby room with the host player row. Shared by the name
+ * screen's host path and the game home's one-tap create with a saved name.
+ */
+export async function createRoom({ playerName, avatar, game } = {}) {
+  const name = String(playerName ?? '').trim();
+  if (!name) return { ok: false, kind: 'name', message: 'Escribe tu nombre para continuar' };
+
+  if (await isOutdated()) {
+    return { ok: false, kind: 'outdated', message: OUTDATED_MSG };
+  }
+
+  let playerId;
+  try {
+    playerId = await ensurePlayerIdentity();
+  } catch {
+    return { ok: false, kind: 'network', message: 'No se pudo crear la sala. Intenta de nuevo.' };
+  }
+
+  const cleanAvatar = normalizeAvatar(avatar);
+  const pick = () => {
+    // 4 DIFFERENT random letters (repeated-letter codes like UUUU confused everyone).
+    let code = '';
+    while (code.length < 4) {
+      const c = String.fromCharCode(65 + Math.floor(Math.random() * 26));
+      if (!code.includes(c)) code += c;
+    }
+    return code;
+  };
+
+  try {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const code = pick();
+      const { error: roomErr } = await supabase.from('rooms').insert({
+        id: code,
+        host_id: playerId,
+        state: 'lobby',
+        config: { game },
+        // Rooms are public by default; the host flips it in Config.
+        is_public: true,
+      });
+      if (roomErr?.code === '23505') continue; // code taken: try another
+      if (roomErr) {
+        if (roomErr.code === '42501') return { ok: false, kind: 'outdated', message: OUTDATED_MSG };
+        if (nameTaken(roomErr)) return { ok: false, kind: 'taken', message: TAKEN_MSG };
+        return { ok: false, kind: 'network', message: 'No se pudo crear la sala. Intenta de nuevo.' };
+      }
+
+      const { error: playerErr } = await supabase.from('players').insert({
+        room_code: code,
+        id: playerId,
+        name,
+        avatar: cleanAvatar,
+      });
+      if (playerErr) {
+        if (playerErr.code === '42501') return { ok: false, kind: 'outdated', message: OUTDATED_MSG };
+        if (playerErr.code === '23505' || nameTaken(playerErr)) {
+          return { ok: false, kind: 'taken', message: TAKEN_MSG };
+        }
+        return { ok: false, kind: 'network', message: 'No se pudo crear la sala. Intenta de nuevo.' };
+      }
+
+      return { ok: true, playerId, code, name, avatar: cleanAvatar };
+    }
+    return { ok: false, kind: 'create', message: 'No se pudo crear la sala. Intenta de nuevo.' };
+  } catch (error) {
+    if (error?.code === '42501') return { ok: false, kind: 'outdated', message: OUTDATED_MSG };
+    if (nameTaken(error)) return { ok: false, kind: 'taken', message: TAKEN_MSG };
+    return { ok: false, kind: 'network', message: 'No se pudo crear la sala. Intenta de nuevo.' };
+  }
+}
+
+/** Create a room and adopt its host session on this device. */
+export async function hostRoom({ playerName, avatar, game } = {}) {
+  const result = await createRoom({ playerName, avatar, game });
+  if (!result.ok) return result;
+  state.playerId = result.playerId;
+  state.playerName = result.name;
+  state.playerAvatar = result.avatar;
+  state.roomCode = result.code;
+  state.isHost = true;
+  saveSession();
+  return result;
+}
+
 registerScreen('join', ({ roomCode } = {}) => {
   const roomId = String(roomCode ?? '').trim().toUpperCase();
   const hint = el('p', { class: 'hint', role: 'status' }, roomId ? 'Entrando…' : '');
-  // Shown only when the name is already taken in the room: the player keeps the
-  // room and types another name here, no going back.
-  const renameBox = el('div', { class: 'rename-box' });
   let lastCode = roomId;
   let busy = false;
-
-  const showRename = () => {
-    const nameInput = el('input', {
-      class: 'field',
-      type: 'text',
-      maxlength: '16',
-      placeholder: 'Otro nombre',
-      'aria-label': 'Otro nombre',
-    });
-    const retry = el('button', {
-      type: 'button',
-      class: 'btn primary',
-      onclick: () => {
-        if (busy) return;
-        const n = nameInput.value.trim();
-        if (!n) return nameInput.focus();
-        state.playerName = n;
-        join(lastCode, n);
-      },
-    }, 'Entrar con otro nombre');
-    renameBox.replaceChildren(nameInput, retry);
-    nameInput.focus();
-  };
 
   const join = async (code, nameOverride) => {
     if (busy) return;
@@ -148,8 +212,11 @@ registerScreen('join', ({ roomCode } = {}) => {
     const result = await joinRoom({ roomCode: code, playerName: name, avatar });
     busy = false;
     if (!result.ok) {
+      if (result.kind === 'taken') {
+        go('name', { mode: 'join', roomCode: code, message: result.message });
+        return;
+      }
       hint.replaceChildren(icons.alert('ic-inline'), ` ${result.message}`);
-      if (result.kind === 'taken') showRename();
       return;
     }
 
@@ -189,7 +256,6 @@ registerScreen('join', ({ roomCode } = {}) => {
       el('h2', {}, 'Entrar a la sala'),
       roomId ? null : el('p', { class: 'hint' }, 'Elige una sala en la cartelera.'),
       hint,
-      renameBox,
     ),
   );
 });
