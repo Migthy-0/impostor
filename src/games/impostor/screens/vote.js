@@ -58,7 +58,7 @@ registerScreen('vote', () => {
   const screenHead = (sub) => el(
     'header',
     { class: 'head' },
-    el('span', { class: 'kicker' }, state.roomCode ? `Votación · Sala ${state.roomCode}` : 'Votación'),
+    el('span', { class: 'kicker' }, 'Votación'),
     el('h1', { class: 'heading' }, '¿Quién es el impostor?'),
     ...(sub ? [el('p', { class: 'head-sub' }, sub)] : []),
   );
@@ -316,7 +316,6 @@ registerScreen('result', () => {
   const resultHead = () => el(
     'header',
     { class: 'head' },
-    el('span', { class: 'kicker' }, state.roomCode ? `Sala ${state.roomCode}` : 'Resultado'),
     el('h1', { class: 'heading' }, 'Resultado'),
   );
   // Host-only controls. The joiner sees a waiting chip, never a button that

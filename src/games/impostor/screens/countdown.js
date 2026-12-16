@@ -22,7 +22,7 @@ registerScreen('countdown', ({ startedAt, label: labelText = 'Revelando cartas e
     el(
       'header',
       { class: 'head' },
-      el('span', { class: 'kicker' }, state.roomCode ? `Sala ${state.roomCode} · Impostor` : 'Impostor'),
+      el('span', { class: 'kicker' }, 'Impostor'),
       el('h1', { class: 'heading' }, 'Reparto'),
     ),
     el(

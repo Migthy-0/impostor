@@ -417,7 +417,7 @@ registerScreen('card', () => {
     const category = cfg?.category === 'custom'
       ? cfg.custom_category
       : CATEGORIES.find((c) => c.id === cfg?.category)?.name;
-    const kickerText = [category, state.roomCode ? `Sala ${state.roomCode}` : null].filter(Boolean).join(' · ') || 'Impostor';
+    const kickerText = category || 'Impostor';
     container.replaceChildren(...[
       withTopbarTitle(topbar(leave, 'Salir'), 'Carta'),
       el('div', { class: 'stage' },
@@ -427,7 +427,7 @@ registerScreen('card', () => {
         ),
         tie ? el('p', { class: 'hint tie-note', role: 'status' }, icons.alert('ic-inline'), ' Empate: nadie fue eliminado. Vuelvan a votar cuando estén listos.') : null,
         card,
-        el('p', { class: 'hint center' }, `Carta de ${state.playerName ?? 'ti'} · sala ${state.roomCode ?? ''}`),
+        el('p', { class: 'hint center' }, `Carta de ${state.playerName ?? 'ti'}`),
         info
           ? el('div', { class: 'card-rules' },
               el('p', { class: 'hint' }, `${info.players} jugadores · ${info.impostors} ${info.impostors === 1 ? 'impostor' : 'impostores'} · ${info.voteSeconds} s para votar`),

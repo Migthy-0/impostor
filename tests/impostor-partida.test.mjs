@@ -339,7 +339,8 @@ test('reparto renders the cartelera count ticket with the preserved countdown ho
   assert.ok(hasClass(stack, 'stage'), 'countdown stage missing');
   const head = findByClass(shell, 'head');
   assert.ok(head, 'reparto poster head missing');
-  assert.match(norm(findByClass(head, 'kicker')?.textContent), /K7Q2/);
+  assert.equal(norm(findByClass(head, 'kicker')?.textContent), 'Impostor');
+  assert.doesNotMatch(norm(shell.textContent), /K7Q2|Sala\s+[A-Z0-9]{4}/i, 'reparto must not show the room code');
   assert.equal(norm(findByClass(head, 'heading')?.textContent), 'Reparto');
 
   const ticket = findByClass(shell, 'count-ticket');
@@ -388,7 +389,8 @@ test('carta uses the compact ticket: head, word, stub and dock hooks preserved',
   const head = findByClass(shell, 'head');
   assert.ok(head, 'card poster head missing');
   assert.equal(norm(findByClass(head, 'heading')?.textContent), 'Tu carta');
-  assert.match(norm(findByClass(head, 'kicker')?.textContent), /Comida/);
+  assert.equal(norm(findByClass(head, 'kicker')?.textContent), 'Comida');
+  assert.doesNotMatch(norm(shell.textContent), /K7Q2|Sala\s+[A-Z0-9]{4}/i, 'carta must not show the room code');
 
   const card = findByClass(shell, 'card');
   assert.ok(card, 'card lost .card hook');
@@ -402,7 +404,9 @@ test('carta uses the compact ticket: head, word, stub and dock hooks preserved',
   assert.equal(findByClass(card, 't-stub-ic')?.tag, 'span');
   assert.equal(norm(findByClass(card, 't-stub-num')?.textContent), '1/5');
   assert.equal(norm(findByClass(card, 't-stub-label')?.textContent), 'impostor');
-  assert.match(norm(shell.textContent), /Carta de Ana · sala K7Q2/);
+  const caption = findAllByClass(shell, 'hint').find((n) => norm(n.textContent).startsWith('Carta de '));
+  assert.equal(norm(caption?.textContent), 'Carta de Ana', 'caption keeps the player name without the room code');
+  assert.doesNotMatch(norm(shell.textContent), /Carta de Ana\s*·/);
   assert.ok(findByClass(shell, 'card-rules'), 'card rules missing');
   assert.ok(findButtonByText(shell, 'Todos listos, a votar'), 'ready button hook missing');
 
@@ -464,7 +468,8 @@ test('votación renders the poster head, timer chip and voting tickets with exac
   assert.ok(findByClass(shell, 'stage'), 'vote stage missing');
   const head = findByClass(shell, 'head');
   assert.ok(head, 'vote poster head missing');
-  assert.match(norm(findByClass(head, 'kicker')?.textContent), /K7Q2/);
+  assert.equal(norm(findByClass(head, 'kicker')?.textContent), 'Votación');
+  assert.doesNotMatch(norm(shell.textContent), /K7Q2|Sala\s+[A-Z0-9]{4}/i, 'votación must not show the room code');
   assert.equal(norm(findByClass(head, 'heading')?.textContent), '¿Quién es el impostor?');
   assert.equal(norm(findByClass(head, 'head-sub')?.textContent), '2 juegan — uno no sabe su palabra');
 
@@ -528,7 +533,9 @@ test('resultado final renders the verdict ticket without « » around the word a
   assert.ok(hasClass(shell, 'partida-screen'), 'root scoped to .partida-screen');
   const head = findByClass(shell, 'head');
   assert.ok(head, 'result poster head missing');
+  assert.equal(findByClass(head, 'kicker'), undefined, 'result head must not show the room-code kicker');
   assert.equal(norm(findByClass(head, 'heading')?.textContent), 'Resultado');
+  assert.doesNotMatch(norm(shell.textContent), /K7Q2|Sala\s+[A-Z0-9]{4}/i, 'resultado must not show the room code');
 
   const ticket = findByClass(shell, 'result-ticket');
   assert.ok(ticket, 'result ticket missing');
