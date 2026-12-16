@@ -10,25 +10,9 @@ export const THEME_HELP = 'Un tema claro da mejores ítems.';
 export const THEME_HELP_STRONG = 'Máx. 60 caracteres.';
 export const THEME_HELP_ERROR = 'Escribe al menos 3 letras para armar el catálogo.';
 
-/** Lot kinds the subasta-catalog edge function accepts (optional). */
-export const LOT_KINDS = Object.freeze(['personajes', 'objetos', 'lugares', 'sagas']);
-
 /** A theme is valid with at least 3 non-space letters. */
 export function themeValid(value) {
   return typeof value === 'string' && value.trim().length >= MIN_THEME;
-}
-
-/** Canonical lot kind, or null when the value is not an allowed kind. */
-export function normalizeKind(value) {
-  if (typeof value !== 'string') return null;
-  const kind = value.trim().toLowerCase();
-  return LOT_KINDS.includes(kind) ? kind : null;
-}
-
-/** invoke body for subasta-catalog; kind is omitted when none is chosen. */
-export function catalogPayload(roomCode, kind) {
-  const normalized = normalizeKind(kind);
-  return normalized ? { room_code: roomCode, kind: normalized } : { room_code: roomCode };
 }
 
 /** Ready-view count line, singular only for exactly one secret object. */

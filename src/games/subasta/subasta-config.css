@@ -291,8 +291,7 @@
   gap: 0.5rem;
   margin-top: 0.15rem;
 }
-.subasta-config-screen .chip,
-.subasta-config-screen .kind-chip {
+.subasta-config-screen .chip {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -311,61 +310,13 @@
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 1px 2px rgb(0 0 0 / 0.35);
   transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
 }
-.subasta-config-screen .chip:hover,
-.subasta-config-screen .kind-chip:hover {
+.subasta-config-screen .chip:hover {
   color: var(--text);
   border-color: var(--lilac);
   background: rgb(168 85 247 / 0.3);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 0 14px rgb(168 85 247 / 0.4);
 }
-.subasta-config-screen .chip:active,
-.subasta-config-screen .kind-chip:active { transform: scale(0.97); }
-.subasta-config-screen .kind-label { margin-top: 0.7rem; }
-.subasta-config-screen .kind-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.25rem;
-  margin-bottom: 0.45rem;
-}
-.subasta-config-screen .kind-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 0.95rem;
-  height: 0.95rem;
-  flex: none;
-  border-radius: 50%;
-  border: 1.5px solid rgb(216 180 254 / 0.6);
-  background: transparent;
-  color: transparent;
-  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
-}
-.subasta-config-screen .kind-mark svg {
-  width: 0.7rem;
-  height: 0.7rem;
-  opacity: 0;
-  stroke-width: 3;
-  transition: opacity 0.15s ease;
-}
-.subasta-config-screen .kind-chip[aria-pressed="true"] {
-  color: var(--bg);
-  border-color: #ffe9a3;
-  background: linear-gradient(rgb(255 255 255 / 0.22), transparent), var(--gold);
-  box-shadow: 0 0 16px rgb(247 201 72 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.35);
-}
-.subasta-config-screen .kind-chip[aria-pressed="true"]:hover {
-  color: var(--bg);
-  border-color: var(--text);
-  background: linear-gradient(rgb(255 255 255 / 0.28), transparent), #ffd45f;
-  box-shadow: 0 0 20px rgb(247 201 72 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.4);
-}
-.subasta-config-screen .kind-chip[aria-pressed="true"] .kind-mark {
-  border-color: transparent;
-  background: rgb(13 11 30 / 0.12);
-  color: var(--bg);
-}
-.subasta-config-screen .kind-chip[aria-pressed="true"] .kind-mark svg { opacity: 1; }
+.subasta-config-screen .chip:active { transform: scale(0.97); }
 
 /* ---- Theme error (gold, never red) ---- */
 .subasta-config-screen .ticket.is-error {
@@ -563,7 +514,6 @@
 
 /* ---- Visible focus ---- */
 .subasta-config-screen .chip:focus-visible,
-.subasta-config-screen .kind-chip:focus-visible,
 .subasta-config-screen .cta:focus-visible,
 .subasta-config-screen .tema-input:focus-visible,
 .subasta-config-screen .btn.back:focus-visible {

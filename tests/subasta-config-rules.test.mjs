@@ -8,9 +8,6 @@ import {
   themeValid,
   catalogCount,
   friendlyCatalogError,
-  LOT_KINDS,
-  normalizeKind,
-  catalogPayload,
   secretCountText,
 } from '../src/games/subasta/config-rules.js';
 
@@ -90,32 +87,6 @@ test('themeValid requires at least 3 non-space letters', () => {
   assert.equal(themeValid('Dragon Ball'), true);
   assert.equal(themeValid(null), false);
   assert.equal(themeValid(undefined), false);
-});
-
-test('LOT_KINDS lists the four allowed lot kinds in order', () => {
-  assert.deepEqual([...LOT_KINDS], ['personajes', 'objetos', 'lugares', 'sagas']);
-});
-
-test('normalizeKind accepts only the allowed kinds and otherwise returns null', () => {
-  for (const kind of LOT_KINDS) assert.equal(normalizeKind(kind), kind);
-  assert.equal(normalizeKind('  Personajes '), 'personajes');
-  assert.equal(normalizeKind('PERSONAJES'), 'personajes');
-  assert.equal(normalizeKind('animales'), null);
-  assert.equal(normalizeKind(''), null);
-  assert.equal(normalizeKind('   '), null);
-  assert.equal(normalizeKind(null), null);
-  assert.equal(normalizeKind(undefined), null);
-  assert.equal(normalizeKind(42), null);
-});
-
-test('catalogPayload includes room_code and only adds a valid kind', () => {
-  assert.deepEqual(catalogPayload('ABCD'), { room_code: 'ABCD' });
-  assert.deepEqual(catalogPayload('ABCD', null), { room_code: 'ABCD' });
-  assert.deepEqual(catalogPayload('ABCD', undefined), { room_code: 'ABCD' });
-  assert.deepEqual(catalogPayload('ABCD', 'inventado'), { room_code: 'ABCD' });
-  assert.deepEqual(catalogPayload('ABCD', 'objetos'), { room_code: 'ABCD', kind: 'objetos' });
-  assert.deepEqual(catalogPayload('ABCD', ' Sagas '), { room_code: 'ABCD', kind: 'sagas' });
-  assert.equal('kind' in catalogPayload('ABCD', null), false);
 });
 
 test('secretCountText pluralizes the secret object count', () => {

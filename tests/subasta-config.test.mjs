@@ -526,28 +526,14 @@ test('config screen renders the cartelera layout with exact copy and no IA or ro
   ]);
   assert.ok(findOne(root, (n) => n.getAttribute('role') === 'group' && n.getAttribute('aria-label') === 'Ejemplos de tema'));
 
-  const kindGroup = findOne(
-    root,
-    (n) => n.getAttribute('role') === 'group' && n.getAttribute('aria-label') === 'Tipo de lote',
-  );
-  assert.ok(kindGroup, 'lot kind chips group must be present');
-  const kindChips = findAll(kindGroup, (n) => n.classList?.contains('kind-chip'));
-  assert.equal(kindChips.length, 4);
-  assert.deepEqual(kindChips.map((c) => norm(textOf(c))), ['Personajes', 'Objetos', 'Lugares', 'Sagas']);
-  assert.deepEqual(kindChips.map((c) => c.getAttribute('data-kind')), [
-    'personajes',
-    'objetos',
-    'lugares',
-    'sagas',
-  ]);
-  assert.deepEqual(kindChips.map((c) => c.getAttribute('aria-pressed')), [
-    'false',
-    'false',
-    'false',
-    'false',
-  ]);
-  assert.ok(kindChips.every((c) => c.getAttribute('type') === 'button'));
-  assert.equal(norm(textOf(byClass(root, 'kind-label')[0])), 'Tipo de lote (opcional)');
+  assert.equal(byClass(root, 'kind-chips').length, 0, 'lot kind chip row must be gone');
+  assert.equal(byClass(root, 'kind-chip').length, 0);
+  assert.equal(byClass(root, 'kind-label').length, 0);
+  assert.equal(byClass(root, 'kind-mark').length, 0);
+  assert.doesNotMatch(copy, /Tipo de lote/i);
+  const tMain = findOne(form, (n) => n.classList?.contains('t-main'));
+  const lastField = tMain.children[tMain.children.length - 1];
+  assert.equal(lastField.getAttribute('aria-label'), 'Ejemplos de tema');
 
   assert.equal(norm(textOf(byId(root, 'char-count'))), '0');
   const rules = byClass(root, 'rules')[0];
@@ -647,36 +633,21 @@ test('Enter submits the form and an empty theme stays blocked', async () => {
   assert.equal(m.supabase.invokeCalls.length, 1);
 });
 
-// ---- lot kind selection -----------------------------------------------------
+// ---- catalog request payload -----------------------------------------------
 
-test('lot kind chips are optional single select and send kind only when chosen', async () => {
+test('catalog request sends only room_code (no kind field) and saves the theme', async () => {
   const root = await mount();
-  const input = byId(root, 'tema');
-  const kindChips = byClass(root, 'kind-chip');
-  const pressed = () => kindChips.map((c) => c.getAttribute('aria-pressed'));
-
-  setInput(input, 'Tacos mexicanos');
-  kindChips[1].dispatchEvent({ type: 'click' });
-  assert.deepEqual(pressed(), ['false', 'true', 'false', 'false']);
-  assert.equal(input.value, 'Tacos mexicanos');
-
-  kindChips[3].dispatchEvent({ type: 'click' });
-  assert.deepEqual(pressed(), ['false', 'false', 'false', 'true']);
-
-  // Pressing the selected chip clears the choice (kind is optional).
-  kindChips[3].dispatchEvent({ type: 'click' });
-  assert.deepEqual(pressed(), ['false', 'false', 'false', 'false']);
-
-  kindChips[0].dispatchEvent({ type: 'click' });
-  assert.deepEqual(pressed(), ['true', 'false', 'false', 'false']);
-
+  setInput(byId(root, 'tema'), 'Tacos mexicanos');
   m.supabase.invokeResult = { data: { ok: true, count: 14 }, error: null };
   byId(root, 'generar').dispatchEvent({ type: 'click' });
   await flush();
 
   assert.deepEqual(m.supabase.invokeCalls, [
-    { name: 'subasta-catalog', opts: { body: { room_code: 'ABCD', kind: 'personajes' } } },
+    { name: 'subasta-catalog', opts: { body: { room_code: 'ABCD' } } },
   ]);
+  const body = m.supabase.invokeCalls[0].opts.body;
+  assert.deepEqual(Object.keys(body), ['room_code']);
+  assert.equal('kind' in body, false);
   const save = m.supabase.roomUpdates.find((u) => u.table === 'rooms');
   assert.deepEqual(save.payload, {
     config: {
@@ -685,17 +656,6 @@ test('lot kind chips are optional single select and send kind only when chosen',
       auction_theme: 'Tacos mexicanos',
     },
   });
-});
-
-test('generating without a lot kind omits kind from the invoke body', async () => {
-  const root = await mount();
-  setInput(byId(root, 'tema'), 'Superhéroes');
-  byId(root, 'generar').dispatchEvent({ type: 'click' });
-  await flush();
-  assert.equal(m.supabase.invokeCalls.length, 1);
-  const body = m.supabase.invokeCalls[0].opts.body;
-  assert.deepEqual(body, { room_code: 'ABCD' });
-  assert.equal('kind' in body, false);
 });
 
 // ---- generating state, ready state & entering the auction ------------------
@@ -931,37 +891,3 @@ test('rules line uses the real player count with singular/plural', async () => {
   assert.match(norm(textOf(byClass(root3, 'rules-copy')[0])), /\(3 jugadores\)/);
 });
 
-test('lot kind chips carry a decorative check mark that stays out of their labels and aria', async () => {
-  const root = await mount();
-  const kindGroup = findOne(
-    root,
-    (n) => n.getAttribute('role') === 'group' && n.getAttribute('aria-label') === 'Tipo de lote',
-  );
-  const kindChips = findAll(kindGroup, (n) => n.classList?.contains('kind-chip'));
-  assert.equal(kindChips.length, 4);
-  assert.equal(kindGroup.getAttribute('aria-pressed'), null, 'group itself stays a plain group');
-  for (const chip of kindChips) {
-    const mark = findOne(chip, (n) => n.classList?.contains('kind-mark'));
-    assert.ok(mark, `selected-state mark missing on «${norm(textOf(chip))}»`);
-    assert.equal(mark.getAttribute('aria-hidden'), 'true');
-    assert.ok(findOne(mark, (n) => n.tag === 'svg'), 'mark must render the check icon');
-    assert.equal(chip.getAttribute('type'), 'button');
-  }
-  assert.deepEqual(
-    kindChips.map((c) => norm(textOf(c))),
-    ['Personajes', 'Objetos', 'Lugares', 'Sagas'],
-    'the mark must not change the chip labels',
-  );
-
-  const input = byId(root, 'tema');
-  setInput(input, 'Tacos mexicanos');
-  kindChips[2].dispatchEvent({ type: 'click' });
-  assert.deepEqual(
-    kindChips.map((c) => c.getAttribute('aria-pressed')),
-    ['false', 'false', 'true', 'false'],
-  );
-  assert.equal(input.value, 'Tacos mexicanos');
-  for (const chip of kindChips) {
-    assert.ok(findOne(chip, (n) => n.classList?.contains('kind-mark')), 'mark stays mounted in both states');
-  }
-});

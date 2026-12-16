@@ -12,8 +12,6 @@ import {
   themeValid,
   catalogCount,
   friendlyCatalogError,
-  LOT_KINDS,
-  catalogPayload,
   secretCountText,
 } from '../config-rules.js';
 import '../subasta-config.css';
@@ -31,15 +29,8 @@ registerScreen('subasta-config', () => {
     { label: 'Tacos mexicanos', tema: 'Tacos mexicanos' },
     { label: 'Superhéroes', tema: 'Superhéroes' },
   ];
-  const KIND_LABELS = {
-    personajes: 'Personajes',
-    objetos: 'Objetos',
-    lugares: 'Lugares',
-    sagas: 'Sagas',
-  };
 
   let phase = 'form'; // 'form' | 'generating' | 'ready'
-  let selectedKind = null; // null | one of LOT_KINDS
   let errorKind = null; // null | 'validation' | 'server'
   let errorMessage = '';
   let busy = false;
@@ -103,27 +94,6 @@ registerScreen('subasta-config', () => {
     ...chipButtons,
   );
 
-  const kindButtons = LOT_KINDS.map((kind) =>
-    el(
-      'button',
-      {
-        class: 'kind-chip',
-        type: 'button',
-        'data-kind': kind,
-        'aria-pressed': 'false',
-        onclick: () => selectKind(kind),
-      },
-      el('span', { class: 'kind-mark', 'aria-hidden': 'true' }, icons.check('kind-check')),
-      KIND_LABELS[kind],
-    ),
-  );
-  const kindLabel = el('span', { class: 't-label kind-label' }, 'Tipo de lote (opcional)');
-  const kindChips = el(
-    'div',
-    { class: 'kind-chips', role: 'group', 'aria-label': 'Tipo de lote' },
-    ...kindButtons,
-  );
-
   const formTicket = el(
     'form',
     { class: 'ticket ticket--subasta ticket--bottom', id: 'form-tema', novalidate: true },
@@ -141,8 +111,6 @@ registerScreen('subasta-config', () => {
       input,
       themeHelp,
       examples,
-      kindLabel,
-      kindChips,
     ),
     el(
       'div',
@@ -340,17 +308,6 @@ registerScreen('subasta-config', () => {
     input.focus?.();
   }
 
-  function paintKindChips() {
-    for (const button of kindButtons) {
-      button.setAttribute('aria-pressed', String(button.dataset.kind === selectedKind));
-    }
-  }
-
-  function selectKind(kind) {
-    selectedKind = selectedKind === kind ? null : kind;
-    paintKindChips();
-  }
-
   function cleanupOverlay() {
     if (activeOverlay) {
       activeOverlay.remove?.();
@@ -430,7 +387,7 @@ registerScreen('subasta-config', () => {
       if (cfgErr) throw new Error('No se pudo guardar el tema');
 
       const { data, error: fnErr } = await supabase.functions.invoke('subasta-catalog', {
-        body: catalogPayload(state.roomCode, selectedKind),
+        body: { room_code: state.roomCode },
       });
       if (left) return;
       if (fnErr) throw new Error(await functionErrorText(fnErr));
@@ -553,7 +510,6 @@ registerScreen('subasta-config', () => {
   bar.insertBefore(el('span', { class: 'topbar-title' }, 'Subasta'), bar.children[1] ?? null);
 
   updateCount();
-  paintKindChips();
   paint();
 
   return el(
