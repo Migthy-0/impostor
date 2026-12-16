@@ -1,50 +1,72 @@
-// Five phones, two impostors. One impostor is voted out: the game goes on,
-// the host picks "Otra votación", and the second vote removes the other impostor,
+// Five phones, two impostors, all against the in-memory fake Supabase backend.
+// One impostor is voted out: the game goes on, the host picks "Otra votación"
+// or "Volver a las cartas", and the second vote removes the other impostor,
 // which ends the round. It creates ONE room and the host leaves at the end.
+// No request leaves the machine.
 import { test, expect, chromium } from '@playwright/test';
 import { phoneCheck } from './phone-check.mjs';
+import { createFakeSupabaseBackend, installSafeNetwork } from './support/fake-supabase.mjs';
 
 const BASE = process.env.E2E_URL ?? 'http://localhost:4321/impostor/';
+const ORIGIN = new URL(BASE).origin;
 const NAMES = ['QaHost', 'QaDos', 'QaTres', 'QaCuatro', 'QaCinco'];
 const READY = 'Todos listos, a votar';
 
-async function newPlayer(browser) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+async function newPlayer(browser, backend, blocked) {
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const guard = await installSafeNetwork(ctx, { backend, allowOrigin: ORIGIN });
+  blocked.push(guard.blocked);
   const page = await ctx.newPage();
   await page.goto(BASE, { waitUntil: 'networkidle' });
+  await page.addStyleTag({ content: 'astro-dev-toolbar { display: none !important; }' });
   return { ctx, page };
 }
 
 for (const choice of ['Otra votación', 'Volver a las cartas']) test(`five phones, two impostors, host picks "${choice}"`, async () => {
   test.setTimeout(420_000);
+  const backend = createFakeSupabaseBackend();
   const browser = await chromium.launch();
   const players = [];
+  const blocked = [];
   try {
-    const host = await newPlayer(browser);
+    const host = await newPlayer(browser, backend, blocked);
     players.push(host);
     await host.page.getByRole('button', { name: 'Crear sala' }).click();
     await host.page.getByPlaceholder('Tu nombre').fill(NAMES[0]);
     await host.page.getByRole('button', { name: 'Continuar' }).click();
-    await expect(host.page.getByText('Comparte este código')).toBeVisible({ timeout: 20_000 });
-    const code = await host.page.evaluate(() => JSON.parse(localStorage.getItem('impostor:session') ?? '{}').roomCode);
-    expect(code).toBeTruthy();
+    await expect(host.page.getByRole('button', { name: 'Configurar partida' })).toBeVisible({
+      timeout: 20_000,
+    });
+    const code = await host.page.evaluate(
+      () => JSON.parse(localStorage.getItem('impostor:session') ?? '{}').roomCode,
+    );
+    expect(code, 'internal room id from session').toBeTruthy();
+    expect(backend.rooms.has(code), 'fake backend has the room').toBe(true);
 
     for (const name of NAMES.slice(1)) {
-      const p = await newPlayer(browser);
+      const p = await newPlayer(browser, backend, blocked);
       players.push(p);
-      await p.page.getByRole('button', { name: 'Unirme' }).click();
+      const ticket = p.page.getByRole('button', { name: new RegExp(`Entrar a la sala de ${NAMES[0]}`) });
+      await expect(ticket).toBeVisible({ timeout: 20_000 });
+      await ticket.click();
+      await p.page.getByRole('button', { name: 'Entrar', exact: true }).click();
+      await expect(p.page.getByText(`Entras a la sala de ${NAMES[0]}`)).toBeVisible({ timeout: 20_000 });
       await p.page.getByPlaceholder('Tu nombre').fill(name);
       await p.page.getByRole('button', { name: 'Continuar' }).click();
-      await p.page.getByPlaceholder('CÓDIGO').fill(code);
-      await p.page.getByRole('button', { name: 'Entrar' }).click();
-      await expect(p.page.getByText('Ya estás dentro')).toBeVisible({ timeout: 20_000 });
+      await expect(p.page.getByText('Esperando al host…')).toBeVisible({ timeout: 20_000 });
     }
 
     // Two impostors.
     await expect(host.page.getByText(NAMES[4], { exact: true })).toBeVisible({ timeout: 20_000 });
     await host.page.getByText('Configurar partida').click();
     await host.page.getByRole('button', { name: 'Más impostores' }).click();
-    await expect(host.page.getByText('2', { exact: true })).toBeVisible();
+    await expect(host.page.locator('#imp-gauge')).toHaveText('2');
+    await expect(host.page.locator('#imp-stub-num')).toHaveText('2');
+    await host.page.getByPlaceholder('Personajes de Dragon Ball').fill('Personajes de prueba');
     await host.page.getByRole('button', { name: /Iniciar partida/ }).click();
 
     // Cards: everybody reveals to find the two impostors.
@@ -110,4 +132,6 @@ for (const choice of ['Otra votación', 'Volver a las cartas']) test(`five phone
     for (const p of players) await p.ctx.close();
     await browser.close();
   }
+
+  expect(blocked.flat(), 'no external request ever left a phone').toEqual([]);
 });

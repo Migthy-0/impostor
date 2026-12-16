@@ -1,34 +1,32 @@
 # e2e browser tests
 
-Two kinds of Playwright specs live here:
+All browser specs here are safe and mocked: they run locally against `pnpm dev`
+and no request leaves the machine. `e2e/support/fake-supabase.mjs` provides an
+in-memory Supabase backend that fakes auth, PostgREST (`rooms`, `players`,
+`hands`, `votes`, `subasta_registrations`, `auction_scores`), the RPCs
+(`join_room`, `vote_ready`, `subasta_scores`), the Impostor edge functions
+(`start-round`, `cast-vote`, `round-action`) and the Phoenix realtime channel.
+Every other external HTTP request and WebSocket is denied by default and any
+leak fails the spec's `blocked` assertion. `mobile.spec.mjs` also points at
+`?demo=rooms` (local sample data, no Supabase at all).
 
-- **Safe, mocked** (run locally against `pnpm dev`): `duplicate-name.spec.mjs`
-  and `mobile.spec.mjs`. They use `e2e/support/fake-supabase.mjs`, which fakes
-  auth, PostgREST (`rooms`/`players`/`join_room`) and the Phoenix realtime
-  channel in-process, and denies every other external HTTP/WebSocket request by
-  default. No request leaves the machine; `mobile.spec.mjs` also points at
-  `?demo=rooms` (local sample data, no Supabase at all).
+- `game.spec.mjs` — full four-phone Impostor round: cartelera ticket joins,
+  draft tie, locked ticket for a late player, card reveal, vote-out and result.
+- `two-impostors.spec.mjs` — five-phone two-impostor round with both host
+  choices after an elimination, companion names and the final crew win.
+- `subasta-end-room.spec.mjs` — Subasta end-room flow: the test writes a tiny
+  catalog through the fake PostgREST (no AI call), plays the current one-tap
+  Registro D flow with two phones, and verifies «Volver a la sala» reopens the
+  same lobby while the guest waits; it also checks the room row and cleanup.
+- `duplicate-name.spec.mjs` — a taken name is refused on the name screen and
+  the player picks another one in place.
+- `mobile.spec.mjs` — phone layout, safe areas and UI checks (mostly demo data).
 
-- **Unsafe legacy suites** (must NOT be run against the mock, and must NOT be
-  run in this verification because they hit a live Supabase project): the
-  full-game flows that still exercise real Postgres + Realtime + the
-  `start-round` edge function + the AI catalog:
-
-  - `game.spec.mjs` — full 4-phone Impostor round against a deployed app.
-  - `two-impostors.spec.mjs` — 5-phone two-impostor round.
-  - `subasta-end-room.spec.mjs` — Subasta end-room flow; it PATCHes and reads
-    real room rows with captured Supabase credentials.
-
-  These three are intentionally left as live-integration suites. They also
-  still describe the old code-entry navigation (`Comparte este código`,
-  `CÓDIGO`) and must be migrated to the cartelera ticket flow and to the mock
-  backend before they can be part of a safe local run.
-
-Run the safe specs with:
+Run the whole safe suite with:
 
 ```sh
 pnpm dev --port 4321 &   # or your local dev server
-npx playwright test e2e/duplicate-name.spec.mjs e2e/mobile.spec.mjs
+npx playwright test e2e/duplicate-name.spec.mjs e2e/mobile.spec.mjs e2e/game.spec.mjs e2e/two-impostors.spec.mjs e2e/subasta-end-room.spec.mjs
 ```
 
 `playwright.config.mjs` runs serially (`workers: 1`) because the fake backend is

@@ -1,18 +1,21 @@
-// Subasta, after a real room game: the end screen's main button must send
-// EVERYONE back to the same room (lobby, same players) instead of dropping the
-// host on the home page and deleting the room (Ale's report: «cuando se terminó
-// el juego, y di clic en volver te mandó directo a la página inicial, no debería
-// ser así, debería enviarte a la sala junto con todos los players»).
+// Subasta, after a full room game, against the in-memory fake Supabase backend:
+// the end screen's main button must send EVERYONE back to the same room
+// (lobby, same players) instead of dropping the host on the home page and
+// deleting the room (Ale's report: «cuando se terminó el juego, y di clic en
+// volver te mandó directo a la página inicial, no debería ser así, debería
+// enviarte a la sala junto con todos los players»).
 //
-// It creates ONE throwaway room with two browsers and deletes it at the end
-// (the code it used is printed on the console). No other room is touched.
-// The AI is not called: the test writes the tiny 2-item catalog into the room
-// row (the same PATCH the app's own saveRemote/catalog write performs) and then
-// plays the whole game through the UI, so the end state is produced by the app.
+// It creates ONE room in the fake backend with two browsers and deletes it at
+// the end through the app. The AI is not called: the test writes the tiny
+// 2-item catalog into the room row (through the fake PostgREST) and then plays
+// the whole game through the current Registro D UI, with realtime syncing both
+// phones. No request leaves the machine.
 import { test, expect, chromium } from '@playwright/test';
 import { phoneCheck } from './phone-check.mjs';
+import { createFakeSupabaseBackend, installSafeNetwork } from './support/fake-supabase.mjs';
 
 const BASE = process.env.E2E_URL ?? 'http://localhost:4321/subasta';
+const ORIGIN = new URL(BASE).origin;
 const HOST = 'QaHost';
 const GUEST = 'QaDos';
 const CATALOG = [
@@ -20,8 +23,14 @@ const CATALOG = [
   { name: 'QaDos', note: 'Ítem de prueba dos.', tier: 'medio' },
 ];
 
-async function newPlayer(browser) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+async function newPlayer(browser, backend, blocked) {
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const guard = await installSafeNetwork(ctx, { backend, allowOrigin: ORIGIN });
+  blocked.push(guard.blocked);
   const page = await ctx.newPage();
   await page.goto(BASE, { waitUntil: 'networkidle' });
   // Astro's dev toolbar is a bottom overlay that intercepts taps aimed at a
@@ -33,16 +42,18 @@ async function newPlayer(browser) {
 
 test('host "Volver a la sala" brings both players back to the room lobby', async () => {
   test.setTimeout(300_000);
+  const backend = createFakeSupabaseBackend();
   const step = (name) => console.log(`  · ${name}`);
   const CLICK = { timeout: 30_000 };
   const browser = await chromium.launch();
   const players = [];
+  const blocked = [];
   let code = null;
   let api = null; // Supabase REST url + headers, captured from the host's own requests
 
   try {
-    // ---- throwaway room: host creates, one guest joins -------------------
-    const host = await newPlayer(browser);
+    // ---- throwaway room: host creates, one guest joins via the ticket ----
+    const host = await newPlayer(browser, backend, blocked);
     players.push(host);
     host.page.on('request', (request) => {
       const url = request.url();
@@ -56,19 +67,26 @@ test('host "Volver a la sala" brings both players back to the room lobby', async
     await host.page.getByRole('button', { name: 'Crear sala' }).click(CLICK);
     await host.page.getByPlaceholder('Tu nombre').fill(HOST);
     await host.page.getByRole('button', { name: 'Continuar' }).click(CLICK);
-    await expect(host.page.getByText('Comparte este código')).toBeVisible({ timeout: 20_000 });
-    code = await host.page.evaluate(() => JSON.parse(localStorage.getItem('impostor:session') ?? '{}').roomCode);
-    expect(code, 'room code from the host session').toBeTruthy();
+    await expect(host.page.getByRole('button', { name: 'Configurar partida' })).toBeVisible({
+      timeout: 20_000,
+    });
+    code = await host.page.evaluate(
+      () => JSON.parse(localStorage.getItem('impostor:session') ?? '{}').roomCode,
+    );
+    expect(code, 'internal room id from the host session').toBeTruthy();
+    expect(backend.rooms.has(code), 'fake backend has the room').toBe(true);
 
-    step(`sala ${code}; entra el invitado`);
-    const guest = await newPlayer(browser);
+    step(`sala ${code}; entra el invitado por el boleto`);
+    const guest = await newPlayer(browser, backend, blocked);
     players.push(guest);
-    await guest.page.getByRole('button', { name: 'Unirme' }).click(CLICK);
+    const ticket = guest.page.getByRole('button', { name: new RegExp(`Entrar a la sala de ${HOST}`) });
+    await expect(ticket).toBeVisible({ timeout: 20_000 });
+    await ticket.click();
+    await guest.page.getByRole('button', { name: 'Entrar', exact: true }).click(CLICK);
+    await expect(guest.page.getByText(`Entras a la sala de ${HOST}`)).toBeVisible({ timeout: 20_000 });
     await guest.page.getByPlaceholder('Tu nombre').fill(GUEST);
     await guest.page.getByRole('button', { name: 'Continuar' }).click(CLICK);
-    await guest.page.getByPlaceholder('CÓDIGO').fill(code);
-    await guest.page.getByRole('button', { name: 'Entrar' }).click(CLICK);
-    await expect(guest.page.getByText('Ya estás dentro')).toBeVisible({ timeout: 20_000 });
+    await expect(guest.page.getByText('Esperando al host…')).toBeVisible({ timeout: 20_000 });
     expect(api, 'Supabase REST credentials captured from the app').toBeTruthy();
 
     // ---- tiny catalog + start, the way the app starts a Subasta ----------
@@ -103,27 +121,22 @@ test('host "Volver a la sala" brings both players back to the room lobby', async
       await expect(p.page.locator('.order-chip')).toHaveCount(2, { timeout: 40_000 });
     }
 
-    // ---- play the two items through the registration sheet ---------------
-    // The item only resolves when EVERY player's row says the same thing, so
-    // both register first and the advance is asserted once, after both.
-    const register = async (p, winner) => {
-      await p.page.getByRole('button', { name: 'Registrar quién se lo quedó' }).click(CLICK);
-      const sheet = p.page.locator('.register-sheet');
-      await expect(sheet).toBeVisible({ timeout: 20_000 });
-      await sheet.locator('.player-chip', { hasText: winner }).click(CLICK);
-      await sheet.getByRole('button', { name: 'Confirmar' }).click(CLICK);
-      await expect(sheet).toHaveCount(0, { timeout: 20_000 });
+    // ---- play the two items through the Registro D one-tap flow ----------
+    // One phone saves the winner at the live price ($1) and the host mirrors
+    // the shared snapshot; both phones must move to the next lot together.
+    const tapWinner = async (p, winner) => {
+      const row = p.page.locator('.target-row', { hasText: winner });
+      await expect(row).toBeVisible({ timeout: 30_000 });
+      await row.click(CLICK);
     };
 
-    step('ítem 1: registran los dos');
-    await register(host, HOST);
-    await register(guest, HOST);
+    step('ítem 1: el host registra a QaHost');
+    await tapWinner(host, HOST);
     for (const p of players) {
       await expect(p.page.locator('.item-name')).toHaveText(CATALOG[1].name, { timeout: 60_000 });
     }
-    step('ítem 2: registran los dos (fin del juego)');
-    await register(host, GUEST);
-    await register(guest, GUEST);
+    step('ítem 2: el invitado registra a QaDos (fin del juego)');
+    await tapWinner(guest, GUEST);
 
     // ---- the shared end screen («Las mesas») -----------------------------
     for (const p of players) {
@@ -133,9 +146,9 @@ test('host "Volver a la sala" brings both players back to the room lobby', async
       // One table per player with the characters they won.
       await expect(p.page.locator('.mesa-name')).toHaveText([HOST, GUEST]);
       await expect(p.page.locator('.mesa-count')).toHaveText(['1 personaje', '1 personaje']);
-      // The private scores come from the T11 RPC, which is not deployed yet:
-      // every note is a «—» until it is. Both shapes are accepted here; a
-      // money amount or a total is not (the debate decides, not the sum).
+      // The private scores come from the T11 RPC: every note is a number with
+      // one decimal or a «—» when there is no score row. A money amount or a
+      // total is not accepted (the debate decides, not the sum).
       const notes = p.page.locator('.mesa td.note');
       await expect(notes).toHaveCount(10, { timeout: 20_000 });
       for (const value of await notes.allTextContents()) {
@@ -164,8 +177,8 @@ test('host "Volver a la sala" brings both players back to the room lobby', async
     // The host brings everyone back to the room.
     step('el host vuelve a la sala');
     await host.page.getByRole('button', { name: 'Volver a la sala' }).click(CLICK);
-    await expect(host.page.getByText('Comparte este código')).toBeVisible({ timeout: 30_000 });
-    await expect(guest.page.getByText('Ya estás dentro')).toBeVisible({ timeout: 30_000 });
+    await expect(host.page.getByRole('button', { name: 'Configurar partida' })).toBeVisible({ timeout: 30_000 });
+    await expect(guest.page.getByText('Esperando al host…')).toBeVisible({ timeout: 30_000 });
     for (const p of players) {
       await expect(p.page.getByText(HOST, { exact: true })).toBeVisible({ timeout: 20_000 });
       await expect(p.page.getByText(GUEST, { exact: true })).toBeVisible({ timeout: 20_000 });
@@ -192,7 +205,7 @@ test('host "Volver a la sala" brings both players back to the room lobby', async
     // ---- throwaway room goes away through the app itself -----------------
     step('el host sale: la sala se borra');
     await host.page.getByRole('button', { name: 'Volver' }).click(CLICK);
-    await expect(host.page.getByText('Comparte este código')).toBeVisible({ timeout: 20_000 });
+    await expect(host.page.getByRole('button', { name: 'Configurar partida' })).toBeVisible({ timeout: 20_000 });
     await host.page.getByRole('button', { name: 'Salir' }).click(CLICK);
     await expect(host.page.getByRole('button', { name: 'Crear sala' })).toBeVisible({ timeout: 20_000 });
     const afterExit = await roomRow(host.page, api, code, 'id');
@@ -208,9 +221,11 @@ test('host "Volver a la sala" brings both players back to the room lobby', async
     for (const p of players) await p.ctx.close().catch(() => {});
     await browser.close();
   }
+
+  expect(blocked.flat(), 'no external request ever left a phone').toEqual([]);
 });
 
-/** Read the throwaway room row from the browser (rooms are public to read). */
+/** Read the throwaway room row from the browser (through the fake REST). */
 async function roomRow(page, api, code, select) {
   return page.evaluate(
     async ({ api, code, select }) => {
