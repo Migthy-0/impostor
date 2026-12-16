@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "chosen": "06-menu-principal.html",
+  "handoffs": {
+    "01-nombre-y-avatar.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-12-15T23:21:40.288Z",
+      "startedAt": null,
+      "implementedAt": "2026-12-15T23:21:40.288Z",
+      "note": "Pantalla compartida implementada y comprobada a 390 × 844 con datos simulados."
+    },
+    "02-lobby.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-12-15T23:21:46.804Z",
+      "startedAt": null,
+      "implementedAt": "2026-12-15T23:21:46.804Z",
+      "note": "Jugadores, host y estados de espera verificados con salas simuladas."
+    },
+    "03-config-impostor.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-12-15T23:21:46.854Z",
+      "startedAt": null,
+      "implementedAt": "2026-12-15T23:21:46.854Z",
+      "note": "Configuración por tema y dificultad verificada en móvil."
+    },
+    "04-subasta-config.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-12-15T23:21:46.885Z",
+      "startedAt": null,
+      "implementedAt": "2026-12-15T23:21:46.885Z",
+      "note": "Tema, boletos sellados y cantidad real comprobados en los cuatro estados."
+    },
+    "05-subasta-en-juego.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-12-15T23:21:46.977Z",
+      "startedAt": "2026-12-15T23:21:46.977Z",
+      "implementedAt": "2026-12-15T23:29:37.068Z",
+      "note": "Registro D validado en móvil simulado y en 28 pruebas independientes de concurrencia y pantalla. Sin operaciones sobre producción."
+    },
+    "06-menu-principal.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-12-15T23:21:47.019Z",
+      "startedAt": null,
+      "implementedAt": "2026-12-15T23:21:47.019Z",
+      "note": "Menú y controles comprobados a 390 × 844; lista global pausada."
+    }
+  }
+}

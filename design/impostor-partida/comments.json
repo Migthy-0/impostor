@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "comments": [
+    {
+      "id": "rbmjproa",
+      "file": "01-cartelera-boletos.html",
+      "selector": "body",
+      "excerpt": "REPARTO CARTA VOTACIÓN RESULTADO Salir CARTA COMIDA · SALA K7Q2 TU CARTA ROL Tripulante Impostor TU PALABRA Tacos 1/5 IMPOSTOR Carta de Ale · sala K7Q2 Ver qué es esto 5 jugadores · 1 impostor · 25 s para votar Expulsar a un tripulante no termina la partida si quedan más tripulantes que impostores.",
+      "comment": "me gusta el diseño 1",
+      "createdAt": "2026-12-16T03:54:27.453Z",
+      "status": "resolved",
+      "sentAt": "2026-12-16T03:55:30.126Z",
+      "resolvedAt": "2026-12-16T03:57:37.743Z",
+      "resolution": "Carta compacta (126 px en vez de 304) y sin « » en «Tacos»; se conserva la dirección 01."
+    },
+    {
+      "id": "w9i3ad03",
+      "file": "01-cartelera-boletos.html",
+      "selector": "#card01",
+      "excerpt": "TU PALABRA Tacos 1/5 IMPOSTOR",
+      "comment": "No me gusta nada como se ve la card tan gigante cuando lo unico que hay dentro es tacos y el numero de impsoteres amor, lo demas excelten",
+      "createdAt": "2026-12-16T03:55:02.230Z",
+      "status": "resolved",
+      "sentAt": "2026-12-16T03:55:30.126Z",
+      "resolvedAt": "2026-12-16T03:57:37.743Z",
+      "resolution": "Carta compacta (126 px en vez de 304) y sin « » en «Tacos»; se conserva la dirección 01."
+    },
+    {
+      "id": "lujsvh1e",
+      "file": "01-cartelera-boletos.html",
+      "selector": "#panel-resultado > div > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(2) > p:nth-of-type(2) > span:nth-of-type(2)",
+      "excerpt": "«Tacos»",
+      "comment": "quita los <<>>",
+      "createdAt": "2026-12-16T03:55:19.040Z",
+      "status": "resolved",
+      "sentAt": "2026-12-16T03:55:30.126Z",
+      "resolvedAt": "2026-12-16T03:57:37.743Z",
+      "resolution": "Carta compacta (126 px en vez de 304) y sin « » en «Tacos»; se conserva la dirección 01."
+    }
+  ]
+}

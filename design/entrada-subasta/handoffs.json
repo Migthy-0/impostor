@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "chosen": "01-escenario-foco.html",
+  "handoffs": {
+    "01-escenario-foco.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-12-13T21:54:22.284Z",
+      "startedAt": null,
+      "implementedAt": "2026-12-13T21:55:27.301Z",
+      "feature": "odd/tasks/rediseno-ui.md",
+      "note": "Entry screen for Subasta and Impostor: spotlight, neon title, action dock.",
+      "previewUrl": "http://127.0.0.1:4321/subasta/"
+    }
+  }
+}

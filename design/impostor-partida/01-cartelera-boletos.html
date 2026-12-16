@@ -129,6 +129,9 @@
   }
   .stage > * { flex: none; }
   .stage--center { justify-content: center; padding-top: .5rem; }
+  /* Carta: la tarjeta es compacta; el grupo se centra mientras cabe y hace scroll si no */
+  #panel-carta .stage > :first-child { margin-top: auto; }
+  #panel-carta .stage > :last-child { margin-bottom: auto; }
 
   /* ---------- Cabecera póster ---------- */
   .head { display: flex; flex-direction: column; gap: .35rem; }
@@ -220,11 +223,11 @@
     box-shadow: 0 0 14px rgb(168 85 247 / 0.45), inset 0 0 0 1px rgb(216 180 254 / 0.25);
   }
   .card-ticket {
-    --stub: 4.4rem; min-height: 19rem; cursor: pointer; text-align: center;
+    --stub: 4.4rem; cursor: pointer; text-align: center;
     transition: border-color .2s ease, box-shadow .2s ease, transform .25s cubic-bezier(.2, 1.2, .4, 1);
   }
   .card-ticket::before, .card-ticket::after { left: calc(100% - var(--stub) - 9px); }
-  .card-ticket .t-main { align-items: center; justify-content: center; gap: .6rem; padding: 1.6rem 1rem 1.3rem; }
+  .card-ticket .t-main { align-items: center; justify-content: center; gap: .45rem; padding: .9rem 1rem .85rem 1.05rem; }
   .card-ticket.face-down {
     background: repeating-linear-gradient(45deg, rgb(168 85 247 / 0.06) 0 10px, transparent 10px 20px), var(--panel);
   }
@@ -598,7 +601,7 @@
             <p class="verdict-kicker">Atrapaste al impostor.</p>
             <div class="stats">
               <p class="stat-line"><span class="stat-label">Impostor</span><span class="stat-value">Beto</span></p>
-              <p class="stat-line"><span class="stat-label">Palabra</span><span class="stat-value">«Tacos»</span></p>
+              <p class="stat-line"><span class="stat-label">Palabra</span><span class="stat-value">Tacos</span></p>
             </div>
           </div>
           <div class="t-stub">

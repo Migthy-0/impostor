@@ -1,0 +1,33 @@
+{
+  "arrangement": "free",
+  "positions": {
+    "system": {
+      "x": 0,
+      "y": 3
+    },
+    "01-nombre-y-avatar.html": {
+      "x": 1520,
+      "y": 3
+    },
+    "02-lobby.html": {
+      "x": 1990,
+      "y": 3
+    },
+    "03-config-impostor.html": {
+      "x": 2460,
+      "y": 3
+    },
+    "04-subasta-config.html": {
+      "x": 2917,
+      "y": 0
+    },
+    "05-subasta-en-juego.html": {
+      "x": 3400,
+      "y": 3
+    },
+    "06-menu-principal.html": {
+      "x": 3870,
+      "y": 3
+    }
+  }
+}

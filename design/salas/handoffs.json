@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "chosen": "02-mesa-global.html",
+  "handoffs": {
+    "03-cartelera-boletos.html": {
+      "status": "sent",
+      "queued": false,
+      "sentAt": "2026-12-15T21:23:42.694Z",
+      "startedAt": null,
+      "implementedAt": null
+    },
+    "02-mesa-global.html": {
+      "status": "in_progress",
+      "queued": false,
+      "sentAt": "2026-12-16T03:32:46.249Z",
+      "startedAt": "2026-12-16T03:33:05.823Z",
+      "implementedAt": null,
+      "note": "Ale eligió una lista global; T4 la implementa en el stack real con datos simulados y pruebas, sin tocar salas reales."
+    }
+  }
+}

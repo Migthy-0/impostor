@@ -1,0 +1,27 @@
+{
+  "title": "Salas — un solo botón y lista",
+  "brief": "Pantalla de entrada de salas para los tres juegos en tiempo real del hub Migthy Games (Impostor, Subasta y Basta), móvil primero (390x844) para jugar con amigos desde el teléfono. Cambio pedido: en vez de dos botones (Crear sala / Unirse con código) hay UN solo botón primario «Crear sala» en un dock inferior alcanzable con una mano, y la lista de salas disponibles se ve desde la primera pantalla para entrar tocando una sala sin escribir código. Cada sala muestra el anfitrión («Sala de Mari»), el juego con su icono y color, los jugadores dentro (4/8), avatares con iniciales y el estado: «En lobby» (entrable, punto verde), «Jugando» (bloqueada, atenuada, con candado) o «Llena» (8/8); las salas bloqueadas usan aria-disabled y un motivo en texto, no solo color. Estados: (a) lista con 5 salas mezcladas (lobby, jugando, llena), (b) vacía que invita a crear la primera sala, (c) cargando con filas esqueleto y aria-busy, (d) confirmación breve en hoja inferior «Entrar a la sala de Mari» con Entrar y Cancelar. Look más atrevido: tipografías 800-900, titulares gigantes con glow, tarjetas gruesas y acentos neón, siempre con los tokens de design/system.md, iconos Lucide SVG sin emoji, foco visible, contraste AA y prefers-reduced-motion respetado.",
+  "artboards": [
+    {
+      "file": "01-lista-por-juego.html",
+      "title": "Lista por juego",
+      "tradeoff": "Una sola pantalla enfocada en un juego: solo sus salas y un botón gigante «Crear sala» abajo; simple y claro, pero solo ves las salas de ese juego",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "02-mesa-global.html",
+      "title": "Mesa global con filtros",
+      "tradeoff": "Todas las salas de los 3 juegos en un solo lugar con filtros; Crear sala pregunta el juego en una hoja",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "03-cartelera-boletos.html",
+      "title": "Cartelera de boletos",
+      "tradeoff": "Salas como boletos grandes y atrevidos con avatares; muy visual pero ocupa más pantalla por sala",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

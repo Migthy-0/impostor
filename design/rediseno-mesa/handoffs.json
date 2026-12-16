@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "chosen": "03-poster-zine.html",
+  "handoffs": {
+    "03-poster-zine.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-12-13T18:49:25.001Z",
+      "startedAt": null,
+      "implementedAt": "2026-12-13T18:52:03.613Z",
+      "feature": "odd/tasks/rediseno-ui.md",
+      "note": "Hub + Impostor + Subasta restyled with the zine layer; tokens unchanged.",
+      "previewUrl": "http://127.0.0.1:4321/"
+    }
+  }
+}

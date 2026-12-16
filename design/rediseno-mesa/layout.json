@@ -1,0 +1,21 @@
+{
+  "arrangement": "column",
+  "positions": {
+    "system": {
+      "x": 0,
+      "y": 0
+    },
+    "01-mesa-loteria.html": {
+      "x": 0,
+      "y": 1346
+    },
+    "02-cabina-arcade.html": {
+      "x": 0,
+      "y": 2351
+    },
+    "03-poster-zine.html": {
+      "x": 0,
+      "y": 3390
+    }
+  }
+}

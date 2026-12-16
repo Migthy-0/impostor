@@ -3,12 +3,13 @@
   "chosen": "02-selector-segmentado.html",
   "handoffs": {
     "02-selector-segmentado.html": {
-      "status": "in_progress",
+      "status": "implemented",
       "queued": true,
       "sentAt": "2026-12-16T02:55:46.835Z",
       "startedAt": "2026-12-16T02:56:10.546Z",
-      "implementedAt": null,
-      "note": "Implementación en curso en feature/basta-categorias: la muestra de «Otra muestra» es la que se juega."
+      "implementedAt": "2026-12-16T03:05:50.102Z",
+      "note": "Selector de modo implementado; 440 pruebas y revisión móvil a 390 × 844. Vista previa pública en la rama feature/basta-categorias.",
+      "previewUrl": "http://localhost:4321/basta/"
     }
   }
 }

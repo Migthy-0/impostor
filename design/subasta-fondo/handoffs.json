@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "chosen": "01-subastador.html",
+  "handoffs": {
+    "01-subastador.html": {
+      "status": "implemented",
+      "queued": true,
+      "sentAt": "2026-12-16T03:55:52.683Z",
+      "startedAt": "2026-12-16T03:57:53.308Z",
+      "implementedAt": "2026-12-16T04:07:18.602Z",
+      "feature": "odd/tasks/rediseno-ui.md",
+      "note": "Cortina, columnas y pedestal implementados solo en la pantalla de juego de Subasta (commit 41e92cd).",
+      "previewUrl": "http://127.0.0.1:4321/subasta/?demo=1"
+    }
+  }
+}
