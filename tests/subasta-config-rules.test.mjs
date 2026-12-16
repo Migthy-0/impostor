@@ -160,8 +160,8 @@ test('subasta-catalog user-visible failure copy is free of IA/AI and still maps 
       name: 'provider http error',
       env: { GEMINI_API_KEY: 'test-key' },
       fetchImpl: async () => ({ status: 500, ok: false }),
-      serverPattern: /no respondi[óo]/i,
-      friendlyPattern: /No se pudo armar el catálogo/i,
+      serverPattern: /ocupad[\s\S]*Google[\s\S]*minuto/i,
+      friendlyPattern: /ocupado/i,
     },
     {
       name: 'network failure',

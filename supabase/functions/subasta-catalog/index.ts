@@ -12,6 +12,10 @@ import {
   normalizeCatalogKind,
 } from '../_shared/auction-catalog.js';
 import { extractText } from '../_shared/custom-word.js';
+import {
+  geminiGenerateContent,
+  OVERALL_DEADLINE_MS,
+} from '../_shared/gemini-call.js';
 
 // CORS: the PWA runs on a different origin than the functions host, so every
 // response (including preflight) needs these headers or the browser blocks it.
@@ -63,7 +67,10 @@ Deno.serve(async (req) => {
       ? room.config.recent_catalog.slice(0, 24)
       : [];
 
-    let picked = await generateCatalog(theme, size.items, avoid, catalogKind);
+    // One deadline for the whole generation, including the top-up rounds, so
+    // the function answers before the client gives up at 75 s.
+    const deadlineAt = Date.now() + OVERALL_DEADLINE_MS;
+    let picked = await generateCatalog(theme, size.items, avoid, catalogKind, deadlineAt);
     if (!picked.ok) return json({ ok: false, error: picked.message });
 
     // Top-up loop: the model sometimes returns fewer valid entries than asked
@@ -75,6 +82,7 @@ Deno.serve(async (req) => {
         size.items - picked.items.length + 2,
         [...seen, ...avoid],
         catalogKind,
+        deadlineAt,
       );
       if (!again.ok) break;
       let added = 0;
@@ -144,8 +152,6 @@ function json(body: unknown) {
   });
 }
 
-const GEMINI_MODEL = Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.5-flash-lite';
-
 /**
  * Ask Gemini for the catalog. Expected failures return a Spanish message the
  * host can read (the client shows data.error as is); the API key is never
@@ -156,49 +162,45 @@ async function generateCatalog(
   items: number,
   avoid: string[],
   kind: string | null,
+  deadlineAt: number,
 ): Promise<{ ok: true; items: { name: string; note: string; puntos: unknown }[] } | { ok: false; message: string }> {
   const key = Deno.env.get('GEMINI_API_KEY');
   if (!key) return { ok: false, message: 'El generador de catálogos no está configurado.' };
 
   const retry = 'Intenta de nuevo o escribe otro tema.';
   try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{
-              text: 'Responde SIEMPRE en español latino neutro (nombres propios pueden conservar su idioma original). Solo con el JSON pedido, sin introducción ni cierre.',
-            }],
-          },
-          contents: [{
-            parts: [{ text: buildCatalogPrompt({ theme, size: { items }, avoid, kind }) }],
-          }],
-          generationConfig: {
-            temperature: 1.1,
-            maxOutputTokens: 8000,
-            responseMimeType: 'application/json',
-          },
-        }),
-        signal: AbortSignal.timeout(40000),
+    const result = await geminiGenerateContent({
+      apiKey: key,
+      env: {
+        GEMINI_MODEL: Deno.env.get('GEMINI_MODEL'),
+        GEMINI_FALLBACK_MODEL: Deno.env.get('GEMINI_FALLBACK_MODEL'),
       },
-    );
-    if (res.status === 429) return { ok: false, message: `El generador de catálogos llegó a su límite por ahora. ${retry}` };
-    if (!res.ok) {
-      console.error(`gemini http ${res.status}`);
-      return { ok: false, message: `El generador de catálogos no respondió (error ${res.status}). ${retry}` };
-    }
-    const text = extractText(await res.json());
+      deadlineAt,
+      body: {
+        systemInstruction: {
+          parts: [{
+            text: 'Responde SIEMPRE en español latino neutro (nombres propios pueden conservar su idioma original). Solo con el JSON pedido, sin introducción ni cierre.',
+          }],
+        },
+        contents: [{
+          parts: [{ text: buildCatalogPrompt({ theme, size: { items }, avoid, kind }) }],
+        }],
+        generationConfig: {
+          temperature: 1.1,
+          maxOutputTokens: 8000,
+          responseMimeType: 'application/json',
+        },
+      },
+    });
+    if (!result.ok) return { ok: false, message: result.message };
+    const text = extractText(result.data);
     const parsed = parseCatalog(text, items);
     // Drop names the model repeated despite the avoid list.
     const fresh = parsed.filter((e) => !avoid.some((a) => isRepeatName(e.name, [a])));
     const final = fresh.length >= 4 ? fresh : parsed;
     if (final.length === 0) return { ok: false, message: `El generador de catálogos no dio un catálogo válido. ${retry}` };
     return { ok: true, items: final };
-  } catch (e) {
-    console.error('gemini call failed', (e as Error).name);
+  } catch {
     return { ok: false, message: `No se pudo contactar al generador de catálogos. ${retry}` };
   }
 }
