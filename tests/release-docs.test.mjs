@@ -16,7 +16,7 @@ test('README displays the package.json release version, not a stale number', () 
     new RegExp(`\`v${pkg.version.replace(/\./g, '\\.')}\``),
     `README should mention v${pkg.version}`,
   );
-  assert.doesNotMatch(readme, /`v2\.4\.0`/, 'stale v2.4.0 display copy is gone');
+  assert.doesNotMatch(readme, /`v2\.5\.0`/, 'stale v2.5.0 display copy is gone');
 });
 
 test('astro-games task bookkeeping reflects the committed T4 documentation', () => {
