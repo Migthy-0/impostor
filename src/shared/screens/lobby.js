@@ -22,6 +22,10 @@ import { saveName, saveAvatar } from '../saved-name.js';
 const GAME_LABELS = { impostor: 'Impostor', subasta: 'Subasta', basta: 'Basta' };
 const MIN_TO_START = MIN_PLAYERS;
 const ROOM_GAMES = ['impostor', 'subasta', 'basta'];
+// Read-only poll net while waiting in lobby: Basta tightens to ~2 s so a late
+// or dropped realtime push never strands a guest while the host already rolled (S8).
+const LOBBY_POLL_MS = 8000;
+const BASTA_LOBBY_POLL_MS = 2000;
 
 /** Guest waiting copy: Impostor avoids host wording; Subasta and Basta keep their own. */
 function waitingCopy(game) {
@@ -240,6 +244,7 @@ registerScreen('lobby', () => {
   let defaultConfigAttempted = false;
   let channel = null;
   let pollTimer = null;
+  let pollMs = 0;
   let closedNeedsLeave = false;
   let editingName = null;
   let editDraft = '';
@@ -890,6 +895,47 @@ registerScreen('lobby', () => {
     document.removeEventListener?.('keydown', onClosedKeydown);
   });
 
+  // Poll fallback: mobile browsers freeze websockets in the background, so a
+  // joiner could sit in the lobby forever while the room already started
+  // (Ale's stuck-joiner bug). The realtime channel stays the fast path; this
+  // read-only poll is the net underneath it.
+  const pollRoom = async () => {
+    if (gone) {
+      clearPageInterval(pollTimer);
+      return;
+    }
+    const { data: row } = await supabase
+      .from('rooms')
+      .select('state, config, started_at')
+      .eq('id', code)
+      .maybeSingle();
+    if (!row) {
+      localStorage.removeItem('impostor:session');
+      resetSessionSoft();
+      showClosed({ needsLeave: false });
+      return;
+    }
+    syncGenOverlay(row);
+    const route = routeFromRoom(row);
+    if (route) {
+      gone = true;
+      clearPageInterval(pollTimer);
+      pollTimer = null;
+      channel.unsubscribe();
+      state.channel = null;
+      go(route.name, route.params);
+    }
+  };
+
+  /** Pick the poll cadence for the room's game, restarting only when it changes. */
+  const syncPollInterval = (game) => {
+    const nextMs = game === 'basta' ? BASTA_LOBBY_POLL_MS : LOBBY_POLL_MS;
+    if (pollTimer !== null && pollMs === nextMs) return;
+    if (pollTimer !== null) clearPageInterval(pollTimer);
+    pollMs = nextMs;
+    pollTimer = pageInterval(pollRoom, pollMs);
+  };
+
   if (devDemo) {
     roomRow = {
       id: 'D3MO',
@@ -927,6 +973,7 @@ registerScreen('lobby', () => {
         }
         const prevRoom = roomRow;
         roomRow = payload.new;
+        syncPollInterval(resolveGame(roomRow));
         syncGenOverlay(roomRow);
         // Any state beyond lobby means the room moved on (host started the
         // game or a tally landed): route ONE last time, then fully shut the
@@ -973,38 +1020,7 @@ registerScreen('lobby', () => {
     });
   }
 
-  // Poll fallback: mobile browsers freeze websockets in the background, so a
-  // joiner could sit in the lobby forever while the room already started
-  // (Ale's stuck-joiner bug). The realtime channel stays the fast path; this
-  // 8 s read-only poll is the net underneath it.
-  const pollRoom = async () => {
-    if (gone) {
-      clearPageInterval(pollTimer);
-      return;
-    }
-    const { data: row } = await supabase
-      .from('rooms')
-      .select('state, config, started_at')
-      .eq('id', code)
-      .maybeSingle();
-    if (!row) {
-      localStorage.removeItem('impostor:session');
-      resetSessionSoft();
-      showClosed({ needsLeave: false });
-      return;
-    }
-    syncGenOverlay(row);
-    const route = routeFromRoom(row);
-    if (route) {
-      gone = true;
-      clearPageInterval(pollTimer);
-      pollTimer = null;
-      channel.unsubscribe();
-      state.channel = null;
-      go(route.name, route.params);
-    }
-  };
-  pollTimer = pageInterval(pollRoom, 8000);
+  syncPollInterval(currentGame);
 
   (async () => {
     const [{ data: room }, { data: players }] = await Promise.all([
@@ -1023,6 +1039,7 @@ registerScreen('lobby', () => {
     }
     roomRow = room;
     playerRows = players ?? [];
+    syncPollInterval(resolveGame(room));
     render();
     syncGenOverlay(room);
     ensureDefaultConfig(room);

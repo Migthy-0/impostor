@@ -997,7 +997,11 @@ test('basta-game rolling a new letter animates through the alphabet and settles 
   const first = norm(textOf(letter));
   assert.match(first, /^[A-ZÑ]$/, 'rolling shows alphabet letters');
   assert.notEqual(first, 'M', 'does not land before the spin finishes');
-  assert.ok(m.timeouts.length > 0, 'rolling schedules decelerating ticks');
+  const beat = m.timeouts.shift();
+  assert.ok(beat, 'pre-roll beat is scheduled before cycling');
+  assert.ok(beat.ms >= 350 && beat.ms <= 450, `pre-roll beat is short (got ${beat.ms}ms)`);
+  beat.fn();
+  assert.ok(m.timeouts.length > 0, 'rolling schedules decelerating ticks after the beat');
 
   const { delays, total } = flushSpin();
   assert.ok(delays.length > 1, 'cycles through several letters');
@@ -1007,6 +1011,63 @@ test('basta-game rolling a new letter animates through the alphabet and settles 
   assert.equal(norm(textOf(letter)), 'M');
   assert.equal(m.timeouts.length, 0, 'no looping timer after landing');
   assert.match(norm(textOf(tree)), /Basta clásico/);
+});
+
+test('basta-game shows the pre-roll beat before cycling and lands on the real letter', async () => {
+  m.supabase.room = ROOM({
+    state: 'lobby',
+    config: {
+      game: 'basta',
+      basta_mode: 'trad',
+      basta_letter: 'A',
+      basta_rolled_at: '2026-01-01T10:00:00.000Z',
+      basta_categories: FIXED_KEYS,
+    },
+  });
+  const tree = m.screens['basta-game']();
+  await settle();
+  const ticket = byClass(tree, 'basta-die-ticket')[0];
+  const letter = byClass(tree, 'basta-die-letter')[0];
+  const caption = byClass(tree, 'basta-die-caption')[0];
+  assert.equal(ticket.getAttribute('data-state'), 'ready');
+  assert.equal(norm(textOf(letter)), 'A');
+
+  roomHandler()({
+    eventType: 'UPDATE',
+    new: ROOM({
+      state: 'lobby',
+      config: {
+        game: 'basta',
+        basta_mode: 'trad',
+        basta_letter: 'M',
+        basta_rolled_at: '2026-01-01T10:07:00.000Z',
+        basta_categories: FIXED_KEYS,
+      },
+    }),
+  });
+
+  // Pre-roll beat: die shakes with the rolling clarity styling, no letter cycling yet.
+  assert.equal(ticket.getAttribute('data-state'), 'rolling');
+  assert.match(norm(textOf(caption)), /Girando la letra/);
+  assert.equal(norm(textOf(letter)), 'A', 'pre-roll keeps the previous letter calm');
+  assert.equal(
+    letter.classList.contains('is-tick-a') || letter.classList.contains('is-tick-b'),
+    false,
+    'pre-roll does not jump/cycle letters yet',
+  );
+  assert.equal(m.timeouts.length, 1, 'only the pre-roll beat is pending before cycling');
+  const beat = m.timeouts.shift();
+  assert.ok(beat.ms >= 350 && beat.ms <= 450, `pre-roll beat is short (got ${beat.ms}ms)`);
+
+  beat.fn();
+  assert.ok(m.timeouts.length > 0, 'cycling starts only after the beat');
+  const { delays, total } = flushSpin();
+  assert.ok(delays.length > 1, 'cycles through several letters');
+  assert.ok(delays.every((ms, i) => i === 0 || delays[i - 1] <= ms), 'ticks decelerate (ease-out)');
+  assert.ok(total >= 1200 && total <= 1800, `spin lasts ~1.2-1.8s (got ${total}ms)`);
+  assert.equal(ticket.getAttribute('data-state'), 'ready');
+  assert.equal(norm(textOf(letter)), 'M');
+  assert.equal(m.timeouts.length, 0, 'no timer left after landing');
 });
 
 test('basta-game a basta_rolled_at change animates again and ends on the new letter', async () => {
@@ -1088,7 +1149,7 @@ test('basta-game old rolled_at mounts settled and reduced motion lands immediate
     'reduced motion shows the final letter immediately',
   );
   assert.equal(byClass(tree2, 'basta-die-ticket')[0].getAttribute('data-state'), 'ready');
-  assert.equal(m.timeouts.length, 0, 'reduced motion starts no cycling timer');
+  assert.equal(m.timeouts.length, 0, 'reduced motion starts no pre-roll beat or cycling timer');
 });
 
 test('basta-game leaving mid-spin clears the animation timers', async () => {
@@ -1112,6 +1173,9 @@ test('basta-game leaving mid-spin clears the animation timers', async () => {
     }),
   });
   assert.equal(byClass(tree, 'basta-die-ticket')[0].getAttribute('data-state'), 'rolling');
+  const beat = m.timeouts.shift();
+  assert.ok(beat, 'pre-roll beat pending');
+  beat.fn();
   const spinTimer = m.timeouts.at(-1);
   assert.ok(spinTimer, 'animation timer pending');
   const letterBefore = norm(textOf(byClass(tree, 'basta-die-letter')[0]));
@@ -1122,6 +1186,49 @@ test('basta-game leaving mid-spin clears the animation timers', async () => {
   assert.ok(m.clearedTimeouts.includes(spinTimer.id), 'spin timer cleared on leaving');
   spinTimer.fn();
   assert.equal(norm(textOf(byClass(tree, 'basta-die-letter')[0])), letterBefore, 'stale tick is ignored');
+});
+
+test('basta-game leaving during the pre-roll beat clears the beat timer with no later letter change', async () => {
+  m.supabase.room = ROOM({
+    state: 'lobby',
+    config: {
+      game: 'basta',
+      basta_mode: 'trad',
+      basta_letter: 'A',
+      basta_rolled_at: '2026-01-01T10:00:00.000Z',
+      basta_categories: FIXED_KEYS,
+    },
+  });
+  const tree = m.screens['basta-game']();
+  await settle();
+  roomHandler()({
+    eventType: 'UPDATE',
+    new: ROOM({
+      state: 'lobby',
+      config: {
+        game: 'basta',
+        basta_mode: 'trad',
+        basta_letter: 'M',
+        basta_rolled_at: '2026-01-01T10:07:00.000Z',
+        basta_categories: FIXED_KEYS,
+      },
+    }),
+  });
+  const ticket = byClass(tree, 'basta-die-ticket')[0];
+  const letter = byClass(tree, 'basta-die-letter')[0];
+  assert.equal(ticket.getAttribute('data-state'), 'rolling');
+  assert.equal(norm(textOf(letter)), 'A');
+  assert.equal(m.timeouts.length, 1, 'only the pre-roll beat is pending');
+  const beat = m.timeouts[0];
+
+  click(buttonWithText(tree, 'Salir de la sala')[0]);
+  await settle();
+
+  assert.ok(m.clearedTimeouts.includes(beat.id), 'pre-roll beat timer cleared on leaving');
+  assert.equal(m.timeouts.length, 1, 'leaving during the beat schedules no spin ticks');
+  beat.fn();
+  assert.equal(norm(textOf(letter)), 'A', 'stale beat callback never changes the letter');
+  assert.equal(m.timeouts.length, 1, 'stale beat callback schedules no later ticks');
 });
 
 test('basta-game leaving the screen (back action and page leave) clears timers and subscriptions', async () => {

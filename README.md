@@ -167,10 +167,15 @@ from the 27-letter Spanish alphabet (`A`–`Z` plus `Ñ`) and merges
 `basta_letter` and `basta_rolled_at` into `rooms.config` while the room stays
 in `lobby`. As soon as a letter exists every client lands on the Basta letter
 screen (the first roll animates; an older letter on reload shows settled, and
-reduced motion stays static). The host can «Tirar de nuevo» (`basta_roll` again,
-as many times as needed) or «Iniciar partida» (`basta_start`), which requires a
-lobby room, a rolled single letter and valid shared categories, then sets
-`state = 'playing'` and `started_at`; non-hosts wait calmly.
+reduced motion stays static). The draw opens with a short pre-roll beat (a calm
+shake before the letter cycles) so a guest arriving right after the host's roll
+still catches the draw from its beginning, and while a Basta room waits in the
+lobby its read-only poll runs every ~2 s instead of 8 s so a late realtime push
+never leaves a guest in the lobby while the host already rolled. The host can
+«Tirar de nuevo» (`basta_roll` again, as many times as needed) or «Iniciar
+partida» (`basta_start`), which requires a lobby room, a rolled single letter and
+valid shared categories, then sets `state = 'playing'` and `started_at`;
+non-hosts wait calmly.
 
 During `playing`, `basta-play` is each player's own answer sheet: the round
 letter, the mode, one input per category of `basta_categories` (labels from
@@ -291,7 +296,7 @@ so no `.env` file is committed. `dist/` is generated, never committed.
 
 ### Version
 
-The discreet footer version (`v2.15.0` on the hub and every game screen) is
+The discreet footer version (`v2.15.1` on the hub and every game screen) is
 read at build time from `package.json` (`"version"`): that file is the single
 source of truth, so there is nothing else to edit. The number changes only when
 asked; there is no automatic bump. To release a new version:

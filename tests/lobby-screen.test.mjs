@@ -910,6 +910,34 @@ test('Basta guest lobby keeps its waiting copy and has no host actions', async (
   assert.equal(m.supabase.roomUpdates.length, 0, 'guest lobby never writes room config');
 });
 
+test('lobby polls a waiting Basta room every 2 s while Impostor and Subasta keep the 8 s net', async () => {
+  m.state.game = 'basta';
+  m.supabase.initialRoom = ROOM({ config: { game: 'basta', basta_mode: 'trad' } });
+  m.supabase.initialPlayers = [{ id: 'p1', name: 'Mari', avatar: 'star' }];
+  mountLobby();
+  await settle();
+  assert.equal(m.intervals.length, 1, 'lobby starts one read-only poll timer');
+  assert.equal(m.intervals[0].ms, 2000, 'Basta lobby poll tightens to ~2 s');
+  const pollId = m.intervals.length;
+  for (const fn of m.pageLeave) fn();
+  assert.ok(m.cleared.includes(pollId), 'Basta poll timer keeps the same cleanup');
+
+  for (const game of ['impostor', 'subasta']) {
+    m.intervals.length = 0;
+    m.cleared.length = 0;
+    m.pageLeave.length = 0;
+    m.goCalls.length = 0;
+    m.supabase = makeSupabase();
+    m.state.game = game;
+    m.supabase.initialRoom = ROOM({ config: { game } });
+    m.supabase.initialPlayers = [{ id: 'p1', name: 'Mari', avatar: 'star' }];
+    mountLobby();
+    await settle();
+    assert.equal(m.intervals.length, 1);
+    assert.equal(m.intervals[0].ms, 8000, `${game} keeps the 8 s lobby net`);
+  }
+});
+
 test('Basta lobby with a rolled letter routes to basta-game while the room stays in lobby', async () => {
   m.state.isHost = false;
   m.state.game = 'basta';

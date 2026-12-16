@@ -22,6 +22,9 @@ import { MODES, DEFAULT_MODE, FIXED_CATEGORIES, isMode } from '../modes.js';
 
 const POLL_MS = 6000;
 const SPANISH_ALPHABET = 'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ';
+// Short calm shake before cycling starts, so a guest arriving right after the
+// host's roll still catches the whole draw from its beginning (S8).
+const PRE_ROLL_MS = 400;
 // Decelerating tick schedule (ease-out): sums to 1600ms.
 const SPIN_DELAYS = [45, 50, 55, 62, 70, 80, 92, 105, 122, 140, 162, 185, 210, 222];
 // A roll is "fresh" for the first-roll animation handoff (reloads after this
@@ -122,6 +125,7 @@ registerScreen('basta-game', (params = {}) => {
   let channel = null;
   let pollTimer = null;
   let busy = null; // null | 'roll' | 'start'
+  let preRollTimer = null;
   let spinTimer = null;
   let spinToken = 0;
   let spinning = false;
@@ -321,6 +325,10 @@ registerScreen('basta-game', (params = {}) => {
 
   function stopSpin() {
     spinToken += 1;
+    if (preRollTimer !== null) {
+      clearPageTimeout(preRollTimer);
+      preRollTimer = null;
+    }
     if (spinTimer !== null) {
       clearPageTimeout(spinTimer);
       spinTimer = null;
@@ -359,6 +367,13 @@ registerScreen('basta-game', (params = {}) => {
     }, SPIN_DELAYS[index]);
   }
 
+  function beginCycling(token, target) {
+    if (token !== spinToken || gone) return;
+    setDieLetter(randomSpinLetter(target), { rolling: true });
+    dieFace.setAttribute('aria-label', 'Girando la letra de la ronda');
+    scheduleSpinTick(token, target, 0);
+  }
+
   function startSpin(target) {
     const token = stopSpin();
     const letter = normalizeLetter(target);
@@ -373,9 +388,14 @@ registerScreen('basta-game', (params = {}) => {
     }
     spinning = true;
     setDieState('rolling');
-    setDieLetter(randomSpinLetter(letter), { rolling: true });
+    // Pre-roll beat: calm shake with the current face, no letter cycling yet.
+    dieLetter.classList.remove('is-tick-a', 'is-tick-b');
     dieFace.setAttribute('aria-label', 'Girando la letra de la ronda');
-    scheduleSpinTick(token, letter, 0);
+    preRollTimer = pageTimeout(() => {
+      preRollTimer = null;
+      if (token !== spinToken || gone) return;
+      beginCycling(token, letter);
+    }, PRE_ROLL_MS);
   }
 
   function paintCategories(config, modeKey) {
