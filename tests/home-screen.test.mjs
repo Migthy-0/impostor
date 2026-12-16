@@ -253,6 +253,10 @@ const m = {
   identityCalls: 0,
   intervals: [],
   cleared: [],
+  timeouts: [],
+  nextTimeoutId: 1,
+  pageLeave: [],
+  channels: [],
   state: { game: 'impostor', notice: null },
   supabase: null,
   registerScreen(name, render) { m.screens[name] = render; },
@@ -262,6 +266,31 @@ const m = {
   musicButton: () => makeNode('button', { class: 'music-btn', 'aria-label': 'Música' }),
   topbar: () => makeNode('nav', { class: 'topbar' }),
   makeIcon: (name) => makeNode('svg', { class: 'ic', 'data-icon': name }),
+  makeChannel(name) {
+    const ch = {
+      name,
+      handlers: [],
+      subscribed: false,
+      unsubscribed: false,
+      statusCb: null,
+      on(type, filter, cb) {
+        ch.handlers.push({ type, filter, cb });
+        return ch;
+      },
+      subscribe(cb) {
+        ch.subscribed = true;
+        ch.statusCb = cb ?? null;
+        if (typeof cb === 'function') cb('SUBSCRIBED');
+        return ch;
+      },
+      unsubscribe() {
+        ch.unsubscribed = true;
+        return ch;
+      },
+    };
+    m.channels.push(ch);
+    return ch;
+  },
   ensurePlayerIdentity: async () => {
     m.identityCalls += 1;
     if (m.identityError) throw m.identityError;
@@ -287,7 +316,7 @@ const SUPABASE_SRC = `
 const g = () => globalThis.__homeScreenMocks;
 export const supabase = { from: (...args) => g().supabase.from(...args) };
 export const ensurePlayerIdentity = () => g().ensurePlayerIdentity();
-export const freshChannel = () => ({});
+export const freshChannel = (name) => g().makeChannel(name);
 export const getPlayerId = () => null;
 export const removeAllChannels = () => {};
 `;
@@ -316,9 +345,16 @@ const LIFECYCLE_SRC = `
 const g = () => globalThis.__homeScreenMocks;
 export function pageInterval(fn, ms) { g().intervals.push({ fn, ms }); return g().intervals.length; }
 export function clearPageInterval(id) { g().cleared.push(id); }
-export function pageTimeout() { return 0; }
-export function clearPageTimeout() {}
-export function onPageLeave() { return () => {}; }
+export function pageTimeout(fn, ms) {
+  const id = g().nextTimeoutId++;
+  g().timeouts.push({ id, fn, ms, cleared: false });
+  return id;
+}
+export function clearPageTimeout(id) {
+  const t = g().timeouts.find((item) => item.id === id);
+  if (t) t.cleared = true;
+}
+export function onPageLeave(fn) { g().pageLeave.push(fn); return () => {}; }
 `;
 function pickMock(url) {
   if (url.endsWith('/src/shared/supabase.js')) return SUPABASE_SRC;
@@ -381,6 +417,10 @@ beforeEach(() => {
   m.identityError = null;
   m.intervals.length = 0;
   m.cleared.length = 0;
+  m.timeouts.length = 0;
+  m.nextTimeoutId = 1;
+  m.pageLeave.length = 0;
+  m.channels.length = 0;
   m.state.game = 'impostor';
   m.state.notice = null;
   m.supabase = makeSupabaseClient();

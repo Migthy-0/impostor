@@ -10,6 +10,8 @@ import {
   levelLabel,
   buildConfig,
   friendlyRoundError,
+  configReady,
+  MIN_PLAYERS,
 } from '../src/games/impostor/config-rules.js';
 
 // Mount the real start-round edge function offline: Deno.serve is captured and
@@ -273,4 +275,19 @@ test('start-round keeps its existing validation message for a short custom categ
     ok: false,
     error: 'Escribe una categoría de al menos 2 letras.',
   });
+});
+
+test('configReady reuses promptValid and tooManyImpostors for the saved room config', () => {
+  assert.equal(MIN_PLAYERS, 3);
+  assert.equal(configReady(null, 4), false);
+  assert.equal(configReady({}, 4), false);
+  assert.equal(configReady({ custom_category: '  ab  ', impostors: 1 }, 4), false);
+  assert.equal(configReady({ custom_category: 'Animales', impostors: 1 }, 4), true);
+  assert.equal(configReady({ custom_category: 'Animales' }, 4), true, 'missing impostors defaults to 1');
+  assert.equal(
+    configReady({ custom_category: 'Animales', impostors: 2 }, 3),
+    false,
+    'too many impostors for the current players blocks readiness',
+  );
+  assert.equal(configReady({ custom_category: 'Animales', impostors: 2 }, 5), true);
 });

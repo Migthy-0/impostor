@@ -1,14 +1,14 @@
 import { registerScreen, go, el, navigateTo, musicButton } from '../ui.js';
 import { icons } from '../icons.js';
 import { state } from '../state.js';
-import { supabase, ensurePlayerIdentity } from '../supabase.js';
+import { supabase, ensurePlayerIdentity, freshChannel } from '../supabase.js';
 import {
   fetchLiveRooms,
   demoTickets,
   roomListSignature,
   GAME_LABELS,
 } from '../rooms-list.js';
-import { pageInterval, clearPageInterval, onPageLeave } from '../lifecycle.js';
+import { pageInterval, clearPageInterval, pageTimeout, clearPageTimeout, onPageLeave } from '../lifecycle.js';
 import { roomTicket } from '../components/room-ticket.js';
 import { savedIdentity } from '../saved-name.js';
 
@@ -136,6 +136,10 @@ function buildRoomsScreen({
   let filter = 'all';
   let currentTickets = [];
   let entering = false;
+  let channel = null;
+  let refreshTimer = null;
+  let channelDropped = false;
+  let listenersBound = false;
 
   const listBody = el('div', { class: 'rooms-list__body' });
   const listSection = el(
@@ -329,12 +333,49 @@ function buildRoomsScreen({
     renderList();
   };
 
+  const onVisibilityChange = () => {
+    if (!alive) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    refresh();
+  };
+  const onWindowFocus = () => {
+    if (alive) refresh();
+  };
+  const onWindowOnline = () => {
+    if (alive) refresh();
+  };
+  const bindRefreshListeners = () => {
+    if (listenersBound) return;
+    listenersBound = true;
+    document.addEventListener?.('visibilitychange', onVisibilityChange);
+    if (typeof window !== 'undefined') {
+      window.addEventListener?.('focus', onWindowFocus);
+      window.addEventListener?.('online', onWindowOnline);
+    }
+  };
+  const unbindRefreshListeners = () => {
+    if (!listenersBound) return;
+    listenersBound = false;
+    document.removeEventListener?.('visibilitychange', onVisibilityChange);
+    if (typeof window !== 'undefined') {
+      window.removeEventListener?.('focus', onWindowFocus);
+      window.removeEventListener?.('online', onWindowOnline);
+    }
+  };
+
   const stop = () => {
     alive = false;
     if (pollTimer !== null) {
       clearPageInterval(pollTimer);
       pollTimer = null;
     }
+    if (refreshTimer !== null) {
+      clearPageTimeout(refreshTimer);
+      refreshTimer = null;
+    }
+    unbindRefreshListeners();
+    channel?.unsubscribe?.();
+    channel = null;
   };
 
   const refresh = async () => {
@@ -348,9 +389,44 @@ function buildRoomsScreen({
     }
   };
 
+  const scheduleRefresh = () => {
+    if (!alive) return;
+    if (refreshTimer !== null) clearPageTimeout(refreshTimer);
+    refreshTimer = pageTimeout(() => {
+      refreshTimer = null;
+      refresh();
+    }, 300);
+  };
+
+  const startRealtime = () => {
+    if (channel || !alive) return;
+    bindRefreshListeners();
+    channel = freshChannel('rooms-list')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'rooms' },
+        scheduleRefresh,
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'players' },
+        scheduleRefresh,
+      )
+      .subscribe((status) => {
+        if (!alive) return;
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          channelDropped = true;
+        } else if (status === 'SUBSCRIBED' && channelDropped) {
+          channelDropped = false;
+          refresh();
+        }
+      });
+  };
+
   const startPolling = (demo) => {
     if (demo || pollTimer !== null || !alive) return;
-    pollTimer = pageInterval(refresh, 10000);
+    // Realtime is the fast path; this slower poll is the net underneath it.
+    pollTimer = pageInterval(refresh, 30000);
   };
 
   const load = async () => {
@@ -360,10 +436,12 @@ function buildRoomsScreen({
       if (alive) apply(demoTickets(scope === 'game' ? game : 'all'));
       return;
     }
+    bindRefreshListeners();
     try {
       // Anonymous auth first: the anon role cannot select rooms/players.
       await ensurePlayerIdentity();
       if (!alive) return;
+      startRealtime();
       const tickets = await fetchLiveRooms(supabase, scope === 'game' ? { game } : {});
       if (!alive) return;
       apply(tickets);

@@ -7,10 +7,16 @@ import { gameIcon } from '../components/room-ticket.js';
 import { generatingOverlay } from '../components/generating-overlay.js';
 import { pageInterval, clearPageInterval, pageTimeout, onPageLeave } from '../lifecycle.js';
 import { catalogOverlayActive } from '../../games/subasta/config-rules.js';
+import {
+  promptValid,
+  configReady,
+  friendlyRoundError,
+  MIN_PLAYERS,
+} from '../../games/impostor/config-rules.js';
 import { MAX_PLAYERS } from '../rooms-list.js';
 
 const GAME_LABELS = { impostor: 'Impostor', subasta: 'Subasta' };
-const MIN_TO_START = 3;
+const MIN_TO_START = MIN_PLAYERS;
 
 /** Guest waiting copy: Impostor avoids host wording; Subasta keeps its own. */
 function waitingCopy(game) {
@@ -44,6 +50,7 @@ function readDevDemo() {
     game,
     host: !waiting,
     closed,
+    configured: modeName === 'ready',
     players: modeName === 'blocked' ? few : full,
   };
 }
@@ -76,22 +83,46 @@ registerScreen('lobby', () => {
   const countNum = el('span', { class: 'count-sticker__num' }, '0');
   const list = el('ul', { class: 'ticket-rows', 'aria-label': 'Jugadores en la sala' });
   const statusMsg = el('p', { class: 'sr-only', role: 'status', 'aria-live': 'polite' });
-  const startHint = state.isHost ? el('p', { class: 'start-hint' }) : null;
+  const startHint = state.isHost ? el('p', { class: 'start-hint', role: 'status' }) : null;
+  const isImpostor = initialGame === 'impostor';
+
+  const goConfig = () => {
+    const game = resolveGame(roomRow);
+    go(game === 'subasta' ? 'subasta-config' : 'config');
+  };
 
   const configBtn = state.isHost
+    ? isImpostor
+      ? el(
+          'button',
+          { class: 'btn lobby-config-btn', type: 'button', onclick: goConfig },
+          icons.edit('ic'),
+          el('span', {}, 'Configurar'),
+        )
+      : el(
+          'button',
+          { class: 'btn primary', type: 'button', onclick: goConfig },
+          icons.crown('ic'),
+          el('span', {}, 'Configurar partida'),
+        )
+    : null;
+
+  const startLabel = state.isHost && isImpostor ? el('span', {}, 'Iniciar partida') : null;
+  const startBtn = state.isHost && isImpostor
     ? el(
         'button',
         {
-          class: 'btn primary',
+          class: 'btn primary lobby-start-btn',
           type: 'button',
-          onclick: () => {
-            const game = resolveGame(roomRow);
-            go(game === 'subasta' ? 'subasta-config' : 'config');
-          },
+          'aria-disabled': 'true',
+          onclick: () => startFromLobby(),
         },
         icons.crown('ic'),
-        el('span', {}, 'Configurar partida'),
+        startLabel,
       )
+    : null;
+  const lobbyActions = state.isHost && isImpostor
+    ? el('div', { class: 'lobby-actions' }, startBtn, configBtn)
     : null;
 
   const waitingLabel = state.isHost ? null : el('span', {}, waitingCopy(initialGame));
@@ -107,7 +138,11 @@ registerScreen('lobby', () => {
   const dock = el(
     'div',
     { class: 'dock', 'data-state': state.isHost ? 'blocked' : 'waiting' },
-    ...(state.isHost ? [configBtn, startHint] : [waitingChip]),
+    ...(state.isHost
+      ? isImpostor
+        ? [startHint, lobbyActions]
+        : [configBtn, startHint]
+      : [waitingChip]),
   );
 
   const closedBtn = el(
@@ -139,6 +174,7 @@ registerScreen('lobby', () => {
   let roomRow = null;
   let playerRows = [];
   let gone = false;
+  let starting = false;
   let channel = null;
   let pollTimer = null;
   let closedNeedsLeave = false;
@@ -280,28 +316,71 @@ registerScreen('lobby', () => {
     );
   };
 
+  const setHostHint = (icon, text, ready = false) => {
+    if (!startHint) return;
+    startHint.className = ready ? 'start-hint start-hint--ready' : 'start-hint';
+    if (text) startHint.replaceChildren(icon, el('span', {}, text));
+    else startHint.replaceChildren();
+  };
+
+  const highlightConfig = () => {
+    if (!configBtn) return;
+    configBtn.classList?.add('is-highlight');
+    configBtn.focus?.();
+  };
+
   const updateDock = (count) => {
     const missing = Math.max(0, MIN_TO_START - count);
-    if (state.isHost && startHint) {
-      if (missing > 0) {
-        const label = missing === 1 ? 'Falta 1 jugador' : `Faltan ${missing} jugadores`;
-        startHint.className = 'start-hint';
-        startHint.replaceChildren(icons.users('ic'), el('span', {}, `${label} para empezar`));
-      } else {
-        startHint.className = 'start-hint start-hint--ready';
-        startHint.replaceChildren(
-          icons.check('ic'),
-          el('span', {}, `${count} en sala · mínimo ${MIN_TO_START}`),
-        );
-      }
-      dock.setAttribute?.('data-state', missing > 0 ? 'blocked' : 'ready');
-    }
     const gameKey = resolveGame(roomRow);
+    if (state.isHost && startHint) {
+      if (isImpostor) {
+        const config = roomRow?.config;
+        const hasTheme = promptValid(config?.custom_category);
+        const ready = configReady(config, count);
+        const canStart = !starting && missing === 0 && ready;
+        if (startBtn) {
+          if (canStart) startBtn.removeAttribute?.('aria-disabled');
+          else startBtn.setAttribute('aria-disabled', 'true');
+          if (!starting && startLabel) startLabel.textContent = 'Iniciar partida';
+        }
+        if (missing > 0) {
+          const label = missing === 1 ? 'Falta 1 jugador' : `Faltan ${missing} jugadores`;
+          setHostHint(icons.users('ic'), `${label} para empezar`);
+        } else if (!hasTheme) {
+          setHostHint(icons.alert('ic'), 'Primero elige el tema');
+        } else if (!ready) {
+          setHostHint(icons.alert('ic'), 'Demasiados impostores para la experiencia de juego');
+        } else {
+          setHostHint(icons.check('ic'), `${count} en sala · mínimo ${MIN_TO_START}`, true);
+        }
+        if (ready && configBtn) configBtn.classList?.remove('is-highlight');
+        dock.setAttribute?.('data-state', canStart ? 'ready' : 'blocked');
+      } else {
+        if (missing > 0) {
+          const label = missing === 1 ? 'Falta 1 jugador' : `Faltan ${missing} jugadores`;
+          startHint.className = 'start-hint';
+          startHint.replaceChildren(icons.users('ic'), el('span', {}, `${label} para empezar`));
+        } else {
+          startHint.className = 'start-hint start-hint--ready';
+          startHint.replaceChildren(
+            icons.check('ic'),
+            el('span', {}, `${count} en sala · mínimo ${MIN_TO_START}`),
+          );
+        }
+        dock.setAttribute?.('data-state', missing > 0 ? 'blocked' : 'ready');
+      }
+    }
     const game = GAME_LABELS[gameKey];
     if (gameKey === 'impostor') {
-      statusMsg.textContent = `Lobby de ${game}. ${count} en sala.${
-        state.isHost && missing > 0 ? ` Faltan ${missing} para empezar.` : ''
-      }${state.isHost && missing === 0 ? ' Listo para empezar.' : ''}`;
+      let suffix = '';
+      if (state.isHost) {
+        const config = roomRow?.config;
+        if (missing > 0) suffix = ` Faltan ${missing} para empezar.`;
+        else if (!promptValid(config?.custom_category)) suffix = ' Primero elige el tema.';
+        else if (!configReady(config, count)) suffix = ' Demasiados impostores para la experiencia de juego.';
+        else suffix = ' Listo para empezar.';
+      }
+      statusMsg.textContent = `Lobby de ${game}. ${count} en sala.${suffix}`;
     } else if (!state.isHost) {
       statusMsg.textContent = `Lobby de ${game}. Ya estás dentro. Esperando al host.`;
     } else if (missing > 0) {
@@ -310,6 +389,57 @@ registerScreen('lobby', () => {
       statusMsg.textContent = `Lobby de ${game}. ${count} en sala. Listo para empezar.`;
     }
   };
+
+  function startFromLobby() {
+    if (!state.isHost || !isImpostor || starting || gone) return;
+    const count = playerRows.length;
+    const config = roomRow?.config;
+    const missing = Math.max(0, MIN_TO_START - count);
+    const hasTheme = promptValid(config?.custom_category);
+    if (missing > 0 || !hasTheme || !configReady(config, count)) {
+      updateDock(count);
+      if (missing === 0) {
+        if (!hasTheme) setHostHint(icons.alert('ic'), 'Primero elige el tema');
+        highlightConfig();
+      }
+      return;
+    }
+    starting = true;
+    if (startLabel) startLabel.textContent = 'Repartiendo…';
+    startBtn.setAttribute('aria-disabled', 'true');
+    setHostHint(null, '');
+    statusMsg.textContent = 'Repartiendo roles y palabras…';
+
+    (async () => {
+      let result;
+      try {
+        result = await supabase.functions.invoke('start-round', {
+          body: { room_code: code },
+        });
+      } catch (error) {
+        result = { data: null, error: error ?? { message: '' } };
+      }
+      if (gone) return;
+      const { data, error: fnErr } = result ?? {};
+      if (fnErr || !data?.ok) {
+        starting = false;
+        if (startLabel) startLabel.textContent = 'Iniciar partida';
+        updateDock(playerRows.length);
+        const reason = friendlyRoundError(fnErr?.message ?? data?.error ?? '');
+        setHostHint(icons.alert('ic'), reason);
+        return;
+      }
+      gone = true;
+      if (pollTimer !== null) {
+        clearPageInterval(pollTimer);
+        pollTimer = null;
+      }
+      channel?.unsubscribe?.();
+      state.channel = null;
+      document.querySelector?.('.gen-overlay')?.remove?.();
+      go('countdown', { startedAt: data.round.started_at });
+    })();
+  }
 
   const render = () => {
     if (gone) return;
@@ -408,7 +538,12 @@ registerScreen('lobby', () => {
     roomRow = {
       id: 'D3MO',
       state: 'lobby',
-      config: { game: devDemo.game },
+      config: {
+        game: devDemo.game,
+        ...(devDemo.configured
+          ? { category: 'custom', custom_category: 'Animales', custom_level: 'easy', impostors: 1 }
+          : {}),
+      },
       host_id: devDemo.players[0].id,
       started_at: null,
     };

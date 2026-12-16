@@ -154,7 +154,7 @@ export function buildRoomTickets({
 
 /**
  * Stable diff key for the poll: ignores last_seen heartbeats so a quiet room
- * does not repaint (and re-animate) every 10 s, but changes when the room
+ * does not repaint (and re-animate) on every fallback poll, but changes when the room
  * starts, fills up, or a player joins/leaves/renames.
  */
 export function roomListSignature(tickets = []) {

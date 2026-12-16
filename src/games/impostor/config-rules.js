@@ -3,6 +3,7 @@
 
 export const MIN_PROMPT = 3;
 export const MAX_PROMPT = 40;
+export const MIN_PLAYERS = 3;
 
 /** A prompt is valid with at least 3 non-space letters. */
 export function promptValid(value) {
@@ -33,6 +34,17 @@ export function normalizeLevel(level) {
 
 export function levelLabel(level) {
   return { easy: 'Fácil', medium: 'Medio', hard: 'Difícil' }[normalizeLevel(level)];
+}
+
+/**
+ * True when the saved room config is ready to deal a round: the theme was
+ * saved with a valid prompt and the impostor count fits the current players.
+ * Reuses the same two rules as the config screen (promptValid/tooManyImpostors).
+ */
+export function configReady(config, players = 0) {
+  if (!promptValid(config?.custom_category)) return false;
+  const impostors = Number.isInteger(config?.impostors) && config.impostors >= 1 ? config.impostors : 1;
+  return !tooManyImpostors(players, impostors);
 }
 
 /**

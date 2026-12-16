@@ -162,6 +162,16 @@ function makeSupabase() {
     pollRooms: () => null,
     initialRoom: null,
     initialPlayers: [],
+    invokeCalls: [],
+    invokeResult: { data: { ok: true, round: { started_at: '2026-01-01T10:00:05.000Z' } }, error: null },
+    functions: {
+      async invoke(name, opts) {
+        client.invokeCalls.push({ name, opts });
+        return typeof client.invokeResult === 'function'
+          ? client.invokeResult(name, opts)
+          : client.invokeResult;
+      },
+    },
     from(table) {
       const q = { table, select: null };
       const resolveQuery = async () => {
@@ -349,7 +359,7 @@ beforeEach(() => {
   globalThis.localStorage._store = {};
 });
 
-test('host lobby has the game banner, player tickets, capacity pill and the real Configurar partida action', async () => {
+test('host lobby has the game banner, player tickets, capacity pill and both Iniciar partida and Configurar actions', async () => {
   m.state.isHost = true;
   m.state.playerId = 'p1';
   m.supabase.initialRoom = ROOM();
@@ -401,17 +411,159 @@ test('host lobby has the game banner, player tickets, capacity pill and the real
   assert.equal(findAll(tree, (n) => hasClass(n, 'player-empty')).length, 0);
   assert.doesNotMatch(text, /Lugar libre/i, 'empty slot placeholder copy is gone');
 
-  const config = buttonWithText(tree, 'Configurar partida');
-  assert.equal(config.length, 1, 'host action keeps its real label');
+  const start = buttonWithText(tree, 'Iniciar partida');
+  assert.equal(start.length, 1, 'Impostor host dock has the primary Iniciar partida action');
+  const config = buttonWithText(tree, 'Configurar');
+  assert.equal(config.length, 1, 'Impostor host dock has the secondary Configurar action');
+  assert.equal(buttonWithText(tree, 'Configurar partida').length, 0, 'old single Configurar partida CTA is gone for Impostor');
   assert.equal(buttonWithText(tree, 'Empezar').length, 0, 'artboard label must not replace the real action');
+  assert.equal(start[0].getAttribute('aria-disabled'), 'true', 'Iniciar is disabled without players/config');
+  assert.equal(start[0].hasAttribute('disabled'), false, 'Iniciar uses aria-disabled so it can explain the blocker');
 
   const hint = findAll(tree, (n) => hasClass(n, 'start-hint'))[0];
   assert.ok(hint);
   assert.match(textOf(hint), /Falta 1 jugador para empezar/);
   assert.equal(hasClass(hint, 'start-hint--ready'), false);
 
+  start[0].dispatchEvent({ type: 'click' });
+  await settle();
+  assert.equal(m.supabase.invokeCalls.length, 0, 'disabled Iniciar must not start a round');
+  assert.equal(m.goCalls.length, 0, 'disabled Iniciar must not navigate');
+
   config[0].dispatchEvent({ type: 'click' });
   assert.deepEqual(m.goCalls, [{ name: 'config', params: {} }]);
+});
+
+const READY_CONFIG = {
+  game: 'impostor',
+  category: 'custom',
+  custom_category: 'Animales',
+  custom_level: 'easy',
+  impostors: 1,
+};
+
+const FOUR_PLAYERS = [
+  { id: 'p1', name: 'Mari', avatar: 'star' },
+  { id: 'p2', name: 'Chuy', avatar: 'pizza' },
+  { id: 'p3', name: 'Pau', avatar: 'ghost' },
+  { id: 'p4', name: 'Alex', avatar: null },
+];
+
+test('Impostor host with enough players but no saved theme keeps Iniciar aria-disabled and tapping it hints and highlights Configurar', async () => {
+  m.state.isHost = true;
+  m.state.playerId = 'p1';
+  m.supabase.initialRoom = ROOM({ config: { game: 'impostor' } });
+  m.supabase.initialPlayers = FOUR_PLAYERS;
+  const tree = mountLobby();
+  await settle();
+
+  const start = buttonWithText(tree, 'Iniciar partida')[0];
+  const config = buttonWithText(tree, 'Configurar')[0];
+  assert.ok(start && config);
+  assert.equal(start.getAttribute('aria-disabled'), 'true');
+  assert.equal(start.hasAttribute('disabled'), false, 'aria-disabled keeps the button tappable');
+  const hint = findAll(tree, (n) => hasClass(n, 'start-hint'))[0];
+  assert.equal(textOf(hint).replace(/\s+/g, ' ').trim(), 'Primero elige el tema');
+  assert.equal(hasClass(hint, 'start-hint--ready'), false);
+
+  start.dispatchEvent({ type: 'click' });
+  await settle();
+  assert.equal(m.supabase.invokeCalls.length, 0, 'tapping disabled Iniciar must never start-round');
+  assert.equal(m.goCalls.length, 0, 'tapping disabled Iniciar must not start a round');
+  assert.equal(textOf(hint).replace(/\s+/g, ' ').trim(), 'Primero elige el tema');
+  assert.equal(hasClass(config, 'is-highlight'), true, 'Configurar is highlighted');
+  assert.equal(doc.activeElement, config, 'Configurar receives focus');
+
+  config.dispatchEvent({ type: 'click' });
+  assert.deepEqual(m.goCalls, [{ name: 'config', params: {} }]);
+});
+
+test('Impostor host with saved theme but too few players keeps Iniciar disabled with the existing missing-player hint', async () => {
+  m.state.isHost = true;
+  m.state.playerId = 'p1';
+  m.supabase.initialRoom = ROOM({ config: READY_CONFIG });
+  m.supabase.initialPlayers = FOUR_PLAYERS.slice(0, 2);
+  const tree = mountLobby();
+  await settle();
+
+  const start = buttonWithText(tree, 'Iniciar partida')[0];
+  assert.equal(start.getAttribute('aria-disabled'), 'true');
+  const hint = findAll(tree, (n) => hasClass(n, 'start-hint'))[0];
+  assert.match(textOf(hint), /Falta 1 jugador para empezar/);
+  start.dispatchEvent({ type: 'click' });
+  await settle();
+  assert.equal(m.supabase.invokeCalls.length, 0);
+  assert.equal(m.goCalls.length, 0);
+});
+
+test('Impostor host with saved theme and too many impostors keeps Iniciar disabled', async () => {
+  m.state.isHost = true;
+  m.state.playerId = 'p1';
+  m.supabase.initialRoom = ROOM({ config: { ...READY_CONFIG, impostors: 2 } });
+  m.supabase.initialPlayers = FOUR_PLAYERS.slice(0, 3);
+  const tree = mountLobby();
+  await settle();
+
+  const start = buttonWithText(tree, 'Iniciar partida')[0];
+  assert.equal(start.getAttribute('aria-disabled'), 'true');
+  const hint = findAll(tree, (n) => hasClass(n, 'start-hint'))[0];
+  assert.match(textOf(hint), /Demasiados impostores/);
+  start.dispatchEvent({ type: 'click' });
+  await settle();
+  assert.equal(m.supabase.invokeCalls.length, 0);
+  const config = buttonWithText(tree, 'Configurar')[0];
+  assert.equal(hasClass(config, 'is-highlight'), true);
+});
+
+test('Impostor host with theme and minimum players enables Iniciar and starts via the existing start-round flow', async () => {
+  m.state.isHost = true;
+  m.state.playerId = 'p1';
+  m.supabase.initialRoom = ROOM({ config: READY_CONFIG });
+  m.supabase.initialPlayers = FOUR_PLAYERS.slice(0, 3);
+  const tree = mountLobby();
+  await settle();
+
+  const start = buttonWithText(tree, 'Iniciar partida')[0];
+  assert.equal(start.getAttribute('aria-disabled'), null, 'Iniciar is enabled with players and saved theme');
+  assert.equal(start.hasAttribute('disabled'), false);
+  const hint = findAll(tree, (n) => hasClass(n, 'start-hint'))[0];
+  assert.equal(textOf(hint).replace(/\s+/g, ' ').trim(), '3 en sala · mínimo 3');
+  assert.equal(hasClass(hint, 'start-hint--ready'), true);
+
+  start.dispatchEvent({ type: 'click' });
+  await settle();
+  assert.deepEqual(m.supabase.invokeCalls, [
+    { name: 'start-round', opts: { body: { room_code: 'CODE' } } },
+  ]);
+  assert.deepEqual(m.goCalls, [
+    { name: 'countdown', params: { startedAt: '2026-01-01T10:00:05.000Z' } },
+  ]);
+  assert.equal(m.supabase.channels[0].unsubscribed, true, 'lobby channel closes when countdown takes over');
+});
+
+test('Impostor lobby start-round failure stays on the lobby with friendly Spanish copy and restores Iniciar', async () => {
+  m.state.isHost = true;
+  m.state.playerId = 'p1';
+  m.supabase.initialRoom = ROOM({ config: READY_CONFIG });
+  m.supabase.initialPlayers = FOUR_PLAYERS.slice(0, 3);
+  m.supabase.invokeResult = {
+    data: null,
+    error: { message: 'La IA no respondió (error 500). Intenta de nuevo o elige una categoría de la lista.' },
+  };
+  const tree = mountLobby();
+  await settle();
+
+  const start = buttonWithText(tree, 'Iniciar partida')[0];
+  start.dispatchEvent({ type: 'click' });
+  await settle();
+
+  const hint = findAll(tree, (n) => hasClass(n, 'start-hint'))[0];
+  const copy = textOf(hint).replace(/\s+/g, ' ').trim();
+  assert.match(copy, /No se pudo generar la palabra|No se pudo repartir/);
+  assert.doesNotMatch(copy, /\bIA\b|\bAI\b|inteligencia artificial/i);
+  assert.equal(textOf(start).replace(/\s+/g, ' ').trim(), 'Iniciar partida');
+  assert.equal(start.getAttribute('aria-disabled'), null, 'a failed start lets the host try again');
+  assert.equal(m.goCalls.length, 0, 'a failed start never leaves the lobby');
 });
 
 test('host lobby ready state shows the ready hint and no free slots; subasta banner and route', async () => {
@@ -442,6 +594,7 @@ test('host lobby ready state shows the ready hint and no free slots; subasta ban
   assert.match(textOf(hint), /4 en sala · mínimo 3/);
   assert.equal(hasClass(hint, 'start-hint--ready'), true);
 
+  assert.equal(buttonWithText(tree, 'Iniciar partida').length, 0, 'Subasta lobby keeps its single Configurar partida action');
   const config = buttonWithText(tree, 'Configurar partida')[0];
   config.dispatchEvent({ type: 'click' });
   assert.deepEqual(m.goCalls, [{ name: 'subasta-config', params: {} }]);
@@ -484,7 +637,8 @@ test('impostor guest lobby waits for the game to start with no host wording and 
   assert.doesNotMatch(text, /\bhost\b/i, 'guest lobby never mentions host');
   assert.match(text, /Esperando a que empiece la partida…/);
   assert.equal(findAll(tree, (n) => hasClass(n, 'lobby-kicker')).length, 0);
-  assert.equal(buttonWithText(tree, 'Configurar partida').length, 0);
+  assert.equal(buttonWithText(tree, 'Configurar').length, 0);
+  assert.equal(buttonWithText(tree, 'Iniciar partida').length, 0);
   assert.equal(buttonWithText(tree, 'Empezar').length, 0);
   const chip = findAll(tree, (n) => hasClass(n, 'waiting-chip'))[0];
   assert.ok(chip, 'waiting chip missing');

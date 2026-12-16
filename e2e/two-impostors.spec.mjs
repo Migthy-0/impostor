@@ -36,7 +36,7 @@ test('five phones, two impostors: one host reveal shows both impostors and the w
     await host.page.getByRole('button', { name: 'Crear sala' }).click();
     await host.page.getByPlaceholder('Tu nombre').fill(NAMES[0]);
     await host.page.getByRole('button', { name: 'Continuar' }).click();
-    await expect(host.page.getByRole('button', { name: 'Configurar partida' })).toBeVisible({
+    await expect(host.page.getByRole('button', { name: 'Iniciar partida' })).toBeVisible({
       timeout: 20_000,
     });
     const code = await host.page.evaluate(
@@ -59,12 +59,15 @@ test('five phones, two impostors: one host reveal shows both impostors and the w
 
     // Two impostors.
     await expect(host.page.getByText(NAMES[4], { exact: true })).toBeVisible({ timeout: 20_000 });
-    await host.page.getByText('Configurar partida').click();
+    await host.page.getByRole('button', { name: 'Configurar', exact: true }).click();
     await host.page.getByRole('button', { name: 'Más impostores' }).click();
     await expect(host.page.locator('#imp-gauge')).toHaveText('2');
     await expect(host.page.locator('#imp-stub-num')).toHaveText('2');
     await host.page.getByPlaceholder('Personajes de Dragon Ball').fill('Personajes de prueba');
-    await host.page.getByRole('button', { name: /Iniciar partida/ }).click();
+    await host.page.getByRole('button', { name: 'Guardar y volver' }).click();
+    await expect(host.page.getByRole('button', { name: 'Iniciar partida' })).toBeVisible({ timeout: 20_000 });
+    await expect(host.page.getByRole('button', { name: 'Iniciar partida' })).not.toHaveAttribute('aria-disabled', 'true');
+    await host.page.getByRole('button', { name: 'Iniciar partida' }).click();
 
     // Cards: everybody reveals to find the two impostors.
     for (const p of players) {

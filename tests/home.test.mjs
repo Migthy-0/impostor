@@ -187,27 +187,40 @@ function assertNoBannedCopy(tree, context) {
 
 // ---- mock state ------------------------------------------------------------
 
+function makeEmitter() {
+  return {
+    _listeners: new Map(),
+    addEventListener(type, fn) {
+      const arr = this._listeners.get(type) ?? [];
+      arr.push(fn);
+      this._listeners.set(type, arr);
+    },
+    removeEventListener(type, fn) {
+      const arr = this._listeners.get(type) ?? [];
+      this._listeners.set(type, arr.filter((f) => f !== fn));
+    },
+    dispatchEvent(event) {
+      const ev = {
+        type: event.type,
+        key: event.key,
+        defaultPrevented: false,
+        preventDefault() { ev.defaultPrevented = true; },
+      };
+      for (const fn of [...(this._listeners.get(ev.type) ?? [])]) fn(ev);
+      return !ev.defaultPrevented;
+    },
+  };
+}
+
 const doc = {
+  ...makeEmitter(),
   activeElement: null,
-  _listeners: new Map(),
-  addEventListener(type, fn) {
-    const arr = this._listeners.get(type) ?? [];
-    arr.push(fn);
-    this._listeners.set(type, arr);
-  },
-  removeEventListener(type, fn) {
-    const arr = this._listeners.get(type) ?? [];
-    this._listeners.set(type, arr.filter((f) => f !== fn));
-  },
-  dispatchEvent(event) {
-    const ev = { type: event.type, key: event.key, defaultPrevented: false, preventDefault() { ev.defaultPrevented = true; } };
-    for (const fn of [...(this._listeners.get(ev.type) ?? [])]) fn(ev);
-    return !ev.defaultPrevented;
-  },
+  visibilityState: 'visible',
   createElement(tag) { return makeNode(tag); },
   querySelector() { return null; },
   body: makeNode('body'),
 };
+const win = makeEmitter();
 
 function makeSupabaseClient() {
   const store = { rooms: [], players: [], roomsError: null, playersError: null };
@@ -261,6 +274,10 @@ const m = {
   identityCalls: 0,
   intervals: [],
   cleared: [],
+  timeouts: [],
+  nextTimeoutId: 1,
+  pageLeave: [],
+  channels: [],
   state: { game: 'impostor', notice: null },
   supabase: null,
   registerScreen(name, render) { m.screens[name] = render; },
@@ -270,6 +287,31 @@ const m = {
   musicButton: () => makeNode('button', { class: 'music-btn', 'aria-label': 'Música' }),
   topbar: () => makeNode('nav', { class: 'topbar' }),
   makeIcon: (name) => makeNode('svg', { class: 'ic', 'data-icon': name }),
+  makeChannel(name) {
+    const ch = {
+      name,
+      handlers: [],
+      subscribed: false,
+      unsubscribed: false,
+      statusCb: null,
+      on(type, filter, cb) {
+        ch.handlers.push({ type, filter, cb });
+        return ch;
+      },
+      subscribe(cb) {
+        ch.subscribed = true;
+        ch.statusCb = cb ?? null;
+        if (typeof cb === 'function') cb('SUBSCRIBED');
+        return ch;
+      },
+      unsubscribe() {
+        ch.unsubscribed = true;
+        return ch;
+      },
+    };
+    m.channels.push(ch);
+    return ch;
+  },
   ensurePlayerIdentity: async () => {
     m.identityCalls += 1;
     if (m.identityError) throw m.identityError;
@@ -280,6 +322,7 @@ globalThis.__homeMocks = m;
 m.supabase = makeSupabaseClient();
 
 Object.defineProperty(globalThis, 'document', { value: doc, configurable: true });
+Object.defineProperty(globalThis, 'window', { value: win, configurable: true });
 Object.defineProperty(globalThis, 'localStorage', {
   value: {
     _store: {},
@@ -295,7 +338,7 @@ const SUPABASE_SRC = `
 const g = () => globalThis.__homeMocks;
 export const supabase = { from: (...args) => g().supabase.from(...args) };
 export const ensurePlayerIdentity = () => g().ensurePlayerIdentity();
-export const freshChannel = () => ({});
+export const freshChannel = (name) => g().makeChannel(name);
 export const getPlayerId = () => null;
 export const removeAllChannels = () => {};
 `;
@@ -324,9 +367,16 @@ const LIFECYCLE_SRC = `
 const g = () => globalThis.__homeMocks;
 export function pageInterval(fn, ms) { g().intervals.push({ fn, ms }); return g().intervals.length; }
 export function clearPageInterval(id) { g().cleared.push(id); }
-export function pageTimeout(fn, ms) { return 0; }
-export function clearPageTimeout() {}
-export function onPageLeave(fn) { return () => {}; }
+export function pageTimeout(fn, ms) {
+  const id = g().nextTimeoutId++;
+  g().timeouts.push({ id, fn, ms, cleared: false });
+  return id;
+}
+export function clearPageTimeout(id) {
+  const t = g().timeouts.find((item) => item.id === id);
+  if (t) t.cleared = true;
+}
+export function onPageLeave(fn) { g().pageLeave.push(fn); return () => {}; }
 `;
 function pickMock(url) {
   if (url.endsWith('/src/shared/supabase.js')) return SUPABASE_SRC;
@@ -391,11 +441,17 @@ beforeEach(() => {
   m.identityError = null;
   m.intervals.length = 0;
   m.cleared.length = 0;
+  m.timeouts.length = 0;
+  m.nextTimeoutId = 1;
+  m.pageLeave.length = 0;
+  m.channels.length = 0;
   m.state.game = 'impostor';
   m.state.notice = null;
   m.supabase = makeSupabaseClient();
   doc.activeElement = null;
   doc._listeners.clear();
+  doc.visibilityState = 'visible';
+  win._listeners.clear();
 });
 
 afterEach(() => {
@@ -429,7 +485,7 @@ test('home renders the loading skeleton, then exactly ONE primary Crear sala but
   assert.equal(findAll(tree, (n) => hasClass(n, 'rooms-live')).length, 0, 'live count badge is gone');
   assert.doesNotMatch(wireText(tree), /EN VIVO|en vivo|Cartelera/i, 'no live badge or Cartelera label remains');
   assert.equal(m.intervals.length, 1, 'home must start one lifecycle poll interval');
-  assert.equal(m.intervals[0].ms, 10000);
+  assert.equal(m.intervals[0].ms, 30000, 'fallback poll is slower now that realtime is the fast path');
 
   primaries[0].dispatchEvent({ type: 'click' });
   assert.deepEqual(m.goCalls, [{ name: 'name', params: { mode: 'host' } }]);
@@ -663,4 +719,113 @@ test('Cambiar opens the prefilled name screen in edit mode without joining or cr
   assert.deepEqual(m.goCalls, [{ name: 'name', params: { mode: 'edit' } }], 'Cambiar opens the name screen in edit mode');
   assert.equal(m.cleared.length, 1, 'leaving home to edit clears the poll interval');
   assert.equal(m.identityCalls, 1, 'opening edit must not touch Supabase again');
+});
+
+// ---- realtime room list ----------------------------------------------------
+
+const roomsFetches = () => m.supabase.calls.filter((c) => c.table === 'rooms').length;
+const activeTimeouts = () => m.timeouts.filter((t) => !t.cleared);
+
+test('home subscribes to rooms and players realtime, debounces refetch ~300ms and cleans up on leave', async () => {
+  m.supabase.store.rooms = [room('A')];
+  m.supabase.store.players = players('A', ['Mari']);
+  const tree = mountHome();
+  await settle();
+
+  assert.equal(roomsFetches(), 1, 'initial fetch ran once');
+  assert.equal(m.channels.length, 1, 'home creates one realtime channel');
+  const ch = m.channels[0];
+  assert.equal(ch.subscribed, true);
+  const tables = ch.handlers.map((h) => h.filter?.table).sort();
+  assert.deepEqual(tables, ['players', 'rooms'], 'subscribes to rooms and players changes');
+  for (const h of ch.handlers) {
+    assert.equal(h.type, 'postgres_changes');
+    assert.equal(h.filter?.event, '*');
+    assert.equal(h.filter?.schema, 'public');
+  }
+
+  // A room created elsewhere arrives via realtime: no immediate fetch; one debounced refetch.
+  m.supabase.store.rooms.push(room('B'));
+  m.supabase.store.players.push(...players('B', ['Chuy']));
+  const before = roomsFetches();
+  ch.handlers.find((h) => h.filter.table === 'rooms').cb({ eventType: 'INSERT' });
+  assert.equal(roomsFetches(), before, 'realtime event must not refetch synchronously');
+  const first = activeTimeouts();
+  assert.equal(first.length, 1, 'a debounce timer is scheduled');
+  assert.equal(first[0].ms, 300, 'debounce waits ~300 ms');
+
+  // A second event inside the window resets the debounce instead of stacking timers.
+  ch.handlers.find((h) => h.filter.table === 'players').cb({ eventType: 'INSERT' });
+  const pending = activeTimeouts();
+  assert.equal(pending.length, 1, 'only one debounce timer stays active');
+  assert.notEqual(pending[0].id, first[0].id, 'the previous timer was cleared and replaced');
+
+  pending[0].fn();
+  await settle();
+  assert.equal(roomsFetches(), before + 1, 'debounced event triggers one refetch');
+  assert.deepEqual(
+    ticketsOf(tree).map((t) => t.getAttribute('data-room')),
+    ['A', 'B'],
+    'the new room appears in the list',
+  );
+
+  // Leaving the screen unsubscribes the channel and removes the tab listeners.
+  assert.equal(m.pageLeave.length, 1, 'home registers a page-leave cleanup');
+  m.pageLeave.at(-1)();
+  assert.equal(ch.unsubscribed, true, 'channel is dropped on unmount');
+  assert.equal((doc._listeners.get('visibilitychange') ?? []).length, 0, 'visibility listener removed');
+  assert.equal((win._listeners.get('focus') ?? []).length, 0, 'focus listener removed');
+  assert.equal((win._listeners.get('online') ?? []).length, 0, 'online listener removed');
+});
+
+test('remounting home creates a fresh channel with no duplicate subscription', async () => {
+  m.supabase.store.rooms = [room('A')];
+  m.supabase.store.players = players('A', ['Mari']);
+  mountHome();
+  await settle();
+  const first = m.channels[0];
+  m.pageLeave.at(-1)();
+  assert.equal(first.unsubscribed, true);
+
+  mountHome();
+  await settle();
+  assert.equal(m.channels.length, 2, 'remount uses a fresh channel');
+  assert.notEqual(m.channels[1], first);
+  assert.equal(m.channels[1].subscribed, true);
+  const active = m.channels.filter((c) => c.subscribed && !c.unsubscribed);
+  assert.equal(active.length, 1, 'only the mounted screen has an active channel');
+  assert.equal((doc._listeners.get('visibilitychange') ?? []).length, 1, 'no duplicate tab listeners');
+  assert.equal((win._listeners.get('focus') ?? []).length, 1, 'no duplicate focus listeners');
+});
+
+test('home refreshes on tab visibility, focus and realtime reconnect', async () => {
+  m.supabase.store.rooms = [room('A')];
+  m.supabase.store.players = players('A', ['Mari']);
+  mountHome();
+  await settle();
+  const ch = m.channels[0];
+  assert.equal(roomsFetches(), 1);
+
+  doc.visibilityState = 'hidden';
+  doc.dispatchEvent({ type: 'visibilitychange' });
+  await settle();
+  assert.equal(roomsFetches(), 1, 'hidden tab does not refetch');
+
+  doc.visibilityState = 'visible';
+  doc.dispatchEvent({ type: 'visibilitychange' });
+  await settle();
+  assert.equal(roomsFetches(), 2, 'returning to the tab refreshes the list');
+
+  win.dispatchEvent({ type: 'focus' });
+  await settle();
+  assert.equal(roomsFetches(), 3, 'window focus refreshes the list');
+
+  ch.statusCb('CHANNEL_ERROR');
+  ch.statusCb('SUBSCRIBED');
+  await settle();
+  assert.equal(roomsFetches(), 4, 'reconnect refreshes the list');
+
+  win.dispatchEvent({ type: 'online' });
+  await settle();
+  assert.equal(roomsFetches(), 5, 'network online refreshes the list');
 });

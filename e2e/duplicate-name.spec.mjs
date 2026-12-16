@@ -41,7 +41,7 @@ test('a taken name is refused and the player picks another one in place', async 
     await host.page.getByRole('button', { name: 'Crear sala' }).click();
     await host.page.getByPlaceholder('Tu nombre').fill('QaHost');
     await host.page.getByRole('button', { name: 'Continuar' }).click();
-    await expect(host.page.getByRole('button', { name: 'Configurar partida' })).toBeVisible({
+    await expect(host.page.getByRole('button', { name: 'Iniciar partida' })).toBeVisible({
       timeout: 20_000,
     });
     const code = await host.page.evaluate(

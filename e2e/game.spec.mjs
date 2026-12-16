@@ -53,9 +53,11 @@ test('four phones: IRL vote, host reveals in one tap and every phone shows the r
     await host.page.getByRole('button', { name: 'Crear sala' }).click();
     await host.page.getByPlaceholder('Tu nombre').fill(NAMES[0]);
     await host.page.getByRole('button', { name: 'Continuar' }).click();
-    await expect(host.page.getByRole('button', { name: 'Configurar partida' })).toBeVisible({
+    await expect(host.page.getByRole('button', { name: 'Iniciar partida' })).toBeVisible({
       timeout: 20_000,
     });
+    await phoneCheck(host.page, 'impostor-lobby-not-ready');
+    await fitsWidths(host.page, 'lobby-host-not-ready');
     const code = await host.page.evaluate(
       () => JSON.parse(localStorage.getItem('impostor:session') ?? '{}').roomCode,
     );
@@ -75,14 +77,20 @@ test('four phones: IRL vote, host reveals in one tap and every phone shows the r
       await expect(p.page.getByText('Esperando a que empiece la partida…')).toBeVisible({ timeout: 20_000 });
     }
 
-    // Host starts the round once the lobby shows all four.
+    // Host configures the theme, saves back to the lobby with Iniciar enabled,
+    // then starts the round from the lobby.
     await expect(host.page.getByText(NAMES[3], { exact: true })).toBeVisible({ timeout: 20_000 });
-    await host.page.getByText('Configurar partida').click();
-    await expect(host.page.getByRole('button', { name: /Iniciar partida/ })).toBeVisible();
+    await host.page.getByRole('button', { name: 'Configurar', exact: true }).click();
+    await expect(host.page.getByRole('button', { name: 'Guardar y volver' })).toBeVisible();
     await expect(host.page.getByLabel('Tiempo para votar en segundos')).toHaveCount(0);
     await host.page.getByPlaceholder('Personajes de Dragon Ball').fill('Personajes de prueba');
     await phoneCheck(host.page, 'config-host');
-    await host.page.getByRole('button', { name: /Iniciar partida/ }).click();
+    await host.page.getByRole('button', { name: 'Guardar y volver' }).click();
+    await expect(host.page.getByRole('button', { name: 'Iniciar partida' })).toBeVisible({ timeout: 20_000 });
+    await expect(host.page.getByRole('button', { name: 'Iniciar partida' })).not.toHaveAttribute('aria-disabled', 'true');
+    await phoneCheck(host.page, 'impostor-lobby-ready');
+    await fitsWidths(host.page, 'lobby-host-ready');
+    await host.page.getByRole('button', { name: 'Iniciar partida' }).click();
 
     // Reparto (countdown) and every following screen must fit the three phone widths.
     await expect(host.page.locator('.countdown-screen')).toBeVisible({ timeout: 20_000 });
@@ -144,7 +152,7 @@ test('four phones: IRL vote, host reveals in one tap and every phone shows the r
 
     // Host plays another round: everybody goes back to the lobby together.
     await table[0].page.getByRole('button', { name: /Jugar otra ronda/ }).click();
-    await expect(table[0].page.getByRole('button', { name: 'Configurar partida' })).toBeVisible({ timeout: 30_000 });
+    await expect(table[0].page.getByRole('button', { name: 'Iniciar partida' })).toBeVisible({ timeout: 30_000 });
     for (const p of table.slice(1)) {
       await expect(p.page.getByText('Esperando a que empiece la partida…')).toBeVisible({ timeout: 30_000 });
     }

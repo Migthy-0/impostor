@@ -24,12 +24,13 @@ leak fails the spec's `blocked` assertion. `mobile.spec.mjs` also points at
 - `duplicate-name.spec.mjs` — a taken name is refused on the name screen and
   the player picks another one in place.
 - `mobile.spec.mjs` — phone layout, safe areas and UI checks (mostly demo data).
+- `rooms-realtime.spec.mjs` — a room created on one phone appears in (and disappears from) another phone's open-rooms list through realtime, without waiting for the 30 s fallback poll.
 
 Run the whole safe suite with:
 
 ```sh
 pnpm dev --port 4321 &   # or your local dev server
-npx playwright test e2e/duplicate-name.spec.mjs e2e/mobile.spec.mjs e2e/game.spec.mjs e2e/two-impostors.spec.mjs e2e/subasta-end-room.spec.mjs
+npx playwright test e2e/duplicate-name.spec.mjs e2e/mobile.spec.mjs e2e/game.spec.mjs e2e/two-impostors.spec.mjs e2e/subasta-end-room.spec.mjs e2e/rooms-realtime.spec.mjs
 ```
 
 `playwright.config.mjs` runs serially (`workers: 1`) because the fake backend is

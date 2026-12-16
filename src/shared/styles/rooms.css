@@ -1243,6 +1243,44 @@
   border-color: var(--gc);
   box-shadow: 0 0 22px var(--gc-line), 0 0 48px var(--gc-glow), inset 0 1px 0 rgb(255 255 255 / 0.2);
 }
+/* Impostor host dock: primary Iniciar + compact secondary Configurar. The
+   primary stays tappable via aria-disabled so it can explain the blocker. */
+.lobby-screen .lobby-actions {
+  display: grid;
+  gap: 0.55rem;
+  width: 100%;
+}
+.lobby-screen .lobby-actions .btn { width: 100%; }
+.lobby-screen .dock .btn.primary[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.55;
+  filter: saturate(0.7);
+  box-shadow: none;
+}
+.lobby-screen .dock .btn.primary[aria-disabled="true"]:hover {
+  border-color: var(--gc-btn-border);
+  box-shadow: none;
+}
+.lobby-screen .dock .btn.lobby-config-btn {
+  min-height: 2.9rem;
+  padding: 0.55rem 1.1rem;
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--text);
+  background: rgb(0 0 0 / 0.3);
+  border-color: var(--line);
+  box-shadow: none;
+}
+.lobby-screen .dock .btn.lobby-config-btn:hover {
+  border-color: var(--lilac);
+  box-shadow: var(--glow-v);
+}
+.lobby-screen .dock .btn.lobby-config-btn.is-highlight {
+  border-color: var(--lilac);
+  color: var(--text);
+  box-shadow: 0 0 0 2px rgb(216 180 254 / 0.25), var(--glow-v);
+}
 .lobby-screen .start-hint { gap: 0.35rem; font-weight: 600; }
 .lobby-screen .start-hint .ic { width: 1.05rem; height: 1.05rem; }
 .lobby-screen .start-hint--ready { color: var(--lilac); font-weight: 700; }
@@ -1334,7 +1372,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .name-screen .dock .btn.primary:not(:disabled),
-  .lobby-screen .dock .btn.primary:not(:disabled) {
+  .lobby-screen .dock .btn.primary:not(:disabled):not([aria-disabled="true"]) {
     animation: cartelera-pulse 2.8s ease-in-out infinite;
   }
   .lobby-screen .count-sticker__dot { animation: cartelera-pulse-soft 1.6s ease-in-out infinite; }

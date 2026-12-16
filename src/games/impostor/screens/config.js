@@ -11,7 +11,6 @@ import {
   normalizeLevel,
   levelLabel,
   buildConfig,
-  friendlyRoundError,
 } from '../config-rules.js';
 import '../config.css';
 
@@ -25,7 +24,7 @@ registerScreen('config', () => {
   let customLevel = 'easy';
   let impostors = 1;
   let promptTouched = false;
-  let starting = false;
+  let saving = false;
 
   const LEVEL_OPTIONS = [
     { id: 'easy', label: 'Fácil' },
@@ -228,11 +227,11 @@ registerScreen('config', () => {
 
   const statusMsg = el('p', { class: 'sr-only', id: 'status-msg', role: 'status', 'aria-live': 'polite' }, '');
   const startHint = el('p', { class: 'start-hint', id: 'start-hint', role: 'status' });
-  const startLabel = el('span', { class: 'start-copy', id: 'start-label' }, 'Iniciar partida');
+  const startLabel = el('span', { class: 'start-copy', id: 'start-label' }, 'Guardar y volver');
   const startBtn = el(
     'button',
-    { class: 'start-btn', id: 'start-btn', type: 'button', onclick: () => start() },
-    el('span', { class: 'start-ic', 'aria-hidden': 'true' }, icons.crown('ic')),
+    { class: 'start-btn', id: 'start-btn', type: 'button', onclick: () => save() },
+    el('span', { class: 'start-ic', 'aria-hidden': 'true' }, icons.check('ic')),
     startLabel,
     icons.arrowRight('ic start-go'),
   );
@@ -288,7 +287,7 @@ registerScreen('config', () => {
     paintChips();
     promptTouched = true;
     syncPrompt();
-    refreshStartState();
+    refreshSaveState();
     promptInput.focus?.();
   }
 
@@ -297,7 +296,7 @@ registerScreen('config', () => {
     paintChips();
     promptTouched = true;
     syncPrompt();
-    refreshStartState();
+    refreshSaveState();
   });
   promptInput.addEventListener('blur', () => {
     promptTouched = true;
@@ -321,7 +320,7 @@ registerScreen('config', () => {
     impostors = Math.max(1, impostors + delta);
     impValue.textContent = String(impostors);
     validateImpostors();
-    refreshStartState();
+    refreshSaveState();
   }
 
   function renderPlayers() {
@@ -344,27 +343,22 @@ registerScreen('config', () => {
       }),
     );
     validateImpostors();
-    refreshStartState();
+    refreshSaveState();
   }
 
-  function refreshStartState() {
-    if (starting) return;
+  function refreshSaveState() {
+    if (saving) return;
     const n = state.roomPlayers?.length ?? 0;
     const block = (icon, text) => {
       startHint.replaceChildren(icon, el('span', {}, text));
       startBtn.disabled = true;
     };
-    const missing = 3 - n;
-    if (missing > 0) {
-      block(icons.users('ic-inline'), `Faltan ${missing} ${missing === 1 ? 'jugador' : 'jugadores'} para empezar`);
-      return;
-    }
     if (tooManyImpostors(n, impostors)) {
       block(icons.alert('ic-inline'), 'Demasiados impostores para la experiencia de juego');
       return;
     }
     if (!promptValid(promptInput.value)) {
-      block(icons.alert('ic-inline'), 'Escribe de qué quieres las palabras para iniciar');
+      block(icons.alert('ic-inline'), 'Escribe de qué quieres las palabras para guardar');
       return;
     }
     startHint.replaceChildren();
@@ -373,21 +367,21 @@ registerScreen('config', () => {
 
   // Native alert() dialogs broke the whole look, so every blocker is stated in
   // the screen itself and the button explains why it cannot be pressed.
-  async function start() {
-    if (starting) return;
+  async function save() {
+    if (saving) return;
     promptTouched = true;
     syncPrompt();
     const n = state.roomPlayers?.length ?? 0;
-    if (!promptValid(promptInput.value) || n < 3 || tooManyImpostors(n, impostors)) {
-      refreshStartState();
+    if (!promptValid(promptInput.value) || tooManyImpostors(n, impostors)) {
+      refreshSaveState();
       return;
     }
 
-    starting = true;
+    saving = true;
     startBtn.disabled = true;
-    startLabel.textContent = 'Repartiendo…';
+    startLabel.textContent = 'Guardando…';
     startHint.replaceChildren();
-    statusMsg.textContent = 'Repartiendo roles y palabras…';
+    statusMsg.textContent = 'Guardando configuración…';
 
     // The update replaces the whole config; carry over the server's word history.
     let recentWords = null;
@@ -409,29 +403,20 @@ registerScreen('config', () => {
       .update({ config })
       .eq('id', state.roomCode);
     if (cfgErr) {
-      starting = false;
-      startLabel.textContent = 'Iniciar partida';
-      startBtn.disabled = false;
+      saving = false;
+      startLabel.textContent = 'Guardar y volver';
+      refreshSaveState();
       startHint.replaceChildren(icons.alert('ic-inline'), el('span', {}, 'No se pudo guardar la configuración'));
       return;
     }
 
-    const { data, error: fnErr } = await supabase.functions.invoke('start-round', {
-      body: { room_code: state.roomCode },
-    });
-    if (fnErr || !data?.ok) {
-      starting = false;
-      startLabel.textContent = 'Iniciar partida';
-      startBtn.disabled = false;
-      const reason = friendlyRoundError(fnErr?.message ?? data?.error ?? '');
-      startHint.replaceChildren(icons.alert('ic-inline'), el('span', {}, reason));
-      return;
-    }
-    // Stop listening to the players feed before the countdown screen takes
-    // over — config no longer owns the room's live channels.
+    state.room = { ...(state.room ?? {}), config };
+    // Stop listening to the players feed before the lobby screen takes over —
+    // config no longer owns the room's live channels.
     channel.unsubscribe();
     state.channel = null;
-    go('countdown', { startedAt: data.round.started_at });
+    if (state.isHost) go('lobby');
+    else leaveRoom().finally(() => go('home'));
   }
 
   // Live players while hosting.
