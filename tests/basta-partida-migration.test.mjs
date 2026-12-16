@@ -94,6 +94,57 @@ test('basta_start gates, validates host/lobby/letter/mode/categories and flips t
   assert.match(flat, /grant execute on function (?:public\.)?basta_start\(text\) to authenticated;/i);
 });
 
+test('PL/pgSQL IF/WHILE conditions keep CASE expressions parenthesized', () => {
+  const sql = ['basta_start', 'basta_answer']
+    .map(functionBody)
+    .join('\n')
+    .replace(/\bend\s+if\b/gi, '');
+  let guarded = 0;
+  for (const match of sql.matchAll(/\b(?:if|elsif|while)\b/gi)) {
+    let depth = 0;
+    let hasCase = false;
+    let bareCase = false;
+    let i = match.index + match[0].length;
+    for (; i < sql.length; i += 1) {
+      const ch = sql[i];
+      if (ch === '(') {
+        depth += 1;
+        continue;
+      }
+      if (ch === ')') {
+        depth = Math.max(0, depth - 1);
+        continue;
+      }
+      const rest = sql.slice(i);
+      if (/^case\b/i.test(rest)) {
+        hasCase = true;
+        if (depth === 0) bareCase = true;
+      }
+      if (depth === 0 && /^(?:then|loop)\b/i.test(rest)) break;
+    }
+    if (!hasCase) continue;
+    guarded += 1;
+    assert.equal(
+      bareCase,
+      false,
+      `CASE inside an IF/WHILE condition must be parenthesized: ${sql
+        .slice(match.index, i + 4)
+        .replace(/\s+/g, ' ')}`,
+    );
+  }
+  assert.ok(guarded >= 1, 'the category-count CASE condition is covered');
+  assert.match(
+    functionBody('basta_start'),
+    /<>\s*\(case when v_mode = 'revoltijo' then 10 else 6 end\)\s*then/i,
+    'the category-count CASE comparison is parenthesized',
+  );
+  assert.doesNotMatch(
+    flat,
+    /\bif\b[^;]*<>\s*case\s+when\b/i,
+    'a bare CASE directly after <> inside an IF condition is rejected',
+  );
+});
+
 test('basta_answers is private, cascades with the room and has the exact columns', () => {
   assert.match(
     flat,

@@ -55,7 +55,7 @@ begin
   if v_categories is null or jsonb_typeof(v_categories) <> 'array' then
     raise exception 'Las categorías de la partida no son válidas';
   end if;
-  if jsonb_array_length(v_categories) <> case when v_mode = 'revoltijo' then 10 else 6 end then
+  if jsonb_array_length(v_categories) <> (case when v_mode = 'revoltijo' then 10 else 6 end) then
     raise exception 'Las categorías de la partida no son válidas';
   end if;
   if exists (
