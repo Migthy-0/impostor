@@ -476,6 +476,15 @@ beforeEach(() => {
 
 // ---- basta-config ----------------------------------------------------------
 
+const FIXED_KEYS = ['nombre', 'apellido', 'lugar', 'fruto', 'animal', 'cosa'];
+const FIXED_LABELS = ['Nombre', 'Apellido', 'Lugar', 'Flor o fruto', 'Animal', 'Cosa'];
+const MIXED_KEYS = [
+  'nombre', 'apellido', 'lugar', 'fruto', 'animal', 'cosa',
+  'color', 'ciudad-pais', 'fruta-verdura', 'objeto-casa',
+];
+const chipNodes = (root) => byClass(root, 'basta-cat-chip');
+const chipKeys = (root) => chipNodes(root).map((chip) => chip.getAttribute('data-cat'));
+
 test('basta-config renders both Basta modes, the letter hint and the single Lanzar dado action', async () => {
   m.supabase.room = ROOM();
   const tree = m.screens['basta-config']();
@@ -488,13 +497,20 @@ test('basta-config renders both Basta modes, the letter hint and the single Lanz
   assert.equal(list.length, 2, 'both modes render as radios');
   assert.equal(radioByMode(tree, 'trad')?.getAttribute('aria-checked'), 'true');
   assert.equal(radioByMode(tree, 'revoltijo')?.getAttribute('aria-checked'), 'false');
-  assert.match(textOf(radioByMode(tree, 'trad')), /Basta tradicional/);
+  assert.match(textOf(radioByMode(tree, 'trad')), /Basta clásico/);
   assert.match(textOf(radioByMode(tree, 'trad')), /Las 6 de siempre/);
-  assert.match(textOf(radioByMode(tree, 'revoltijo')), /Revoltijo/);
+  assert.match(textOf(radioByMode(tree, 'revoltijo')), /UN mixed/);
   assert.match(textOf(radioByMode(tree, 'revoltijo')), /10 categorías al azar de más de 600/);
 
   const copy = norm(textOf(tree));
   assert.match(copy, /La letra se sortea al empezar la ronda/);
+  assert.deepEqual(chipKeys(tree), FIXED_KEYS, 'classic previews the six fixed keys');
+  assert.deepEqual(
+    chipNodes(tree).map((chip) => norm(textOf(chip))),
+    FIXED_LABELS,
+    'classic chips use the labels from categories.js',
+  );
+  assert.equal(buttonWithText(tree, 'Otra muestra').length, 0, 'classic has no redraw sample');
 
   const roll = buttonWithText(tree, 'Lanzar dado');
   assert.equal(roll.length, 1, 'single primary roll action');
@@ -502,7 +518,7 @@ test('basta-config renders both Basta modes, the letter hint and the single Lanz
   assert.equal(m.supabase.rpcCalls.length, 0, 'mounting never rolls the die');
 });
 
-test('basta-config changing the mode merges rooms.config without dropping existing keys', async () => {
+test('basta-config changing the mode merges rooms.config with matching categories without dropping existing keys', async () => {
   m.supabase.room = ROOM({
     config: { game: 'basta', basta_mode: 'trad', keep_me: 'yes', extra: { nested: true } },
   });
@@ -520,17 +536,76 @@ test('basta-config changing the mode merges rooms.config without dropping existi
   assert.equal(last.table, 'rooms');
   assert.equal(last.filters.length, 1);
   assert.deepEqual(last.filters[0], ['id', 'B4ST']);
-  assert.deepEqual(last.payload.config, {
-    game: 'basta',
-    basta_mode: 'revoltijo',
-    keep_me: 'yes',
-    extra: { nested: true },
-  });
+  assert.equal(last.payload.config.game, 'basta');
+  assert.equal(last.payload.config.basta_mode, 'revoltijo');
+  assert.equal(last.payload.config.keep_me, 'yes');
+  assert.deepEqual(last.payload.config.extra, { nested: true });
+  const drawn = last.payload.config.basta_categories;
+  assert.equal(drawn.length, 10, 'UN mixed saves a 10-key sample');
+  assert.equal(new Set(drawn).size, 10, 'sample keys are distinct');
+  assert.deepEqual(chipKeys(tree), drawn, 'the visible sample is the saved one');
+  assert.equal(chipNodes(tree).length, 10);
+  assert.equal(buttonWithText(tree, 'Otra muestra').length, 1, 'UN mixed offers Otra muestra');
+
+  // Switching back to classic writes the six fixed keys.
+  click(radioByMode(tree, 'trad'));
+  await settle();
+  const trad = m.supabase.updates.at(-1);
+  assert.deepEqual(trad.payload.config.basta_categories, FIXED_KEYS);
+  assert.deepEqual(chipKeys(tree), FIXED_KEYS);
+  assert.equal(buttonWithText(tree, 'Otra muestra').length, 0);
 });
 
-test('basta-config Lanzar dado saves game+mode then calls basta_roll once even on double tap', async () => {
+test('basta-config UN mixed keeps the saved shared sample and Otra muestra redraws and saves it merged', async () => {
   m.supabase.room = ROOM({
-    config: { basta_mode: 'revoltijo', keep_me: 'yes' },
+    config: {
+      game: 'basta',
+      basta_mode: 'revoltijo',
+      keep_me: 'yes',
+      basta_categories: MIXED_KEYS,
+    },
+  });
+  const tree = m.screens['basta-config']();
+  await settle();
+
+  assert.equal(m.supabase.updates.length, 0, 'a valid saved sample is not rewritten on mount');
+  assert.deepEqual(chipKeys(tree), MIXED_KEYS, 'everyone previews the saved sample');
+  assert.equal(chipNodes(tree).length, 10);
+
+  click(buttonWithText(tree, 'Otra muestra')[0]);
+  await settle();
+  const last = m.supabase.updates.at(-1);
+  assert.ok(last, 'Otra muestra saves the new sample');
+  const next = last.payload.config.basta_categories;
+  assert.equal(next.length, 10);
+  assert.equal(new Set(next).size, 10);
+  assert.notDeepEqual(next, MIXED_KEYS, 'Otra muestra draws a different sample');
+  assert.equal(last.payload.config.keep_me, 'yes');
+  assert.equal(last.payload.config.game, 'basta');
+  assert.equal(last.payload.config.basta_mode, 'revoltijo');
+  assert.deepEqual(chipKeys(tree), next, 'chips follow the saved sample');
+});
+
+test('basta-config UN mixed draws and saves a shared sample when config has none yet', async () => {
+  m.supabase.room = ROOM({
+    config: { game: 'basta', basta_mode: 'revoltijo', keep_me: 'yes' },
+  });
+  const tree = m.screens['basta-config']();
+  await settle();
+
+  assert.equal(m.supabase.updates.length, 1, 'missing sample is drawn and saved once');
+  const saved = m.supabase.updates[0].payload.config;
+  assert.equal(saved.basta_mode, 'revoltijo');
+  assert.equal(saved.keep_me, 'yes');
+  assert.equal(saved.basta_categories.length, 10);
+  assert.equal(new Set(saved.basta_categories).size, 10);
+  assert.deepEqual(chipKeys(tree), saved.basta_categories);
+  assert.equal(buttonWithText(tree, 'Otra muestra').length, 1);
+});
+
+test('basta-config Lanzar dado saves game+mode+categories then calls basta_roll once even on double tap', async () => {
+  m.supabase.room = ROOM({
+    config: { basta_mode: 'revoltijo', keep_me: 'yes', basta_categories: MIXED_KEYS },
   });
   const tree = m.screens['basta-config']();
   await settle();
@@ -556,13 +631,14 @@ test('basta-config Lanzar dado saves game+mode then calls basta_roll once even o
     game: 'basta',
     basta_mode: 'revoltijo',
     keep_me: 'yes',
-  }, 'game and current mode are saved merged before rolling');
+    basta_categories: MIXED_KEYS,
+  }, 'game, current mode and shared sample are saved merged before rolling');
 
   release();
   await settle();
 
   assert.equal(m.supabase.rpcCalls.length, 1, 'still one roll after the RPC settles');
-  assert.deepEqual(m.goCalls, [{ name: 'basta-game', params: {} }]);
+  assert.deepEqual(m.goCalls, [{ name: 'basta-game', params: { animate: true } }]);
   assert.equal(m.supabase.channels[0]?.unsubscribed, true, 'config watcher closes on success');
 });
 
@@ -584,7 +660,7 @@ test('basta-config roll error shows calm Spanish copy and never renders raw serv
   assert.equal(m.goCalls.length, 0, 'a failed roll stays on the config screen');
 });
 
-test('basta-config routes non-host away and sends a playing room to basta-game', async () => {
+test('basta-config routes non-host away and sends playing/result rooms to the right Basta screens', async () => {
   m.state.isHost = false;
   m.supabase.room = ROOM();
   m.screens['basta-config']();
@@ -597,15 +673,28 @@ test('basta-config routes non-host away and sends a playing room to basta-game',
   m.supabase.room = ROOM({ state: 'playing' });
   m.screens['basta-config']();
   await settle();
-  assert.deepEqual(m.goCalls, [{ name: 'basta-game', params: {} }], 'non-lobby playing room routes to the game');
+  assert.deepEqual(m.goCalls, [{ name: 'basta-play', params: {} }], 'playing room routes to the answer sheet');
+
+  m.goCalls.length = 0;
+  m.supabase = makeSupabase();
+  m.supabase.room = ROOM({ state: 'result' });
+  m.screens['basta-config']();
+  await settle();
+  assert.deepEqual(m.goCalls, [{ name: 'basta-result', params: {} }], 'result room routes to the points table');
 });
 
 // ---- basta-game ------------------------------------------------------------
 
 test('basta-game renders the rolled letter big and the chosen mode for both modes, with no sheet or score yet', async () => {
   m.supabase.room = ROOM({
-    state: 'playing',
-    config: { game: 'basta', basta_mode: 'trad', basta_letter: 'A', basta_rolled_at: '2026-01-01T10:05:00.000Z' },
+    state: 'lobby',
+    config: {
+      game: 'basta',
+      basta_mode: 'trad',
+      basta_letter: 'A',
+      basta_rolled_at: '2026-01-01T10:05:00.000Z',
+      basta_categories: FIXED_KEYS,
+    },
   });
   const tree = m.screens['basta-game']();
   await settle();
@@ -614,43 +703,115 @@ test('basta-game renders the rolled letter big and the chosen mode for both mode
   assert.ok(hasClass(tree, 'basta-game'), 'root exposes the game screen scope');
   const letter = byClass(tree, 'basta-die-letter')[0];
   assert.equal(norm(textOf(letter)), 'A', 'rolled letter is the hero');
-  assert.match(norm(textOf(tree)), /Basta tradicional/);
+  assert.match(norm(textOf(tree)), /Basta clásico/);
   assert.match(norm(textOf(tree)), /La letra es/);
+  assert.deepEqual(chipKeys(tree), FIXED_KEYS);
 
-  assert.equal(byClass(tree, 'basta-hoja').length, 0, 'no answer sheet yet');
+  assert.equal(byClass(tree, 'basta-hoja').length, 0, 'no answer sheet on the letter screen');
   assert.equal(byClass(tree, 'basta-row').length, 0);
   assert.equal(byClass(tree, 'basta-answer').length, 0);
   assert.equal(findAll(tree, (n) => n.tag === 'input' || n.tag === 'textarea').length, 0);
   assert.equal(buttonWithText(tree, 'Otra ronda').length, 0);
   assert.doesNotMatch(norm(textOf(tree)), /puntaje|marcador|\bscore\b/i);
 
-  // Revoltijo with Ñ from the Spanish alphabet.
+  // UN mixed with Ñ from the Spanish alphabet.
   resetState();
   m.supabase = makeSupabase();
   m.supabase.room = ROOM({
-    state: 'playing',
-    config: { game: 'basta', basta_mode: 'revoltijo', basta_letter: 'Ñ', basta_rolled_at: '2026-01-01T10:05:00.000Z' },
+    state: 'lobby',
+    config: {
+      game: 'basta',
+      basta_mode: 'revoltijo',
+      basta_letter: 'Ñ',
+      basta_rolled_at: '2026-01-01T10:05:00.000Z',
+      basta_categories: MIXED_KEYS,
+    },
   });
   const tree2 = m.screens['basta-game']();
   await settle();
   assert.equal(norm(textOf(byClass(tree2, 'basta-die-letter')[0])), 'Ñ');
-  assert.match(norm(textOf(tree2)), /Revoltijo/);
+  assert.match(norm(textOf(tree2)), /UN mixed/);
+  assert.deepEqual(chipKeys(tree2), MIXED_KEYS);
   assert.equal(byClass(tree2, 'basta-hoja').length, 0);
   assert.equal(findAll(tree2, (n) => n.tag === 'input' || n.tag === 'textarea').length, 0);
 });
 
-test('basta-game shows a calm waiting state without a letter and follows the room live', async () => {
+test('basta-game shows the round categories as read-only chips with label fallback for unknown keys', async () => {
   m.supabase.room = ROOM({
-    state: 'playing',
-    config: { game: 'basta', basta_mode: 'revoltijo' },
+    state: 'lobby',
+    config: {
+      game: 'basta',
+      basta_mode: 'revoltijo',
+      basta_letter: 'M',
+      basta_rolled_at: '2026-01-01T10:05:00.000Z',
+      basta_categories: ['nombre', 'color', 'categoria-inventada'],
+    },
   });
   const tree = m.screens['basta-game']();
   await settle();
 
-  const copy = norm(textOf(tree));
-  assert.match(copy, /Esperando/, 'waiting state is explicit and calm');
-  assert.match(copy, /Revoltijo/);
-  assert.equal(byClass(tree, 'basta-hoja').length, 0);
+  const chips = chipNodes(tree);
+  assert.equal(chips.length, 3);
+  assert.deepEqual(chips.map((chip) => norm(textOf(chip))), [
+    'Nombre',
+    'Color',
+    'categoria-inventada',
+  ], 'known labels come from categories.js and unknown keys fall back to the key');
+  assert.equal(findAll(tree, (n) => n.tag === 'input' || n.tag === 'textarea').length, 0, 'chips are read-only');
+});
+
+test('basta-game first roll animates when entered with { animate: true } even with an older timestamp', async () => {
+  m.supabase.room = ROOM({
+    state: 'lobby',
+    config: {
+      game: 'basta',
+      basta_mode: 'trad',
+      basta_letter: 'A',
+      basta_rolled_at: '2026-01-01T10:05:00.000Z',
+      basta_categories: FIXED_KEYS,
+    },
+  });
+  const tree = m.screens['basta-game']({ animate: true });
+  await settle();
+
+  const ticket = byClass(tree, 'basta-die-ticket')[0];
+  assert.equal(ticket.getAttribute('data-state'), 'rolling', 'first roll animates from the config handoff');
+  assert.ok(m.timeouts.length > 0, 'spin ticks are scheduled');
+  flushSpin();
+  assert.equal(ticket.getAttribute('data-state'), 'ready');
+  assert.equal(norm(textOf(byClass(tree, 'basta-die-letter')[0])), 'A');
+});
+
+test('basta-game first roll animates when being mounted with a fresh basta_rolled_at', async () => {
+  m.supabase.room = ROOM({
+    state: 'lobby',
+    config: {
+      game: 'basta',
+      basta_mode: 'trad',
+      basta_letter: 'B',
+      basta_rolled_at: new Date().toISOString(),
+      basta_categories: FIXED_KEYS,
+    },
+  });
+  const tree = m.screens['basta-game']();
+  await settle();
+
+  const ticket = byClass(tree, 'basta-die-ticket')[0];
+  assert.equal(ticket.getAttribute('data-state'), 'rolling', 'a fresh roll animates on mount');
+  assert.ok(m.timeouts.length > 0);
+  flushSpin();
+  assert.equal(ticket.getAttribute('data-state'), 'ready');
+  assert.equal(norm(textOf(byClass(tree, 'basta-die-letter')[0])), 'B');
+});
+
+test('basta-game shows waiting and follows the room live while in lobby', async () => {
+  m.supabase.room = ROOM({
+    state: 'lobby',
+    config: { game: 'basta', basta_mode: 'revoltijo', basta_letter: 'A', basta_rolled_at: '2026-01-01T10:00:00.000Z' },
+  });
+  const tree = m.screens['basta-game']();
+  await settle();
+  assert.equal(norm(textOf(byClass(tree, 'basta-die-letter')[0])), 'A');
 
   const channel = m.supabase.channels.find((ch) =>
     ch.handlers.some((h) => h.filter?.table === 'rooms'));
@@ -660,7 +821,7 @@ test('basta-game shows a calm waiting state without a letter and follows the roo
   handler({
     eventType: 'UPDATE',
     new: ROOM({
-      state: 'playing',
+      state: 'lobby',
       config: { game: 'basta', basta_mode: 'revoltijo', basta_letter: 'M', basta_rolled_at: '2026-01-01T10:05:00.000Z' },
     }),
   });
@@ -671,13 +832,13 @@ test('basta-game shows a calm waiting state without a letter and follows the roo
 
   assert.equal(norm(textOf(byClass(tree, 'basta-die-letter')[0])), 'M');
   assert.equal(byClass(tree, 'basta-game-waiting')[0]?.hidden, true, 'waiting notice hides once the letter lands');
-  assert.match(norm(textOf(tree)), /Revoltijo/);
+  assert.match(norm(textOf(tree)), /UN mixed/);
 });
 
-test('basta-game host in lobby can re-roll safely and then start the round; actions disappear once playing', async () => {
+test('basta-game host in lobby can re-roll safely and then start the round into basta-play', async () => {
   m.supabase.room = ROOM({
     state: 'lobby',
-    config: { game: 'basta', basta_mode: 'trad', basta_letter: 'A' },
+    config: { game: 'basta', basta_mode: 'trad', basta_letter: 'A', basta_categories: FIXED_KEYS },
   });
   const tree = m.screens['basta-game']();
   await settle();
@@ -710,15 +871,13 @@ test('basta-game host in lobby can re-roll safely and then start the round; acti
   assert.equal(buttonWithText(tree, 'Tirar de nuevo').length, 1, 'host can re-roll again while still in lobby');
   assert.equal(buttonWithText(tree, 'Iniciar partida').length, 1);
 
-  // Start: calls basta_start, room flips to playing and host actions disappear.
+  // Start: calls basta_start and routes to the answer sheet.
   click(buttonWithText(tree, 'Iniciar partida')[0]);
   await settle();
   assert.equal(m.supabase.rpcCalls.length, 2);
   assert.deepEqual(m.supabase.rpcCalls[1], { name: 'basta_start', args: { p_code: 'B4ST' } });
-  assert.equal(norm(textOf(byClass(tree, 'basta-die-letter')[0])), 'C', 'letter stays as the round letter');
-  assert.equal(buttonWithText(tree, 'Tirar de nuevo').length, 0, 're-roll action disappears once playing');
-  assert.equal(buttonWithText(tree, 'Iniciar partida').length, 0, 'start action disappears once playing');
-  assert.equal(byClass(tree, 'basta-game-actions')[0].hidden, true);
+  assert.deepEqual(m.goCalls, [{ name: 'basta-play', params: {} }]);
+  assert.equal(m.supabase.channels[0]?.unsubscribed, true, 'game watcher closes on start');
 });
 
 test('basta-game non-host in lobby sees the letter and a calm waiting state with no host buttons', async () => {
@@ -727,13 +886,19 @@ test('basta-game non-host in lobby sees the letter and a calm waiting state with
   m.supabase.room = ROOM({
     host_id: 'u1',
     state: 'lobby',
-    config: { game: 'basta', basta_mode: 'revoltijo', basta_letter: 'Ñ' },
+    config: {
+      game: 'basta',
+      basta_mode: 'revoltijo',
+      basta_letter: 'Ñ',
+      basta_rolled_at: '2026-01-01T10:05:00.000Z',
+      basta_categories: MIXED_KEYS,
+    },
   });
   const tree = m.screens['basta-game']();
   await settle();
 
   assert.equal(norm(textOf(byClass(tree, 'basta-die-letter')[0])), 'Ñ');
-  assert.match(norm(textOf(tree)), /Revoltijo/);
+  assert.match(norm(textOf(tree)), /UN mixed/);
   const waiting = byClass(tree, 'basta-game-waiting')[0];
   assert.equal(waiting.hidden, false);
   assert.match(norm(textOf(waiting)), /Esperando al host/);
@@ -741,22 +906,50 @@ test('basta-game non-host in lobby sees the letter and a calm waiting state with
   assert.equal(buttonWithText(tree, 'Iniciar partida').length, 0, 'non-host has no start button');
 });
 
-test('basta-game host in a playing room has no re-roll/start buttons and keeps the letter', async () => {
+test('basta-game routes playing rooms to basta-play and result rooms to basta-result once', async () => {
   m.supabase.room = ROOM({
     state: 'playing',
-    config: { game: 'basta', basta_mode: 'trad', basta_letter: 'A' },
+    config: { game: 'basta', basta_mode: 'trad', basta_letter: 'A', basta_categories: FIXED_KEYS },
   });
-  const tree = m.screens['basta-game']();
+  m.screens['basta-game']();
   await settle();
-  assert.equal(norm(textOf(byClass(tree, 'basta-die-letter')[0])), 'A');
-  assert.equal(buttonWithText(tree, 'Tirar de nuevo').length, 0);
-  assert.equal(buttonWithText(tree, 'Iniciar partida').length, 0);
+  assert.deepEqual(m.goCalls, [{ name: 'basta-play', params: {} }], 'playing room leaves the letter screen');
+
+  m.goCalls.length = 0;
+  m.supabase = makeSupabase();
+  m.supabase.room = ROOM({
+    state: 'result',
+    config: { game: 'basta', basta_mode: 'trad', basta_letter: 'A', basta_categories: FIXED_KEYS },
+  });
+  m.screens['basta-game']();
+  await settle();
+  assert.deepEqual(m.goCalls, [{ name: 'basta-result', params: {} }], 'result room leaves the letter screen');
+
+  // A live flip from lobby to playing routes exactly once.
+  m.goCalls.length = 0;
+  m.supabase = makeSupabase();
+  m.supabase.room = ROOM({
+    state: 'lobby',
+    config: { game: 'basta', basta_mode: 'trad', basta_letter: 'A', basta_categories: FIXED_KEYS },
+  });
+  m.screens['basta-game']();
+  await settle();
+  const update = roomHandler();
+  update({
+    eventType: 'UPDATE',
+    new: ROOM({ state: 'playing', config: { game: 'basta', basta_mode: 'trad', basta_letter: 'A', basta_categories: FIXED_KEYS } }),
+  });
+  update({
+    eventType: 'UPDATE',
+    new: ROOM({ state: 'playing', config: { game: 'basta', basta_mode: 'trad', basta_letter: 'A', basta_categories: FIXED_KEYS } }),
+  });
+  assert.deepEqual(m.goCalls, [{ name: 'basta-play', params: {} }], 'no double navigation loops');
 });
 
 test('basta-game re-roll error shows calm Spanish copy and never renders raw server text', async () => {
   m.supabase.room = ROOM({
     state: 'lobby',
-    config: { game: 'basta', basta_mode: 'trad', basta_letter: 'A' },
+    config: { game: 'basta', basta_mode: 'trad', basta_letter: 'A', basta_categories: FIXED_KEYS },
   });
   m.supabase.rpcError = {
     message: 'duplicate key value violates unique constraint "rooms_pkey" (SQLSTATE 23505)',
@@ -776,17 +969,24 @@ test('basta-game re-roll error shows calm Spanish copy and never renders raw ser
 
 test('basta-game rolling a new letter animates through the alphabet and settles on the real letter', async () => {
   m.supabase.room = ROOM({
-    state: 'playing',
-    config: { game: 'basta', basta_mode: 'trad' },
+    state: 'lobby',
+    config: {
+      game: 'basta',
+      basta_mode: 'trad',
+      basta_letter: 'A',
+      basta_rolled_at: '2026-01-01T10:00:00.000Z',
+      basta_categories: FIXED_KEYS,
+    },
   });
   const tree = m.screens['basta-game']();
   await settle();
+  assert.equal(m.timeouts.length, 0, 'old letter mounts settled');
 
   roomHandler()({
     eventType: 'UPDATE',
     new: ROOM({
-      state: 'playing',
-      config: { game: 'basta', basta_mode: 'trad', basta_letter: 'M', basta_rolled_at: '2026-01-01T10:05:00.000Z' },
+      state: 'lobby',
+      config: { game: 'basta', basta_mode: 'trad', basta_letter: 'M', basta_rolled_at: '2026-01-01T10:05:00.000Z', basta_categories: FIXED_KEYS },
     }),
   });
 
@@ -806,7 +1006,7 @@ test('basta-game rolling a new letter animates through the alphabet and settles 
   assert.equal(ticket.getAttribute('data-state'), 'ready', 'settles on the real letter');
   assert.equal(norm(textOf(letter)), 'M');
   assert.equal(m.timeouts.length, 0, 'no looping timer after landing');
-  assert.match(norm(textOf(tree)), /Basta tradicional/);
+  assert.match(norm(textOf(tree)), /Basta clásico/);
 });
 
 test('basta-game a basta_rolled_at change animates again and ends on the new letter', async () => {
@@ -848,16 +1048,22 @@ test('basta-game a basta_rolled_at change animates again and ends on the new let
   assert.equal(norm(textOf(byClass(tree, 'basta-die-letter')[0])), 'C');
 });
 
-test('basta-game already-rolled mount stays settled and reduced motion lands immediately without a timer', async () => {
+test('basta-game old rolled_at mounts settled and reduced motion lands immediately without a timer', async () => {
   m.supabase.room = ROOM({
-    state: 'playing',
-    config: { game: 'basta', basta_mode: 'trad', basta_letter: 'Ñ', basta_rolled_at: '2026-01-01T10:05:00.000Z' },
+    state: 'lobby',
+    config: {
+      game: 'basta',
+      basta_mode: 'trad',
+      basta_letter: 'Ñ',
+      basta_rolled_at: '2026-01-01T10:05:00.000Z',
+      basta_categories: FIXED_KEYS,
+    },
   });
   const tree = m.screens['basta-game']();
   await settle();
   assert.equal(norm(textOf(byClass(tree, 'basta-die-letter')[0])), 'Ñ');
   assert.equal(byClass(tree, 'basta-die-ticket')[0].getAttribute('data-state'), 'ready');
-  assert.equal(m.timeouts.length, 0, 'late join / reload does not start the cycling timer');
+  assert.equal(m.timeouts.length, 0, 'late join / reload with an old letter does not spin');
 
   resetState();
   m.supabase = makeSupabase();
@@ -865,18 +1071,17 @@ test('basta-game already-rolled mount stays settled and reduced motion lands imm
   m.clearedTimeouts.length = 0;
   window.matchMedia = (query) => ({ matches: query.includes('prefers-reduced-motion: reduce') });
   m.supabase.room = ROOM({
-    state: 'playing',
-    config: { game: 'basta', basta_mode: 'trad' },
+    state: 'lobby',
+    config: {
+      game: 'basta',
+      basta_mode: 'trad',
+      basta_letter: 'R',
+      basta_rolled_at: new Date().toISOString(),
+      basta_categories: FIXED_KEYS,
+    },
   });
-  const tree2 = m.screens['basta-game']();
+  const tree2 = m.screens['basta-game']({ animate: true });
   await settle();
-  roomHandler()({
-    eventType: 'UPDATE',
-    new: ROOM({
-      state: 'playing',
-      config: { game: 'basta', basta_mode: 'trad', basta_letter: 'R', basta_rolled_at: '2026-01-01T10:06:00.000Z' },
-    }),
-  });
   assert.equal(
     norm(textOf(byClass(tree2, 'basta-die-letter')[0])),
     'R',
@@ -888,15 +1093,21 @@ test('basta-game already-rolled mount stays settled and reduced motion lands imm
 
 test('basta-game leaving mid-spin clears the animation timers', async () => {
   m.supabase.room = ROOM({
-    state: 'playing',
-    config: { game: 'basta', basta_mode: 'trad' },
+    state: 'lobby',
+    config: {
+      game: 'basta',
+      basta_mode: 'trad',
+      basta_letter: 'A',
+      basta_rolled_at: '2026-01-01T10:00:00.000Z',
+      basta_categories: FIXED_KEYS,
+    },
   });
   const tree = m.screens['basta-game']();
   await settle();
   roomHandler()({
     eventType: 'UPDATE',
     new: ROOM({
-      state: 'playing',
+      state: 'lobby',
       config: { game: 'basta', basta_mode: 'trad', basta_letter: 'S', basta_rolled_at: '2026-01-01T10:07:00.000Z' },
     }),
   });
@@ -915,8 +1126,14 @@ test('basta-game leaving mid-spin clears the animation timers', async () => {
 
 test('basta-game leaving the screen (back action and page leave) clears timers and subscriptions', async () => {
   m.supabase.room = ROOM({
-    state: 'playing',
-    config: { game: 'basta', basta_mode: 'trad', basta_letter: 'A' },
+    state: 'lobby',
+    config: {
+      game: 'basta',
+      basta_mode: 'trad',
+      basta_letter: 'A',
+      basta_rolled_at: '2026-01-01T10:00:00.000Z',
+      basta_categories: FIXED_KEYS,
+    },
   });
   const tree = m.screens['basta-game']();
   await settle();
@@ -943,8 +1160,8 @@ test('basta-game leaving the screen (back action and page leave) clears timers a
   m.pageLeave.length = 0;
   m.supabase = makeSupabase();
   m.supabase.room = ROOM({
-    state: 'playing',
-    config: { game: 'basta', basta_mode: 'trad', basta_letter: 'B' },
+    state: 'lobby',
+    config: { game: 'basta', basta_mode: 'trad', basta_letter: 'B', basta_categories: FIXED_KEYS },
   });
   m.screens['basta-game']();
   await settle();

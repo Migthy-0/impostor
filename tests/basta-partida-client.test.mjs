@@ -1,0 +1,822 @@
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+
+/**
+ * Mounts the real Basta online round screens (basta-play + basta-result) in
+ * Node with a fake DOM, fake Supabase and mocked shared modules. Covers the
+ * answer sheet, draft/debounced saving, «Terminé», progress, result points
+ * table and room routing/cleanup (S3, S4, S6).
+ */
+
+// ---- minimal fake DOM ------------------------------------------------------
+
+function flatten(kids) {
+  return kids.flat(Infinity).filter((k) => k !== null && k !== undefined && k !== false);
+}
+
+function makeNode(tag) {
+  let classSet = new Set();
+  const node = {
+    tag,
+    tagName: String(tag).toUpperCase(),
+    nodeType: 1,
+    children: [],
+    parentNode: null,
+    _attrs: new Map(),
+    _listeners: new Map(),
+    style: {},
+    value: '',
+    disabled: false,
+    hidden: false,
+    tabIndex: 0,
+    id: '',
+    dataset: {},
+    get textContent() {
+      return this.children.map((c) => (c && typeof c === 'object' ? c.textContent : String(c))).join('');
+    },
+    set textContent(v) {
+      this.children = [String(v ?? '')];
+    },
+    get className() {
+      return [...classSet].join(' ');
+    },
+    set className(v) {
+      classSet = new Set(String(v ?? '').split(/\s+/).filter(Boolean));
+    },
+    classList: {
+      add(...tokens) { for (const t of tokens) if (t) classSet.add(t); },
+      remove(...tokens) { for (const t of tokens) classSet.delete(t); },
+      toggle(token, force) {
+        const on = force === undefined ? !classSet.has(token) : Boolean(force);
+        if (on) classSet.add(token);
+        else classSet.delete(token);
+        return on;
+      },
+      contains(token) { return classSet.has(token); },
+    },
+    setAttribute(k, v) {
+      const key = String(k);
+      this._attrs.set(key, String(v));
+      if (key === 'class') this.className = v;
+      else if (key === 'id') this.id = String(v);
+      else if (key === 'hidden') this.hidden = true;
+      else if (key === 'disabled') this.disabled = true;
+      else if (key === 'tabindex') this.tabIndex = Number(v);
+      else if (key.startsWith('data-')) {
+        const prop = key.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+        this.dataset[prop] = String(v);
+      }
+    },
+    getAttribute(k) {
+      return this._attrs.has(k) ? this._attrs.get(k) : null;
+    },
+    hasAttribute(k) { return this._attrs.has(k); },
+    removeAttribute(k) {
+      this._attrs.delete(k);
+      if (k === 'hidden') this.hidden = false;
+      if (k === 'disabled') this.disabled = false;
+    },
+    addEventListener(type, fn) {
+      const arr = this._listeners.get(type) ?? [];
+      arr.push(fn);
+      this._listeners.set(type, arr);
+    },
+    removeEventListener(type, fn) {
+      const arr = this._listeners.get(type) ?? [];
+      this._listeners.set(type, arr.filter((f) => f !== fn));
+    },
+    dispatchEvent(event) {
+      const ev = typeof event === 'string' ? { type: event } : event;
+      ev.preventDefault ??= () => {};
+      for (const fn of [...(this._listeners.get(ev.type) ?? [])]) fn(ev);
+    },
+    focus() {
+      if (globalThis.document) globalThis.document.activeElement = this;
+    },
+    blur() {
+      this.dispatchEvent({ type: 'blur' });
+    },
+    append(...kids) {
+      for (const kid of flatten(kids)) {
+        if (typeof kid === 'object') {
+          kid.parentNode = this;
+          this.children.push(kid);
+        } else {
+          this.children.push(String(kid));
+        }
+      }
+    },
+    prepend(...kids) {
+      this.children.unshift(...flatten(kids));
+    },
+    insertBefore(newNode, ref) {
+      const idx = ref == null ? -1 : this.children.indexOf(ref);
+      if (idx === -1) this.children.push(newNode);
+      else this.children.splice(idx, 0, newNode);
+      newNode.parentNode = this;
+      return newNode;
+    },
+    replaceChildren(...kids) {
+      this.children = flatten(kids);
+      for (const kid of this.children) {
+        if (kid && typeof kid === 'object') kid.parentNode = this;
+      }
+    },
+    remove() {
+      if (!this.parentNode) return;
+      this.parentNode.children = this.parentNode.children.filter((c) => c !== this);
+      this.parentNode = null;
+    },
+    contains(other) {
+      if (other === this) return true;
+      return this.children.some((c) => c && typeof c === 'object' && c.contains?.(other));
+    },
+    querySelector() { return null; },
+  };
+  return node;
+}
+
+function makeEl(tag, attrs = {}, ...children) {
+  const node = makeNode(tag);
+  for (const [k, v] of Object.entries(attrs ?? {})) {
+    if (k === 'class') node.className = v;
+    else if (k.startsWith('on') && typeof v === 'function') {
+      node.addEventListener(k.slice(2), v);
+    } else if (typeof v === 'boolean') {
+      if (v) node.setAttribute(k, '');
+    } else if (v !== null && v !== undefined) {
+      node.setAttribute(k, v);
+    }
+  }
+  node.append(...children);
+  return node;
+}
+
+function findAll(node, match, out = []) {
+  if (!node || typeof node !== 'object') return out;
+  if (match(node)) out.push(node);
+  for (const c of node.children ?? []) findAll(c, match, out);
+  return out;
+}
+
+const hasClass = (node, cls) => Boolean(node.classList?.contains?.(cls));
+const byClass = (root, cls) => findAll(root, (n) => hasClass(n, cls));
+const buttonWithText = (root, label) =>
+  findAll(root, (n) => n.tag === 'button' && textOf(n).includes(label));
+const click = (node) => {
+  assert.ok(node, 'clicked node is missing');
+  node.dispatchEvent({ type: 'click' });
+};
+const norm = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
+
+function textOf(node) {
+  if (node === null || node === undefined) return '';
+  if (typeof node !== 'object') return String(node);
+  return (node.children ?? []).map(textOf).join(' ');
+}
+
+// ---- fake localStorage -----------------------------------------------------
+
+function makeStorage(initial = {}) {
+  const store = new Map(Object.entries(initial));
+  return {
+    getItem(k) { return store.has(k) ? store.get(k) : null; },
+    setItem(k, v) { store.set(k, String(v)); },
+    removeItem(k) { store.delete(k); },
+    snapshot() { return Object.fromEntries(store); },
+    clear() { store.clear(); },
+  };
+}
+
+// ---- fake Supabase ---------------------------------------------------------
+
+function makeSupabase() {
+  const client = {
+    room: null,
+    readError: null,
+    rpcCalls: [],
+    rpcHandlers: {},
+    progress: [],
+    scores: [],
+    channels: [],
+    from(table) {
+      const q = { table, select: null, filters: [] };
+      const clone = (row) => (row
+        ? { ...row, config: row.config && typeof row.config === 'object' ? { ...row.config } : row.config }
+        : row);
+      const resolve = async () => {
+        if (table === 'rooms') {
+          if (client.readError) return { data: null, error: client.readError };
+          return { data: clone(client.room), error: null };
+        }
+        return { data: null, error: null };
+      };
+      const builder = {
+        select(cols) { q.select = cols; return builder; },
+        eq(col, val) { q.filters.push([col, val]); return builder; },
+        order() { return builder; },
+        maybeSingle() { return resolve(); },
+        single() { return resolve(); },
+        then(onFulfilled, onRejected) {
+          return resolve().then(onFulfilled, onRejected);
+        },
+      };
+      return builder;
+    },
+    async rpc(name, args) {
+      client.rpcCalls.push({ name, args });
+      if (typeof client.rpcHandlers[name] === 'function') {
+        return client.rpcHandlers[name](args);
+      }
+      if (name === 'basta_progress') return { data: client.progress, error: null };
+      if (name === 'basta_scores') return { data: client.scores, error: null };
+      if (name === 'basta_answer') return { data: null, error: null };
+      return { data: null, error: null };
+    },
+    channel(name) {
+      const ch = {
+        name,
+        handlers: [],
+        unsubscribed: false,
+        on(type, filter, cb) { ch.handlers.push({ type, filter, cb }); return ch; },
+        subscribe() { return ch; },
+        unsubscribe() { ch.unsubscribed = true; return ch; },
+      };
+      client.channels.push(ch);
+      return ch;
+    },
+    auth: { getUser: async () => ({ data: { user: null } }) },
+  };
+  return client;
+}
+
+// ---- module mocks ----------------------------------------------------------
+
+const m = {
+  screens: {},
+  goCalls: [],
+  leaveCalls: 0,
+  heartbeats: 0,
+  heartbeatStops: 0,
+  watchStops: 0,
+  hostWatch: null,
+  intervals: [],
+  cleared: [],
+  timeouts: [],
+  clearedTimeouts: [],
+  pageLeave: [],
+  state: {
+    playerId: 'u1',
+    playerName: 'Mari',
+    playerAvatar: null,
+    roomCode: 'B4ST',
+    isHost: true,
+    game: 'basta',
+    room: null,
+    roomPlayers: [],
+    channel: null,
+    notice: null,
+  },
+  supabase: makeSupabase(),
+  el: makeEl,
+  musicButton: () => makeEl('button', { class: 'music-btn', type: 'button', 'aria-label': 'Música' }),
+  storage: makeStorage(),
+};
+globalThis.__bastaPartida = m;
+
+const SUPABASE_SRC = `
+const g = () => globalThis.__bastaPartida;
+export const supabase = new Proxy({}, {
+  get(_t, prop) { return g().supabase[prop]; },
+  set(_t, prop, v) { g().supabase[prop] = v; return true; },
+});
+export const freshChannel = (name) => g().supabase.channel(name);
+`;
+const UI_SRC = `
+const g = () => globalThis.__bastaPartida;
+export function registerScreen(name, render) { g().screens[name] = render; }
+export function go(name, params = {}) { g().goCalls.push({ name, params }); }
+export function el(tag, attrs, ...children) { return g().el(tag, attrs, ...children); }
+export function musicButton() { return g().musicButton(); }
+export function topbar(backTo, label = 'Volver') {
+  const nav = g().el('nav', { class: 'topbar' });
+  nav.append(g().el('button', { class: 'btn ghost back', type: 'button', onclick: backTo }, g().el('span', {}, label)));
+  nav.append(g().musicButton());
+  return nav;
+}
+`;
+const STATE_SRC = `
+const g = () => globalThis.__bastaPartida;
+export const state = g().state;
+export function saveSession() {}
+export async function leaveRoom() { g().leaveCalls += 1; }
+export function isRoomDeleted(payload) {
+  return payload?.eventType === 'DELETE' || (!!payload?.old && !payload?.new);
+}
+export function startRoomHeartbeat() { g().heartbeats += 1; }
+export function stopRoomHeartbeat() { g().heartbeatStops += 1; }
+export function startHostWatch(code, onGone) { g().hostWatch = onGone; }
+export function stopHostWatch() { g().watchStops += 1; }
+`;
+const ICONS_SRC = `
+const g = () => globalThis.__bastaPartida;
+export const icons = new Proxy({}, {
+  get(_t, prop) { return (cls) => g().el('svg', { class: cls || 'ic', 'data-icon': prop }); },
+});
+export const CATEGORY_ICONS = {};
+`;
+const LIFECYCLE_SRC = `
+const g = () => globalThis.__bastaPartida;
+let seq = 1;
+export function pageInterval(fn, ms) {
+  const id = seq++;
+  const entry = { id, fn, ms, cleared: false };
+  g().intervals.push(entry);
+  return id;
+}
+export function clearPageInterval(id) {
+  g().cleared.push(id);
+  const entry = g().intervals.find((it) => it.id === id);
+  if (entry) entry.cleared = true;
+}
+export function pageTimeout(fn, ms) {
+  const id = seq++;
+  const entry = { id, fn, ms, cleared: false, ran: false };
+  g().timeouts.push(entry);
+  return id;
+}
+export function clearPageTimeout(id) {
+  g().clearedTimeouts.push(id);
+  const entry = g().timeouts.find((it) => it.id === id);
+  if (entry) entry.cleared = true;
+}
+export function onPageLeave(fn) {
+  g().pageLeave.push(fn);
+  return () => {};
+}
+`;
+
+function pickMock(url) {
+  if (url.endsWith('/src/shared/supabase.js')) return SUPABASE_SRC;
+  if (url.endsWith('/src/shared/ui.js')) return UI_SRC;
+  if (url.endsWith('/src/shared/state.js')) return STATE_SRC;
+  if (url.endsWith('/src/shared/icons.js')) return ICONS_SRC;
+  if (url.endsWith('/src/shared/lifecycle.js')) return LIFECYCLE_SRC;
+  if (url.endsWith('/src/games/basta/basta.css')) return 'export {};';
+  return null;
+}
+registerHooks({
+  load(url, context, nextLoad) {
+    const source = pickMock(url);
+    if (source != null) return { format: 'module', shortCircuit: true, source };
+    return nextLoad(url, context);
+  },
+});
+
+const doc = {
+  activeElement: null,
+  createElement(tag) { return makeNode(tag); },
+  createTextNode(t) { return String(t); },
+  querySelector() { return null; },
+  addEventListener() {},
+  removeEventListener() {},
+  body: { append() {}, remove() {} },
+};
+Object.defineProperty(globalThis, 'document', { value: doc, configurable: true });
+Object.defineProperty(globalThis, 'window', {
+  value: { location: { href: '' }, scrollTo() {}, matchMedia: () => ({ matches: false }) },
+  configurable: true,
+});
+Object.defineProperty(globalThis, 'localStorage', {
+  get() { return m.storage; },
+  configurable: true,
+});
+
+await import('../src/games/basta/screens/play.js');
+await import('../src/games/basta/screens/result.js');
+
+async function settle(rounds = 12) {
+  for (let i = 0; i < rounds; i += 1) {
+    await Promise.resolve();
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+}
+
+function resetState() {
+  m.state.playerId = 'u1';
+  m.state.playerName = 'Mari';
+  m.state.playerAvatar = null;
+  m.state.roomCode = 'B4ST';
+  m.state.isHost = true;
+  m.state.game = 'basta';
+  m.state.room = null;
+  m.state.roomPlayers = [];
+  m.state.channel = null;
+  m.state.notice = null;
+}
+
+const FIXED_KEYS = ['nombre', 'apellido', 'lugar', 'fruto', 'animal', 'cosa'];
+const FIXED_LABELS = ['Nombre', 'Apellido', 'Lugar', 'Flor o fruto', 'Animal', 'Cosa'];
+const ROOM = (overrides = {}) => ({
+  id: 'B4ST',
+  host_id: 'u1',
+  state: 'playing',
+  config: {
+    game: 'basta',
+    basta_mode: 'trad',
+    basta_letter: 'A',
+    basta_categories: FIXED_KEYS,
+    basta_rolled_at: '2026-01-01T10:00:00.000Z',
+  },
+  started_at: '2026-01-01T10:05:00.000Z',
+  ...overrides,
+});
+
+const inputsOf = (tree) => findAll(tree, (n) => n.tag === 'input');
+const rowByField = (tree, key) =>
+  findAll(tree, (n) => n.getAttribute?.('data-field') === key)[0];
+const fill = (input, value) => {
+  input.value = value;
+  input.dispatchEvent({ type: 'input' });
+};
+
+function runTimeouts() {
+  const pending = m.timeouts.filter((t) => !t.cleared && !t.ran);
+  for (const entry of pending) {
+    entry.ran = true;
+    entry.fn();
+  }
+}
+
+function channelOf(table) {
+  for (const channel of m.supabase.channels) {
+    const handler = channel.handlers.find((h) => h.filter?.table === table);
+    if (handler) return { channel, handler };
+  }
+  return null;
+}
+
+beforeEach(() => {
+  m.goCalls.length = 0;
+  m.leaveCalls = 0;
+  m.heartbeats = 0;
+  m.heartbeatStops = 0;
+  m.watchStops = 0;
+  m.hostWatch = null;
+  m.intervals.length = 0;
+  m.cleared.length = 0;
+  m.timeouts.length = 0;
+  m.clearedTimeouts.length = 0;
+  m.pageLeave.length = 0;
+  m.supabase = makeSupabase();
+  m.storage.clear();
+  resetState();
+  doc.activeElement = null;
+});
+
+// ---- basta-play ------------------------------------------------------------
+
+test('basta-play renders the letter, mode, one labelled input per category and disabled Terminé', async () => {
+  m.supabase.room = ROOM();
+  m.supabase.progress = [
+    { player_id: 'u1', finished: false },
+    { player_id: 'u2', finished: true },
+  ];
+  const tree = m.screens['basta-play']();
+  await settle();
+
+  assert.equal(tree.getAttribute('data-game'), 'basta');
+  assert.ok(hasClass(tree, 'basta-play-screen'), 'root exposes the play screen scope');
+  assert.equal(norm(textOf(byClass(tree, 'basta-play-letter')[0])), 'A');
+  assert.match(norm(textOf(tree)), /Basta clásico/);
+
+  const inputs = inputsOf(tree);
+  assert.equal(inputs.length, 6, 'one input per round category');
+  inputs.forEach((input, index) => {
+    assert.equal(input.getAttribute('maxlength'), '60');
+    const label = byClass(rowByField(tree, FIXED_KEYS[index]), 'basta-cat')[0];
+    assert.match(norm(textOf(label)), new RegExp(FIXED_LABELS[index]));
+    assert.equal(label.getAttribute('for'), input.id);
+  });
+
+  const finish = buttonWithText(tree, 'Terminé')[0];
+  assert.ok(finish, 'Terminé button exists');
+  assert.equal(finish.disabled, true, 'Terminé starts disabled until every category has text');
+  assert.match(norm(textOf(tree)), /Falta/, 'calm hint explains missing categories');
+  assert.match(norm(textOf(tree)), /1 de 2 ya terminaron/, 'progress line reports finished players');
+  assert.equal(m.supabase.rpcCalls.filter((c) => c.name === 'basta_answer').length, 0);
+});
+
+test('basta-play shows a calm live hint when a filled answer does not start with the round letter', async () => {
+  m.supabase.room = ROOM();
+  const tree = m.screens['basta-play']();
+  await settle();
+
+  const input = inputsOf(tree)[0];
+  const row = rowByField(tree, 'nombre');
+  const hint = byClass(row, 'basta-hint')[0];
+  assert.equal(hint.hidden, true, 'empty answer has no hint');
+
+  fill(input, 'perro');
+  assert.equal(hint.hidden, false, 'wrong letter shows the calm hint');
+  assert.match(norm(textOf(hint)), /Debe empezar con A/);
+  assert.doesNotMatch(norm(textOf(tree)), /error/i, 'hint is never an error message');
+
+  fill(input, 'árbol');
+  assert.equal(hint.hidden, true, 'accents and lowercase still count as starting with A');
+  fill(input, '  avión ');
+  assert.equal(hint.hidden, true, 'outer spaces are ignored');
+});
+
+test('basta-play debounces saves, flushes on blur, keeps a local draft and restores it after reload', async () => {
+  m.supabase.room = ROOM();
+  const tree = m.screens['basta-play']();
+  await settle();
+
+  const inputs = inputsOf(tree);
+  fill(inputs[0], 'Ana');
+  assert.equal(m.supabase.rpcCalls.filter((c) => c.name === 'basta_answer').length, 0, 'typing waits for the debounce');
+  const debounce = m.timeouts.find((t) => !t.cleared && t.ms >= 500);
+  assert.ok(debounce, 'debounced save timer is scheduled');
+  runTimeouts();
+  await settle();
+
+  let saves = m.supabase.rpcCalls.filter((c) => c.name === 'basta_answer');
+  assert.equal(saves.length, 1);
+  assert.deepEqual(saves[0], {
+    name: 'basta_answer',
+    args: {
+      p_code: 'B4ST',
+      p_answers: {
+        nombre: 'Ana',
+        apellido: '',
+        lugar: '',
+        fruto: '',
+        animal: '',
+        cosa: '',
+      },
+      p_finished: false,
+    },
+  });
+
+  fill(inputs[1], 'Pérez');
+  inputs[1].dispatchEvent({ type: 'blur' });
+  await settle();
+  saves = m.supabase.rpcCalls.filter((c) => c.name === 'basta_answer');
+  assert.equal(saves.length, 2, 'blur saves immediately');
+  assert.equal(saves[1].args.p_answers.apellido, 'Pérez');
+  assert.equal(saves[1].args.p_finished, false);
+
+  const draftKeys = Object.keys(m.storage.snapshot());
+  assert.ok(draftKeys.some((k) => k.includes('B4ST') && k.includes('u1')), 'draft key names room + player');
+  const savedTree = m.storage.snapshot()[draftKeys[0]];
+  assert.match(savedTree, /Ana/);
+
+  // Reload mid-round: a new mount restores this phone's answers.
+  resetState();
+  m.supabase = makeSupabase();
+  m.supabase.room = ROOM();
+  const restored = m.screens['basta-play']();
+  await settle();
+  assert.equal(inputsOf(restored)[0].value, 'Ana');
+  assert.equal(inputsOf(restored)[1].value, 'Pérez');
+});
+
+test('basta-play Terminé enables only when every category is filled, marks finished and still saves later edits with p_finished false', async () => {
+  m.supabase.room = ROOM();
+  m.supabase.progress = [
+    { player_id: 'u1', finished: false },
+    { player_id: 'u2', finished: false },
+  ];
+  const tree = m.screens['basta-play']();
+  await settle();
+
+  const inputs = inputsOf(tree);
+  const finish = buttonWithText(tree, 'Terminé')[0];
+  for (let i = 0; i < 5; i += 1) fill(inputs[i], `A${i}`);
+  assert.equal(finish.disabled, true, 'still missing one category');
+  fill(inputs[5], 'A5');
+  assert.equal(finish.disabled, false, 'Terminé is available once all categories have text');
+
+  click(finish);
+  await settle();
+  let saves = m.supabase.rpcCalls.filter((c) => c.name === 'basta_answer');
+  assert.equal(saves.length, 1, 'clicking Terminé saves once with p_finished true');
+  assert.equal(saves[0].args.p_finished, true);
+  assert.equal(saves[0].args.p_answers.nombre, 'A0');
+  assert.equal(saves[0].args.p_answers.cosa, 'A5');
+  assert.equal(buttonWithText(tree, 'Terminé')[0].getAttribute('data-marked'), 'true');
+  assert.match(norm(textOf(tree)), /Puedes seguir editando/);
+  assert.match(norm(textOf(tree)), /1 de 2 ya terminaron/, 'own mark shows in progress');
+
+  // Editing after marking still saves, but with p_finished false (server keeps the mark).
+  fill(inputs[0], 'Ana');
+  runTimeouts();
+  await settle();
+  saves = m.supabase.rpcCalls.filter((c) => c.name === 'basta_answer');
+  assert.equal(saves.length, 2);
+  assert.equal(saves[1].args.p_finished, false);
+  assert.equal(saves[1].args.p_answers.nombre, 'Ana');
+  assert.equal(buttonWithText(tree, 'Terminé')[0].getAttribute('data-marked'), 'true');
+});
+
+test('basta-play progress updates live through realtime and polling', async () => {
+  m.supabase.room = ROOM();
+  m.supabase.progress = [
+    { player_id: 'u1', finished: false },
+    { player_id: 'u2', finished: true },
+  ];
+  const tree = m.screens['basta-play']();
+  await settle();
+  assert.match(norm(textOf(tree)), /1 de 2 ya terminaron/);
+
+  const answersSub = channelOf('basta_answers');
+  assert.ok(answersSub, 'play subscribes to answer progress changes');
+  m.supabase.progress = [
+    { player_id: 'u1', finished: true },
+    { player_id: 'u2', finished: true },
+  ];
+  answersSub.handler.cb({ eventType: 'UPDATE', new: {} });
+  await settle();
+  assert.match(norm(textOf(tree)), /2 de 2 ya terminaron/);
+
+  const interval = m.intervals.find((it) => !it.cleared);
+  assert.ok(interval, 'poll timer exists');
+  m.supabase.progress = [
+    { player_id: 'u1', finished: true },
+    { player_id: 'u2', finished: false },
+  ];
+  interval.fn();
+  await settle();
+  assert.match(norm(textOf(tree)), /1 de 2 ya terminaron/, 'poll refreshes the progress line');
+});
+
+test('basta-play routes to basta-result when the room flips to result and cleans up timers and channels', async () => {
+  m.supabase.room = ROOM();
+  const tree = m.screens['basta-play']();
+  await settle();
+  fill(inputsOf(tree)[0], 'Ana');
+  const pendingTimeout = m.timeouts.find((t) => !t.cleared);
+  const channel = m.supabase.channels[0];
+  const interval = m.intervals.find((it) => !it.cleared);
+  assert.ok(pendingTimeout && channel && interval);
+
+  const roomsSub = channelOf('rooms');
+  assert.ok(roomsSub, 'play follows the room row');
+  roomsSub.handler.cb({
+    eventType: 'UPDATE',
+    new: ROOM({ state: 'result' }),
+  });
+  await settle();
+
+  assert.deepEqual(m.goCalls, [{ name: 'basta-result', params: {} }]);
+  assert.equal(channel.unsubscribed, true, 'subscription cleaned on routing');
+  assert.ok(m.cleared.includes(interval.id), 'poll interval cleaned on routing');
+  assert.ok(m.clearedTimeouts.includes(pendingTimeout.id), 'pending debounce cleaned on routing');
+});
+
+test('basta-play save errors stay calm and keep the draft; an ended game routes to result', async () => {
+  m.supabase.room = ROOM();
+  m.supabase.rpcHandlers.basta_answer = async () => ({
+    data: null,
+    error: { message: 'duplicate key value violates unique constraint (SQLSTATE 23505)' },
+  });
+  const tree = m.screens['basta-play']();
+  await settle();
+  const input = inputsOf(tree)[0];
+  fill(input, 'Ana');
+  runTimeouts();
+  await settle();
+
+  const copy = norm(textOf(tree));
+  assert.match(copy, /No se pudo guardar/, 'calm save message shown');
+  assert.doesNotMatch(copy, /SQLSTATE|23505|duplicate key/i, 'raw server text never reaches the user');
+  assert.equal(input.value, 'Ana', 'typed answer stays on screen');
+  const draft = Object.values(m.storage.snapshot()).join(' ');
+  assert.match(draft, /Ana/, 'draft is not lost after a failed save');
+
+  m.supabase.rpcHandlers.basta_answer = async () => ({
+    data: null,
+    error: { message: 'La partida ya terminó' },
+  });
+  fill(inputsOf(tree)[1], 'Pérez');
+  runTimeouts();
+  await settle();
+  assert.deepEqual(m.goCalls, [{ name: 'basta-result', params: {} }]);
+});
+
+// ---- basta-result ----------------------------------------------------------
+
+test('basta-result renders the points table with answers, per-category points and totals', async () => {
+  m.supabase = makeSupabase();
+  m.supabase.room = ROOM({
+    state: 'result',
+    config: {
+      game: 'basta',
+      basta_mode: 'trad',
+      basta_letter: 'M',
+      basta_categories: ['nombre', 'fruto'],
+    },
+  });
+  m.supabase.scores = [
+    { player_id: 'u1', name: 'Ale', category: 'nombre', answer: 'Marta', points: 25 },
+    { player_id: 'u1', name: 'Ale', category: 'fruto', answer: 'Manzana', points: 25 },
+    { player_id: 'u2', name: 'Pepe', category: 'nombre', answer: 'marta', points: 25 },
+    { player_id: 'u2', name: 'Pepe', category: 'fruto', answer: '', points: 0 },
+  ];
+  const tree = m.screens['basta-result']();
+  await settle();
+
+  assert.equal(tree.getAttribute('data-game'), 'basta');
+  assert.ok(hasClass(tree, 'basta-result-screen'), 'root exposes the result screen scope');
+  assert.match(norm(textOf(tree)), /Fin de la partida/);
+  assert.match(norm(textOf(tree)), /Puntos/);
+  assert.equal(buttonWithText(tree, 'Otra ronda').length, 0, 'no Otra ronda action');
+  assert.deepEqual(
+    m.supabase.rpcCalls.filter((c) => c.name === 'basta_scores'),
+    [{ name: 'basta_scores', args: { p_code: 'B4ST' } }],
+  );
+
+  const rows = byClass(tree, 'basta-score-row');
+  assert.equal(rows.length, 2, 'one row per player');
+  const ale = rows.find((row) => norm(textOf(row)).includes('Ale'));
+  const pepe = rows.find((row) => norm(textOf(row)).includes('Pepe'));
+  assert.ok(ale && pepe);
+  assert.match(norm(textOf(ale)), /Marta/);
+  assert.match(norm(textOf(ale)), /Manzana/);
+  assert.match(norm(textOf(ale)), /25 pts/);
+  assert.match(norm(textOf(ale)), /50 pts/, 'row total sums its category points');
+  assert.match(norm(textOf(pepe)), /marta/);
+  assert.match(norm(textOf(pepe)), /25 pts/);
+  assert.match(norm(textOf(pepe)), /—/, 'empty answer shows a calm placeholder');
+});
+
+test('basta-result shows a calm empty/loading state while scores are empty and never an error screen', async () => {
+  m.supabase = makeSupabase();
+  m.supabase.room = ROOM({ state: 'result' });
+  m.supabase.scores = [];
+  const tree = m.screens['basta-result']();
+  await settle();
+
+  assert.equal(byClass(tree, 'basta-score-row').length, 0);
+  const copy = norm(textOf(tree));
+  assert.match(copy, /puntos/i, 'calm state talks about points');
+  assert.doesNotMatch(copy, /error|falló|no se pudo/i, 'an empty table is never an error screen');
+
+  // Race resolves on the next poll without needing a reload.
+  m.supabase.scores = [
+    { player_id: 'u1', name: 'Ale', category: 'nombre', answer: 'Marta', points: 50 },
+  ];
+  const interval = m.intervals.find((it) => !it.cleared);
+  assert.ok(interval, 'result keeps a poll timer');
+  interval.fn();
+  await settle();
+  assert.equal(byClass(tree, 'basta-score-row').length, 1, 'scores appear once the race settles');
+});
+
+test('basta-result follows the room live and cleans up subscriptions and timers on leave', async () => {
+  m.supabase = makeSupabase();
+  m.supabase.room = ROOM({ state: 'result' });
+  m.supabase.scores = [];
+  const tree = m.screens['basta-result']();
+  await settle();
+
+  const channel = m.supabase.channels[0];
+  const interval = m.intervals.find((it) => !it.cleared);
+  assert.ok(channel && !channel.unsubscribed);
+  assert.ok(interval);
+  const roomsSub = channelOf('rooms');
+  assert.ok(roomsSub, 'result follows the room row');
+
+  const back = buttonWithText(tree, 'Salir de la sala')[0];
+  assert.ok(back, 'result keeps the normal topbar exit');
+  click(back);
+  await settle();
+  assert.equal(channel.unsubscribed, true, 'subscription cleaned on leaving');
+  assert.ok(m.cleared.includes(interval.id), 'poll timer cleaned on leaving');
+  assert.equal(m.leaveCalls, 1);
+  assert.deepEqual(m.goCalls, [{ name: 'home', params: {} }]);
+});
+
+test('basta-result routes back to lobby or play if the room moves on', async () => {
+  m.supabase = makeSupabase();
+  m.supabase.room = ROOM({ state: 'result' });
+  const tree = m.screens['basta-result']();
+  await settle();
+  const roomsSub = channelOf('rooms');
+
+  roomsSub.handler.cb({ eventType: 'UPDATE', new: ROOM({ state: 'lobby' }) });
+  await settle();
+  assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }]);
+
+  resetState();
+  m.goCalls.length = 0;
+  m.supabase = makeSupabase();
+  m.supabase.room = ROOM({ state: 'result' });
+  const tree2 = m.screens['basta-result']();
+  await settle();
+  channelOf('rooms').handler.cb({ eventType: 'UPDATE', new: ROOM({ state: 'playing' }) });
+  await settle();
+  assert.deepEqual(m.goCalls, [{ name: 'basta-play', params: {} }]);
+});

@@ -942,7 +942,7 @@ test('Basta lobby with a rolled letter routes to basta-game while the room stays
   assert.deepEqual(m.goCalls[0], { name: 'basta-game', params: {} });
 });
 
-test('Basta room playing routes to basta-game once from realtime and initial fetch', async () => {
+test('Basta room playing routes to basta-play once from realtime and initial fetch', async () => {
   m.state.isHost = false;
   m.state.game = 'basta';
   m.supabase.initialRoom = ROOM({ state: 'lobby', config: { game: 'basta' } });
@@ -956,7 +956,7 @@ test('Basta room playing routes to basta-game once from realtime and initial fet
     new: ROOM({ state: 'playing', config: { game: 'basta' } }),
   });
   assert.equal(m.goCalls.length, 1);
-  assert.deepEqual(m.goCalls[0], { name: 'basta-game', params: {} });
+  assert.deepEqual(m.goCalls[0], { name: 'basta-play', params: {} });
 
   m.goCalls.length = 0;
   m.supabase = makeSupabase();
@@ -965,7 +965,35 @@ test('Basta room playing routes to basta-game once from realtime and initial fet
   mountLobby();
   await settle();
   assert.equal(m.goCalls.length, 1);
-  assert.deepEqual(m.goCalls[0], { name: 'basta-game', params: {} });
+  assert.deepEqual(m.goCalls[0], { name: 'basta-play', params: {} });
+});
+
+test('Basta result room routes to basta-result, while Impostor and Subasta keep their end routes', async () => {
+  m.state.isHost = false;
+  m.state.game = 'basta';
+  m.supabase.initialRoom = ROOM({ state: 'result', config: { game: 'basta' } });
+  m.supabase.initialPlayers = [{ id: 'p1', name: 'Mari', avatar: 'star' }];
+  mountLobby();
+  await settle();
+  assert.deepEqual(m.goCalls, [{ name: 'basta-result', params: {} }]);
+
+  m.goCalls.length = 0;
+  m.state.game = 'subasta';
+  m.supabase = makeSupabase();
+  m.supabase.initialRoom = ROOM({ state: 'result', config: { game: 'subasta' } });
+  m.supabase.initialPlayers = [{ id: 'p1', name: 'Mari', avatar: 'star' }];
+  mountLobby();
+  await settle();
+  assert.deepEqual(m.goCalls, [{ name: 'subasta-end', params: {} }], 'Subasta end route is untouched');
+
+  m.goCalls.length = 0;
+  m.state.game = 'impostor';
+  m.supabase = makeSupabase();
+  m.supabase.initialRoom = ROOM({ state: 'result', config: { game: 'impostor' } });
+  m.supabase.initialPlayers = [{ id: 'p1', name: 'Mari', avatar: 'star' }];
+  mountLobby();
+  await settle();
+  assert.deepEqual(m.goCalls, [{ name: 'result', params: {} }], 'Impostor result route is untouched');
 });
 
 test('lobby topbar names the room exit «Salir de la sala» and still leaves the room for game home', async () => {

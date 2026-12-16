@@ -8,7 +8,15 @@ import {
   stopRoomHeartbeat,
 } from '../../../shared/state.js';
 import { onPageLeave } from '../../../shared/lifecycle.js';
-import { MODES, MODE_LIST, DEFAULT_MODE, isMode } from '../modes.js';
+import { ALL } from '../categories.js';
+import {
+  MODES,
+  MODE_LIST,
+  DEFAULT_MODE,
+  FIXED_CATEGORIES,
+  isMode,
+  drawSample,
+} from '../modes.js';
 
 const SAVE_ERROR = 'No se pudo guardar la configuración. Intenta de nuevo.';
 const ROLL_GENERIC_ERROR = 'No se pudo lanzar el dado. Intenta de nuevo.';
@@ -18,6 +26,26 @@ const ROLL_KNOWN_ERRORS = new Set([
   'La partida ya empezó',
   'Hay una versión nueva del juego. Recarga la página para entrar a la sala.',
 ]);
+
+const LABEL_BY_KEY = new Map(ALL.map((category) => [category.key, category.label]));
+const FIXED_KEYS = FIXED_CATEGORIES.map((category) => category.key);
+
+/** Known label from categories.js; unknown keys stay readable as-is. */
+function categoryLabel(key) {
+  return LABEL_BY_KEY.get(key) ?? String(key);
+}
+
+/** Same shape basta_start requires: N distinct non-empty category keys. */
+function validCategories(value, mode) {
+  const expected = mode === 'revoltijo' ? 10 : 6;
+  if (!Array.isArray(value) || value.length !== expected) return false;
+  if (value.some((key) => typeof key !== 'string' || !key.trim())) return false;
+  return new Set(value).size === value.length;
+}
+
+function drawMixedKeys() {
+  return drawSample('revoltijo').map((category) => category.key);
+}
 
 /** Only known Spanish server messages reach the UI; technical errors fall back. */
 function rollErrorMessage(message) {
@@ -43,15 +71,22 @@ function setHidden(node, hidden) {
 }
 
 /**
- * Basta config (host): choose Basta tradicional / Revoltijo and roll the one
- * shared letter die. The selected mode and game key are merged into the room
- * config before basta_roll runs; the RPC itself flips the room to playing.
+ * Basta config (host): choose Basta clásico / UN mixed, preview and share the
+ * round sample, and roll the one shared letter die. The mode and the matching
+ * shared categories are merged into a fresh room config read before every
+ * write; basta_roll keeps the room in lobby with the letter.
  */
 registerScreen('basta-config', () => {
   const code = state.roomCode;
-  let selectedMode = isMode(state.room?.config?.basta_mode)
-    ? state.room.config.basta_mode
+  const initialConfig = state.room?.config ?? {};
+  let selectedMode = isMode(initialConfig.basta_mode)
+    ? initialConfig.basta_mode
     : DEFAULT_MODE;
+  let sample = selectedMode === 'revoltijo'
+    ? (validCategories(initialConfig.basta_categories, 'revoltijo')
+      ? initialConfig.basta_categories.slice()
+      : drawMixedKeys())
+    : FIXED_KEYS.slice();
   let rolling = false;
   let left = false;
   let leaving = false;
@@ -105,6 +140,46 @@ registerScreen('basta-config', () => {
       onkeydown: onGroupKeydown,
     },
     ...radios,
+  );
+
+  // ---- Shared category preview (the visible sample is what is played) ------
+
+  const previewPill = el('span', { class: 'basta-p-pill' });
+  const previewTitle = el('h2', {
+    class: 'basta-p-title',
+    id: 'basta-config-preview-title',
+  });
+  const previewLine = el('p', { class: 'basta-p-line' });
+  const previewBody = el('div', { class: 'basta-p-body' });
+  const previewNote = el('p', { class: 'basta-p-note' });
+  const shuffleBtn = el(
+    'button',
+    {
+      class: 'basta-shuffle-btn',
+      type: 'button',
+      onclick: () => redrawSample(),
+    },
+    icons.refresh('ic'),
+    el('span', {}, 'Otra muestra'),
+  );
+  const preview = el(
+    'section',
+    {
+      class: 'basta-preview basta-config-preview',
+      id: 'basta-config-preview',
+      'data-mode': selectedMode,
+      'aria-labelledby': 'basta-config-preview-title',
+    },
+    el(
+      'div',
+      { class: 'basta-p-top' },
+      el('span', { class: 'basta-p-kicker' }, 'Así se juega la ronda'),
+      previewPill,
+    ),
+    previewTitle,
+    previewLine,
+    el('p', { class: 'basta-sample-line' }, 'Esta muestra es la que vas a jugar'),
+    previewBody,
   );
 
   // ---- Letter hint ticket -------------------------------------------------
@@ -166,6 +241,37 @@ registerScreen('basta-config', () => {
     if (errorMessage) statusMsg.textContent = errorMessage;
   }
 
+  function paintPreview() {
+    const info = MODES[selectedMode];
+    previewTitle.textContent = info.name;
+    previewPill.textContent = info.pill;
+    previewLine.textContent = info.line;
+    preview.setAttribute('data-mode', selectedMode);
+
+    const list = el('ul', {
+      class: `basta-cat-list${selectedMode === 'trad' ? ' basta-cat-list--fixed' : ' basta-cat-list--random'}`,
+    });
+    for (const key of sample) {
+      list.append(
+        el(
+          'li',
+          {
+            class: `basta-cat-chip${selectedMode === 'revoltijo' ? ' basta-cat-chip--sm' : ''}`,
+            'data-cat': key,
+          },
+          el('span', {}, categoryLabel(key)),
+        ),
+      );
+    }
+    previewNote.textContent = selectedMode === 'trad'
+      ? 'Las mismas seis en cada ronda.'
+      : 'La misma muestra para toda la sala.';
+    const body = [list];
+    if (selectedMode === 'revoltijo') body.push(shuffleBtn);
+    body.push(previewNote);
+    previewBody.replaceChildren(...body);
+  }
+
   function paintModes() {
     for (const radio of radios) {
       const on = radio.getAttribute('data-mode') === selectedMode;
@@ -173,6 +279,7 @@ registerScreen('basta-config', () => {
       radio.setAttribute('tabindex', on ? '0' : '-1');
     }
     dockHint.textContent = MODES[selectedMode].hint;
+    paintPreview();
   }
 
   function paintRoll() {
@@ -182,10 +289,26 @@ registerScreen('basta-config', () => {
     rollLabel.textContent = rolling ? 'Lanzando…' : 'Lanzar dado';
   }
 
+  function currentConfig() {
+    const config = state.room?.config;
+    return config && typeof config === 'object' ? config : {};
+  }
+
+  function sampleForMode(key) {
+    if (key === 'revoltijo') {
+      const cfg = currentConfig();
+      return validCategories(cfg.basta_categories, 'revoltijo')
+        ? cfg.basta_categories.slice()
+        : drawMixedKeys();
+    }
+    return FIXED_KEYS.slice();
+  }
+
   function chooseMode(key, { focus = false } = {}) {
     if (left || !MODES[key]) return;
     const changed = key !== selectedMode;
     selectedMode = key;
+    if (changed) sample = sampleForMode(key);
     paintModes();
     if (focus) {
       const target = radios.find((radio) => radio.getAttribute('data-mode') === key);
@@ -193,7 +316,15 @@ registerScreen('basta-config', () => {
     }
     if (!changed) return;
     statusMsg.textContent = `Modo seleccionado: ${MODES[key].name}.`;
-    enqueueSave(key);
+    enqueueSave(key, sample);
+  }
+
+  function redrawSample() {
+    if (left || selectedMode !== 'revoltijo' || !state.isHost) return;
+    sample = drawMixedKeys();
+    paintModes();
+    statusMsg.textContent = 'Nueva muestra para la sala.';
+    enqueueSave('revoltijo', sample);
   }
 
   function onGroupKeydown(event) {
@@ -215,7 +346,7 @@ registerScreen('basta-config', () => {
 
   // ---- Room persistence (always merge into a fresh read) -------------------
 
-  async function persistConfig(mode) {
+  async function persistConfig(mode, categories) {
     if (!code || left) return false;
     try {
       const { data: room, error: readErr } = await supabase
@@ -227,7 +358,12 @@ registerScreen('basta-config', () => {
       if (readErr || !room) return false;
 
       const base = room.config && typeof room.config === 'object' ? room.config : {};
-      const config = { ...base, game: 'basta', basta_mode: mode };
+      const config = {
+        ...base,
+        game: 'basta',
+        basta_mode: mode,
+        basta_categories: categories.slice(),
+      };
       const { error: writeErr } = await supabase
         .from('rooms')
         .update({ config })
@@ -242,11 +378,13 @@ registerScreen('basta-config', () => {
     }
   }
 
-  function enqueueSave(mode) {
+  function enqueueSave(mode = selectedMode, categories = sample) {
+    const savedMode = mode;
+    const savedCategories = categories.slice();
     queueDepth += 1;
     const run = async () => {
       if (left) return false;
-      const ok = await persistConfig(mode);
+      const ok = await persistConfig(savedMode, savedCategories);
       if (!left && ok && errorSource === 'save') setError('');
       return ok;
     };
@@ -279,7 +417,7 @@ registerScreen('basta-config', () => {
     paintRoll();
     statusMsg.textContent = 'Lanzando el dado…';
     try {
-      const saved = await enqueueSave(selectedMode);
+      const saved = await enqueueSave(selectedMode, sample);
       if (left) return;
       if (!saved) {
         rolling = false;
@@ -302,13 +440,12 @@ registerScreen('basta-config', () => {
         ...(state.room?.config ?? {}),
         game: 'basta',
         basta_mode: selectedMode,
+        basta_categories: sample.slice(),
         ...(letter ? { basta_letter: letter, basta_rolled_at: new Date().toISOString() } : {}),
       };
-      // basta_roll keeps the room in lobby with the letter; basta-game hosts
-      // decide whether to re-roll or start the round from there.
       state.room = { ...(state.room ?? {}), config };
       rolling = false;
-      routeAway('basta-game');
+      routeAway('basta-game', { animate: true });
     } catch (err) {
       if (left) return;
       rolling = false;
@@ -376,7 +513,11 @@ registerScreen('basta-config', () => {
               return;
             }
             if (row.state === 'playing') {
-              routeAway('basta-game');
+              routeAway('basta-play');
+              return;
+            }
+            if (row.state === 'result') {
+              routeAway('basta-result');
               return;
             }
             if (row.state && row.state !== 'lobby') {
@@ -385,13 +526,27 @@ registerScreen('basta-config', () => {
             }
             if (row.config && typeof row.config === 'object') {
               state.room = { ...(state.room ?? {}), ...row };
-              if (normalizeLetter(row.config.basta_letter)) {
+              if (!rolling && normalizeLetter(row.config.basta_letter)) {
                 routeAway('basta-game');
                 return;
               }
-              if (queueDepth === 0 && isMode(row.config.basta_mode)) {
-                selectedMode = row.config.basta_mode;
-                paintModes();
+              if (queueDepth === 0) {
+                const nextMode = isMode(row.config.basta_mode)
+                  ? row.config.basta_mode
+                  : selectedMode;
+                let nextSample = sample;
+                if (nextMode === 'trad') nextSample = FIXED_KEYS.slice();
+                else if (validCategories(row.config.basta_categories, 'revoltijo')) {
+                  nextSample = row.config.basta_categories.slice();
+                }
+                if (
+                  nextMode !== selectedMode
+                  || JSON.stringify(nextSample) !== JSON.stringify(sample)
+                ) {
+                  selectedMode = nextMode;
+                  sample = nextSample;
+                  paintModes();
+                }
               }
             }
           },
@@ -399,7 +554,7 @@ registerScreen('basta-config', () => {
         .subscribe();
       state.channel = watcher;
     } catch {
-      // The poll-free screen still works if realtime cannot subscribe.
+      // The screen still works if realtime cannot subscribe.
     }
     startRoomHeartbeat(code);
   }
@@ -457,7 +612,15 @@ registerScreen('basta-config', () => {
       routeAway('lobby');
       return;
     }
-    if (row.state === 'playing' || normalizeLetter(row.config?.basta_letter)) {
+    if (row.state === 'playing') {
+      routeAway('basta-play');
+      return;
+    }
+    if (row.state === 'result') {
+      routeAway('basta-result');
+      return;
+    }
+    if (normalizeLetter(row.config?.basta_letter)) {
       routeAway('basta-game');
       return;
     }
@@ -469,11 +632,24 @@ registerScreen('basta-config', () => {
       routeAway('lobby');
       return;
     }
-    if (isMode(row.config?.basta_mode)) {
-      selectedMode = row.config.basta_mode;
+    const cfg = row.config && typeof row.config === 'object' ? row.config : {};
+    if (isMode(cfg.basta_mode)) selectedMode = cfg.basta_mode;
+    if (selectedMode === 'trad') {
+      sample = FIXED_KEYS.slice();
+      paintModes();
+      paintRoll();
+      return;
     }
+    if (validCategories(cfg.basta_categories, 'revoltijo')) {
+      sample = cfg.basta_categories.slice();
+      paintModes();
+      paintRoll();
+      return;
+    }
+    if (!validCategories(sample, 'revoltijo')) sample = drawMixedKeys();
     paintModes();
     paintRoll();
+    enqueueSave('revoltijo', sample);
   }
 
   onPageLeave(cleanup);
@@ -486,7 +662,7 @@ registerScreen('basta-config', () => {
     'main',
     { class: 'screen basta-config basta-config-screen has-dock', 'data-game': 'basta' },
     bar,
-    el('div', { class: 'stage' }, head, group, hint),
+    el('div', { class: 'stage' }, head, group, preview, hint),
     statusMsg,
     el('div', { class: 'dock basta-config-dock' }, dockHint, rollBtn, statusLine),
   );

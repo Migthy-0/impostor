@@ -38,17 +38,19 @@ function hasBastaLetter(row) {
   return /^[A-ZÑ]$/i.test(letter);
 }
 
-/** Where a room row sends its clients: Basta also leaves the lobby for the
- *  letter screen as soon as the host has rolled (the room stays in lobby). */
+/** Where a room row sends its clients: Basta leaves the lobby for the letter
+ *  screen as soon as the host rolled (room stays in lobby), then plays on its
+ *  own sheet and points table screens. */
 function routeFromRoom(row) {
   const game = row?.config?.game ?? 'impostor';
   if (row?.state === 'playing') {
     if (game === 'subasta') return { name: 'subasta-game', params: {} };
-    if (game === 'basta') return { name: 'basta-game', params: {} };
+    if (game === 'basta') return { name: 'basta-play', params: {} };
     return { name: 'countdown', params: { startedAt: row.started_at } };
   }
   if (row?.state === 'result') {
     if (game === 'subasta') return { name: 'subasta-end', params: {} };
+    if (game === 'basta') return { name: 'basta-result', params: {} };
     return { name: 'result', params: {} };
   }
   if (game === 'basta' && row?.state === 'lobby' && hasBastaLetter(row)) {

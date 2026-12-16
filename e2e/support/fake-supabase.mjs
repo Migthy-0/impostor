@@ -12,10 +12,11 @@
  *     `{ blocked }`, a list of any external request it had to abort (a test can
  *     assert it stays empty — a leaked Supabase call would show up there);
  *   - when a `backend` is passed, also fakes auth, PostgREST (rooms/players/
- *     hands/subasta_registrations/auction_scores + join_room/subasta_scores/basta_roll/basta_start),
- *     the Impostor edge functions (start-round/round-action) and the Phoenix
- *     realtime channel, so several browser contexts can share one room like
- *     real phones on one Supabase project.
+ *     hands/subasta_registrations/auction_scores/basta_answers + join_room/
+ *     subasta_scores/basta_roll/basta_start/basta_answer/basta_progress/
+ *     basta_scores), the Impostor edge functions (start-round/round-action)
+ *     and the Phoenix realtime channel, so several browser contexts can share
+ *     one room like real phones on one Supabase project.
  */
 
 import { revealResult } from '../../supabase/functions/_shared/round-rules.js';
@@ -31,6 +32,7 @@ const TABLES = new Set([
   'hands',
   'subasta_registrations',
   'auction_scores',
+  'basta_answers',
 ]);
 
 /** Shared in-memory database + auth + realtime registry. */
@@ -41,6 +43,7 @@ export function createFakeSupabaseBackend() {
     hands: [], // [{ room_code, player_id, word, is_impostor, companions, hint }]
     registrations: [], // subasta_registrations rows
     scores: [], // auction_scores rows
+    bastaAnswers: [], // basta_answers rows
     tokens: new Map(), // access token -> user id
     users: new Map(), // user id -> user object
     connections: new Set(), // realtime connections
@@ -53,6 +56,7 @@ export function createFakeSupabaseBackend() {
       this.hands.length = 0;
       this.registrations.length = 0;
       this.scores.length = 0;
+      this.bastaAnswers.length = 0;
       this.tokens.clear();
       this.users.clear();
       this.connections.clear();
@@ -176,6 +180,7 @@ function rowsFor(backend, table) {
   if (table === 'hands') return [...backend.hands];
   if (table === 'subasta_registrations') return [...backend.registrations];
   if (table === 'auction_scores') return [...backend.scores];
+  if (table === 'basta_answers') return [...backend.bastaAnswers];
   return [];
 }
 
@@ -360,6 +365,22 @@ function restInsertOne(backend, table, body) {
     backend.emit({ table: 'auction_scores', type, record: { ...saved }, old_record: prev });
     return { row: saved };
   }
+  if (table === 'basta_answers') {
+    const row = {
+      room_code: body.room_code,
+      player_id: body.player_id,
+      answers: body.answers ?? {},
+      finished_at: body.finished_at ?? null,
+      updated_at: body.updated_at ?? new Date().toISOString(),
+    };
+    const { row: saved, prev, type } = upsertInto(
+      backend.bastaAnswers,
+      row,
+      (r) => r.room_code === row.room_code && r.player_id === row.player_id,
+    );
+    backend.emit({ table: 'basta_answers', type, record: { ...saved }, old_record: prev });
+    return { row: saved };
+  }
   return { error: { message: 'unknown table' } };
 }
 
@@ -400,10 +421,12 @@ function restDelete(route, request, backend, table, params) {
       const hands = backend.hands.filter((h) => h.room_code === room.id);
       const registrations = backend.registrations.filter((r) => r.room_code === room.id);
       const scores = backend.scores.filter((s) => s.room_code === room.id);
+      const answers = backend.bastaAnswers.filter((a) => a.room_code === room.id);
       backend.players = backend.players.filter((p) => p.room_code !== room.id);
       backend.hands = backend.hands.filter((h) => h.room_code !== room.id);
       backend.registrations = backend.registrations.filter((r) => r.room_code !== room.id);
       backend.scores = backend.scores.filter((s) => s.room_code !== room.id);
+      backend.bastaAnswers = backend.bastaAnswers.filter((a) => a.room_code !== room.id);
       for (const player of players) {
         backend.emit({ table: 'players', type: 'DELETE', record: {}, old_record: player });
       }
@@ -415,6 +438,9 @@ function restDelete(route, request, backend, table, params) {
       }
       for (const score of scores) {
         backend.emit({ table: 'auction_scores', type: 'DELETE', record: {}, old_record: score });
+      }
+      for (const answer of answers) {
+        backend.emit({ table: 'basta_answers', type: 'DELETE', record: {}, old_record: answer });
       }
       backend.rooms.delete(room.id);
       backend.emit({ table: 'rooms', type: 'DELETE', record: {}, old_record: room });
@@ -567,12 +593,208 @@ export function rpcBastaStart(route, request, backend) {
       hint: null,
     });
   }
+  const rawMode = room.config?.basta_mode;
+  const mode = rawMode == null || rawMode === '' ? 'trad' : rawMode;
+  if (mode !== 'trad' && mode !== 'revoltijo') {
+    return json(route, 400, {
+      code: 'P0001',
+      message: 'Modo de juego no válido',
+      details: null,
+      hint: null,
+    });
+  }
+  const categories = room.config?.basta_categories;
+  const expectedCount = mode === 'revoltijo' ? 10 : 6;
+  const validCategories =
+    Array.isArray(categories) &&
+    categories.length === expectedCount &&
+    categories.every((category) => typeof category === 'string' && category.trim() !== '') &&
+    new Set(categories).size === categories.length;
+  if (!validCategories) {
+    return json(route, 400, {
+      code: 'P0001',
+      message: 'Las categorías de la partida no son válidas',
+      details: null,
+      hint: null,
+    });
+  }
   updateRoom(backend, room, {
     state: 'playing',
     started_at: new Date().toISOString(),
   });
   // basta_start returns void in the real schema.
   return route.fulfill({ status: 200, contentType: 'application/json', body: '' });
+}
+
+const BASTA_MAX_ANSWER = 60;
+
+function sanitizeBastaAnswers(answers, categories) {
+  const allowed = new Set(
+    Array.isArray(categories) ? categories.filter((c) => typeof c === 'string') : [],
+  );
+  const clean = {};
+  if (answers && typeof answers === 'object' && !Array.isArray(answers)) {
+    for (const [key, value] of Object.entries(answers)) {
+      if (!allowed.has(key)) continue;
+      const text = typeof value === 'string' ? value.trim() : '';
+      clean[key] = Array.from(text).slice(0, BASTA_MAX_ANSWER).join('');
+    }
+  }
+  return clean;
+}
+
+function normalizeBastaAnswer(value) {
+  return String(value ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[áàäâ]/g, 'a')
+    .replace(/[éèëê]/g, 'e')
+    .replace(/[íìïî]/g, 'i')
+    .replace(/[óòöô]/g, 'o')
+    .replace(/[úùüû]/g, 'u')
+    .replace(/ñ/g, 'n');
+}
+
+function bastaAnswerRow(backend, roomCode, playerId) {
+  return backend.bastaAnswers.find((a) => a.room_code === roomCode && a.player_id === playerId);
+}
+
+export function rpcBastaAnswer(route, request, backend) {
+  const body = JSON.parse(request.postData() || '{}');
+  const user = tokenUser(request, backend);
+  const code = String(body.p_code ?? '').trim().toUpperCase();
+  const room = backend.rooms.get(code);
+  if (!room) {
+    return json(route, 400, { code: 'P0001', message: 'No existe la sala', details: null, hint: null });
+  }
+  if (room.state !== 'playing') {
+    return json(route, 400, {
+      code: 'P0001',
+      message: 'La partida ya terminó',
+      details: null,
+      hint: null,
+    });
+  }
+  const isPlayer = Boolean(user) && backend.players.some(
+    (p) => p.room_code === code && p.id === user.id,
+  );
+  if (!isPlayer) {
+    return json(route, 400, {
+      code: 'P0001',
+      message: 'No estás en esta sala',
+      details: null,
+      hint: null,
+    });
+  }
+
+  const answers = sanitizeBastaAnswers(body.p_answers, room.config?.basta_categories);
+  const finished = body.p_finished === true;
+  const now = new Date().toISOString();
+  const existing = bastaAnswerRow(backend, code, user.id);
+  if (existing) {
+    const prev = { ...existing, answers: { ...existing.answers } };
+    existing.answers = answers;
+    existing.updated_at = now;
+    if (finished && existing.finished_at == null) existing.finished_at = now;
+    backend.emit({
+      table: 'basta_answers',
+      type: 'UPDATE',
+      record: { ...existing, answers: { ...existing.answers } },
+      old_record: prev,
+    });
+  } else {
+    const row = {
+      room_code: code,
+      player_id: user.id,
+      answers,
+      finished_at: finished ? now : null,
+      updated_at: now,
+    };
+    backend.bastaAnswers.push(row);
+    backend.emit({ table: 'basta_answers', type: 'INSERT', record: { ...row }, old_record: {} });
+  }
+
+  const players = backend.players.filter((p) => p.room_code === code);
+  const allFinished = players.length > 0 && players.every((p) => {
+    const row = bastaAnswerRow(backend, code, p.id);
+    return Boolean(row && row.finished_at != null);
+  });
+  if (allFinished && room.state === 'playing') {
+    updateRoom(backend, room, { state: 'result' });
+  }
+  // basta_answer returns void in the real schema.
+  return route.fulfill({ status: 200, contentType: 'application/json', body: '' });
+}
+
+export function rpcBastaProgress(route, request, backend) {
+  const body = JSON.parse(request.postData() || '{}');
+  const code = String(body.p_code ?? '').trim().toUpperCase();
+  const room = backend.rooms.get(code);
+  if (!room || (room.state !== 'playing' && room.state !== 'result')) {
+    return json(route, 200, []);
+  }
+  const rows = backend.players
+    .filter((p) => p.room_code === code)
+    .sort((a, b) =>
+      String(a.joined_at).localeCompare(String(b.joined_at)) || String(a.id).localeCompare(String(b.id)),
+    )
+    .map((p) => {
+      const answer = bastaAnswerRow(backend, code, p.id);
+      return { player_id: p.id, finished: Boolean(answer && answer.finished_at != null) };
+    });
+  return json(route, 200, rows);
+}
+
+export function rpcBastaScores(route, request, backend) {
+  const body = JSON.parse(request.postData() || '{}');
+  const user = tokenUser(request, backend);
+  const code = String(body.p_code ?? '').trim().toUpperCase();
+  const room = backend.rooms.get(code);
+  if (!room || room.state !== 'result' || !user) return json(route, 200, []);
+  const isPlayer = backend.players.some((p) => p.room_code === code && p.id === user.id);
+  if (!isPlayer) return json(route, 200, []);
+
+  const categories = Array.isArray(room.config?.basta_categories)
+    ? room.config.basta_categories.filter((c) => typeof c === 'string')
+    : [];
+  const players = backend.players
+    .filter((p) => p.room_code === code)
+    .sort((a, b) =>
+      String(a.name).localeCompare(String(b.name)) || String(a.id).localeCompare(String(b.id)),
+    );
+  const letter = normalizeBastaAnswer(room.config?.basta_letter ?? '');
+  const cells = players.map((player) => {
+    const stored = bastaAnswerRow(backend, code, player.id)?.answers ?? {};
+    return categories.map((category) => {
+      const answer = typeof stored[category] === 'string' ? stored[category] : '';
+      const norm = normalizeBastaAnswer(answer);
+      const valid = norm.length > 0 && norm[0] === letter;
+      return { player, category, answer, norm, valid };
+    });
+  });
+  const counts = new Map();
+  for (const list of cells) {
+    for (const cell of list) {
+      if (!cell.valid) continue;
+      const key = `${cell.category}\u0000${cell.norm}`;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+  }
+  const rows = [];
+  for (const list of cells) {
+    for (const cell of list) {
+      const key = `${cell.category}\u0000${cell.norm}`;
+      const points = !cell.valid ? 0 : (counts.get(key) ?? 0) >= 2 ? 25 : 50;
+      rows.push({
+        player_id: cell.player.id,
+        name: cell.player.name,
+        category: cell.category,
+        answer: cell.answer,
+        points,
+      });
+    }
+  }
+  return json(route, 200, rows);
 }
 
 function rpcSubastaScores(route, request, backend) {
@@ -599,6 +821,9 @@ function restHandler(route, request, backend) {
     if (rpc[1] === 'subasta_scores') return rpcSubastaScores(route, request, backend);
     if (rpc[1] === 'basta_roll') return rpcBastaRoll(route, request, backend);
     if (rpc[1] === 'basta_start') return rpcBastaStart(route, request, backend);
+    if (rpc[1] === 'basta_answer') return rpcBastaAnswer(route, request, backend);
+    if (rpc[1] === 'basta_progress') return rpcBastaProgress(route, request, backend);
+    if (rpc[1] === 'basta_scores') return rpcBastaScores(route, request, backend);
     return json(route, 400, { code: 'P0001', message: `unknown rpc ${rpc[1]}`, details: null, hint: null });
   }
 

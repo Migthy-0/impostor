@@ -17,21 +17,35 @@ import {
   clearPageTimeout,
   onPageLeave,
 } from '../../../shared/lifecycle.js';
-import { MODES, DEFAULT_MODE, isMode } from '../modes.js';
+import { ALL } from '../categories.js';
+import { MODES, DEFAULT_MODE, FIXED_CATEGORIES, isMode } from '../modes.js';
 
 const POLL_MS = 6000;
 const SPANISH_ALPHABET = 'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ';
 // Decelerating tick schedule (ease-out): sums to 1600ms.
 const SPIN_DELAYS = [45, 50, 55, 62, 70, 80, 92, 105, 122, 140, 162, 185, 210, 222];
+// A roll is "fresh" for the first-roll animation handoff (reloads after this
+// window show the letter settled).
+const FRESH_ROLL_MS = 6000;
 const ROLL_GENERIC_ERROR = 'No se pudo lanzar el dado. Intenta de nuevo.';
 const START_GENERIC_ERROR = 'No se pudo iniciar la partida. Intenta de nuevo.';
 const PROTOCOL_ERROR = 'Hay una versión nueva del juego. Recarga la página para entrar a la sala.';
 const KNOWN_SPANISH_ERRORS = new Set([
   'No existe la sala',
   'Solo el host puede lanzar el dado',
+  'Solo el host puede iniciar la partida',
+  'Primero lanza el dado',
+  'Modo de juego no válido',
+  'Las categorías de la partida no son válidas',
   'La partida ya empezó',
   PROTOCOL_ERROR,
 ]);
+const LABEL_BY_KEY = new Map(ALL.map((category) => [category.key, category.label]));
+const FIXED_KEYS = FIXED_CATEGORIES.map((category) => category.key);
+
+function categoryLabel(key) {
+  return LABEL_BY_KEY.get(key) ?? String(key);
+}
 
 function normalizeLetter(value) {
   if (typeof value !== 'string') return '';
@@ -44,6 +58,23 @@ function rollKey(config) {
   if (!letter) return '';
   const stamp = typeof config?.basta_rolled_at === 'string' ? config.basta_rolled_at : '';
   return `${letter}|${stamp}`;
+}
+
+/** Round categories from config; classic falls back to its fixed six. */
+function roundCategoryKeys(config, modeKey) {
+  const raw = Array.isArray(config?.basta_categories)
+    ? config.basta_categories.filter((key) => typeof key === 'string' && key.trim())
+    : [];
+  if (raw.length > 0) return raw;
+  return modeKey === 'trad' ? FIXED_KEYS.slice() : [];
+}
+
+/** True when the room config roll timestamp is recent enough to animate. */
+function isFreshRoll(config, now) {
+  const raw = config?.basta_rolled_at;
+  const stamp = typeof raw === 'number' ? raw : Date.parse(String(raw ?? ''));
+  if (!Number.isFinite(stamp)) return false;
+  return Math.abs(now - stamp) <= FRESH_ROLL_MS;
 }
 
 /** True when the phone asks for reduced motion: skip the cycling spin. */
@@ -78,10 +109,13 @@ function setHidden(node, hidden) {
  * Basta in-game letter screen: follows rooms.config live (realtime + poll net).
  * While the room is still in lobby the host can re-roll the letter as many
  * times as they want or start the round; everyone else sees the shared letter
- * and waits calmly. Once playing, the host actions disappear for good.
+ * and categories and waits calmly. Playing/result rooms leave for basta-play
+ * and basta-result.
  */
-registerScreen('basta-game', () => {
+registerScreen('basta-game', (params = {}) => {
   const code = state.roomCode;
+  const animateOnMount = params?.animate === true;
+  const mountedAt = Date.now();
   let roomRow = state.room ?? null;
   let roomState = roomRow?.state ?? null;
   let gone = false;
@@ -93,6 +127,7 @@ registerScreen('basta-game', () => {
   let spinning = false;
   let hydrated = false;
   let lastRollKey = rollKey(roomRow?.config);
+  let lastCategoriesSig = '';
   let suppressEcho = null; // { letter } after a local basta_roll
   let tickParity = false;
 
@@ -143,6 +178,22 @@ registerScreen('basta-game', () => {
       { class: 'basta-die-stub' },
       dieCaption,
     ),
+  );
+
+  // ---- Round categories (read-only chips) ---------------------------------
+
+  const categoriesList = el('ul', {
+    class: 'basta-cat-list basta-game-cats-list',
+    'aria-label': 'Categorías de la ronda',
+  });
+  const categoriesSection = el(
+    'section',
+    {
+      class: 'basta-game-cats',
+      'aria-labelledby': 'basta-game-cats-title',
+    },
+    el('h2', { class: 'basta-game-cats-title', id: 'basta-game-cats-title' }, 'Categorías'),
+    categoriesList,
   );
 
   const readyCopy = el(
@@ -327,6 +378,23 @@ registerScreen('basta-game', () => {
     scheduleSpinTick(token, letter, 0);
   }
 
+  function paintCategories(config, modeKey) {
+    const keys = roundCategoryKeys(config, modeKey);
+    setHidden(categoriesSection, keys.length === 0);
+    const sig = keys.map((key) => `${key}:${categoryLabel(key)}`).join('|');
+    if (sig === lastCategoriesSig) return;
+    lastCategoriesSig = sig;
+    categoriesList.replaceChildren(
+      ...keys.map((key) =>
+        el(
+          'li',
+          { class: 'basta-cat-chip', 'data-cat': key },
+          el('span', {}, categoryLabel(key)),
+        ),
+      ),
+    );
+  }
+
   function paint() {
     const config = roomRow?.config ?? state.room?.config ?? {};
     const modeKey = isMode(config.basta_mode) ? config.basta_mode : DEFAULT_MODE;
@@ -336,6 +404,7 @@ registerScreen('basta-game', () => {
 
     modeName.textContent = MODES[modeKey].name;
     setAttr(dieTicket, 'data-mode', modeKey);
+    paintCategories(config, modeKey);
     if (spinning) {
       setDieState('rolling');
     } else if (letter) {
@@ -382,11 +451,6 @@ registerScreen('basta-game', () => {
 
   function handleRoom(row) {
     if (gone || !row) return;
-    const letter = normalizeLetter(row.config?.basta_letter);
-    if (row.state === 'lobby' && !letter) {
-      routeLobby();
-      return;
-    }
     roomRow = { ...(roomRow ?? state.room ?? {}), ...row };
     roomState = roomRow.state ?? roomState ?? 'lobby';
     if (row.host_id && state.playerId) {
@@ -394,8 +458,23 @@ registerScreen('basta-game', () => {
     }
     state.room = { ...(state.room ?? {}), ...roomRow };
 
+    if (roomState === 'playing') {
+      routePlay();
+      return;
+    }
+    if (roomState === 'result') {
+      routeResult();
+      return;
+    }
+
+    const letter = normalizeLetter(roomRow.config?.basta_letter);
+    if (roomState === 'lobby' && !letter) {
+      routeLobby();
+      return;
+    }
+
     const nextKey = rollKey(roomRow.config);
-    const isBaseline = !hydrated || nextKey === lastRollKey;
+    const first = !hydrated;
     hydrated = true;
     if (!nextKey) {
       lastRollKey = '';
@@ -404,8 +483,13 @@ registerScreen('basta-game', () => {
       paint();
       return;
     }
-    if (isBaseline) {
+    if (first) {
       lastRollKey = nextKey;
+      if (animateOnMount || isFreshRoll(roomRow.config, mountedAt)) startSpin(letter);
+      paint();
+      return;
+    }
+    if (nextKey === lastRollKey) {
       paint();
       return;
     }
@@ -491,6 +575,7 @@ registerScreen('basta-game', () => {
       state.room = { ...(state.room ?? {}), ...roomRow };
       busy = null;
       paint();
+      routePlay();
     } catch (err) {
       if (gone) return;
       busy = null;
@@ -524,6 +609,20 @@ registerScreen('basta-game', () => {
     gone = true;
     cleanup();
     go('lobby');
+  }
+
+  function routePlay() {
+    if (gone) return;
+    gone = true;
+    cleanup();
+    go('basta-play', {});
+  }
+
+  function routeResult() {
+    if (gone) return;
+    gone = true;
+    cleanup();
+    go('basta-result', {});
   }
 
   function routeHomeGone() {
@@ -625,6 +724,7 @@ registerScreen('basta-game', () => {
       { class: 'stage basta-game-stage' },
       head,
       dieTicket,
+      categoriesSection,
       waiting,
       readyCopy,
       actions,

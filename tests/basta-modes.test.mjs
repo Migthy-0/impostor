@@ -32,19 +32,19 @@ function memoryStorage(initial = {}) {
   };
 }
 
-test('mode config offers exactly two modes: Basta tradicional and Revoltijo', () => {
+test('mode config offers exactly two modes: Basta clásico and UN mixed', () => {
   assert.equal(DEFAULT_MODE, 'trad');
   assert.equal(MODE_STORAGE_KEY, 'basta-mode');
   assert.deepEqual(Object.keys(MODES), ['trad', 'revoltijo']);
 
-  assert.equal(MODES.trad.name, 'Basta tradicional');
+  assert.equal(MODES.trad.name, 'Basta clásico');
   assert.equal(MODES.trad.line, 'Las 6 de siempre');
-  assert.equal(MODES.trad.hint, 'Listo: Basta tradicional');
+  assert.equal(MODES.trad.hint, 'Listo: Basta clásico');
   assert.equal(MODES.trad.pill, '6 fijas');
 
-  assert.equal(MODES.revoltijo.name, 'Revoltijo');
+  assert.equal(MODES.revoltijo.name, 'UN mixed');
   assert.equal(MODES.revoltijo.line, '10 categorías al azar de más de 600');
-  assert.equal(MODES.revoltijo.hint, 'Listo: Revoltijo');
+  assert.equal(MODES.revoltijo.hint, 'Listo: UN mixed');
   assert.equal(MODES.revoltijo.pill, 'Al azar');
 });
 
@@ -76,7 +76,7 @@ test('drawSample returns the fixed six for trad', () => {
   assert.deepEqual(sample, FIXED_CATEGORIES);
 });
 
-test('drawSample draws 10 distinct Revoltijo categories from the pool with the rng', () => {
+test('drawSample draws 10 distinct UN mixed categories from the pool with the rng', () => {
   const sample = drawSample('revoltijo', seeded(7));
   assert.equal(sample.length, 10);
   assert.equal(new Set(sample.map((category) => category.key)).size, 10);

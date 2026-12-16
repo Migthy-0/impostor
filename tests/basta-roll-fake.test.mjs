@@ -10,6 +10,11 @@ import {
 
 const ALPHABET = [...'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ'];
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/;
+const TRAD_CATS = ['nombre', 'apellido', 'lugar', 'fruto', 'animal', 'cosa'];
+const MIXED_CATS = [
+  'nombre', 'apellido', 'lugar', 'fruto', 'animal', 'cosa',
+  'color', 'ciudad-pais', 'fruta-verdura', 'objeto-casa',
+];
 
 function fakeCall(backend, { token, body = { p_code: 'B4ST' }, fn = rpcBastaRoll } = {}) {
   const result = { status: null, body: null };
@@ -126,7 +131,14 @@ test('fake basta_start requires a rolled letter, then flips lobby to playing wit
   const backend = createFakeSupabaseBackend();
   const host = backend.createUser();
   const token = backend.issueToken(host);
-  seedRoom(backend, host.id);
+  seedRoom(backend, host.id, {
+    config: {
+      game: 'basta',
+      basta_mode: 'revoltijo',
+      keep_me: true,
+      basta_categories: MIXED_CATS,
+    },
+  });
 
   const beforeLetter = JSON.parse(JSON.stringify(backend.rooms.get('B4ST')));
   const noLetter = fakeCall(backend, { token, fn: rpcBastaStart });
@@ -169,7 +181,12 @@ test('fake basta_start rejects missing, non-host, already-playing and invalid-le
   assert.equal(missing.body.message, 'No existe la sala');
 
   const room = seedRoom(backend, host.id, {
-    config: { game: 'basta', basta_mode: 'trad', basta_letter: 'Ñ' },
+    config: {
+      game: 'basta',
+      basta_mode: 'trad',
+      basta_letter: 'Ñ',
+      basta_categories: TRAD_CATS,
+    },
   });
   const beforeGuest = JSON.parse(JSON.stringify(room));
   const nonHost = fakeCall(backend, { token: guestToken, fn: rpcBastaStart });
@@ -188,6 +205,18 @@ test('fake basta_start rejects missing, non-host, already-playing and invalid-le
   assert.deepEqual(backend.rooms.get('B4ST'), beforeInvalid, 'multi-character letter is rejected');
 
   room.config.basta_letter = 'Ñ';
+  delete room.config.basta_categories;
+  const beforeMissingCategories = JSON.parse(JSON.stringify(room));
+  const missingCategories = fakeCall(backend, { token: hostToken, fn: rpcBastaStart });
+  assert.equal(missingCategories.status, 400);
+  assert.match(missingCategories.body.message, /categor/i);
+  assert.deepEqual(
+    backend.rooms.get('B4ST'),
+    beforeMissingCategories,
+    'missing categories are rejected',
+  );
+
+  room.config.basta_categories = TRAD_CATS;
   room.state = 'playing';
   room.started_at = '2026-01-01T00:00:00.000Z';
   const beforePlaying = JSON.parse(JSON.stringify(room));

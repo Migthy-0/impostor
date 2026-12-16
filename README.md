@@ -66,7 +66,9 @@ and lists only that game's open rooms (no cross-game chips), plus a small
 «Ver todas las salas» link to `/salas/` (10 s poll via
 `src/shared/rooms-list.js`). Tapping an open room opens the confirmation sheet
 and goes to the name/avatar step in join mode with that room preselected (name
-taken → rename in place → `join_room` RPC); from `/salas/` the ticket carries
+taken → rename in place → `join_room` RPC). When this device already has a saved
+name, «Crear sala» and «Entrar» skip the «Ponle un nombre» screen and go straight
+to the lobby or join; from `/salas/` the ticket carries
 the room to its own game page (`/<game>/?sala=CODE`) so the same join flow runs
 there. Locked rooms («Jugando» / «Llena») stay visible as `aria-disabled`
 tickets with their textual reason. Rooms are public — the ticket list is the
@@ -99,17 +101,24 @@ lotes» sheet lets the host correct or remove any registration while the
 auction runs; the last player with free slots auto-receives the remaining lots
 at `$0`.
 
-**Basta** (`/basta/`) is now an online room game like Impostor and Subasta,
-and the hub menu offers Impostor, Subasta and Basta. Creating or joining a Basta
-room goes name → lobby (realtime) → host setup: the host picks the Basta mode
-(Basta tradicional / Revoltijo) and presses «Lanzar dado», which calls the
-`basta_roll` RPC (migration `0030_basta_roll.sql`). The roll keeps the room in
-`lobby` and merges the rolled letter and timestamp into `config`, so the host
-can re-roll as many times as needed and then press «Iniciar partida»
-(`basta_start`, which flips the room to `playing`). Every client lands on the
-Basta letter screen showing the letter and mode. The round sheet, timer and
-scoring are not implemented yet, and the old local single-device flow is no
-longer mounted on `/basta/`. In dev, `?demo=rooms` fills the list with fake
+**Basta** (`/basta/`) is an online room game like Impostor and Subasta, and
+the hub menu offers Impostor, Subasta and Basta. Creating or joining a Basta
+room goes name → lobby (realtime) → host setup: the host picks the mode
+(«Basta clásico» or «UN mixed», internal keys `trad` / `revoltijo`), sees the
+shared category sample for the whole room, and presses «Lanzar dado», which
+calls `basta_roll` (migrations `0030_basta_roll.sql` and
+`0031_basta_round.sql`). The roll keeps the room in `lobby` and merges the
+letter and timestamp into `config`; the host can re-roll and then press
+«Iniciar partida» (`basta_start`), which flips the room to `playing`. Every
+client lands on the letter screen, then fills their own answer sheet and
+presses «Terminé» once every category is filled (still editable afterwards),
+and when every player marked finished the room flips to `result` and shows the
+points table. The scoring rule: an answer counts only when it is filled and
+starts with the round letter (accent/case-insensitive); shared normalized
+answers give 25 points each, unique valid answers give 50, and only the per-player
+totals are summed. Basta has no AI: its 612-category pool is hand-written in
+`src/games/basta/categories.js`. The old local single-device flow is no longer
+mounted on `/basta/`. In dev, `?demo=rooms` fills the list with fake
 lobby/playing/full rooms without hitting Supabase.
 
 ## Testing
@@ -142,25 +151,49 @@ Basta at `/basta/` uses the shared room flow (rooms, lobby, `/salas` cartelera)
 and has two modes, picked by the host in the Basta setup screen (artboard
 `design/basta-modos/02-selector-segmentado.html`):
 
-- **Basta tradicional** — the six fixed categories in order: Nombre, Apellido,
-  Lugar, Flor o fruto, Animal and Cosa (the first six of the pool in
+- **Basta clásico** (key `trad`) — the six fixed categories in order: Nombre,
+  Apellido, Lugar, Flor o fruto, Animal and Cosa (the first six of the pool in
   `src/games/basta/categories.js`).
-- **Revoltijo** — 10 random categories drawn from the 612-entry pool. The 10
-  chips shown in the live preview are exactly the categories played; «Otra
-  muestra» redraws them and «Esta muestra es la que vas a jugar» confirms that
-  pressing «Jugar» keeps the sample in the same order.
+- **UN mixed** (key `revoltijo`) — 10 random categories from the 612-entry pool.
+  The 10-category sample is shared per room in `rooms.config.basta_categories`,
+  visible in the host setup before starting, and the host-only «Otra muestra»
+  redraws and saves it. The sample shown is exactly the round played. Changing
+  mode merges `basta_mode` plus the matching category keys (6 classic or 10
+  mixed) into the fresh room config, never replacing other config keys.
 
 The host's primary action «Lanzar dado» calls `basta_roll`, a security-definer
 RPC that only the host of a lobby room can run. It draws one letter uniformly
 from the 27-letter Spanish alphabet (`A`–`Z` plus `Ñ`) and merges
-`basta_letter` and `basta_rolled_at` into `rooms.config` (keeping `game`,
-`basta_mode` and any other keys) while the room stays in `lobby`. As soon as a
-letter exists every client lands on the Basta letter screen: the host can
-«Tirar de nuevo» (`basta_roll` again, as many times as needed) or «Iniciar
-partida» (`basta_start`), while non-hosts wait calmly. `basta_start` requires
-the host, a lobby room and a rolled single letter, then sets `state = 'playing'`
-and `started_at`. **The answer sheet, round timer and scoring are not
-implemented yet**; the round ends there for now.
+`basta_letter` and `basta_rolled_at` into `rooms.config` while the room stays
+in `lobby`. As soon as a letter exists every client lands on the Basta letter
+screen (the first roll animates; an older letter on reload shows settled, and
+reduced motion stays static). The host can «Tirar de nuevo» (`basta_roll` again,
+as many times as needed) or «Iniciar partida» (`basta_start`), which requires a
+lobby room, a rolled single letter and valid shared categories, then sets
+`state = 'playing'` and `started_at`; non-hosts wait calmly.
+
+During `playing`, `basta-play` is each player's own answer sheet: the round
+letter, the mode, one input per category of `basta_categories` (labels from
+`categories.js`, 60-character max), a calm live hint when an answer does not
+start with the letter, and a local draft keyed by room + player so a reload
+restores what this phone typed. Answers save through `basta_answer` debounced
+(~700 ms) and on blur; «Terminé» becomes available once every category has
+non-empty text and marks the player finished while inputs stay editable (later
+edits save with `p_finished = false`; the server keeps the finished mark). A
+calm progress line from `basta_progress` shows how many players finished
+(realtime + poll). When every player finished, `basta_answer` flips the room to
+`result` in the same call and clients route to `basta-result`: the points table
+from `basta_scores`, one row per player with each category's answer and points
+plus the total. Scoring requires a filled answer that starts with the round
+letter (accent/case-insensitive): shared normalized answers score 25 each,
+unique valid answers score 50, and invalid/empty answers score 0; only the
+player totals are summed. Basta has no AI: the 612-category pool is hand-written
+in `src/games/basta/categories.js`.
+
+Routing (`src/shared/screens/lobby.js` `routeFromRoom` and
+`src/games/basta/boot.js` resume): Basta lobby without a letter → lobby; lobby
+with a letter → `basta-game`; `playing` → `basta-play`; `result` →
+`basta-result`. Impostor and Subasta keep their own routes.
 
 `/basta/` is no longer a local single-device slice. The old local modules stay
 in the repository untouched: `screen.js` (mode screen + paper-sheet round) and
@@ -170,9 +203,9 @@ screens.
 
 - `src/pages/basta.astro` — `/basta/` online page shell (imports `rooms.css`, `basta.css` and the boot).
 - `src/games/basta/boot.js` — boot guard; registers shared screens and the Basta screens, consumes `?sala=CODE`, resumes the room on reload and boots once per `#app[data-game="basta"]` on `astro:page-load`.
-- `src/games/basta/screens/` — online Basta screens (`basta-config` host setup + letter die, `basta-game` rolled-letter view).
-- `src/games/basta/categories.js` — hand-written 612-entry category pool and `drawCategories`.
-- `src/games/basta/modes.js` — pure mode config, sample draw (`drawSample`) and safe `basta-mode` persistence.
+- `src/games/basta/screens/` — online Basta screens (`basta-config` host setup + shared sample + letter die, `basta-game` rolled-letter view, `basta-play` answer sheet, `basta-result` points table).
+- `src/games/basta/categories.js` — hand-written 612-entry category pool and `drawCategories` (no AI).
+- `src/games/basta/modes.js` — pure mode config (Basta clásico / UN mixed), sample draw (`drawSample`) and safe `basta-mode` persistence.
 - `src/games/basta/basta.js` — pure round rules (classic categories, letter pick, validation, banner countdown).
 - `src/games/basta/basta.css` — Basta styles imported by the page (shared tokens/components come from `src/shared/styles/game-shell.css`).
 - `src/games/basta/screen.js` — legacy local single-device screen, kept in the repo but no longer mounted.
@@ -180,6 +213,8 @@ screens.
 - `tests/basta-categories.test.mjs` — category pool and draw tests.
 - `tests/basta-modes.test.mjs` — mode config, sample draw and persistence tests.
 - `tests/basta-screen.test.mjs` — mounted local mode-screen and round tests (fake DOM).
+- `tests/basta-online.test.mjs` — mounted online Basta config/letter screen tests.
+- `tests/basta-partida-client.test.mjs` — mounted online Basta answer sheet/result tests.
 
 ## Layout
 
@@ -256,7 +291,7 @@ so no `.env` file is committed. `dist/` is generated, never committed.
 
 ### Version
 
-The discreet footer version (`v2.14.0` on the hub and every game screen) is
+The discreet footer version (`v2.15.0` on the hub and every game screen) is
 read at build time from `package.json` (`"version"`): that file is the single
 source of truth, so there is nothing else to edit. The number changes only when
 asked; there is no automatic bump. To release a new version:

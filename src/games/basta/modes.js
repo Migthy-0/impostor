@@ -14,16 +14,16 @@ export const DEFAULT_MODE = 'trad';
 export const MODES = Object.freeze({
   trad: Object.freeze({
     id: 'trad',
-    name: 'Basta tradicional',
+    name: 'Basta clásico',
     line: 'Las 6 de siempre',
-    hint: 'Listo: Basta tradicional',
+    hint: 'Listo: Basta clásico',
     pill: '6 fijas',
   }),
   revoltijo: Object.freeze({
     id: 'revoltijo',
-    name: 'Revoltijo',
+    name: 'UN mixed',
     line: '10 categorías al azar de más de 600',
-    hint: 'Listo: Revoltijo',
+    hint: 'Listo: UN mixed',
     pill: 'Al azar',
   }),
 });
@@ -66,8 +66,8 @@ export function saveMode(mode, storage) {
 
 /**
  * Draw the category sample the player sees and will play: the fixed six for
- * Tradicional, or ROUND_CATEGORY_COUNT distinct categories from the pool for
- * Revoltijo. `rng` is injectable for deterministic tests.
+ * Basta clásico, or ROUND_CATEGORY_COUNT distinct categories from the pool for
+ * UN mixed. `rng` is injectable for deterministic tests.
  */
 export function drawSample(mode, rng = Math.random) {
   if (mode === 'revoltijo') return drawCategories(ROUND_CATEGORY_COUNT, rng);

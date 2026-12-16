@@ -52,6 +52,8 @@ const MOCKS = {
   '/src/shared/screens/lobby.js': '',
   '/src/games/basta/screens/config.js': '',
   '/src/games/basta/screens/game.js': '',
+  '/src/games/basta/screens/play.js': '',
+  '/src/games/basta/screens/result.js': '',
 };
 registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -108,7 +110,7 @@ const settle = async () => {
   await new Promise((resolve) => setImmediate(resolve));
 };
 
-for (const name of ['home', 'name', 'join', 'lobby', 'basta-game', 'basta-config']) {
+for (const name of ['home', 'name', 'join', 'lobby', 'basta-game', 'basta-config', 'basta-play', 'basta-result']) {
   ui.registerScreen(name, (params) => {
     const screen = { screen: name, params };
     m.renders.push(screen);
@@ -203,7 +205,7 @@ test('Basta boot hands ?editar=salas to the shared name edit flow', async () => 
   });
 });
 
-test('Basta boot resumes a saved playing room straight into basta-game', async () => {
+test('Basta boot resumes a saved playing room straight into basta-play', async () => {
   const pageRoot = root('play');
   m.querySelector = () => pageRoot;
   m.session = { roomCode: 'B4ST', playerName: 'Mari' };
@@ -216,8 +218,22 @@ test('Basta boot resumes a saved playing room straight into basta-game', async (
   assert.equal(m.state.playerName, 'Mari');
   assert.equal(m.state.roomCode, 'B4ST');
   assert.equal(m.state.isHost, true);
-  assert.deepEqual(m.renders.at(-1), { screen: 'basta-game', params: {} });
+  assert.deepEqual(m.renders.at(-1), { screen: 'basta-play', params: {} });
   assert.equal(m.rpcCalls.length, 0, 'playing resume does not need join_room');
+});
+
+test('Basta boot resumes a saved result room straight into basta-result', async () => {
+  const pageRoot = root('result');
+  m.querySelector = () => pageRoot;
+  m.session = { roomCode: 'B4ST', playerName: 'Mari' };
+  m.user = { id: 'u2' };
+  m.room = { id: 'B4ST', host_id: 'u1', state: 'result', config: { game: 'basta' } };
+  bootPageLoad();
+  await settle();
+  assert.equal(m.state.game, 'basta');
+  assert.equal(m.state.isHost, false);
+  assert.deepEqual(m.renders.at(-1), { screen: 'basta-result', params: {} });
+  assert.equal(m.rpcCalls.length, 0, 'result resume does not need join_room');
 });
 
 test('Basta boot resumes a saved lobby room with a rolled letter into basta-game', async () => {
@@ -267,6 +283,8 @@ test('Basta page is the online room shell and boot no longer mounts the old loca
   assert.match(boot, /screens\/lobby\.js/);
   assert.match(boot, /screens\/config\.js/);
   assert.match(boot, /screens\/game\.js/);
+  assert.match(boot, /screens\/play\.js/);
+  assert.match(boot, /screens\/result\.js/);
   assert.match(boot, /consumeJoinRoomCode/);
   assert.match(boot, /state\.game = GAME/);
   assert.doesNotMatch(boot, /mountBasta/);

@@ -6,6 +6,8 @@ import '../../shared/screens/join.js';
 import '../../shared/screens/lobby.js';
 import './screens/config.js';
 import './screens/game.js';
+import './screens/play.js';
+import './screens/result.js';
 import { state, loadSession } from '../../shared/state.js';
 import { supabase } from '../../shared/supabase.js';
 import { go } from '../../shared/ui.js';
@@ -55,7 +57,8 @@ async function resume(root) {
   state.roomCode = s.roomCode;
   state.isHost = room.host_id === user.id;
 
-  if (room.state === 'playing') go('basta-game');
+  if (room.state === 'playing') go('basta-play');
+  else if (room.state === 'result') go('basta-result');
   else {
     await supabase.rpc('join_room', { p_code: s.roomCode, p_name: s.playerName });
     if (!onPage(root)) return;
