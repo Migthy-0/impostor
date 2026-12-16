@@ -10,6 +10,7 @@ import {
   rpcBastaAnswer,
   rpcBastaProgress,
   rpcBastaScores,
+  rpcBastaNextRound,
 } from '../e2e/support/fake-supabase.mjs';
 
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/;
@@ -577,4 +578,146 @@ test('fake basta_scores strips accents, ignores invalid duplicates and scores pe
   assert.equal(cell('Ana', 'lugar').points, 50, 'Avila unique valid in lugar');
   assert.equal(cell('Caro', 'lugar').points, 50, 'Alicante unique valid in lugar');
   assert.equal(cell('Ana', 'cosa').points, 50, 'Algo unique valid in cosa');
+});
+
+test('fake basta_next_round guards gate room host and result without touching data', () => {
+  const backend = createFakeSupabaseBackend();
+  const host = backend.createUser();
+  const guest = backend.createUser();
+  const hostToken = backend.issueToken(host);
+  const guestToken = backend.issueToken(guest);
+
+  const missing = fakeCall(backend, { token: hostToken, fn: rpcBastaNextRound, body: { p_code: 'GONE' } });
+  assert.equal(missing.status, 400);
+  assert.equal(missing.body.message, 'No existe la sala');
+  assert.equal(backend.rooms.size, 0);
+
+  const room = seedRoom(backend, host.id, {
+    state: 'result',
+    started_at: new Date().toISOString(),
+    config: {
+      game: 'basta',
+      basta_mode: 'trad',
+      basta_letter: 'M',
+      basta_rolled_at: new Date().toISOString(),
+      basta_categories: TRAD_CATS,
+    },
+  });
+  addPlayer(backend, 'B4ST', host, 'Ana');
+  addPlayer(backend, 'B4ST', guest, 'Beto');
+  const answerRow = {
+    room_code: 'B4ST',
+    player_id: host.id,
+    answers: { nombre: 'Marta' },
+    finished_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
+  backend.bastaAnswers.push(answerRow);
+  const before = JSON.parse(JSON.stringify(room));
+  const beforeAnswers = JSON.parse(JSON.stringify(backend.bastaAnswers));
+
+  for (const state of ['lobby', 'playing']) {
+    room.state = state;
+    const snapshot = JSON.parse(JSON.stringify(room));
+    const result = fakeCall(backend, { token: hostToken, fn: rpcBastaNextRound });
+    assert.equal(result.status, 400, `${state} room cannot start another round`);
+    assert.match(result.body.message, /todavía no termina/i);
+    assert.deepEqual(backend.rooms.get('B4ST'), snapshot, 'rejection leaves room unchanged');
+    assert.deepEqual(backend.bastaAnswers, beforeAnswers, 'rejection leaves answers unchanged');
+  }
+  room.state = 'result';
+  assert.deepEqual(backend.rooms.get('B4ST'), before, 'precondition restored');
+
+  const nonHost = fakeCall(backend, { token: guestToken, fn: rpcBastaNextRound });
+  assert.equal(nonHost.status, 400);
+  assert.match(nonHost.body.message, /Solo el host/i);
+  assert.deepEqual(backend.rooms.get('B4ST'), before, 'non-host leaves room unchanged');
+  assert.deepEqual(backend.bastaAnswers, beforeAnswers, 'non-host leaves answers unchanged');
+
+  const anon = fakeCall(backend, { fn: rpcBastaNextRound });
+  assert.equal(anon.status, 400);
+  assert.deepEqual(backend.rooms.get('B4ST'), before, 'anonymous caller leaves room unchanged');
+  assert.deepEqual(backend.bastaAnswers, beforeAnswers, 'anonymous caller leaves answers unchanged');
+});
+
+test('fake basta_next_round resets result to lobby keeping players/config and clearing answers', () => {
+  const configs = [
+    {
+      mode: 'trad',
+      categories: TRAD_CATS,
+    },
+    {
+      mode: 'revoltijo',
+      categories: MIXED_CATS,
+    },
+  ];
+  for (const { mode, categories } of configs) {
+    const backend = createFakeSupabaseBackend();
+    const host = backend.createUser();
+    const guest = backend.createUser();
+    const hostToken = backend.issueToken(host);
+    const originalConfig = {
+      game: 'basta',
+      basta_mode: mode,
+      basta_letter: 'M',
+      basta_rolled_at: new Date().toISOString(),
+      basta_categories: categories,
+      extra: 'keep',
+    };
+    const room = seedRoom(backend, host.id, {
+      state: 'result',
+      started_at: new Date().toISOString(),
+      config: originalConfig,
+    });
+    addPlayer(backend, 'B4ST', host, 'Ana');
+    addPlayer(backend, 'B4ST', guest, 'Beto');
+    backend.bastaAnswers.push(
+      { room_code: 'B4ST', player_id: host.id, answers: { nombre: 'Marta' }, finished_at: new Date().toISOString(), updated_at: new Date().toISOString() },
+      { room_code: 'B4ST', player_id: guest.id, answers: { nombre: 'Mateo' }, finished_at: new Date().toISOString(), updated_at: new Date().toISOString() },
+      { room_code: 'OTRA', player_id: host.id, answers: { nombre: 'Marta' }, finished_at: null, updated_at: new Date().toISOString() },
+    );
+
+    const result = fakeCall(backend, { token: hostToken, fn: rpcBastaNextRound });
+    assert.equal(result.status, 200, `host resets a ${mode} result room`);
+    assert.equal(result.body, null, 'basta_next_round returns void');
+
+    const after = backend.rooms.get('B4ST');
+    assert.equal(after.state, 'lobby');
+    assert.equal(after.started_at, null);
+    assert.deepEqual(after.config, {
+      game: 'basta',
+      basta_mode: mode,
+      basta_categories: categories,
+      extra: 'keep',
+    }, 'mode/categories/extra keys survive while letter and rolled_at are dropped');
+    assert.equal('basta_letter' in after.config, false);
+    assert.equal('basta_rolled_at' in after.config, false);
+    assert.deepEqual(
+      backend.players.filter((p) => p.room_code === 'B4ST').map((p) => p.id),
+      [host.id, guest.id],
+      'the same players stay in the room',
+    );
+    assert.equal(backend.bastaAnswers.some((a) => a.room_code === 'B4ST'), false, 'room answer rows are deleted');
+    assert.equal(backend.bastaAnswers.some((a) => a.room_code === 'OTRA'), true, 'other rooms keep their answers');
+
+    const roll = fakeCall(backend, { token: hostToken, fn: rpcBastaRoll });
+    assert.equal(roll.status, 200, 'room can roll again after the reset');
+    assert.match(after.config.basta_letter, /^[A-ZÑ]$/);
+    assert.match(after.config.basta_rolled_at, ISO);
+    assert.deepEqual(after.config.basta_categories, categories, 'kept categories still match the mode');
+    assert.equal(after.config.basta_mode, mode);
+
+    const start = fakeCall(backend, { token: hostToken, fn: rpcBastaStart });
+    assert.equal(start.status, 200, 'room can start again with the kept letter/categories');
+    assert.equal(after.state, 'playing');
+    assert.match(after.started_at, ISO);
+
+    const answer = fakeCall(backend, {
+      token: hostToken,
+      fn: rpcBastaAnswer,
+      body: { p_code: 'B4ST', p_answers: { nombre: 'Marta' }, p_finished: false },
+    });
+    assert.equal(answer.status, 200, 'players can write fresh answers in the new round');
+    assert.deepEqual(answersOf(backend, 'B4ST', host.id).answers, { nombre: 'Marta' });
+  }
 });

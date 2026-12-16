@@ -14,7 +14,7 @@
  *   - when a `backend` is passed, also fakes auth, PostgREST (rooms/players/
  *     hands/subasta_registrations/auction_scores/basta_answers + join_room/
  *     subasta_scores/basta_roll/basta_start/basta_answer/basta_progress/
- *     basta_scores), the Impostor edge functions (start-round/round-action)
+ *     basta_scores/basta_next_round), the Impostor edge functions (start-round/round-action)
  *     and the Phoenix realtime channel, so several browser contexts can share
  *     one room like real phones on one Supabase project.
  */
@@ -726,6 +726,45 @@ export function rpcBastaAnswer(route, request, backend) {
   return route.fulfill({ status: 200, contentType: 'application/json', body: '' });
 }
 
+export function rpcBastaNextRound(route, request, backend) {
+  const body = JSON.parse(request.postData() || '{}');
+  const user = tokenUser(request, backend);
+  const code = String(body.p_code ?? '').trim().toUpperCase();
+  const room = backend.rooms.get(code);
+  if (!room) {
+    return json(route, 400, { code: 'P0001', message: 'No existe la sala', details: null, hint: null });
+  }
+  if (!user || room.host_id !== user.id) {
+    return json(route, 400, {
+      code: 'P0001',
+      message: 'Solo el host puede iniciar otra ronda',
+      details: null,
+      hint: null,
+    });
+  }
+  if (room.state !== 'result') {
+    return json(route, 400, {
+      code: 'P0001',
+      message: 'La partida todavía no termina',
+      details: null,
+      hint: null,
+    });
+  }
+  const { basta_letter: _letter, basta_rolled_at: _rolledAt, ...config } = room.config ?? {};
+  updateRoom(backend, room, {
+    state: 'lobby',
+    started_at: null,
+    config,
+  });
+  const removed = backend.bastaAnswers.filter((a) => a.room_code === code);
+  backend.bastaAnswers = backend.bastaAnswers.filter((a) => a.room_code !== code);
+  for (const answer of removed) {
+    backend.emit({ table: 'basta_answers', type: 'DELETE', record: {}, old_record: answer });
+  }
+  // basta_next_round returns void in the real schema.
+  return route.fulfill({ status: 200, contentType: 'application/json', body: '' });
+}
+
 export function rpcBastaProgress(route, request, backend) {
   const body = JSON.parse(request.postData() || '{}');
   const code = String(body.p_code ?? '').trim().toUpperCase();
@@ -824,6 +863,7 @@ function restHandler(route, request, backend) {
     if (rpc[1] === 'basta_answer') return rpcBastaAnswer(route, request, backend);
     if (rpc[1] === 'basta_progress') return rpcBastaProgress(route, request, backend);
     if (rpc[1] === 'basta_scores') return rpcBastaScores(route, request, backend);
+    if (rpc[1] === 'basta_next_round') return rpcBastaNextRound(route, request, backend);
     return json(route, 400, { code: 'P0001', message: `unknown rpc ${rpc[1]}`, details: null, hint: null });
   }
 

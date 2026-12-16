@@ -254,3 +254,82 @@ test('basta_scores normalizes accent/case and pays 50 unique / 25 shared / 0 inv
   assert.match(body, /where v\.valid/i, 'duplicate counting ignores invalid answers');
   assert.match(body, /group by v\.category, v\.norm_answer/i, 'duplicate counting is per category');
 });
+
+// Migration 0032 defines the «Jugar otra ronda» reset (S9): the host sends a
+// result room back to the waiting lobby with the same players, clearing the
+// rolled letter/timestamp and the private answer sheets while keeping the
+// chosen mode and categories.
+const raw32 = readFileSync(new URL('supabase/migrations/0032_basta_next_round.sql', root), 'utf8');
+const noComments32 = raw32.replace(/--.*$/gm, '');
+const flat32 = noComments32.replace(/\s+/g, ' ');
+
+function functionBody32(name) {
+  const re = new RegExp(
+    `create\\s+or\\s+replace\\s+function\\s+(?:public\\.)?${name}\\s*\\([\\s\\S]*?\\bas\\s+\\$\\$([\\s\\S]*?)\\$\\$`,
+    'i',
+  );
+  const match = noComments32.match(re);
+  assert.ok(match, `${name} must be defined in 0032_basta_next_round.sql`);
+  return match[1].replace(/\s+/g, ' ');
+}
+
+test('0032_basta_next_round documents and defines the next-round reset RPC', () => {
+  assert.match(raw32, /^--\s/, 'migration header comment is present');
+  assert.match(raw32, /basta_next_round/, 'comment names basta_next_round');
+  assert.match(raw32, /host/i, 'comment explains the host-only guard');
+  assert.match(raw32, /result/i, 'comment explains the result-only guard');
+  assert.match(raw32, /basta_answers/, 'comment explains the answer rows cleanup');
+  assert.match(
+    flat32,
+    /create or replace function (?:public\.)?basta_next_round\s*\(\s*p_code text\s*\)\s*returns void/i,
+  );
+  assert.match(
+    noComments32,
+    /language\s+plpgsql\s+security\s+definer\s+set\s+search_path\s*=\s*public/i,
+    'basta_next_round is plpgsql security definer with a fixed search_path',
+  );
+  assert.ok(functionBody32('basta_next_round').length > 0, 'basta_next_round has a body');
+});
+
+test('basta_next_round gates and enforces room/host/result guards before mutating', () => {
+  const body = functionBody32('basta_next_round');
+  assert.match(body, GATE, 'same app protocol gate errcode 42501 as join_room');
+  assert.match(body, /select \* into r from rooms where id = p_code;/i);
+  assert.match(body, /if not found then raise exception 'No existe la sala'; end if;/i);
+  assert.match(
+    body,
+    /if r\.host_id is distinct from auth\.uid\(\) then raise exception '[^']+'[^;]*; end if;/i,
+    'host guard rejects null and other users',
+  );
+  assert.match(
+    body,
+    /if r\.state <> 'result' then raise exception '[^']+'; end if;/i,
+    'only a result room can start another round',
+  );
+  assert.match(body, /La partida todavía no termina/i, 'calm Spanish error before result');
+  const guardAt = body.search(/if r\.state <> 'result'/i);
+  const updateAt = body.search(/update rooms/i);
+  const deleteAt = body.search(/delete from basta_answers/i);
+  assert.ok(updateAt > guardAt, 'guards run before the room update');
+  assert.ok(deleteAt > guardAt, 'guards run before deleting answers');
+});
+
+test('basta_next_round resets to lobby, keeps config keys and clears the letters and answers', () => {
+  const body = functionBody32('basta_next_round');
+  assert.match(
+    body,
+    /update rooms\s+set state = 'lobby',\s+started_at = null,\s+config = coalesce\(config, '\{\}'::jsonb\) - 'basta_letter' - 'basta_rolled_at'\s+where id = p_code;/i,
+  );
+  assert.match(
+    body,
+    /delete from basta_answers where room_code = p_code;/i,
+    'deletes the room answer rows',
+  );
+  assert.doesNotMatch(body, /basta_mode\s*=|basta_categories\s*=/i, 'keeps the chosen mode and categories');
+  assert.doesNotMatch(body, /from players\b/i, 'players stay in the room');
+  assert.doesNotMatch(body, /delete from rooms/i, 'the room itself stays');
+  assert.match(
+    flat32,
+    /grant execute on function (?:public\.)?basta_next_round\(text\) to authenticated;/i,
+  );
+});
