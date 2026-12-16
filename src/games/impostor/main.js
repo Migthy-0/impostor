@@ -2,7 +2,7 @@ import { go } from '../../shared/ui.js';
 import { state, loadSession } from '../../shared/state.js';
 import { supabase } from '../../shared/supabase.js';
 import { mountVersionBadge } from '../../shared/app-version.js';
-import '../../shared/screens/home.js';
+import { consumeJoinRoomCode } from '../../shared/screens/home.js';
 import '../../shared/screens/name.js';
 import '../../shared/screens/join.js';
 import '../../shared/screens/lobby.js';
@@ -75,6 +75,11 @@ export async function start() {
   startedRoot = root;
   mountVersionBadge();
   state.game = GAME;
+  const joinCode = consumeJoinRoomCode();
+  if (joinCode) {
+    go('name', { mode: 'join', roomCode: joinCode });
+    return;
+  }
   await resume(root);
 }
 

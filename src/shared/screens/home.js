@@ -8,11 +8,59 @@ import {
   roomListSignature,
   GAME_LABELS,
 } from '../rooms-list.js';
-import { pageInterval, clearPageInterval } from '../lifecycle.js';
+import { pageInterval, clearPageInterval, onPageLeave } from '../lifecycle.js';
 import { roomTicket } from '../components/room-ticket.js';
 import { openRoomSheet } from '../components/room-sheet.js';
 
-registerScreen('home', () => {
+const ROOM_GAMES = ['impostor', 'subasta'];
+
+/** The game page that owns the current #app (fallback: state.game). */
+function pageGame() {
+  const app = typeof document !== 'undefined' ? document.querySelector?.('#app') : null;
+  const fromApp = app?.getAttribute?.('data-game') ?? app?.dataset?.game;
+  if (ROOM_GAMES.includes(fromApp)) return fromApp;
+  if (ROOM_GAMES.includes(state.game)) return state.game;
+  return 'impostor';
+}
+
+function isDemoRooms() {
+  if (!import.meta.env?.DEV) return false;
+  if (typeof location === 'undefined') return false;
+  return new URLSearchParams(location.search).get('demo') === 'rooms';
+}
+
+/**
+ * Consume a pending room join from /salas (`?sala=CODE`) and clean it from the
+ * URL so a reload resumes normally. Returns the uppercase room code, or null.
+ */
+export function consumeJoinRoomCode() {
+  if (typeof location === 'undefined') return null;
+  const params = new URLSearchParams(location.search);
+  const raw = params.get('sala');
+  if (!raw) return null;
+  const code = raw.trim().toUpperCase();
+  params.delete('sala');
+  const query = params.toString();
+  const next = `${location.pathname}${query ? `?${query}` : ''}${location.hash ?? ''}`;
+  if (typeof history !== 'undefined' && typeof history.replaceState === 'function') {
+    history.replaceState(history.state ?? null, '', next);
+  }
+  return code || null;
+}
+
+function buildRoomsScreen({
+  scope = 'global',
+  game = null,
+  showCreate = false,
+  showFilters = scope === 'global',
+  showAllLink = false,
+  topbarTitle = null,
+  heading = null,
+  sub = 'Toca una sala para entrar.',
+  onJoin,
+  onCreate,
+} = {}) {
+  const gameLabel = game ? (GAME_LABELS[game] ?? game) : null;
   // One-shot message (e.g. the host left): show it once, then clear it.
   const notice = state.notice;
   state.notice = null;
@@ -42,7 +90,7 @@ registerScreen('home', () => {
     );
   };
 
-  // ---- Filtros de la mesa global (Todas / Impostor / Subasta) --------------
+  // ---- Filtros de la cartelera global (Todas / Impostor / Subasta) ---------
   const chipState = new Map();
 
   const setFilter = (key) => {
@@ -72,20 +120,23 @@ registerScreen('home', () => {
     return button;
   };
 
-  const filters = el(
-    'div',
-    {
-      class: 'rooms-filters',
-      role: 'group',
-      'aria-label': 'Filtrar salas por juego',
-      hidden: true,
-    },
-    makeChip('all', 'Todas'),
-    makeChip('impostor', 'Impostor', 'impostor'),
-    makeChip('subasta', 'Subasta', 'subasta'),
-  );
+  const filters = showFilters
+    ? el(
+        'div',
+        {
+          class: 'rooms-filters',
+          role: 'group',
+          'aria-label': 'Filtrar salas por juego',
+          hidden: true,
+        },
+        makeChip('all', 'Todas'),
+        makeChip('impostor', 'Impostor', 'impostor'),
+        makeChip('subasta', 'Subasta', 'subasta'),
+      )
+    : null;
 
   const updateFilters = (tickets) => {
+    if (!filters) return;
     const counts = { all: tickets.length, impostor: 0, subasta: 0 };
     for (const ticket of tickets) {
       if (Object.hasOwn(counts, ticket.game)) counts[ticket.game] += 1;
@@ -99,23 +150,23 @@ registerScreen('home', () => {
     lastSignature = null;
     currentTickets = [];
     listSection.setAttribute('aria-busy', 'true');
-    filters.setAttribute('hidden', '');
+    filters?.setAttribute('hidden', '');
     setLive('…', 'buscando');
     status.textContent = 'Cargando salas…';
     listBody.replaceChildren(loadingBlock());
   };
 
-  const showEmpty = (gameLabel = null) => {
+  const showEmpty = (gameLabelForFilter = null) => {
     listSection.setAttribute('aria-busy', 'false');
     setLive('0', 'en vivo');
-    if (gameLabel) {
-      status.textContent = `No hay salas de ${gameLabel} abiertas.`;
+    if (gameLabelForFilter) {
+      status.textContent = `No hay salas de ${gameLabelForFilter} abiertas.`;
       listBody.replaceChildren(
         el(
           'div',
           { class: 'rooms-empty' },
           el('span', { class: 'rooms-empty__ic', 'aria-hidden': 'true' }, icons.ticket('ic')),
-          el('h2', {}, `No hay salas de ${gameLabel}`),
+          el('h2', {}, `No hay salas de ${gameLabelForFilter}`),
           el(
             'p',
             {},
@@ -147,7 +198,7 @@ registerScreen('home', () => {
 
   const showError = () => {
     listSection.setAttribute('aria-busy', 'false');
-    filters.setAttribute('hidden', '');
+    filters?.setAttribute('hidden', '');
     currentTickets = [];
     setLive('—', 'reintenta');
     status.textContent = 'No se pudieron cargar las salas.';
@@ -183,7 +234,7 @@ registerScreen('home', () => {
       opener,
       onConfirm: (room) => {
         stop();
-        go('name', { mode: 'join', roomCode: room.id });
+        onJoin(room);
       },
     });
   };
@@ -201,19 +252,19 @@ registerScreen('home', () => {
     listBody.replaceChildren(list);
   };
 
-  // Renders the global list or the currently selected per-game cartelera.
+  // Game home: only this game's rooms, no chips. Global salas: chips filter locally.
   const renderList = () => {
     updateFilters(currentTickets);
     if (!currentTickets.length) {
-      filters.setAttribute('hidden', '');
+      filters?.setAttribute('hidden', '');
       showEmpty();
       return;
     }
-    filters.removeAttribute('hidden');
+    filters?.removeAttribute('hidden');
     const visible =
-      filter === 'all'
-        ? currentTickets
-        : currentTickets.filter((ticket) => ticket.game === filter);
+      scope === 'global' && filter !== 'all'
+        ? currentTickets.filter((ticket) => ticket.game === filter)
+        : currentTickets;
     if (!visible.length) {
       showEmpty(GAME_LABELS[filter] ?? filter);
       return;
@@ -241,7 +292,7 @@ registerScreen('home', () => {
   const refresh = async () => {
     if (!alive) return;
     try {
-      const tickets = await fetchLiveRooms(supabase);
+      const tickets = await fetchLiveRooms(supabase, scope === 'game' ? { game } : {});
       if (!alive) return;
       apply(tickets);
     } catch {
@@ -254,24 +305,18 @@ registerScreen('home', () => {
     pollTimer = pageInterval(refresh, 10000);
   };
 
-  const isDemoRooms = () => {
-    if (!import.meta.env?.DEV) return false;
-    if (typeof location === 'undefined') return false;
-    return new URLSearchParams(location.search).get('demo') === 'rooms';
-  };
-
   const load = async () => {
     const demo = isDemoRooms();
     if (demo) {
-      // Dev-only sample rooms (both games, lobby/playing/full) without Supabase.
-      if (alive) apply(demoTickets('all'));
+      // Dev-only sample rooms without Supabase.
+      if (alive) apply(demoTickets(scope === 'game' ? game : 'all'));
       return;
     }
     try {
       // Anonymous auth first: the anon role cannot select rooms/players.
       await ensurePlayerIdentity();
       if (!alive) return;
-      const tickets = await fetchLiveRooms(supabase);
+      const tickets = await fetchLiveRooms(supabase, scope === 'game' ? { game } : {});
       if (!alive) return;
       apply(tickets);
     } catch {
@@ -282,43 +327,58 @@ registerScreen('home', () => {
     }
   };
 
-  const createBtn = el(
-    'button',
-    {
-      type: 'button',
-      class: 'btn primary rooms-crear',
-      onclick: () => {
-        stop();
-        go('name', { mode: 'host' });
-      },
-    },
-    el('span', { class: 'rooms-crear__ic', 'aria-hidden': 'true' }, icons.plus('ic')),
-    el('span', { class: 'rooms-crear__copy' }, el('strong', {}, 'Crear sala')),
-    icons.arrowRight('ic rooms-crear__go'),
-  );
+  const createBtn = showCreate
+    ? el(
+        'button',
+        {
+          type: 'button',
+          class: 'btn primary rooms-crear',
+          onclick: () => {
+            stop();
+            onCreate?.();
+          },
+        },
+        el('span', { class: 'rooms-crear__ic', 'aria-hidden': 'true' }, icons.plus('ic')),
+        el('span', { class: 'rooms-crear__copy' }, el('strong', {}, 'Crear sala')),
+        icons.arrowRight('ic rooms-crear__go'),
+      )
+    : null;
+
+  const allLink = showAllLink
+    ? el(
+        'a',
+        { class: 'rooms-all-link', href: '/salas/' },
+        el('span', {}, 'Ver todas las salas'),
+        icons.arrowRight('ic'),
+      )
+    : null;
+
+  const topbar = topbarTitle
+    ? el(
+        'nav',
+        { class: 'topbar' },
+        el(
+          'button',
+          {
+            class: 'btn ghost back',
+            type: 'button',
+            onclick: () => {
+              stop();
+              navigateTo('/');
+            },
+          },
+          icons.leave(),
+          el('span', {}, 'Salir'),
+        ),
+        el('span', { class: 'topbar-title' }, topbarTitle),
+        musicButton(),
+      )
+    : null;
 
   const screen = el(
     'main',
-    { class: 'screen rooms-screen' },
-    el(
-      'nav',
-      { class: 'topbar' },
-      el(
-        'button',
-        {
-          class: 'btn ghost back',
-          type: 'button',
-          onclick: () => {
-            stop();
-            navigateTo('/');
-          },
-        },
-        icons.leave(),
-        el('span', {}, 'Salir'),
-      ),
-      el('span', { class: 'topbar-title' }, 'Mesa global'),
-      musicButton(),
-    ),
+    { class: `screen rooms-screen${scope === 'global' ? ' rooms-hub' : ''}`, 'data-scope': scope },
+    topbar,
     el(
       'div',
       { class: 'rooms-stage' },
@@ -329,12 +389,17 @@ registerScreen('home', () => {
         el(
           'div',
           { class: 'rooms-head__row' },
-          el('h1', { class: 'rooms-heading', id: 'rooms-title' }, '¿A qué', el('br'), 'jugamos?'),
+          el(
+            'h1',
+            { class: 'rooms-heading', id: 'rooms-title' },
+            ...(Array.isArray(heading) ? heading : [heading]),
+          ),
           el('span', { class: 'rooms-live' }, liveNum, liveLabel),
         ),
-        el('p', { class: 'rooms-head__sub' }, 'Toca una sala para entrar.'),
+        el('p', { class: 'rooms-head__sub' }, sub),
       ),
       createBtn,
+      allLink,
       notice ? el('p', { class: 'hint status-line', role: 'status' }, notice) : null,
       filters,
       listSection,
@@ -342,10 +407,44 @@ registerScreen('home', () => {
     status,
   );
 
+  onPageLeave(stop);
   showLoading();
   load();
   return screen;
+}
+
+registerScreen('home', () => {
+  const game = pageGame();
+  // Keep the page's game authoritative for Create sala after leaving a room.
+  state.game = game;
+  const label = GAME_LABELS[game] ?? game;
+  return buildRoomsScreen({
+    scope: 'game',
+    game,
+    showCreate: true,
+    showAllLink: true,
+    topbarTitle: label,
+    heading: `Salas de ${label}`,
+    onJoin: (room) => go('name', { mode: 'join', roomCode: room.id }),
+    onCreate: () => go('name', { mode: 'host' }),
+  });
 });
+
+/** Mount the global cartelera on the hub's /salas page. */
+export function mountSalas(root) {
+  const screen = buildRoomsScreen({
+    scope: 'global',
+    heading: ['¿A qué', el('br'), 'jugamos?'],
+    onJoin: (room) => {
+      const params = new URLSearchParams();
+      params.set('sala', room.id);
+      if (isDemoRooms()) params.set('demo', 'rooms');
+      navigateTo(`/${room.game}/?${params.toString()}`);
+    },
+  });
+  root.replaceChildren(screen);
+  return screen;
+}
 
 /** Skeleton of three tickets while the identity and the room list load. */
 function loadingBlock() {

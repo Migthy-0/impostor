@@ -1417,3 +1417,98 @@
     transition: none !important;
   }
 }
+
+/* ---- Enlace a la cartelera global desde la home de cada juego ---- */
+.rooms-all-link {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0.35rem;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.15rem;
+  color: var(--lilac);
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-decoration: none;
+}
+.rooms-all-link .ic { width: 1rem; height: 1rem; }
+.rooms-all-link:hover { color: var(--text); text-decoration: underline; }
+.rooms-all-link:focus-visible {
+  outline: 2px solid var(--accent-2);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+/* ---- /salas: cartelera global sobre el hub (Tailwind) ----
+   The hub shell does not load game-shell.css, so the hub page maps the
+   Tailwind theme tokens to the custom properties rooms.css expects. */
+.rooms-hub.screen.rooms-screen {
+  display: block;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  overflow: visible;
+  --bg: var(--color-bg, #0d0b1e);
+  --surface: var(--color-surface, #16122e);
+  --surface-2: var(--color-surface-2, #1f1a45);
+  --surface-3: var(--color-surface-3, #2a2358);
+  --accent: var(--color-accent, #ff4d6d);
+  --accent-deep: var(--color-accent-deep, #c9184a);
+  --accent-2: var(--color-accent-2, #4dc9ff);
+  --gold: var(--color-gold, #f7c948);
+  --win: var(--color-win, #4ade80);
+  --text: var(--color-text, #f4f2ff);
+  --text-dim: var(--color-text-dim, #9b94c0);
+  --violet: var(--color-violet, #a855f7);
+  --lilac: var(--color-lilac, #d8b4fe);
+  --line: rgb(168 85 247 / 0.5);
+  --line-soft: rgb(168 85 247 / 0.28);
+  --radius: 16px;
+  --radius-sticker: 12px;
+  --radius-btn: 10px;
+  --panel: linear-gradient(180deg, var(--surface-2), var(--surface));
+  --glow-r: 0 0 16px rgb(255 77 109 / 0.55), 0 0 36px rgb(255 77 109 / 0.3);
+  --neon-soft: 0 0 10px rgb(216 180 254 / 0.55), 0 0 26px rgb(168 85 247 / 0.55);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sat: env(safe-area-inset-top, 0px);
+  background:
+    radial-gradient(1100px 480px at 50% -12%, rgb(255 77 109 / 0.16), transparent 60%),
+    radial-gradient(800px 420px at 88% 108%, rgb(77 201 255 / 0.1), transparent 55%);
+  color: var(--text);
+  font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+}
+.rooms-hub .rooms-stage {
+  flex: none;
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 1rem 1rem calc(2rem + var(--sab));
+  overflow: visible;
+}
+.rooms-hub .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 3.1rem;
+  padding: 0.8rem 1.25rem;
+  border-radius: var(--radius-btn);
+  border: 1.5px solid var(--line);
+  background: linear-gradient(rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.12)), var(--surface);
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  color: var(--text);
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rooms-hub .btn:hover { border-color: var(--lilac); }
+.rooms-hub .btn:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+.rooms-hub .btn.primary {
+  background: linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--accent);
+  border-color: var(--accent-deep);
+  color: var(--bg);
+  box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2);
+}
+.rooms-hub .btn > .ic { width: 1.3em; height: 1.3em; }

@@ -12,6 +12,8 @@ interface Props {
   title?: string;
 }
 const { title = 'Migthy Games' } = Astro.props;
+const pathname = Astro.url?.pathname ?? '/';
+const onSalas = /^\/salas\/?$/.test(pathname);
 ---
 
 <!doctype html>
@@ -34,18 +36,27 @@ const { title = 'Migthy Games' } = Astro.props;
     class="min-h-[var(--app-h,100dvh)] bg-bg bg-hub bg-fixed font-sans leading-[normal] text-text"
   >
     <header
-      class="hub-header sticky top-0 z-10 flex flex-nowrap items-center justify-between gap-4 border-b border-[rgb(244_242_255_/_0.08)] bg-[rgb(13_11_30_/_0.72)] px-5 py-[0.9rem] backdrop-blur-[12px]"
+      class="hub-header sticky top-0 z-10 flex flex-nowrap items-center gap-1.5 border-b border-[rgb(244_242_255_/_0.08)] bg-[rgb(13_11_30_/_0.72)] px-3 py-[0.9rem] backdrop-blur-[12px] sm:gap-2 sm:px-5"
     >
       <a
-        class="hub-brand inline-flex min-w-0 items-center gap-[0.6rem] text-[0.8rem] font-extrabold tracking-[0.1em] text-text uppercase"
+        class="hub-brand inline-flex min-w-0 items-center gap-[0.4rem] text-[0.78rem] font-extrabold tracking-[0.06em] text-text uppercase max-[360px]:gap-[0.3rem] max-[360px]:text-[0.72rem] max-[360px]:tracking-[0.04em] sm:gap-[0.6rem] sm:text-[0.8rem] sm:tracking-[0.1em]"
         href="/"
       >
         <span class="hub-brand__mark inline-flex text-accent [&_svg]:size-[1.4em]" set:html={sparkles} />
         <span class="hub-brand__name truncate">Migthy Games</span>
       </a>
+      <nav class="hub-tabs flex flex-none items-center" aria-label="Secciones">
+        <a
+          class={`hub-tab inline-flex h-11 min-w-11 items-center justify-center rounded-full border-[1.5px] px-2.5 text-[0.72rem] font-extrabold tracking-[0.06em] uppercase transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lilac max-[360px]:px-2 sm:px-3 sm:text-[0.78rem] ${onSalas ? 'border-lilac bg-[rgb(168_85_247_/_0.22)] text-text shadow-glow-v' : 'border-[rgb(168_85_247_/_0.4)] bg-[rgb(0_0_0_/_0.35)] text-text-dim hover:border-lilac hover:text-text'}`}
+          href="/salas/"
+          aria-current={onSalas ? 'page' : undefined}
+        >
+          Salas
+        </a>
+      </nav>
       <div class="hub-actions ml-auto flex flex-none items-center gap-2">
         <button
-          class="install-btn inline-flex h-11 flex-none items-center justify-center gap-[0.4rem] rounded-full border-[1.5px] border-[rgb(168_85_247_/_0.5)] bg-[rgb(168_85_247_/_0.1)] px-[0.9rem] text-[0.82rem] font-bold tracking-[0.04em] whitespace-nowrap text-lilac transition-[color,border-color,box-shadow] duration-150 hover:border-lilac hover:text-text hover:shadow-glow-v focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lilac max-[360px]:w-11 max-[360px]:px-0"
+          class="install-btn inline-flex h-11 flex-none items-center justify-center gap-[0.4rem] rounded-full border-[1.5px] border-[rgb(168_85_247_/_0.5)] bg-[rgb(168_85_247_/_0.1)] px-2 min-[420px]:px-[0.9rem] text-[0.82rem] font-bold tracking-[0.04em] whitespace-nowrap text-lilac transition-[color,border-color,box-shadow] duration-150 hover:border-lilac hover:text-text hover:shadow-glow-v focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lilac max-[380px]:w-11 max-[380px]:px-0"
           type="button"
           data-install-app
           aria-label="Instalar app"
@@ -55,7 +66,7 @@ const { title = 'Migthy Games' } = Astro.props;
             class="install-btn__icon inline-flex text-current [&_svg]:size-[1.05rem]"
             set:html={download}
           />
-          <span class="install-btn__label max-[360px]:hidden">Instalar</span>
+          <span class="install-btn__label max-[380px]:hidden">Instalar</span>
         </button>
         <button class="music-btn" type="button" aria-label="Música" aria-pressed="true" data-music>
           <span class="music-btn__ic music-btn__on" set:html={volume2} />

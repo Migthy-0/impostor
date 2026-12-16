@@ -333,7 +333,7 @@ registerHooks({
   },
 });
 
-await import('../src/shared/screens/home.js');
+const homeModule = await import('../src/shared/screens/home.js');
 
 const NOW = Date.now();
 const ago = (min) => new Date(NOW - min * 60 * 1000).toISOString();
@@ -343,7 +343,7 @@ async function settle() {
   await new Promise((resolve) => setImmediate(resolve));
 }
 
-const mountHome = () => m.screens['home']({});
+const mountSalas = () => homeModule.mountSalas(makeEl('div'));
 
 function room(id, game = 'impostor', overrides = {}) {
   return {
@@ -405,9 +405,15 @@ test('global Salas abiertas list mixes Impostor and Subasta, labels each game an
     ...players('SUB_PLAY', ['Ale']),
   ];
 
-  const tree = mountHome();
+  const tree = mountSalas();
   assert.match(textOf(tree), /Buscando salas abiertas…/, 'loading state must show while auth/query run');
   assert.equal(m.identityCalls, 1);
+  assert.match(textOf(tree), /¿A qué\s+jugamos\?/, 'global salas page keeps its heading');
+  assert.equal(
+    findAll(tree, (n) => n.tag === 'button' && hasClass(n, 'primary')).length,
+    0,
+    'global salas page has no Crear sala; creation lives in each game',
+  );
   await settle();
 
   const tickets = ticketsOf(tree);
@@ -458,7 +464,7 @@ test('filter chips switch between the global list and each per-game cartelera wi
     ...players('SUB1', ['Chuy']),
   ];
 
-  const tree = mountHome();
+  const tree = mountSalas();
   await settle();
   const roomCallsBefore = m.supabase.calls.filter((c) => c.table === 'rooms').length;
   const [all, imp, sub] = filtersOf(tree);
@@ -492,7 +498,7 @@ test('a filter with no matching rooms keeps the chips visible and explains the e
   m.supabase.store.rooms = [room('IMP1', 'impostor')];
   m.supabase.store.players = players('IMP1', ['Mari']);
 
-  const tree = mountHome();
+  const tree = mountSalas();
   await settle();
   const sub = filtersOf(tree).find((c) => c.getAttribute('data-filter') === 'subasta');
   sub.dispatchEvent({ type: 'click' });
@@ -505,7 +511,7 @@ test('a filter with no matching rooms keeps the chips visible and explains the e
 });
 
 test('empty, loading and error+retry states remain intact for the global list', async () => {
-  const emptyTree = mountHome();
+  const emptyTree = mountSalas();
   assert.match(textOf(emptyTree), /Buscando salas abiertas…/);
   await settle();
   assert.match(textOf(emptyTree), /Nadie ha abierto sala todavía/);
@@ -515,7 +521,7 @@ test('empty, loading and error+retry states remain intact for the global list', 
 
   m.supabase = makeSupabaseClient();
   m.supabase.store.roomsError = new Error('offline');
-  const errorTree = mountHome();
+  const errorTree = mountSalas();
   await settle();
   assert.match(textOf(errorTree), /No se pudieron cargar las salas/);
   const retry = findAll(errorTree, (n) => n.tag === 'button' && textOf(n).includes('Reintentar'));
@@ -549,7 +555,7 @@ test('an open Subasta ticket opens the real join sheet and navigates to name in 
     ...players('IMP_PLAY', ['Dany']),
   ];
 
-  const tree = mountHome();
+  const tree = mountSalas();
   await settle();
   const tickets = ticketsOf(tree);
   const subastaTicket = tickets.find((t) => t.getAttribute('data-room') === 'SUB1');
@@ -572,6 +578,53 @@ test('an open Subasta ticket opens the real join sheet and navigates to name in 
 
   const enter = findAll(dialog, (n) => n.tag === 'button' && hasClass(n, 'rooms-sheet-enter'))[0];
   enter.dispatchEvent({ type: 'click' });
-  assert.deepEqual(m.goCalls.at(-1), { name: 'name', params: { mode: 'join', roomCode: 'SUB1' } });
-  assert.equal(m.cleared.length, 1, 'confirming join must clear the home poll interval');
+  assert.equal(m.navigateCalls.at(-1), '/subasta/?sala=SUB1');
+  assert.equal(m.goCalls.length, 0, 'salas page hands the room to the game page');
+  assert.equal(m.cleared.length, 1, 'confirming join must clear the salas poll interval');
+});
+
+test('consumeJoinRoomCode reads ?sala, uppercases it and removes only that param from the URL', () => {
+  const previousLocation = Object.getOwnPropertyDescriptor(globalThis, 'location');
+  const previousHistory = Object.getOwnPropertyDescriptor(globalThis, 'history');
+  const calls = [];
+  Object.defineProperty(globalThis, 'location', {
+    value: { search: '?sala=abcd&demo=rooms', pathname: '/impostor/', hash: '#x' },
+    configurable: true,
+  });
+  Object.defineProperty(globalThis, 'history', {
+    value: { state: null, replaceState(...args) { calls.push(args); } },
+    configurable: true,
+  });
+  try {
+    assert.equal(homeModule.consumeJoinRoomCode(), 'ABCD');
+    assert.deepEqual(calls, [[null, '', '/impostor/?demo=rooms#x']]);
+  } finally {
+    if (previousLocation) Object.defineProperty(globalThis, 'location', previousLocation);
+    else Reflect.deleteProperty(globalThis, 'location');
+    if (previousHistory) Object.defineProperty(globalThis, 'history', previousHistory);
+    else Reflect.deleteProperty(globalThis, 'history');
+  }
+});
+
+test('salas page sends each open ticket to the join route of its own game', async () => {
+  m.supabase.store.rooms = [
+    room('IMP1', 'impostor', { last_seen: ago(1) }),
+    room('SUB1', 'subasta', { last_seen: ago(2) }),
+  ];
+  m.supabase.store.players = [...players('IMP1', ['Mari']), ...players('SUB1', ['Chuy'])];
+
+  const tree = mountSalas();
+  await settle();
+
+  for (const [roomId, href] of [
+    ['IMP1', '/impostor/?sala=IMP1'],
+    ['SUB1', '/subasta/?sala=SUB1'],
+  ]) {
+    const ticket = ticketsOf(tree).find((t) => t.getAttribute('data-room') === roomId);
+    ticket.dispatchEvent({ type: 'click' });
+    const dialog = findAll(tree, (n) => n.getAttribute('role') === 'dialog')[0];
+    const enter = findAll(dialog, (n) => n.tag === 'button' && hasClass(n, 'rooms-sheet-enter'))[0];
+    enter.dispatchEvent({ type: 'click' });
+    assert.equal(m.navigateCalls.at(-1), href, `room ${roomId} must join inside its own game`);
+  }
 });

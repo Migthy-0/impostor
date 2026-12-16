@@ -1,6 +1,6 @@
 import '../../shared/ui.js';
 import '../../shared/state.js';
-import '../../shared/screens/home.js';
+import { consumeJoinRoomCode } from '../../shared/screens/home.js';
 import '../../shared/screens/name.js';
 import '../../shared/screens/join.js';
 import '../../shared/screens/lobby.js';
@@ -65,6 +65,12 @@ export async function start() {
   startedRoot = root;
   mountVersionBadge();
   state.game = GAME;
+
+  const joinCode = consumeJoinRoomCode();
+  if (joinCode) {
+    go('name', { mode: 'join', roomCode: joinCode });
+    return;
+  }
 
   if (import.meta.env.DEV) {
     const params = new URLSearchParams(location.search);

@@ -155,13 +155,31 @@ test('hub game tickets show the Jugar CTA with the arrow and keep the cartelera 
   assert.match(cards[3], /pointer-events-none/, 'coming-soon ticket stays non-interactive');
 });
 
-test('the hub keeps room codes, the paused salas entry and AI mentions out of the interface', () => {
+test('the hub keeps room codes and AI mentions out of the interface', () => {
   for (const file of ['src/pages/index.astro', 'src/layouts/Layout.astro']) {
     const text = read(file);
     assert.doesNotMatch(text, /\bIA\b|\bAI\b|inteligencia artificial/i, `${file} mentions AI`);
     assert.doesNotMatch(text, /c[oó]digo|comparte|copiar/i, `${file} shows room-code copy`);
-    assert.doesNotMatch(text, /salas abiertas|href="\/salas\/?"/i, `${file} links to the paused salas list`);
+    assert.doesNotMatch(text, /salas abiertas/i, `${file} uses the short Salas tab`);
   }
+});
+
+test('hub header carries a Salas tab linking to /salas and marks it current on that page', () => {
+  const layout = read('src/layouts/Layout.astro');
+  const nav = layout.match(/<nav\b[\s\S]*?<\/nav>/)?.[0] ?? '';
+  assert.ok(nav, 'hub header has a nav landmark for the Salas tab');
+  assert.match(nav, /aria-label="[^"]+"/, 'nav landmark is labelled for assistive tech');
+  assert.match(
+    nav,
+    /<a\b[^>]*href="\/salas\/?"[^>]*>[\s\S]*?Salas[\s\S]*?<\/a>/,
+    'Salas tab links to the salas route',
+  );
+  assert.match(layout, /aria-current=/, 'active Salas tab exposes aria-current');
+  assert.match(layout, /Astro\.url\??\.pathname/, 'the layout derives the active state from the route');
+
+  const salas = read('src/pages/salas.astro');
+  assert.match(salas, /<Layout\b/, '/salas uses the hub Layout');
+  assert.match(salas, /mountSalas/, '/salas mounts the shared cartelera');
 });
 
 test('README and design system title/intro use Migthy Games', () => {

@@ -1,0 +1,23 @@
+---
+import Layout from '../layouts/Layout.astro';
+import '../shared/styles/rooms.css';
+---
+
+<Layout title="Salas · Migthy Games">
+  <div id="salas-root"></div>
+  <script>
+    import { mountSalas } from '../shared/screens/home.js';
+
+    let mountedRoot = null;
+
+    function bootSalas() {
+      const root = document.getElementById('salas-root');
+      if (!root || root === mountedRoot) return;
+      mountedRoot = root;
+      mountSalas(root);
+    }
+
+    bootSalas();
+    document.addEventListener('astro:page-load', bootSalas);
+  </script>
+</Layout>

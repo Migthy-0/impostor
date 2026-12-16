@@ -164,6 +164,8 @@ function findAll(node, match, out = []) {
 const hasClass = (node, name) => Boolean(node.classList?.contains(name));
 const buttonWithText = (tree, label) =>
   findAll(tree, (n) => n.tag === 'button' && textOf(n).includes(label));
+const ticketsOf = (tree) => findAll(tree, (n) => n.tag === 'button' && hasClass(n, 'rooms-ticket'));
+const filtersOf = (tree) => findAll(tree, (n) => n.tag === 'button' && n.getAttribute('data-filter'));
 
 /** Visible text plus aria/placeholder/title copy the player can hear or read. */
 function wireText(tree) {
@@ -424,6 +426,44 @@ test('home renders the loading skeleton, then exactly ONE primary Crear sala but
   primaries[0].dispatchEvent({ type: 'click' });
   assert.deepEqual(m.goCalls, [{ name: 'name', params: { mode: 'host' } }]);
   assert.equal(m.cleared.length, 1, 'leaving home with Crear sala must clear the poll interval');
+});
+
+test('game home lists only its own game rooms, keeps Crear sala, drops cross-game chips and links to all salas', async () => {
+  m.supabase.store.rooms = [
+    room('IMP1', { config: { game: 'impostor' }, last_seen: ago(1) }),
+    room('SUB1', { config: { game: 'subasta' }, last_seen: ago(2) }),
+  ];
+  m.supabase.store.players = [...players('IMP1', ['Mari']), ...players('SUB1', ['Chuy'])];
+
+  for (const [game, label, ownRoom] of [
+    ['impostor', 'Impostor', 'IMP1'],
+    ['subasta', 'Subasta', 'SUB1'],
+  ]) {
+    m.state.game = game;
+    const tree = mountHome();
+    await settle();
+
+    assert.deepEqual(
+      ticketsOf(tree).map((t) => t.getAttribute('data-room')),
+      [ownRoom],
+      `${game} home must list only its own rooms`,
+    );
+    assert.ok(ticketsOf(tree).every((t) => t.getAttribute('data-game') === game));
+    assert.match(textOf(tree), new RegExp(`Salas de ${label}`), 'home heading names the game');
+    assert.doesNotMatch(textOf(tree), /Mesa global/, 'old global title is gone from the game home');
+    assert.equal(filtersOf(tree).length, 0, 'game home has no cross-game filter chips');
+    assert.equal(
+      findAll(tree, (n) => /Todas|Impostor|Subasta/.test(textOf(n)) && n.getAttribute('data-filter')).length,
+      0,
+    );
+    const primaries = findAll(tree, (n) => n.tag === 'button' && hasClass(n, 'primary'));
+    assert.equal(primaries.length, 1);
+    assert.match(textOf(primaries[0]), /Crear sala/);
+
+    const allLink = findAll(tree, (n) => n.tag === 'a' && /Ver todas las salas/.test(textOf(n)));
+    assert.equal(allLink.length, 1, 'game home links to the global salas page');
+    assert.equal(allLink[0].getAttribute('href'), '/salas/');
+  }
 });
 
 test('locked tickets are aria-disabled with a visible reason; open ticket is actionable', async () => {

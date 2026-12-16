@@ -4,7 +4,7 @@ Family game hub built with Astro: a landing page with a menu that links to the
 games, and one route per game. The first game is **Impostor**: crewmates share a
 secret word, impostors get nothing. Find the impostor.
 
-Routes: `/` (hub), `/impostor/`, `/subasta/` and `/basta/`.
+Routes: `/` (hub), `/salas/` (global open-rooms cartelera), `/impostor/`, `/subasta/` and `/basta/`.
 
 ## Stack
 
@@ -57,17 +57,23 @@ and only then drops its `game-shell.css` dependency.
 
 ## Flow
 
-hub (`/`) → choose a game → **Impostor** (`/impostor/`): the entry screen is
-the salas cartelera — one primary **Crear sala** button and the list of open
-rooms for the current game (loading skeleton → empty / list / error with
-«Reintentar»; 10 s poll via `src/shared/rooms-list.js`). Tapping an open room
-opens the confirmation sheet and goes to the name/avatar step in join mode
-with that room preselected (name taken → rename in place → `join_room` RPC);
-locked rooms («Jugando» / «Llena») stay visible as `aria-disabled` tickets with
-their textual reason. Rooms are public — the ticket list is the only way in and
-the UI never shows an access code (the internal room id stays the database key;
-`join.js` keeps its join logic). Creating a room goes name → lobby (realtime)
-→ host config → countdown 3-0 → card reveal (own card only) → vote → result.
+hub (`/`) → choose a game, or open the **Salas** tab in the hub header
+(`/salas/`). The Salas tab is the global cartelera: every live public room of
+every game mixed together, with Todas / Impostor / Subasta filters, the
+«N en vivo» badge, loading skeleton, empty state and error with «Reintentar».
+Each game home (`/impostor/`, `/subasta/`) keeps its own **Crear sala** button
+and lists only that game's open rooms (no cross-game chips), plus a small
+«Ver todas las salas» link to `/salas/` (10 s poll via
+`src/shared/rooms-list.js`). Tapping an open room opens the confirmation sheet
+and goes to the name/avatar step in join mode with that room preselected (name
+taken → rename in place → `join_room` RPC); from `/salas/` the ticket carries
+the room to its own game page (`/<game>/?sala=CODE`) so the same join flow runs
+there. Locked rooms («Jugando» / «Llena») stay visible as `aria-disabled`
+tickets with their textual reason. Rooms are public — the ticket list is the
+only way in and the UI never shows an access code (the internal room id stays
+the database key; `join.js` keeps its join logic). Creating a room goes name →
+lobby (realtime) → host config → countdown 3-0 → card reveal (own card only) →
+vote → result.
 
 The **Impostor** host config (`src/games/impostor/screens/config.js`, artboard
 `03-config-impostor.html`) is one word-prompt ticket — «¿De qué quieres las
@@ -98,13 +104,14 @@ or rows. The deterministic checks are:
 
 ```sh
 pnpm test     # node --test tests/ — pure rules + DOM harnesses, no network/Supabase
-pnpm build    # Astro build (4 routes) — catches broken imports/JSX
+pnpm build    # Astro build (5 routes) — catches broken imports/JSX
 ```
 
 For a manual UI pass, run `pnpm dev` and open the demo cartelera — it is
 gated behind `import.meta.env.DEV` and never reaches Supabase:
 
 - `http://localhost:4321/impostor/?demo=rooms` — fake open/playing/full rooms.
+- `http://localhost:4321/salas/?demo=rooms` — global cartelera with both games.
 - `http://localhost:4321/impostor/?demo=rooms&lobby=blocked|ready|waiting|closed` — lobby states.
 
 The browser `e2e/` specs are safe too: they run against a local `pnpm dev`
@@ -155,8 +162,8 @@ shows the 10 s «¡Alguien gritó BASTA! Te quedan 10 s» banner on the first ro
 
 ## Layout
 
-- `src/pages/` — Astro routes: `index.astro` (`/`), `impostor.astro` (`/impostor/`), `subasta.astro` (`/subasta/`) and `basta.astro` (`/basta/`).
-- `src/layouts/Layout.astro` — hub shell: imports `src/styles/tailwind.css` + `src/styles/global.css`, renders `<ClientRouter />`, and boots the hub widgets (music, version badge, install prompt) on first load and on `astro:page-load`.
+- `src/pages/` — Astro routes: `index.astro` (`/`), `salas.astro` (`/salas/`), `impostor.astro` (`/impostor/`), `subasta.astro` (`/subasta/`) and `basta.astro` (`/basta/`).
+- `src/layouts/Layout.astro` — hub shell: imports `src/styles/tailwind.css` + `src/styles/global.css`, renders the header with the Salas tab (`aria-current` on `/salas/`), `<ClientRouter />`, and boots the hub widgets (music, version badge, install prompt) on first load and on `astro:page-load`.
 - `src/layouts/GameLayout.astro` — game shell: imports `src/shared/styles/game-shell.css`, renders `<ClientRouter />` and the empty `<div id="app" data-game="…">` that each game mounts into. Impostor and Subasta pages also import `src/shared/styles/rooms.css` (Basta does not).
 - `src/shared/` — shared game infrastructure: `ui.js` (screen registry, `go()`, `el()`), `state.js`, `supabase.js`, `lifecycle.js`, `rooms-list.js` (pure open-rooms mapping/query), room-flow screens (`screens/`), components (`components/room-ticket.js`, `room-sheet.js`) and styles.
 - `src/games/<game>/` — one folder per game:

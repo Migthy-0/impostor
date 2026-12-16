@@ -198,8 +198,8 @@ test('the install pill is compact in the topbar and collapses to icon-only on ve
   const label = layout.match(/<span class="[^"]*install-btn__label[^"]*">Instalar<\/span>/)?.[0] ?? '';
   assert.match(
     label,
-    /\bmax-\[360px\]:hidden\b/,
-    'icon-only pill below 360px keeps the aria-label',
+    /\bmax-\[380px\]:hidden\b/,
+    'icon-only pill below 380px keeps the aria-label and leaves room for the Salas tab',
   );
   const actions = layout.match(/class="[^"]*\bhub-actions\b[^"]*"/)?.[0] ?? '';
   assert.match(actions, /\bflex\b/, 'topbar actions share a row container');
