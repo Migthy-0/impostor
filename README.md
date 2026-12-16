@@ -99,7 +99,9 @@ lotes» sheet lets the host correct or remove any registration while the
 auction runs; the last player with free slots auto-receives the remaining lots
 at `$0`.
 
-Basta stays a local single-device game (no rooms). In dev, `?demo=rooms` fills
+Basta stays a local single-device game (no rooms). Its hub card is temporarily hidden
+while Basta is not ready, so the menu offers only Impostor and Subasta; `/basta/`
+still works directly. In dev, `?demo=rooms` fills
 the list with fake lobby/playing/full rooms without hitting Supabase.
 
 ## Testing
