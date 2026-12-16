@@ -361,9 +361,11 @@ test('host lobby has the game banner, tiquet rows with crown, dashed free slots 
   await settle();
 
   const text = textOf(tree);
+  assert.equal(tree.getAttribute('data-game'), 'impostor', 'Impostor lobby exposes the theme hook');
   assert.match(text, /Sala de/);
   assert.match(text, /Impostor/);
-  assert.match(text, /Eres el host/);
+  assert.doesNotMatch(text, /\bhost\b/i, 'host lobby must not repeat the host role');
+  assert.equal(findAll(tree, (n) => hasClass(n, 'lobby-kicker')).length, 0, 'no «Eres el host» banner');
   assert.match(text, /Jugadores/);
   assert.match(text, /Mari/);
   assert.match(text, /Alex/);
@@ -385,9 +387,10 @@ test('host lobby has the game banner, tiquet rows with crown, dashed free slots 
   )[0];
   assert.ok(hostRow, 'host ticket row missing');
   assert.match(textOf(hostRow), /Mari/);
-  assert.match(textOf(hostRow), /Host/);
+  assert.doesNotMatch(textOf(hostRow), /\bhost\b/i, 'Impostor host card does not repeat a Host pill');
   assert.ok(findAll(hostRow, (n) => hasClass(n, 'player-avatar'))[0], 'host picked icon missing');
   assert.ok(findAll(hostRow, (n) => n.getAttribute('data-icon') === 'crown')[0], 'host crown missing');
+  assert.ok(findAll(hostRow, (n) => hasClass(n, 'suspect-pip'))[0], 'suspect-card pip missing');
 
   const dotRow = findAll(tree, (n) => n.tag === 'li' && hasClass(n, 'player-ticket') && textOf(n).includes('Alex'))[0];
   assert.ok(findAll(dotRow, (n) => hasClass(n, 'player-dot'))[0], 'fallback dot missing');
@@ -428,7 +431,13 @@ test('host lobby ready state shows the ready hint and no free slots; subasta ban
   await settle();
 
   const text = textOf(tree);
+  assert.equal(tree.getAttribute('data-game'), 'subasta');
   assert.match(text, /Sala de\s+Subasta/);
+  assert.match(text, /Eres el host/, 'Subasta lobby copy stays unchanged');
+  const subastaHostRow = findAll(tree, (n) => hasClass(n, 'player-ticket--host'))[0];
+  assert.match(textOf(subastaHostRow), /Host/, 'Subasta host pill stays unchanged');
+  assert.equal(findAll(tree, (n) => hasClass(n, 'lobby-kicker')).length, 1);
+  assert.equal(findAll(tree, (n) => hasClass(n, 'suspect-pip')).length, 0, 'Mansión Clue pips stay Impostor-only');
   assert.equal(findAll(tree, (n) => hasClass(n, 'player-ticket--empty')).length, 0);
 
   const hint = findAll(tree, (n) => hasClass(n, 'start-hint'))[0];
@@ -453,8 +462,10 @@ test('guest lobby waits for the host with the waiting chip and no host action', 
   await settle();
 
   const text = textOf(tree);
-  assert.match(text, /En espera/);
+  assert.doesNotMatch(text, /En espera/, 'guest wait is a single line, not a kicker + chip');
+  assert.equal((text.match(/\bhost\b/gi) || []).length, 1, 'guest lobby states the host role exactly once');
   assert.match(text, /Esperando al host…/);
+  assert.equal(findAll(tree, (n) => hasClass(n, 'lobby-kicker')).length, 0);
   assert.equal(buttonWithText(tree, 'Configurar partida').length, 0);
   assert.equal(buttonWithText(tree, 'Empezar').length, 0);
   const chip = findAll(tree, (n) => hasClass(n, 'waiting-chip'))[0];
@@ -483,6 +494,7 @@ test('room closed keeps the player in the lobby with the Sala cerrada notice unt
   const dialogText = textOf(dialog);
   assert.match(dialogText, /Sala cerrada/);
   assert.match(dialogText, /El host salió de la sala\./);
+  assert.equal((textOf(tree).match(/\bhost\b/gi) || []).length, 1, 'closed lobby explains the host exit once');
   const homeBtn = buttonWithText(dialog, 'Volver al inicio')[0];
   assert.ok(homeBtn);
   assert.equal(localStorage.getItem('impostor:session'), null);

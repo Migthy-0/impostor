@@ -340,6 +340,8 @@ test('reparto renders the cartelera count ticket with the preserved countdown ho
   assert.ok(hasClass(shell, 'screen'), 'root kept .screen');
   assert.ok(hasClass(shell, 'countdown-screen'), 'root kept .countdown-screen');
   assert.ok(hasClass(shell, 'partida-screen'), 'root scoped to .partida-screen');
+  assert.equal(shell.getAttribute('data-game'), 'impostor', 'reparto exposes the Impostor theme hook');
+  assert.ok(findByClass(shell, 'orn'), 'reparto ornament divider missing');
   const stack = findByClass(shell, 'count-stack');
   assert.ok(stack, 'countdown lost .count-stack hook');
   assert.ok(hasClass(stack, 'stage'), 'countdown stage missing');
@@ -393,6 +395,8 @@ test('carta uses the compact ticket: head, word, stub and dock hooks preserved',
   const shell = await mountCard();
   assert.ok(hasClass(shell, 'card-screen'), 'root kept .card-screen');
   assert.ok(hasClass(shell, 'partida-screen'), 'root scoped to .partida-screen');
+  assert.equal(shell.getAttribute('data-game'), 'impostor', 'carta exposes the Impostor theme hook');
+  assert.ok(findByClass(shell, 'orn'), 'carta ornament divider missing');
   assert.ok(findByClass(shell, 'stage'), 'card stage missing');
   const head = findByClass(shell, 'head');
   assert.ok(head, 'card poster head missing');
@@ -402,6 +406,7 @@ test('carta uses the compact ticket: head, word, stub and dock hooks preserved',
 
   const card = findByClass(shell, 'card');
   assert.ok(card, 'card lost .card hook');
+  assert.ok(findByClass(card, 'env-seal'), 'wax seal missing');
   assert.ok(hasClass(card, 'card-ticket') && hasClass(card, 'face-down'), 'card must be a face-down ticket');
   assert.ok(hasClass(card, 'ticket') && hasClass(card, 'ticket--impostor'), 'card ticket vocabulary missing');
   assert.equal(card.getAttribute('role'), 'button');
@@ -420,9 +425,11 @@ test('carta uses the compact ticket: head, word, stub and dock hooks preserved',
   const guestHint = findByClass(shell, 'reveal-hint');
   assert.ok(guestHint, 'guest calm hint missing');
   assert.equal(norm(guestHint.textContent), 'El host revela al impostor');
+  assert.equal((norm(shell.textContent).match(/\bhost\b/gi) || []).length, 1, 'guest carta names the host exactly once');
   assert.equal(findButtonByText(shell, 'Revelar impostor'), undefined, 'guests must not get the host reveal button');
 
   card.dispatch('click');
+  assert.equal(findByClass(card, 'env-seal'), undefined, 'revealed card drops the envelope');
   assert.equal(card.getAttribute('aria-label'), 'Carta revelada, toca para ocultar');
   assert.equal(card.getAttribute('aria-pressed'), 'true');
   assert.ok(hasClass(card, 'card-revealed'), 'card-revealed hook missing');
@@ -555,7 +562,10 @@ test('resultado reveals the impostor player with avatar and the word, with no vo
 
   assert.ok(hasClass(shell, 'result-screen'), 'root kept .result-screen');
   assert.ok(hasClass(shell, 'partida-screen'), 'root scoped to .partida-screen');
+  assert.equal(shell.getAttribute('data-game'), 'impostor', 'resultado exposes the Impostor theme hook');
+  assert.doesNotMatch(norm(shell.textContent), /\bhost\b/i, 'host result does not state the host role');
   const head = findByClass(shell, 'head');
+  assert.ok(findByClass(head, 'orn'), 'resultado ornament divider missing');
   assert.ok(head, 'result poster head missing');
   assert.equal(findByClass(head, 'kicker'), undefined, 'result head must not show the room-code kicker');
   assert.equal(norm(findByClass(head, 'heading')?.textContent), 'Resultado');
@@ -601,6 +611,7 @@ test('resultado lists multiple impostors and keeps the guest waiting on the host
   assert.match(norm(rows[1].textContent), /Dany/);
   const waiting = findByClass(shell, 'waiting-chip');
   assert.equal(norm(waiting?.textContent), 'Esperando al host para otra ronda…');
+  assert.equal((norm(shell.textContent).match(/\bhost\b/gi) || []).length, 1, 'guest resultado names the host exactly once');
   assert.equal(findButtonByText(shell, 'Jugar otra ronda'), undefined);
 });
 

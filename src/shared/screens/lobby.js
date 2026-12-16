@@ -54,15 +54,20 @@ registerScreen('lobby', () => {
 
   const code = state.roomCode;
   const initialGame = resolveGame(null);
+  let currentGame = initialGame;
 
   const topbarTitle = el('span', { class: 'topbar-title' }, GAME_LABELS[initialGame]);
   const gameName = el('h1', { class: 'game-banner__name' }, GAME_LABELS[initialGame]);
   const gameIconSlot = el(
     'span',
-    { class: 'game-banner__icon', 'aria-hidden': 'true' },
+    { class: `game-banner__icon${initialGame === 'impostor' ? ' medallion' : ''}`, 'aria-hidden': 'true' },
     gameIcon(initialGame, 'ic'),
   );
-  const kicker = el('span', { class: 'lobby-kicker' }, state.isHost ? 'Eres el host' : 'En espera');
+  // Impostor drops the «Eres el host» banner: the host action explains itself
+  // and guests keep one short waiting line in the dock.
+  const kicker = initialGame === 'impostor'
+    ? null
+    : el('span', { class: 'lobby-kicker' }, state.isHost ? 'Eres el host' : 'En espera');
   const countNum = el('span', { class: 'count-sticker__num' }, '0');
   const list = el('ul', { class: 'ticket-rows', 'aria-label': 'Jugadores en la sala' });
   const statusMsg = el('p', { class: 'sr-only', role: 'status', 'aria-live': 'polite' });
@@ -104,6 +109,7 @@ registerScreen('lobby', () => {
     { class: 'btn primary', type: 'button', onclick: () => closeToHome() },
     el('span', {}, 'Volver al inicio'),
   );
+  const closedDesc = el('p', { class: 'sheet-desc', id: 'closed-desc' });
   const closedLayer = el(
     'div',
     { class: 'sheet-layer', hidden: true },
@@ -119,7 +125,7 @@ registerScreen('lobby', () => {
       el('span', { class: 'sheet-grab', 'aria-hidden': 'true' }),
       el('p', { class: 'sheet-kicker' }, icons.alert('ic'), el('span', {}, 'Aviso')),
       el('h2', { class: 'sheet-title', id: 'closed-title' }, 'Sala cerrada'),
-      el('p', { class: 'sheet-desc', id: 'closed-desc' }, 'El host salió de la sala.'),
+      closedDesc,
       el('div', { class: 'sheet-actions' }, closedBtn),
     ),
   );
@@ -130,6 +136,22 @@ registerScreen('lobby', () => {
   let channel = null;
   let pollTimer = null;
   let closedNeedsLeave = false;
+
+  const banner = el(
+    'section',
+    { class: 'game-banner', 'aria-label': 'Juego de la sala' },
+    el('span', { class: 'game-banner__band', 'aria-hidden': 'true' }),
+    gameIconSlot,
+    el(
+      'span',
+      { class: 'game-banner__copy' },
+      el('span', { class: 'game-banner__label' }, 'Sala de'),
+      gameName,
+    ),
+    ...(initialGame === 'impostor'
+      ? [el('span', { class: 'orn', 'aria-hidden': 'true' }, el('i'))]
+      : []),
+  );
 
   const main = el(
     'main',
@@ -149,18 +171,7 @@ registerScreen('lobby', () => {
     el(
       'div',
       { class: 'stage' },
-      el(
-        'section',
-        { class: 'game-banner', 'aria-label': 'Juego de la sala' },
-        el('span', { class: 'game-banner__band', 'aria-hidden': 'true' }),
-        gameIconSlot,
-        el(
-          'span',
-          { class: 'game-banner__copy' },
-          el('span', { class: 'game-banner__label' }, 'Sala de'),
-          gameName,
-        ),
-      ),
+      banner,
       el(
         'section',
         { class: 'lobby-head', 'aria-label': 'Estado de la sala' },
@@ -205,9 +216,11 @@ registerScreen('lobby', () => {
 
   const applyGame = (row) => {
     const game = resolveGame(row);
+    currentGame = game;
     main.setAttribute('data-game', game);
     topbarTitle.textContent = GAME_LABELS[game];
     gameName.textContent = GAME_LABELS[game];
+    gameIconSlot.classList?.toggle?.('medallion', game === 'impostor');
     gameIconSlot.replaceChildren(gameIcon(game, 'ic'));
     return game;
   };
@@ -223,8 +236,25 @@ registerScreen('lobby', () => {
     );
   };
 
-  const playerRow = (p, hostId) => {
+  const playerRow = (p, hostId, game = currentGame) => {
     const isHost = p.id === hostId;
+    const impostor = game === 'impostor';
+    const stub = isHost
+      ? el(
+          'span',
+          {
+            class: 'player-ticket__stub player-ticket__stub--host',
+            ...(impostor ? { 'aria-hidden': 'true' } : {}),
+          },
+          icons.crown('ic'),
+          impostor ? null : el('span', { class: 'player-ticket__tag' }, 'Host'),
+        )
+      : el(
+          'span',
+          { class: 'player-ticket__stub', ...(impostor ? { 'aria-hidden': 'true' } : {}) },
+          icons.users('ic'),
+          impostor ? null : el('span', { class: 'sr-only' }, 'Jugador'),
+        );
     return el(
       'li',
       {
@@ -238,19 +268,8 @@ registerScreen('lobby', () => {
         playerBadge(p),
         el('span', { class: 'player-ticket__name' }, p.name),
       ),
-      isHost
-        ? el(
-            'span',
-            { class: 'player-ticket__stub player-ticket__stub--host' },
-            icons.crown('ic'),
-            el('span', { class: 'player-ticket__tag' }, 'Host'),
-          )
-        : el(
-            'span',
-            { class: 'player-ticket__stub' },
-            icons.users('ic'),
-            el('span', { class: 'sr-only' }, 'Jugador'),
-          ),
+      stub,
+      impostor ? el('span', { class: 'suspect-pip', 'aria-hidden': 'true' }) : null,
     );
   };
 
@@ -288,8 +307,13 @@ registerScreen('lobby', () => {
       }
       dock.setAttribute?.('data-state', missing > 0 ? 'blocked' : 'ready');
     }
-    const game = GAME_LABELS[resolveGame(roomRow)];
-    if (!state.isHost) {
+    const gameKey = resolveGame(roomRow);
+    const game = GAME_LABELS[gameKey];
+    if (gameKey === 'impostor') {
+      statusMsg.textContent = `Lobby de ${game}. ${count} en sala.${
+        state.isHost && missing > 0 ? ` Faltan ${missing} para empezar.` : ''
+      }${state.isHost && missing === 0 ? ' Listo para empezar.' : ''}`;
+    } else if (!state.isHost) {
       statusMsg.textContent = `Lobby de ${game}. Ya estás dentro. Esperando al host.`;
     } else if (missing > 0) {
       statusMsg.textContent = `Lobby de ${game}. ${count} en sala. Eres el host y faltan ${missing} para empezar.`;
@@ -302,11 +326,11 @@ registerScreen('lobby', () => {
     if (gone) return;
     state.room = roomRow;
     state.roomPlayers = playerRows;
-    applyGame(roomRow);
+    const game = applyGame(roomRow);
     const count = playerRows.length;
     countNum.textContent = String(count);
     const hostId = roomRow?.host_id;
-    const rows = playerRows.map((p) => playerRow(p, hostId));
+    const rows = playerRows.map((p) => playerRow(p, hostId, game));
     const free = Math.max(0, PREVIEW_SLOTS - count);
     for (let i = 0; i < free; i += 1) rows.push(freeSlotRow());
     list.replaceChildren(...rows);
@@ -349,7 +373,16 @@ registerScreen('lobby', () => {
     closedNeedsLeave = needsLeave;
     closedLayer.hidden = false;
     closedLayer.removeAttribute?.('hidden');
-    statusMsg.textContent = 'Sala cerrada. El host salió de la sala.';
+    closedDesc.textContent = 'El host salió de la sala.';
+    if (currentGame === 'impostor') {
+      if (waitingChip) {
+        waitingChip.hidden = true;
+        waitingChip.replaceChildren?.();
+      }
+      statusMsg.textContent = 'Sala cerrada.';
+    } else {
+      statusMsg.textContent = 'Sala cerrada. El host salió de la sala.';
+    }
     document.addEventListener?.('keydown', onClosedKeydown);
     closedBtn.focus?.();
   };

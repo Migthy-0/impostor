@@ -447,6 +447,10 @@ beforeEach(() => {
 test('config screen renders the cartelera layout with the exact copy and no dead code UI', async () => {
   const root = await mount();
 
+  assert.equal(root.getAttribute('data-game'), 'impostor', 'config exposes the Impostor theme hook');
+  assert.equal(findAll(root, (n) => n.classList?.contains('orn')).length, 1, 'gold ornament divider missing');
+  assert.doesNotMatch(norm(allCopy(root).join(' ')), /\bhost\b/i, 'config must not state the host role');
+
   const copy = allCopy(root).join('\n');
   assert.doesNotMatch(copy, /\bIA\b|\bAI\b|inteligencia artificial/i, 'visible IA copy is forbidden');
   assert.doesNotMatch(copy, /sala pública|preguntar a la ia|categoría de la palabra/i);
@@ -456,7 +460,7 @@ test('config screen renders the cartelera layout with the exact copy and no dead
   const head = byClass(root, 'head')[0];
   assert.deepEqual(
     head.children.map((c) => c.className),
-    ['kicker', 'heading', 'live-count', 'head-sub'],
+    ['kicker', 'heading', 'orn', 'live-count', 'head-sub'],
   );
   assert.equal(norm(textOf(byClass(root, 'kicker')[0])), 'Ajustes de la partida');
   assert.equal(norm(textOf(byId(root, 'titulo-config'))), 'Configuración');

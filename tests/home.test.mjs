@@ -468,6 +468,7 @@ test('game home lists only its own game rooms, keeps Crear sala, drops cross-gam
       `${game} home must list only its own rooms`,
     );
     assert.ok(ticketsOf(tree).every((t) => t.getAttribute('data-game') === game));
+    assert.equal(tree.getAttribute('data-game'), game, 'game home exposes only its own game hook');
     assert.match(textOf(tree), new RegExp(`Salas de ${label}`), 'home heading names the game');
     assert.doesNotMatch(textOf(tree), /Mesa global/, 'old global title is gone from the game home');
     assert.equal(filtersOf(tree).length, 0, 'game home has no cross-game filter chips');

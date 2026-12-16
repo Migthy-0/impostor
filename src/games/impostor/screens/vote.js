@@ -22,6 +22,7 @@ registerScreen('result', () => {
     'header',
     { class: 'head' },
     el('h1', { class: 'heading' }, 'Resultado'),
+    el('span', { class: 'orn', 'aria-hidden': 'true' }, el('i')),
   );
   // Host-only controls. The joiner sees a waiting chip, never a button that
   // silently does nothing.
@@ -232,7 +233,7 @@ registerScreen('result', () => {
 
   return el(
     'main',
-    { class: 'screen result-screen has-dock partida-screen' },
+    { class: 'screen result-screen has-dock partida-screen', 'data-game': 'impostor' },
     withTopbarTitle(topbar(leave, 'Salir de la sala'), 'Resultado'),
     el('div', { class: 'stage' }, resultHead(), box),
     el('div', { class: 'dock' }, controls),

@@ -131,6 +131,7 @@ registerScreen('config', () => {
     { class: 'head', 'aria-labelledby': 'titulo-config' },
     el('span', { class: 'kicker' }, 'Ajustes de la partida'),
     el('h1', { class: 'heading', id: 'titulo-config' }, 'Configuración'),
+    el('span', { class: 'orn', 'aria-hidden': 'true' }, el('i')),
     el(
       'span',
       { class: 'live-count', id: 'players-stamp', 'aria-hidden': 'true' },
@@ -484,7 +485,7 @@ registerScreen('config', () => {
 
   return el(
     'main',
-    { class: 'screen config config-screen has-dock' },
+    { class: 'screen config config-screen has-dock', 'data-game': 'impostor' },
     bar,
     el('div', { class: 'stage' }, head, wordTicket, impTicket, playersTicket, statusMsg),
     dock,

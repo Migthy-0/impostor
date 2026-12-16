@@ -21,9 +21,10 @@ const withTopbarTitle = (bar, text) => {
 
 /** Card reveal: only the owner sees their card; can hide it again. The host reveals when the IRL vote ends. */
 registerScreen('card', () => {
-  const container = el('main', { class: 'screen card-screen has-dock partida-screen' });
+  const container = el('main', { class: 'screen card-screen has-dock partida-screen', 'data-game': 'impostor' });
   // While the hand loads, show the face-down card itself: the swap is card to card, not text to card.
-  container.append(el('div', { class: 'card face-down card-loading', 'aria-hidden': 'true' }));
+  container.append(el('div', { class: 'card face-down card-loading', 'aria-hidden': 'true' },
+    el('div', { class: 'env', 'aria-hidden': 'true' }, el('span', { class: 'env-seal' }, icons.secret('ic')))));
   let sheet = null;
   let infoAbort = null;
   let roomWatch = null;
@@ -392,7 +393,8 @@ registerScreen('card', () => {
       card.setAttribute('aria-label', revealed ? 'Carta revelada, toca para ocultar' : 'Toca para revelar tu carta');
       if (!revealed) {
         main.replaceChildren(
-          icons.eye('ic card-eye'),
+          el('div', { class: 'env', 'aria-hidden': 'true' },
+            el('span', { class: 'env-seal' }, icons.secret('ic'))),
           el('span', { class: 'tap-hint' }, 'Toca para ver tu carta'),
         );
         return;
@@ -479,6 +481,7 @@ registerScreen('card', () => {
         el('header', { class: 'head' },
           el('span', { class: 'kicker' }, kickerText),
           el('h1', { class: 'heading' }, 'Tu carta'),
+          el('span', { class: 'orn', 'aria-hidden': 'true' }, el('i')),
         ),
         card,
         el('p', { class: 'hint center' }, `Carta de ${state.playerName ?? 'ti'}`),

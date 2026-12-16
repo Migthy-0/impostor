@@ -12,6 +12,7 @@ import './screens/card.js';
 import './screens/vote.js';
 // Loaded here because the shared lobby routes subasta rooms to subasta-game/subasta-end.
 import '../subasta/screens/subasta.js';
+import './mansion-clue.css';
 
 const GAME = 'impostor';
 let startedRoot = null;

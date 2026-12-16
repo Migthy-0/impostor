@@ -1,0 +1,712 @@
+/* Impostor — «Mansión Clue» (design/rediseno-impostor/06..10).
+   Every rule is scoped to the Impostor hook (`[data-game="impostor"]`), so the
+   shared home/lobby keep Subasta and Basta exactly as they were. Tokens and
+   base cartelera shapes come from game-shell.css / rooms.css / config.css /
+   partida.css; this file only layers the Mansión Clue motif on Impostor. */
+
+.screen.rooms-screen[data-game="impostor"],
+.screen.lobby-screen[data-game="impostor"],
+.screen.config-screen[data-game="impostor"],
+.screen.partida-screen[data-game="impostor"] {
+  background:
+    radial-gradient(660px 360px at 50% -8%, rgb(247 201 72 / 0.12), transparent 62%),
+    radial-gradient(1000px 520px at 50% -12%, rgb(168 85 247 / 0.22), transparent 62%),
+    radial-gradient(800px 400px at 85% 112%, rgb(232 121 249 / 0.08), transparent 55%),
+    linear-gradient(180deg, #14102c 0%, var(--bg) 58%, #0a0818 100%);
+}
+
+/* Wallpaper + vignette behind every Impostor screen. */
+.screen[data-game="impostor"].screen::before {
+  content: "";
+  display: block;
+  position: absolute;
+  inset: 0;
+  top: 0;
+  left: 0;
+  width: auto;
+  height: auto;
+  transform: none;
+  clip-path: none;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(45deg, rgb(216 180 254 / 0.04) 0 2px, transparent 2px 26px),
+    repeating-linear-gradient(-45deg, rgb(216 180 254 / 0.032) 0 2px, transparent 2px 26px);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0 42%, #000 100%);
+  mask-image: linear-gradient(180deg, transparent 0 42%, #000 100%);
+}
+.screen[data-game="impostor"].screen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(120% 92% at 50% 42%, transparent 54%, rgb(0 0 0 / 0.5) 100%);
+}
+.screen[data-game="impostor"] > .stage,
+.screen[data-game="impostor"] > .dock,
+.screen[data-game="impostor"] > .rooms-stage,
+.screen[data-game="impostor"] > .home-dock {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---- Gold ornament divider + lobby medallion ---- */
+[data-game="impostor"] .orn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  height: 0.75rem;
+  color: var(--gold);
+}
+[data-game="impostor"] .orn::before,
+[data-game="impostor"] .orn::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgb(247 201 72 / 0.5));
+}
+[data-game="impostor"] .orn::after {
+  background: linear-gradient(90deg, rgb(247 201 72 / 0.5), transparent);
+}
+[data-game="impostor"] .orn i {
+  width: 0.4rem;
+  height: 0.4rem;
+  flex: none;
+  transform: rotate(45deg);
+  background: var(--gold);
+  box-shadow: 0 0 8px rgb(247 201 72 / 0.6);
+}
+[data-game="impostor"] .medallion {
+  display: grid;
+  place-items: center;
+  width: 3.2rem;
+  height: 3.2rem;
+  margin-top: 0.25rem;
+  border-radius: 50%;
+  border: 2px solid rgb(247 201 72 / 0.55);
+  background: radial-gradient(circle at 50% 30%, rgb(255 77 109 / 0.25), rgb(168 85 247 / 0.12));
+  color: var(--accent);
+  box-shadow: 0 0 18px rgb(255 77 109 / 0.35), inset 0 0 0 3px rgb(0 0 0 / 0.25);
+  transform: none;
+}
+[data-game="impostor"] .medallion .ic { width: 1.6rem; height: 1.6rem; }
+
+/* ---- Home / cartelera ---- */
+.rooms-screen[data-game="impostor"] .rooms-stage { gap: 0.55rem; }
+.rooms-screen[data-game="impostor"] .rooms-identity {
+  border: 1.5px solid rgb(247 201 72 / 0.4);
+  border-radius: var(--radius-sticker);
+  background: rgb(0 0 0 / 0.28);
+  box-shadow: inset 0 0 0 1px rgb(247 201 72 / 0.08);
+}
+.rooms-screen[data-game="impostor"] .rooms-identity__label {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.56rem;
+  letter-spacing: 0.14em;
+}
+.rooms-screen[data-game="impostor"] .rooms-identity__change {
+  border-radius: 999px;
+  font-size: 0.8rem;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.rooms-screen[data-game="impostor"] .rooms-head {
+  align-items: center;
+  text-align: center;
+  gap: 0.35rem;
+}
+.rooms-screen[data-game="impostor"] .rooms-kicker { align-self: center; }
+.rooms-screen[data-game="impostor"] .rooms-head__row {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+.rooms-screen[data-game="impostor"] .rooms-heading {
+  text-align: center;
+  font-size: clamp(1.8rem, 9.3vw, 2.3rem);
+}
+.rooms-screen[data-game="impostor"] .rooms-live {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid rgb(247 201 72 / 0.45);
+  background: rgb(247 201 72 / 0.08);
+  color: var(--gold);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: none;
+  box-shadow: none;
+}
+.rooms-screen[data-game="impostor"] .rooms-live__num {
+  font-size: 0.9rem;
+  font-weight: 900;
+  color: var(--gold);
+}
+.rooms-screen[data-game="impostor"] .rooms-live__label {
+  display: inline-flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 0.35rem;
+}
+.rooms-screen[data-game="impostor"] .rooms-live__dot {
+  background: var(--win);
+  box-shadow: 0 0 10px var(--win);
+}
+.rooms-screen[data-game="impostor"] .rooms-all-link { align-self: center; }
+.rooms-screen[data-game="impostor"] .rooms-crear__copy strong { font-size: 1.15rem; }
+.rooms-screen[data-game="impostor"] .rooms-list__title {
+  justify-content: center;
+  gap: 0.6rem;
+  margin-bottom: 0.5rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.66rem;
+  letter-spacing: 0.14em;
+}
+.rooms-screen[data-game="impostor"] .rooms-list__title::before,
+.rooms-screen[data-game="impostor"] .rooms-list__title::after {
+  content: "";
+  flex: none;
+  width: 1.6rem;
+  height: 1px;
+  background: rgb(247 201 72 / 0.45);
+}
+.rooms-screen[data-game="impostor"] .rooms-tickets { gap: 0.55rem; }
+.rooms-screen[data-game="impostor"] .rooms-ticket {
+  --stub-h: 3.1rem;
+  grid-template-columns: minmax(0, 1fr);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.rooms-screen[data-game="impostor"] .rooms-ticket::before,
+.rooms-screen[data-game="impostor"] .rooms-ticket::after {
+  top: calc(100% - var(--stub-h) - 9px);
+  left: auto;
+}
+.rooms-screen[data-game="impostor"] .rooms-ticket::before { left: -9px; }
+.rooms-screen[data-game="impostor"] .rooms-ticket::after { right: -9px; }
+.rooms-screen[data-game="impostor"] .rooms-ticket__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  padding: 0.8rem 0.9rem 0.65rem;
+}
+.rooms-screen[data-game="impostor"] .rooms-ticket__top { grid-column: 1 / -1; width: 100%; }
+.rooms-screen[data-game="impostor"] .rooms-hostline { grid-column: 1; }
+.rooms-screen[data-game="impostor"] .rooms-avatars { grid-column: 2; justify-self: end; }
+.rooms-screen[data-game="impostor"] .rooms-host {
+  font-size: 1.1rem;
+  line-height: 1;
+}
+.rooms-screen[data-game="impostor"] .rooms-ticket__label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-dim);
+}
+.rooms-screen[data-game="impostor"] .rooms-hostline { align-items: baseline; gap: 0.32rem; }
+.rooms-screen[data-game="impostor"] .rooms-avatars { margin-top: 0; padding-left: 0.15rem; }
+.rooms-screen[data-game="impostor"] .rooms-av { width: 1.7rem; height: 1.7rem; font-size: 0.52rem; }
+.rooms-screen[data-game="impostor"] .rooms-ticket__stub {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  min-height: var(--stub-h);
+  padding: 0.2rem 0.85rem;
+  border-left: 0;
+  border-top: 2px dashed rgb(216 180 254 / 0.3);
+  background: rgb(0 0 0 / 0.2);
+}
+.rooms-screen[data-game="impostor"] .rooms-count {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.1rem;
+  order: 1;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.3rem;
+  font-weight: 900;
+  color: var(--text);
+}
+.rooms-screen[data-game="impostor"] .rooms-count small {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--text-dim);
+}
+.rooms-screen[data-game="impostor"] .rooms-players-label {
+  order: 2;
+  margin: 0 0 0 0.3rem;
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+}
+.rooms-screen[data-game="impostor"] .rooms-enter {
+  order: 3;
+  width: auto;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--lilac);
+  font-size: 0.74rem;
+  letter-spacing: 0.08em;
+  box-shadow: none;
+}
+.rooms-screen[data-game="impostor"] .rooms-lock {
+  order: 2;
+  margin: 0 0 0 auto;
+  background: transparent;
+  border: 0;
+}
+.rooms-screen[data-game="impostor"] .rooms-stubtext {
+  order: 3;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+}
+.rooms-screen[data-game="impostor"] .rooms-ticket[aria-disabled="true"] {
+  border-style: dashed;
+  border-color: var(--line-soft);
+  background: linear-gradient(180deg, var(--surface), #120f27);
+}
+.rooms-screen[data-game="impostor"] .rooms-ticket.is-locked .rooms-av { opacity: 0.45; }
+
+/* ---- Lobby: plaque, count stamp and 2x2 suspect cards ---- */
+.lobby-screen[data-game="impostor"] > .stage { gap: 0.45rem; }
+.lobby-screen[data-game="impostor"] .game-banner {
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 1.15rem 0.9rem 0.95rem;
+  border-color: var(--surface-3);
+  background: var(--panel);
+  text-align: center;
+  transform: rotate(-0.35deg);
+}
+.lobby-screen[data-game="impostor"] .game-banner__copy {
+  align-items: center;
+  gap: 0.12rem;
+  text-align: center;
+}
+.lobby-screen[data-game="impostor"] .game-banner__label {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.56rem;
+  letter-spacing: 0.16em;
+}
+.lobby-screen[data-game="impostor"] .game-banner__name {
+  font-size: 1.85rem;
+  line-height: 0.9;
+  background: linear-gradient(95deg, var(--text) 22%, var(--lilac) 66%, var(--accent) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: none;
+}
+.lobby-screen[data-game="impostor"] .lobby-head { justify-content: center; }
+.lobby-screen[data-game="impostor"] .count-sticker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--win);
+  background: rgb(74 222 128 / 0.12);
+  color: var(--win);
+  transform: none;
+  box-shadow: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.lobby-screen[data-game="impostor"] .count-sticker__num {
+  font-size: 1.15rem;
+  font-weight: 900;
+  line-height: 1;
+}
+.lobby-screen[data-game="impostor"] .count-sticker__label {
+  font-size: 0.64rem;
+  letter-spacing: 0.08em;
+}
+.lobby-screen[data-game="impostor"] .players-section { width: 100%; }
+.screen.lobby-screen[data-game="impostor"] .lista-title {
+  width: 100%;
+  justify-content: center;
+  gap: 0.6rem;
+  margin: 0.2rem 0 0.5rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.66rem;
+  letter-spacing: 0.14em;
+}
+.screen.lobby-screen[data-game="impostor"] .lista-title::before,
+.screen.lobby-screen[data-game="impostor"] .lista-title::after {
+  content: "";
+  flex: none;
+  width: 1.6rem;
+  height: 1px;
+  background: rgb(247 201 72 / 0.45);
+}
+.lobby-screen[data-game="impostor"] .ticket-rows {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+}
+.lobby-screen[data-game="impostor"] .player-ticket {
+  flex: none;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  padding: 0.85rem 0.5rem 0.65rem;
+  border-radius: var(--radius);
+  text-align: center;
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.lobby-screen[data-game="impostor"] .player-ticket::before,
+.lobby-screen[data-game="impostor"] .player-ticket::after { display: none; }
+.lobby-screen[data-game="impostor"] .player-ticket__band {
+  inset: 0 0 auto 0;
+  width: auto;
+  height: 6px;
+  background:
+    repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 6px, transparent 6px 12px),
+    var(--av, var(--violet));
+}
+.lobby-screen[data-game="impostor"] .player-ticket__main {
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.3rem;
+  width: 100%;
+  padding: 0.55rem 0.4rem 0.2rem;
+}
+.lobby-screen[data-game="impostor"] .player-ticket__name {
+  font-size: 1rem;
+  text-align: center;
+}
+.lobby-screen[data-game="impostor"] .player-ticket__stub {
+  flex-direction: row;
+  min-height: 0;
+  padding: 0.1rem 0.3rem 0.2rem;
+  border-left: 0;
+  background: transparent;
+}
+.lobby-screen[data-game="impostor"] .player-ticket--host { border-color: rgb(247 201 72 / 0.45); }
+.lobby-screen[data-game="impostor"] .player-avatar,
+.lobby-screen[data-game="impostor"] .player-dot,
+.lobby-screen[data-game="impostor"] .player-empty {
+  width: 2.6rem;
+  height: 2.6rem;
+  margin: 0;
+}
+.lobby-screen[data-game="impostor"] .player-avatar .avatar-ic { width: 1.4rem; height: 1.4rem; }
+.lobby-screen[data-game="impostor"] .suspect-pip {
+  position: absolute;
+  right: 0.5rem;
+  top: 0.75rem;
+  width: 0.32rem;
+  height: 0.32rem;
+  transform: rotate(45deg);
+  background: var(--gold);
+  opacity: 0.55;
+  box-shadow: 0 0 8px rgb(247 201 72 / 0.6);
+}
+.lobby-screen[data-game="impostor"] .player-ticket--empty .player-ticket__stub { display: none; }
+.lobby-screen[data-game="impostor"] .player-ticket--empty .player-ticket__main { padding-bottom: 0.55rem; }
+
+/* ---- Config ---- */
+.config-screen[data-game="impostor"] .stage { gap: 0.45rem; }
+.config-screen[data-game="impostor"] .head {
+  align-items: center;
+  gap: 0.35rem;
+  text-align: center;
+}
+.config-screen[data-game="impostor"] .kicker { align-self: center; }
+.config-screen[data-game="impostor"] .heading {
+  text-align: center;
+  font-size: clamp(1.8rem, 9.3vw, 2.3rem);
+}
+.config-screen[data-game="impostor"] .live-count {
+  align-self: center;
+  min-height: 0;
+  gap: 0.4rem;
+  padding: 0.28rem 0.7rem;
+  border: 2px solid var(--win);
+  border-radius: var(--radius-sticker);
+  background: rgb(74 222 128 / 0.1);
+  color: var(--win);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.64rem;
+  box-shadow: none;
+  transform: rotate(-1.5deg);
+}
+.config-screen[data-game="impostor"] .live-num { font-size: 1.5rem; font-weight: 900; }
+.config-screen[data-game="impostor"] .live-label { letter-spacing: 0.08em; }
+.config-screen[data-game="impostor"] .head-sub { text-align: center; }
+.config-screen[data-game="impostor"] .ticket:not(.ticket--players) {
+  --stub-h: 3.1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.config-screen[data-game="impostor"] .ticket:not(.ticket--players)::before,
+.config-screen[data-game="impostor"] .ticket:not(.ticket--players)::after {
+  top: calc(100% - var(--stub-h) - 9px);
+  left: auto;
+}
+.config-screen[data-game="impostor"] .ticket:not(.ticket--players)::before { left: -9px; }
+.config-screen[data-game="impostor"] .ticket:not(.ticket--players)::after { right: -9px; }
+.config-screen[data-game="impostor"] .ticket:not(.ticket--players) .t-stub {
+  flex-direction: row;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: var(--stub-h);
+  padding: 0.2rem 0.85rem;
+  border-left: 0;
+  border-top: 2px dashed rgb(216 180 254 / 0.3);
+  background: rgb(0 0 0 / 0.2);
+}
+.config-screen[data-game="impostor"] .ticket--word .t-stub {
+  justify-content: flex-start;
+  padding-left: 1rem;
+}
+.config-screen[data-game="impostor"] .t-stub-ic {
+  width: 2.2rem;
+  height: 2.2rem;
+}
+.config-screen[data-game="impostor"] .t-stub-ic svg { width: 1.1rem; height: 1.1rem; }
+.config-screen[data-game="impostor"] .t-stub-num { font-size: 1.5rem; }
+.config-screen[data-game="impostor"] .t-stub-label {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.56rem;
+  letter-spacing: 0.1em;
+}
+.config-screen[data-game="impostor"] .ticket--players .t-main--wide {
+  gap: 0.55rem;
+  padding: 0.9rem 0.6rem 0.75rem;
+}
+.config-screen[data-game="impostor"] .ticket--players .t-title-row { justify-content: center; }
+.config-screen[data-game="impostor"] .players {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.55rem;
+}
+.config-screen[data-game="impostor"] .players li {
+  position: relative;
+  overflow: hidden;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  min-height: 0;
+  padding: 0.75rem 0.4rem 0.55rem;
+  border: 1.5px solid var(--surface-3);
+  border-radius: var(--radius);
+  background: var(--panel);
+  text-align: center;
+  font-size: 0.86rem;
+  font-weight: 900;
+}
+.config-screen[data-game="impostor"] .players li::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 5px;
+  background:
+    repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 6px, transparent 6px 12px),
+    var(--accent);
+}
+.config-screen[data-game="impostor"] .player-avatar { width: 1.95rem; height: 1.95rem; margin-top: 0.15rem; }
+.config-screen[data-game="impostor"] .player-avatar .avatar-ic { width: 1.1rem; height: 1.1rem; }
+.config-screen[data-game="impostor"] .rail-crew .you { margin-left: 0; }
+
+/* ---- Partida: reparto, carta y resultado ---- */
+.partida-screen[data-game="impostor"] > .stage { gap: 0.45rem; }
+.partida-screen[data-game="impostor"] .topbar .btn.back { white-space: nowrap; }
+.partida-screen[data-game="impostor"] .head {
+  align-items: center;
+  gap: 0.35rem;
+  text-align: center;
+}
+.partida-screen[data-game="impostor"] .kicker { align-self: center; }
+.partida-screen[data-game="impostor"] .heading {
+  text-align: center;
+  font-size: clamp(1.8rem, 9.3vw, 2.3rem);
+}
+.partida-screen[data-game="impostor"] .ticket {
+  --stub-h: 3.1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.partida-screen[data-game="impostor"] .ticket::before,
+.partida-screen[data-game="impostor"] .ticket::after {
+  top: calc(100% - var(--stub-h) - 9px);
+  left: auto;
+}
+.partida-screen[data-game="impostor"] .ticket::before { left: -9px; }
+.partida-screen[data-game="impostor"] .ticket::after { right: -9px; }
+.partida-screen[data-game="impostor"] .t-stub {
+  flex-direction: row;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: var(--stub-h);
+  padding: 0.2rem 0.85rem;
+  border-left: 0;
+  border-top: 2px dashed rgb(216 180 254 / 0.3);
+  background: rgb(0 0 0 / 0.2);
+}
+.partida-screen[data-game="impostor"] .t-stub-ic { width: 2.2rem; height: 2.2rem; }
+.partida-screen[data-game="impostor"] .t-stub-ic svg { width: 1.1rem; height: 1.1rem; }
+.partida-screen[data-game="impostor"] .t-stub-num { font-size: 1.5rem; }
+.partida-screen[data-game="impostor"] .t-stub-label {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.56rem;
+  letter-spacing: 0.1em;
+}
+
+/* Carta: wax-sealed envelope face-down, big word revealed. */
+.screen.card-screen[data-game="impostor"] .card.card-ticket {
+  grid-template-columns: minmax(0, 1fr);
+  border-color: var(--surface-3);
+}
+.screen.card-screen[data-game="impostor"] .card.card-ticket .t-main {
+  gap: 0.7rem;
+  padding: 1.5rem 1rem 1.2rem;
+}
+.screen.card-screen[data-game="impostor"] .card.card-ticket .t-stub {
+  flex-direction: row;
+  min-height: var(--stub-h);
+  padding: 0.2rem 0.85rem;
+  border-left: 0;
+  border-top: 2px dashed rgb(216 180 254 / 0.3);
+  background: rgb(0 0 0 / 0.2);
+}
+.screen.card-screen[data-game="impostor"] .card.card-ticket .tap-hint {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+[data-game="impostor"] .env {
+  position: relative;
+  width: min(100%, 14.5rem);
+  height: 8.6rem;
+  overflow: hidden;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-sticker);
+  background: linear-gradient(180deg, var(--surface-2), var(--surface));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 10px 20px rgb(0 0 0 / 0.4);
+  transform: rotate(-1.2deg);
+}
+[data-game="impostor"] .env::before {
+  content: "";
+  position: absolute;
+  left: -1.5px;
+  right: -1.5px;
+  top: -1.5px;
+  height: 68%;
+  border: 1.5px solid var(--line);
+  border-bottom: 0;
+  border-radius: var(--radius-sticker) var(--radius-sticker) 60% 60% / 12px 12px 100% 100%;
+  background: linear-gradient(180deg, rgb(168 85 247 / 0.18), rgb(168 85 247 / 0.04));
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.35);
+}
+[data-game="impostor"] .env::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1rem;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, var(--line-soft) 20%, var(--line-soft) 80%, transparent);
+}
+[data-game="impostor"] .env-seal {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 54%;
+  transform: translate(-50%, -50%) rotate(-4deg);
+  display: grid;
+  place-items: center;
+  width: 3.2rem;
+  height: 3.2rem;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 36% 30%, rgb(255 255 255 / 0.22), transparent 45%),
+    var(--accent-deep);
+  border: 2px double var(--gold);
+  color: var(--text);
+  box-shadow: 0 0 18px rgb(255 77 109 / 0.45), 0 8px 16px rgb(0 0 0 / 0.5);
+}
+[data-game="impostor"] .env-seal .ic { width: 1.35rem; height: 1.35rem; }
+.card-screen[data-game="impostor"] .card-ticket .word { font-size: 2.9rem; }
+
+/* Resultado: accused card row, gold frame and clear verdict. */
+.result-screen[data-game="impostor"] .result-ticket .t-main {
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1.4rem 1rem 1.1rem;
+  text-align: center;
+}
+.result-screen[data-game="impostor"] .verdict h3 { max-width: 100%; }
+.result-screen[data-game="impostor"] .impostor-row {
+  border: 1.5px solid rgb(247 201 72 / 0.45);
+  background: rgb(0 0 0 / 0.3);
+}
+.result-screen[data-game="impostor"] .stat-label {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.result-screen[data-game="impostor"] .stat-value {
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+/* Reparto fits the same gold-trimmed mansion card. */
+.countdown-screen[data-game="impostor"] .count-ticket .t-main {
+  align-items: center;
+  gap: 0.7rem;
+  padding: 1.5rem 1rem 1.2rem;
+  text-align: center;
+}
+.countdown-screen[data-game="impostor"] .countdown-label {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.7rem;
+}
+.countdown-screen[data-game="impostor"] .t-note {
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+/* Narrow phones stay safe at 360px and below. */
+@media (max-width: 360px) {
+  .partida-screen[data-game="impostor"] .topbar .btn.back { padding-inline: 0.35rem; font-size: 0.88rem; }
+  .lobby-screen[data-game="impostor"] .ticket-rows { gap: 0.5rem; }
+  .lobby-screen[data-game="impostor"] .player-ticket { padding-inline: 0.35rem; }
+  .rooms-screen[data-game="impostor"] .rooms-ticket__stub { padding-inline: 0.65rem; }
+  .config-screen[data-game="impostor"] .players { gap: 0.45rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen[data-game="impostor"] *,
+  .screen[data-game="impostor"] *::before,
+  .screen[data-game="impostor"] *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

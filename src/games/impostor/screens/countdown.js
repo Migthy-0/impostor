@@ -10,7 +10,7 @@ import '../partida.css';
  */
 registerScreen('countdown', ({ startedAt, label: labelText = 'Revelando cartas en…' } = {}) => {
   if (startedAt) state.roundStartedAt = startedAt;
-  const shell = el('main', { class: 'screen countdown-screen partida-screen' });
+  const shell = el('main', { class: 'screen countdown-screen partida-screen', 'data-game': 'impostor' });
   const stack = el('div', { class: 'stage stage--center count-stack' });
   const label = el('p', { class: 'hint countdown-label' }, labelText);
   const num = el('div', { class: 'countdown', 'aria-live': 'assertive' }, '3');
@@ -23,6 +23,7 @@ registerScreen('countdown', ({ startedAt, label: labelText = 'Revelando cartas e
       { class: 'head' },
       el('span', { class: 'kicker' }, 'Impostor'),
       el('h1', { class: 'heading' }, 'Reparto'),
+      el('span', { class: 'orn', 'aria-hidden': 'true' }, el('i')),
     ),
     el(
       'div',

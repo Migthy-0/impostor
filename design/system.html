@@ -1249,6 +1249,30 @@
     .col-5, .col-6, .col-7 { grid-column: span 12; }
     .board { padding: 2rem 1.25rem 4rem; }
   }
+
+  /* ---------- Impostor «Mansión Clue» specimen ---------- */
+  .ds-mansion { background:
+      radial-gradient(660px 360px at 50% -8%, rgb(247 201 72 / 0.12), transparent 62%),
+      radial-gradient(1000px 520px at 50% -12%, rgb(168 85 247 / 0.22), transparent 62%),
+      linear-gradient(180deg, #14102c 0%, var(--bg) 58%, #0a0818 100%);
+    border-radius: var(--radius); padding: 1rem; border: 1px solid var(--line-soft);
+  }
+  .ds-mansion .orn { display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; height: 0.75rem; color: var(--gold); }
+  .ds-mansion .orn::before, .ds-mansion .orn::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, rgb(247 201 72 / 0.5)); }
+  .ds-mansion .orn::after { background: linear-gradient(90deg, rgb(247 201 72 / 0.5), transparent); }
+  .ds-mansion .orn i { width: 0.4rem; height: 0.4rem; transform: rotate(45deg); background: var(--gold); box-shadow: 0 0 8px rgb(247 201 72 / 0.6); }
+  .ds-mansion .medallion { display: grid; place-items: center; width: 3.2rem; height: 3.2rem; margin: 0 auto 0.5rem; border-radius: 50%; border: 2px solid rgb(247 201 72 / 0.55); background: radial-gradient(circle at 50% 30%, rgb(255 77 109 / 0.25), rgb(168 85 247 / 0.12)); color: var(--accent); box-shadow: 0 0 18px rgb(255 77 109 / 0.35), inset 0 0 0 3px rgb(0 0 0 / 0.25); }
+  .ds-mansion .medallion svg { width: 1.6rem; height: 1.6rem; }
+  .ds-mansion .ds-plaque { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 1rem 0.9rem 0.85rem; border: 1.5px solid var(--surface-3); border-radius: var(--radius); background: var(--panel); text-align: center; transform: rotate(-0.35deg); }
+  .ds-mansion .ds-suspects { display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; margin-top: 0.75rem; }
+  .ds-mansion .ds-suspect { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.85rem 0.5rem 0.65rem; overflow: hidden; border: 1.5px solid var(--surface-3); border-radius: var(--radius); background: var(--panel); text-align: center; }
+  .ds-mansion .ds-suspect::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 6px; background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 6px, transparent 6px 12px), var(--av); }
+  .ds-mansion .ds-suspect .suspect-pip { position: absolute; right: 0.5rem; top: 0.75rem; width: 0.32rem; height: 0.32rem; transform: rotate(45deg); background: var(--gold); opacity: 0.55; box-shadow: 0 0 8px rgb(247 201 72 / 0.6); }
+  .ds-mansion .env { position: relative; width: 100%; max-width: 14.5rem; height: 8.6rem; margin: 0 auto; overflow: hidden; border: 1.5px solid var(--line); border-radius: var(--radius-sticker); background: linear-gradient(180deg, var(--surface-2), var(--surface)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 10px 20px rgb(0 0 0 / 0.4); transform: rotate(-1.2deg); }
+  .ds-mansion .env::before { content: ""; position: absolute; left: -1.5px; right: -1.5px; top: -1.5px; height: 68%; border: 1.5px solid var(--line); border-bottom: 0; border-radius: var(--radius-sticker) var(--radius-sticker) 60% 60% / 12px 12px 100% 100%; background: linear-gradient(180deg, rgb(168 85 247 / 0.18), rgb(168 85 247 / 0.04)); }
+  .ds-mansion .env-seal { position: absolute; z-index: 2; left: 50%; top: 54%; transform: translate(-50%, -50%) rotate(-4deg); display: grid; place-items: center; width: 3.2rem; height: 3.2rem; border-radius: 50%; background: radial-gradient(circle at 36% 30%, rgb(255 255 255 / 0.22), transparent 45%), var(--accent-deep); border: 2px double var(--gold); color: var(--text); box-shadow: 0 0 18px rgb(255 77 109 / 0.45), 0 8px 16px rgb(0 0 0 / 0.5); }
+  .ds-mansion .env-seal svg { width: 1.35rem; height: 1.35rem; }
+  .ds-mansion .ds-stub { display: flex; align-items: center; justify-content: space-between; gap: 0.55rem; min-height: 3.1rem; padding: 0.2rem 0.85rem; border-top: 2px dashed rgb(216 180 254 / 0.3); background: rgb(0 0 0 / 0.2); border-radius: 0 0 var(--radius-sticker) var(--radius-sticker); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem; }
 </style>
 </head>
 <body>
@@ -1256,7 +1280,7 @@
   <header class="ds-header">
     <span class="ds-eyebrow">gentle-design · system sync</span>
     <h1>Migthy Games — Design System</h1>
-    <p>Synced from <code>src/shared/styles/game-shell.css</code>, <code>src/shared/styles/rooms.css</code>, <code>src/games/impostor/config.css</code>, <code>src/games/subasta/subasta-config.css</code>, <code>src/games/subasta/subasta-game.css</code>, <code>src/games/basta/basta.css</code>, <code>src/styles/tailwind.css</code> and <code>src/styles/global.css</code>, plus the layout and screens that render them. Every specimen below uses the real class names, tokens and values in the app today. App version <code>v2.10.1</code>.</p>
+    <p>Synced from <code>src/shared/styles/game-shell.css</code>, <code>src/shared/styles/rooms.css</code>, <code>src/games/impostor/config.css</code>, <code>src/games/impostor/mansion-clue.css</code>, <code>src/games/subasta/subasta-config.css</code>, <code>src/games/subasta/subasta-game.css</code>, <code>src/games/basta/basta.css</code>, <code>src/styles/tailwind.css</code> and <code>src/styles/global.css</code>, plus the layout and screens that render them. Every specimen below uses the real class names, tokens and values in the app today. App version <code>v2.11.0</code>.</p>
   </header>
 
   <!-- ============ COLORS ============ -->
@@ -1654,10 +1678,10 @@
               <button class="btn primary" type="button">Continuar</button>
               <p class="hint status-line" role="status"><svg class="ic-inline lucide lucide-triangle-alert" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> El host salió de la sala.</p>
             </div>
-            <div class="app-version" aria-hidden="true">v2.10.1</div>
+            <div class="app-version" aria-hidden="true">v2.11.0</div>
           </main>
         </div>
-        <p class="ds-note"><code>.screen.has-dock</code> owns exactly <code>var(--app-h, 100dvh)</code>; <code>.stage</code> scrolls in the remaining space (max-width 520px, auto-margins center while it fits); <code>.dock</code> stays on screen with <code>--panel</code>, violet top border, radius 16px top, dock shadow (desktop ≥760px turns it into a rounded floating panel). <code>.app-version</code> sits fixed bottom-center in mono 0.625rem <code>--text-dim</code> — here inside the frame, showing <code>v2.10.1</code>.</p>
+        <p class="ds-note"><code>.screen.has-dock</code> owns exactly <code>var(--app-h, 100dvh)</code>; <code>.stage</code> scrolls in the remaining space (max-width 520px, auto-margins center while it fits); <code>.dock</code> stays on screen with <code>--panel</code>, violet top border, radius 16px top, dock shadow (desktop ≥760px turns it into a rounded floating panel). <code>.app-version</code> sits fixed bottom-center in mono 0.625rem <code>--text-dim</code> — here inside the frame, showing <code>v2.11.0</code>.</p>
       </div>
 
       <div class="col-6 ds-stack">
@@ -2127,6 +2151,39 @@
           <svg class="rooms-crear__go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
         </button>
         <p class="ds-note">El boleto entero es el botón; las salas bloqueadas usan <code>aria-disabled="true"</code> con candado y motivo visible, nunca solo color. El CTA gigante <code>rooms-crear</code> mide 4.3rem, radio <code>--radius</code>, borde <code>--accent-deep</code> y pulso de 2.8s solo con <code>prefers-reduced-motion: no-preference</code>. El resto del vocabulario cartelera (nombre/avatar, lobby, config de Impostor, Subasta, Basta) vive en <code>design/system.md</code>.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ IMPOSTOR · MANSIÓN CLUE ============ -->
+  <section class="ds-section" id="mansion-clue">
+    <h2 class="ds-h2">Impostor · Mansión Clue</h2>
+    <div class="ds-grid">
+      <div class="col-6 ds-panel">
+        <p class="ds-subhead">Placa, medallón, ornamento dorado y cartas de sospechoso 2x2</p>
+        <div class="ds-mansion">
+          <div class="ds-plaque">
+            <span class="medallion" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 11c-1.5 0-2.5.5-3 2"/><path d="M4 6a2 2 0 0 0-2 2v4a5 5 0 0 0 5 5 8 8 0 0 1 5 2 8 8 0 0 1 5-2 5 5 0 0 0 5-5V8a2 2 0 0 0-2-2h-3a8 8 0 0 0-5 2 8 8 0 0 0-5-2z"/><path d="M6 11c1.5 0 2.5.5 3 2"/></svg></span>
+            <span class="ds-tag">Sala de</span>
+            <strong>Impostor</strong>
+            <span class="orn" aria-hidden="true"><i></i></span>
+          </div>
+          <div class="ds-suspects">
+            <div class="ds-suspect" style="--av:#ffcc66"><span class="suspect-pip" aria-hidden="true"></span><span class="ds-tag">Mari</span><span class="ds-tag" style="color:var(--gold)">corona</span></div>
+            <div class="ds-suspect" style="--av:#6ee7a0"><span class="suspect-pip" aria-hidden="true"></span><span class="ds-tag">Chuy</span></div>
+          </div>
+          <p class="ds-note">Clases reales: <code>.medallion</code>, <code>.orn</code> + <code>i</code>, <code>.suspect-pip</code>. El pips y el ornamento son decorativos (<code>aria-hidden="true"</code>). Host ve solo «Configurar partida»; invitado conserva una sola línea «Esperando al host…».</p>
+        </div>
+      </div>
+      <div class="col-6 ds-panel">
+        <p class="ds-subhead">Sobre lacrado (boca abajo) y talón inferior</p>
+        <div class="ds-mansion">
+          <div class=".env">
+            <span class=".env-seal" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 11c-1.5 0-2.5.5-3 2"/><path d="M4 6a2 2 0 0 0-2 2v4a5 5 0 0 0 5 5 8 8 0 0 1 5 2 8 8 0 0 1 5-2 5 5 0 0 0 5-5V8a2 2 0 0 0-2-2h-3a8 8 0 0 0-5 2 8 8 0 0 0-5-2z"/><path d="M6 11c1.5 0 2.5.5 3 2"/></svg></span>
+          </div>
+          <div class="ds-stub"><span>1/4 impostor</span><span>Entrar →</span></div>
+          <p class="ds-note">Cara boca abajo: <code>env</code> + <code>env-seal</code>; al revelar se quitan y queda la palabra. Todos los boletos de Impostor usan talón inferior (<code>--stub-h: 3.1rem</code>), muescas laterales en la perforación y fondo ámbar/violeta de mansión.</p>
+        </div>
       </div>
     </div>
   </section>

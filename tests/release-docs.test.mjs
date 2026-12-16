@@ -20,6 +20,7 @@ test('README displays the package.json release version, not a stale number', () 
   assert.doesNotMatch(readme, /`v2\.9\.0`/, 'stale v2.9.0 display copy is gone');
   assert.doesNotMatch(readme, /`v2\.9\.1`/, 'stale v2.9.1 display copy is gone');
   assert.doesNotMatch(readme, /`v2\.10\.0`/, 'stale v2.10.0 display copy is gone');
+  assert.doesNotMatch(readme, /`v2\.10\.1`/, 'stale v2.10.1 display copy is gone');
 });
 
 test('astro-games task bookkeeping reflects the committed T4 documentation', () => {

@@ -439,7 +439,11 @@ function buildRoomsScreen({
 
   const screen = el(
     'main',
-    { class: `screen rooms-screen${scope === 'global' ? ' rooms-hub' : ''}`, 'data-scope': scope },
+    {
+      class: `screen rooms-screen${scope === 'global' ? ' rooms-hub' : ''}`,
+      'data-scope': scope,
+      ...(game ? { 'data-game': game } : {}),
+    },
     topbar,
     el(
       'div',
