@@ -1433,6 +1433,31 @@ test('the host suppresses the success toast when its own write is rejected in a 
   assert.equal(text(firstClass(screen, 'item-name')), 'B', 'the rejected lot stays pending');
 });
 
+test('the Subasta game screen paints decorative auction-house layers that are hidden from assistive tech', () => {
+  const items = itemsOf(['Goku', 'Vegeta']);
+  const screen = mountDemo({ players: PLAYERS.slice(0, 2), items });
+
+  for (const cls of ['auction-valance', 'auction-stage-frame', 'auction-plinth']) {
+    const layer = firstClass(screen, cls);
+    assert.ok(layer, `missing decorative background layer ${cls}`);
+    assert.equal(layer.getAttribute('aria-hidden'), 'true', `${cls} must be aria-hidden`);
+    assert.equal(layer.getAttribute('role'), null, `${cls} must not add a role`);
+    assert.equal(layer.hasAttribute('tabindex'), false, `${cls} must not be focusable`);
+    assert.equal(text(layer), '', `${cls} must carry no copy`);
+    assert.equal(
+      findAll(layer, (n) => n.tag === 'button' || n.tag === 'a' || n.tag === 'input').length,
+      0,
+      `${cls} must not contain interactive controls`,
+    );
+  }
+
+  const lotStage = firstClass(screen, 'lot-stage');
+  assert.ok(lotStage, 'the lot stage wrapper is missing');
+  assert.equal(lotStage.contains(firstClass(screen, 'auction-plinth')), true);
+  assert.equal(lotStage.contains(firstClass(screen, 'lote')), true);
+  assert.equal(text(firstClass(screen, 'item-name')), 'Goku', 'the screen copy is unchanged');
+});
+
 test('the host keeps its success toast and shows a conflict status for another rejected candidate', async () => {
   const items = itemsOf(['A', 'B', 'C']);
   const room = {

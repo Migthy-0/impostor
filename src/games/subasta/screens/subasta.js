@@ -190,6 +190,16 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
 
   const screen = el('div', { class: 'screen subasta-game', 'data-game': 'subasta' });
 
+  // Decorative «Casa de subastas» stage (pure CSS): pleated valance over the
+  // stage and the faint columns of the opening. The pedestal under the lot is
+  // rendered with the lot itself. All layers are aria-hidden and inert.
+  const backdropEl = el(
+    'div',
+    { class: 'auction-backdrop', 'aria-hidden': 'true' },
+    el('div', { class: 'auction-valance', 'aria-hidden': 'true' }),
+    el('div', { class: 'auction-stage-frame', 'aria-hidden': 'true' }),
+  );
+
   const itemsOf = () => (isRoomMode ? remote?.items ?? [] : items ?? []);
   const configOf = () => (isRoomMode ? remote?.config ?? state.room?.config ?? {} : {});
   const themeOf = () => configOf()?.auction_theme ?? demoTheme ?? '';
@@ -628,6 +638,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
 
   const showLocalGameOver = () => {
     screen.replaceChildren(
+      backdropEl,
       topbar(() => {
         goHome();
       }, 'Salir'),
@@ -1223,67 +1234,72 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
     const minusDisabled = livePrice <= MIN_PRICE;
     const plusDisabled = livePrice >= maxPrice;
     return el(
-      'section',
-      { class: 'lote lote--d', 'aria-labelledby': 'item-name' },
-      el('span', { class: 'lote-band', 'aria-hidden': 'true' }),
+      'div',
+      { class: 'lot-stage' },
+      el('div', { class: 'auction-plinth', 'aria-hidden': 'true' }),
       el(
-        'div',
-        { class: 'lote-main' },
+        'section',
+        { class: 'lote lote--d', 'aria-labelledby': 'item-name' },
+        el('span', { class: 'lote-band', 'aria-hidden': 'true' }),
         el(
           'div',
-          { class: 'lote-top' },
-          el('span', { class: 't-badge' }, icons.gavel('ic'), 'Subasta'),
-          el(
-            'span',
-            { class: 't-state t-state--open' },
-            el('span', { class: 'state-dot', 'aria-hidden': 'true' }),
-            'En juego',
-          ),
-        ),
-        el('h2', { class: 'item-name', id: 'item-name' }, lot?.name ?? '—'),
-        el(
-          'div',
-          { class: 'live-price', role: 'group', 'aria-label': 'Precio actual' },
+          { class: 'lote-main' },
           el(
             'div',
-            { class: 'live-controls' },
+            { class: 'lote-top' },
+            el('span', { class: 't-badge' }, icons.gavel('ic'), 'Subasta'),
             el(
-              'button',
-              {
-                type: 'button',
-                class: 'inline-step minus',
-                'aria-label': 'Restar 1 al precio vivo',
-                disabled: minusDisabled,
-                onclick: () => stepLive(-1),
-              },
-              '−',
-            ),
-            el('span', { class: 'live-value', 'aria-live': 'polite' }, `$${livePrice}`),
-            el(
-              'button',
-              {
-                type: 'button',
-                class: 'inline-step',
-                'aria-label': 'Sumar 1 al precio vivo',
-                disabled: plusDisabled,
-                onclick: () => stepLive(1),
-              },
-              '+',
+              'span',
+              { class: 't-state t-state--open' },
+              el('span', { class: 'state-dot', 'aria-hidden': 'true' }),
+              'En juego',
             ),
           ),
+          el('h2', { class: 'item-name', id: 'item-name' }, lot?.name ?? '—'),
           el(
-            'p',
-            { class: 'live-msg', role: 'status', 'aria-live': 'polite' },
-            liveMsg,
+            'div',
+            { class: 'live-price', role: 'group', 'aria-label': 'Precio actual' },
+            el(
+              'div',
+              { class: 'live-controls' },
+              el(
+                'button',
+                {
+                  type: 'button',
+                  class: 'inline-step minus',
+                  'aria-label': 'Restar 1 al precio vivo',
+                  disabled: minusDisabled,
+                  onclick: () => stepLive(-1),
+                },
+                '−',
+              ),
+              el('span', { class: 'live-value', 'aria-live': 'polite' }, `$${livePrice}`),
+              el(
+                'button',
+                {
+                  type: 'button',
+                  class: 'inline-step',
+                  'aria-label': 'Sumar 1 al precio vivo',
+                  disabled: plusDisabled,
+                  onclick: () => stepLive(1),
+                },
+                '+',
+              ),
+            ),
+            el(
+              'p',
+              { class: 'live-msg', role: 'status', 'aria-live': 'polite' },
+              liveMsg,
+            ),
           ),
         ),
-      ),
-      el(
-        'div',
-        { class: 'lote-stub' },
-        el('span', { class: 'stub-gavel', 'aria-hidden': 'true' }, icons.gavel('ic')),
-        el('span', { class: 'stub-label' }, 'Arranca con'),
-        el('span', { class: 'stub-name' }, starter?.name ?? '—'),
+        el(
+          'div',
+          { class: 'lote-stub' },
+          el('span', { class: 'stub-gavel', 'aria-hidden': 'true' }, icons.gavel('ic')),
+          el('span', { class: 'stub-label' }, 'Arranca con'),
+          el('span', { class: 'stub-name' }, starter?.name ?? '—'),
+        ),
       ),
     );
   }
@@ -1570,7 +1586,7 @@ registerScreen('subasta-game', ({ roomCode, players, items, theme, demoLots } = 
           renderHistory(finished),
         );
 
-    screen.replaceChildren(topbarEl, stage, fixUi.layer, toastEl, statusMsg);
+    screen.replaceChildren(backdropEl, topbarEl, stage, fixUi.layer, toastEl, statusMsg);
   }
 
   // ---- Topbar + wiring ----------------------------------------------------

@@ -12,6 +12,91 @@
   gap: 0;
   padding: var(--topbar-h) 0 0;
   overflow: hidden;
+  background:
+    radial-gradient(900px 480px at 50% 4%, rgb(168 85 247 / 0.18), transparent 66%),
+    radial-gradient(760px 380px at 86% 108%, rgb(232 121 249 / 0.08), transparent 58%),
+    linear-gradient(180deg, var(--bg), #100d24 62%, var(--bg));
+}
+
+/* ---- Casa de subastas: decorative stage background (pure CSS, static) ----
+   Replaces the violet spotlight cone rejected by Ale. Three layers: a pleated
+   valance under the bar, the two faint stage columns and the pedestal under
+   the lot. Alpha/tones are lifted modestly over the artboard so they stay
+   visible on low phone brightness. All layers ignore pointer events and live
+   only inside .subasta-game. */
+.subasta-game .auction-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.subasta-game .auction-valance {
+  position: absolute;
+  top: var(--topbar-h);
+  left: 0;
+  right: 0;
+  height: 120px;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(90deg, rgb(168 85 247 / 0.18) 0 12px, rgb(168 85 247 / 0.07) 12px 15px, rgb(0 0 0 / 0.28) 15px 27px, rgb(168 85 247 / 0.06) 27px 41px),
+    linear-gradient(180deg, rgb(31 26 69 / 0.9), transparent);
+  -webkit-mask-image: linear-gradient(180deg, #000 0 55%, transparent);
+  mask-image: linear-gradient(180deg, #000 0 55%, transparent);
+}
+.subasta-game .auction-valance::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 35px;
+  height: 22px;
+  opacity: 0.65;
+  pointer-events: none;
+  background: radial-gradient(circle 22px at 50% 0, rgb(168 85 247 / 0.42), rgb(168 85 247 / 0.16) 60%, transparent 72%) repeat-x;
+  background-size: 44px 22px;
+}
+.subasta-game .auction-valance::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 35px;
+  height: 1.5px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgb(216 180 254 / 0.65) 22%, rgb(216 180 254 / 0.65) 78%, transparent);
+  box-shadow: 0 0 14px rgb(168 85 247 / 0.45);
+}
+.subasta-game .auction-stage-frame {
+  position: absolute;
+  top: calc(var(--topbar-h) + 0.75rem);
+  bottom: 0;
+  left: 50%;
+  width: min(92%, 520px);
+  transform: translateX(-50%);
+  pointer-events: none;
+  border-left: 1.5px solid rgb(168 85 247 / 0.34);
+  border-right: 1.5px solid rgb(168 85 247 / 0.34);
+  -webkit-mask-image: linear-gradient(180deg, #000 0 34%, transparent 92%);
+  mask-image: linear-gradient(180deg, #000 0 34%, transparent 92%);
+}
+.subasta-game .lot-stage {
+  position: relative;
+  isolation: isolate;
+  /* Reserve the pedestal's overhang so it never covers «Toca al ganador». */
+  padding-bottom: 0.9rem;
+}
+.subasta-game .auction-plinth {
+  position: absolute;
+  z-index: -1;
+  left: -2%;
+  right: -2%;
+  bottom: 0;
+  height: 22px;
+  pointer-events: none;
+  border-radius: 0 0 var(--radius-sticker) var(--radius-sticker);
+  background: linear-gradient(180deg, #2e2560, #1b153a);
+  box-shadow: inset 0 1px 0 rgb(216 180 254 / 0.32), 0 10px 20px rgb(0 0 0 / 0.55), 0 0 18px rgb(168 85 247 / 0.3);
 }
 
 /* ---- Topbar: back · title · music (no room code) ---- */
@@ -59,6 +144,8 @@
 
 /* ---- Stage ---- */
 .subasta-game .stage {
+  position: relative;
+  z-index: 1;
   flex: 1 1 auto;
   min-height: 0;
   width: 100%;

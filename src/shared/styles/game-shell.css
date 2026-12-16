@@ -77,7 +77,8 @@ html, body {
 }
 
 /* Every screen: a violet glow behind the content and a faint spotlight cone
-   from the top. The entry screen (.home) paints its own. */
+   from the top. The entry screen (.home) paints its own, and the Subasta
+   in-game screen paints its auction-house stage instead. */
 .screen {
   position: relative;
   isolation: isolate;
@@ -90,10 +91,10 @@ html, body {
   padding: var(--topbar-h) 1.5rem calc(2rem + var(--sab));
   animation: screen-in 0.25s ease;
 }
-.screen:not(.home) {
+.screen:not(.home):not(.subasta-game) {
   background: radial-gradient(ellipse 70% 38% at 50% 55%, rgb(168 85 247 / 0.2), transparent 70%);
 }
-.screen:not(.home)::before {
+.screen:not(.home):not(.subasta-game)::before {
   content: '';
   position: absolute; top: 0; left: 50%; width: min(100%, 560px); height: 55%;
   transform: translateX(-50%); pointer-events: none; z-index: -1;
@@ -824,7 +825,7 @@ html, body {
   /* The cone breathes and, every ~6.7s, dies like a failing neon tube: a few fast
      uneven blinks, then it snaps back on with a bright surge that settles. Only
      the light (the pseudo element behind the content) dims — never the text. */
-  .screen:not(.home)::before {
+  .screen:not(.home):not(.subasta-game)::before {
     animation: stage-glow 5s ease-in-out infinite, stage-fail 6.7s linear infinite;
   }
   @keyframes stage-glow { 50% { opacity: 0.6; } }
