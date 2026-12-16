@@ -31,6 +31,7 @@ export function roomTicket(ticket, { onOpen = () => {} } = {}) {
     type: 'button',
     class: `rooms-ticket ticket--${ticket.game}${locked ? ' is-locked' : ''}`,
     'data-room': ticket.id,
+    'data-game': ticket.game,
     'aria-label': roomAriaLabel(ticket),
   };
   if (locked) attrs['aria-disabled'] = 'true';

@@ -1,0 +1,577 @@
+import { test, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+
+/**
+ * Mounts the real src/shared/screens/home.js (plus room-ticket / room-sheet)
+ * against a fake DOM and fake Supabase. Covers the global Salas abiertas list:
+ * mixed Impostor + Subasta rooms, filters, loading/empty/error, ordering and
+ * real navigation into the no-code join flow.
+ */
+
+function flatten(kids) {
+  return kids.flat(Infinity).filter((k) => k !== null && k !== undefined && k !== false);
+}
+
+function textOf(node) {
+  if (node === null || node === undefined) return '';
+  if (typeof node !== 'object') return String(node);
+  return (node.children ?? []).map(textOf).join(' ');
+}
+
+function makeNode(tag, attrs = {}) {
+  const node = {
+    tag,
+    parentNode: null,
+    children: [],
+    _attrs: new Map(),
+    _listeners: new Map(),
+    _className: '',
+    tabIndex: 0,
+  };
+  const classes = new Set();
+  Object.defineProperty(node, 'className', {
+    get() { return node._className; },
+    set(v) {
+      node._className = String(v ?? '');
+      classes.clear();
+      for (const t of node._className.split(/\s+/).filter(Boolean)) classes.add(t);
+    },
+  });
+  node.classList = {
+    add(...ts) { for (const t of ts) classes.add(t); node._className = [...classes].join(' '); },
+    remove(...ts) { for (const t of ts) classes.delete(t); node._className = [...classes].join(' '); },
+    toggle(t, force) {
+      const on = force === undefined ? !classes.has(t) : Boolean(force);
+      if (on) classes.add(t); else classes.delete(t);
+      node._className = [...classes].join(' ');
+      return on;
+    },
+    contains(t) { return classes.has(t); },
+  };
+  Object.defineProperty(node, 'textContent', {
+    get() { return textOf(node); },
+    set(v) {
+      clearParents(node);
+      node.children = v === '' || v === null || v === undefined ? [] : [String(v)];
+    },
+  });
+  node.setAttribute = (k, v) => {
+    node._attrs.set(k, String(v));
+    if (k === 'class') node.className = v;
+  };
+  node.getAttribute = (k) => (node._attrs.has(k) ? node._attrs.get(k) : null);
+  node.hasAttribute = (k) => node._attrs.has(k);
+  node.removeAttribute = (k) => node._attrs.delete(k);
+  node.addEventListener = (type, fn) => {
+    const arr = node._listeners.get(type) ?? [];
+    arr.push(fn);
+    node._listeners.set(type, arr);
+  };
+  node.removeEventListener = (type, fn) => {
+    const arr = node._listeners.get(type) ?? [];
+    node._listeners.set(type, arr.filter((f) => f !== fn));
+  };
+  node.dispatchEvent = (event) => {
+    const ev = {
+      type: event.type ?? 'click',
+      key: event.key,
+      bubbles: event.bubbles !== false,
+      defaultPrevented: false,
+      _stopped: false,
+      target: node,
+      currentTarget: node,
+      preventDefault() { ev.defaultPrevented = true; },
+      stopPropagation() { ev._stopped = true; },
+      ...event,
+    };
+    let cur = node;
+    while (cur && !ev._stopped) {
+      ev.currentTarget = cur;
+      for (const fn of cur._listeners.get(ev.type) ?? []) fn(ev);
+      if (!ev.bubbles) break;
+      cur = cur.parentNode;
+    }
+    return !ev.defaultPrevented;
+  };
+  node.append = (...kids) => {
+    for (const k of kids.flat(Infinity)) {
+      if (k === null || k === undefined || k === false) continue;
+      if (typeof k === 'object') {
+        k.parentNode = node;
+        node.children.push(k);
+      } else {
+        node.children.push(String(k));
+      }
+    }
+  };
+  node.replaceChildren = (...kids) => {
+    clearParents(node);
+    node.children = [];
+    node.append(...kids);
+  };
+  node.remove = () => {
+    if (!node.parentNode) return;
+    const siblings = node.parentNode.children;
+    const idx = siblings.indexOf(node);
+    if (idx >= 0) siblings.splice(idx, 1);
+    node.parentNode = null;
+  };
+  node.focus = () => { globalThis.document.activeElement = node; };
+  node.blur = () => { if (globalThis.document.activeElement === node) globalThis.document.activeElement = null; };
+  if (attrs.class) node.className = attrs.class;
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') continue;
+    node.setAttribute(k, v);
+  }
+  return node;
+}
+
+function clearParents(node) {
+  for (const c of node.children ?? []) {
+    if (c && typeof c === 'object') c.parentNode = null;
+  }
+}
+
+function makeEl(tag, attrs = {}, ...children) {
+  const node = makeNode(tag, {});
+  for (const [k, v] of Object.entries(attrs ?? {})) {
+    if (k === 'class') node.className = v;
+    else if (k.startsWith('on')) {
+      if (typeof v === 'function') {
+        const type = k.slice(2);
+        node.addEventListener(type, v);
+        node[k] = v;
+      }
+    } else if (typeof v === 'boolean') {
+      if (v) node.setAttribute(k, '');
+    } else if (v !== null && v !== undefined) {
+      node.setAttribute(k, v);
+    }
+  }
+  node.append(...flatten(children));
+  return node;
+}
+
+function findAll(node, match, out = []) {
+  if (!node || typeof node !== 'object') return out;
+  if (match(node)) out.push(node);
+  for (const child of node.children ?? []) findAll(child, match, out);
+  return out;
+}
+
+const hasClass = (node, name) => Boolean(node.classList?.contains(name));
+
+function wireText(tree) {
+  const parts = [textOf(tree)];
+  for (const node of findAll(tree, () => true)) {
+    for (const attr of ['aria-label', 'placeholder', 'title']) {
+      const value = node.getAttribute?.(attr);
+      if (value) parts.push(value);
+    }
+  }
+  return parts.join(' ');
+}
+
+function assertNoBannedCopy(tree, context) {
+  const copy = wireText(tree);
+  assert.doesNotMatch(copy, /código/i, `${context}: copy must not mention código`);
+  assert.doesNotMatch(copy, /\bIA\b/, `${context}: copy must not mention IA`);
+}
+
+const doc = {
+  activeElement: null,
+  _listeners: new Map(),
+  addEventListener(type, fn) {
+    const arr = this._listeners.get(type) ?? [];
+    arr.push(fn);
+    this._listeners.set(type, arr);
+  },
+  removeEventListener(type, fn) {
+    const arr = this._listeners.get(type) ?? [];
+    this._listeners.set(type, arr.filter((f) => f !== fn));
+  },
+  dispatchEvent(event) {
+    const ev = { type: event.type, key: event.key, defaultPrevented: false, preventDefault() { ev.defaultPrevented = true; } };
+    for (const fn of [...(this._listeners.get(ev.type) ?? [])]) fn(ev);
+    return !ev.defaultPrevented;
+  },
+  createElement(tag) { return makeNode(tag); },
+  querySelector() { return null; },
+  body: makeNode('body'),
+};
+
+function makeSupabaseClient() {
+  const store = { rooms: [], players: [], roomsError: null, playersError: null };
+  const calls = [];
+  const compare = (row, [op, col, val]) => {
+    const cell = row[col];
+    if (op === 'eq') return cell === val;
+    if (op === 'gt') return new Date(cell).getTime() > new Date(val).getTime();
+    if (op === 'in') return val.includes(cell);
+    return true;
+  };
+  const from = (table) => {
+    const q = { table, select: null, filters: [], orders: [], limit: null };
+    const resolve = async () => {
+      calls.push({ table, select: q.select, filters: q.filters, orders: q.orders, limit: q.limit });
+      if (table === 'rooms') {
+        if (store.roomsError) return { data: null, error: store.roomsError };
+        let rows = store.rooms.filter((r) => q.filters.every((f) => compare(r, f)));
+        if (q.limit != null) rows = rows.slice(0, q.limit);
+        return { data: rows, error: null };
+      }
+      if (table === 'players') {
+        if (store.playersError) return { data: null, error: store.playersError };
+        let rows = store.players.filter((r) => q.filters.every((f) => compare(r, f)));
+        for (const [col, opts] of [...q.orders].reverse()) {
+          const dir = opts?.ascending === false ? -1 : 1;
+          rows.sort((a, b) => (a[col] < b[col] ? -1 : a[col] > b[col] ? 1 : 0) * dir);
+        }
+        return { data: rows, error: null };
+      }
+      return { data: null, error: null };
+    };
+    const builder = {
+      select(cols) { q.select = cols; return builder; },
+      eq(col, val) { q.filters.push(['eq', col, val]); return builder; },
+      gt(col, val) { q.filters.push(['gt', col, val]); return builder; },
+      in(col, vals) { q.filters.push(['in', col, vals]); return builder; },
+      order(col, opts) { q.orders.push([col, opts]); return builder; },
+      limit(n) { q.limit = n; return builder; },
+      then(onFulfilled, onRejected) { return resolve().then(onFulfilled, onRejected); },
+    };
+    return builder;
+  };
+  return { store, calls, from };
+}
+
+const m = {
+  screens: {},
+  goCalls: [],
+  navigateCalls: [],
+  identityCalls: 0,
+  intervals: [],
+  cleared: [],
+  state: { game: 'impostor', notice: null },
+  supabase: null,
+  registerScreen(name, render) { m.screens[name] = render; },
+  go(name, params = {}) { m.goCalls.push({ name, params }); },
+  navigateTo(href) { m.navigateCalls.push(href); },
+  el: makeEl,
+  musicButton: () => makeNode('button', { class: 'music-btn', 'aria-label': 'Música' }),
+  topbar: () => makeNode('nav', { class: 'topbar' }),
+  makeIcon: (name) => makeNode('svg', { class: 'ic', 'data-icon': name }),
+  ensurePlayerIdentity: async () => {
+    m.identityCalls += 1;
+    if (m.identityError) throw m.identityError;
+    return 'player-1';
+  },
+};
+globalThis.__homeScreenMocks = m;
+m.supabase = makeSupabaseClient();
+
+Object.defineProperty(globalThis, 'document', { value: doc, configurable: true });
+Object.defineProperty(globalThis, 'localStorage', {
+  value: {
+    _store: {},
+    getItem(k) { return this._store[k] ?? null; },
+    setItem(k, v) { this._store[k] = String(v); },
+    removeItem(k) { delete this._store[k]; },
+  },
+  configurable: true,
+});
+Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true });
+
+const SUPABASE_SRC = `
+const g = () => globalThis.__homeScreenMocks;
+export const supabase = { from: (...args) => g().supabase.from(...args) };
+export const ensurePlayerIdentity = () => g().ensurePlayerIdentity();
+export const freshChannel = () => ({});
+export const getPlayerId = () => null;
+export const removeAllChannels = () => {};
+`;
+const UI_SRC = `
+const g = () => globalThis.__homeScreenMocks;
+export function registerScreen(name, render) { g().registerScreen(name, render); }
+export function go(name, params) { g().go(name, params); }
+export function navigateTo(href) { g().navigateTo(href); }
+export function el(tag, attrs, ...children) { return g().el(tag, attrs, ...children); }
+export function topbar(...args) { return g().topbar(...args); }
+export function musicButton(...args) { return g().musicButton(...args); }
+`;
+const ICONS_SRC = `
+const g = () => globalThis.__homeScreenMocks;
+export const icons = new Proxy({}, { get(_t, prop) { return () => g().makeIcon(prop); } });
+export const CATEGORY_ICONS = {};
+`;
+const STATE_SRC = `
+const g = () => globalThis.__homeScreenMocks;
+export const state = g().state;
+`;
+const LIFECYCLE_SRC = `
+const g = () => globalThis.__homeScreenMocks;
+export function pageInterval(fn, ms) { g().intervals.push({ fn, ms }); return g().intervals.length; }
+export function clearPageInterval(id) { g().cleared.push(id); }
+export function pageTimeout() { return 0; }
+export function clearPageTimeout() {}
+export function onPageLeave() { return () => {}; }
+`;
+function pickMock(url) {
+  if (url.endsWith('/src/shared/supabase.js')) return SUPABASE_SRC;
+  if (url.endsWith('/src/shared/ui.js')) return UI_SRC;
+  if (url.endsWith('/src/shared/icons.js')) return ICONS_SRC;
+  if (url.endsWith('/src/shared/state.js')) return STATE_SRC;
+  if (url.endsWith('/src/shared/lifecycle.js')) return LIFECYCLE_SRC;
+  return null;
+}
+registerHooks({
+  load(url, context, nextLoad) {
+    const source = pickMock(url);
+    if (source != null) return { format: 'module', shortCircuit: true, source };
+    return nextLoad(url, context);
+  },
+});
+
+await import('../src/shared/screens/home.js');
+
+const NOW = Date.now();
+const ago = (min) => new Date(NOW - min * 60 * 1000).toISOString();
+
+async function settle() {
+  for (let i = 0; i < 14; i += 1) await Promise.resolve();
+  await new Promise((resolve) => setImmediate(resolve));
+}
+
+const mountHome = () => m.screens['home']({});
+
+function room(id, game = 'impostor', overrides = {}) {
+  return {
+    id,
+    state: 'lobby',
+    config: { game },
+    last_seen: ago(1),
+    created_at: ago(5),
+    is_public: true,
+    ...overrides,
+  };
+}
+
+function players(roomCode, names) {
+  return names.map((name, i) => ({
+    room_code: roomCode,
+    id: `${roomCode}-p${i}`,
+    name,
+    avatar: null,
+    joined_at: ago(10 - i),
+  }));
+}
+
+const ticketsOf = (tree) => findAll(tree, (n) => n.tag === 'button' && hasClass(n, 'rooms-ticket'));
+const filtersOf = (tree) => findAll(tree, (n) => n.tag === 'button' && n.getAttribute('data-filter'));
+
+beforeEach(() => {
+  m.goCalls.length = 0;
+  m.navigateCalls.length = 0;
+  m.identityCalls = 0;
+  m.identityError = null;
+  m.intervals.length = 0;
+  m.cleared.length = 0;
+  m.state.game = 'impostor';
+  m.state.notice = null;
+  m.supabase = makeSupabaseClient();
+  doc.activeElement = null;
+  doc._listeners.clear();
+});
+
+afterEach(() => {
+  doc._listeners.clear();
+  doc.activeElement = null;
+});
+
+// ---- tests -----------------------------------------------------------------
+
+test('global Salas abiertas list mixes Impostor and Subasta, labels each game and orders open-first fresh-first across games', async () => {
+  m.supabase.store.rooms = [
+    room('IMP_OPEN', 'impostor', { last_seen: ago(2) }),
+    room('SUB_OPEN', 'subasta', { last_seen: ago(1) }),
+    room('IMP_PLAY', 'impostor', { state: 'playing', last_seen: ago(1) }),
+    room('SUB_PLAY', 'subasta', { state: 'playing', last_seen: ago(3) }),
+  ];
+  m.supabase.store.players = [
+    ...players('IMP_OPEN', ['Mari', 'Ana']),
+    ...players('SUB_OPEN', ['Chuy', 'Pau']),
+    ...players('IMP_PLAY', ['Dany']),
+    ...players('SUB_PLAY', ['Ale']),
+  ];
+
+  const tree = mountHome();
+  assert.match(textOf(tree), /Buscando salas abiertas…/, 'loading state must show while auth/query run');
+  assert.equal(m.identityCalls, 1);
+  await settle();
+
+  const tickets = ticketsOf(tree);
+  assert.deepEqual(
+    tickets.map((t) => t.getAttribute('data-room')),
+    ['SUB_OPEN', 'IMP_OPEN', 'IMP_PLAY', 'SUB_PLAY'],
+    'mixed list must stay open-first and freshest-first across both games',
+  );
+  assert.deepEqual(
+    tickets.map((t) => t.getAttribute('data-game')),
+    ['subasta', 'impostor', 'impostor', 'subasta'],
+  );
+  assert.ok(hasClass(tickets[0], 'ticket--subasta'));
+  assert.ok(hasClass(tickets[1], 'ticket--impostor'));
+  assert.match(wireText(tickets[0]), /Subasta/, 'Subasta room must identify its game');
+  assert.match(wireText(tickets[1]), /Impostor/, 'Impostor room must identify its game');
+  assert.match(tickets[0].getAttribute('aria-label'), /Subasta/);
+  assert.match(tickets[1].getAttribute('aria-label'), /Impostor/);
+  assertNoBannedCopy(tree, 'global mixed list');
+
+  const roomsCall = m.supabase.calls.find((c) => c.table === 'rooms');
+  assert.deepEqual(
+    roomsCall.filters.find((f) => f[1] === 'is_public'),
+    ['eq', 'is_public', true],
+    'global read keeps the public-room filter',
+  );
+  assert.equal(
+    roomsCall.filters.some((f) => f[1] === 'state'),
+    false,
+    'global list still reads lobby and playing public rooms',
+  );
+
+  const chips = filtersOf(tree);
+  assert.deepEqual(chips.map((c) => c.getAttribute('data-filter')), ['all', 'impostor', 'subasta']);
+  assert.equal(chips[0].getAttribute('aria-pressed'), 'true');
+  assert.match(textOf(chips[0]), /Todas\s*4/);
+  assert.match(textOf(chips[1]), /Impostor\s*2/);
+  assert.match(textOf(chips[2]), /Subasta\s*2/);
+});
+
+test('filter chips switch between the global list and each per-game cartelera without refetching', async () => {
+  m.supabase.store.rooms = [
+    room('IMP1', 'impostor', { last_seen: ago(1) }),
+    room('SUB1', 'subasta', { last_seen: ago(2) }),
+  ];
+  m.supabase.store.players = [
+    ...players('IMP1', ['Mari']),
+    ...players('SUB1', ['Chuy']),
+  ];
+
+  const tree = mountHome();
+  await settle();
+  const roomCallsBefore = m.supabase.calls.filter((c) => c.table === 'rooms').length;
+  const [all, imp, sub] = filtersOf(tree);
+
+  imp.dispatchEvent({ type: 'click' });
+  assert.equal(imp.getAttribute('aria-pressed'), 'true');
+  assert.equal(all.getAttribute('aria-pressed'), 'false');
+  assert.deepEqual(ticketsOf(tree).map((t) => t.getAttribute('data-room')), ['IMP1']);
+  assert.match(wireText(ticketsOf(tree)[0]), /Impostor/);
+
+  sub.dispatchEvent({ type: 'click' });
+  assert.equal(sub.getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(ticketsOf(tree).map((t) => t.getAttribute('data-room')), ['SUB1']);
+  assert.match(wireText(ticketsOf(tree)[0]), /Subasta/);
+
+  all.dispatchEvent({ type: 'click' });
+  assert.equal(all.getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(
+    ticketsOf(tree).map((t) => t.getAttribute('data-room')),
+    ['IMP1', 'SUB1'],
+  );
+  assert.equal(
+    m.supabase.calls.filter((c) => c.table === 'rooms').length,
+    roomCallsBefore,
+    'filtering is local and must not refetch rooms',
+  );
+  assertNoBannedCopy(tree, 'filtered cartelera');
+});
+
+test('a filter with no matching rooms keeps the chips visible and explains the empty result', async () => {
+  m.supabase.store.rooms = [room('IMP1', 'impostor')];
+  m.supabase.store.players = players('IMP1', ['Mari']);
+
+  const tree = mountHome();
+  await settle();
+  const sub = filtersOf(tree).find((c) => c.getAttribute('data-filter') === 'subasta');
+  sub.dispatchEvent({ type: 'click' });
+
+  assert.equal(ticketsOf(tree).length, 0);
+  assert.match(textOf(tree), /No hay salas de Subasta/);
+  assert.equal(filtersOf(tree).length, 3, 'filters stay available to return to the full list');
+  assert.match(textOf(filtersOf(tree)[0]), /Todas\s*1/);
+  assertNoBannedCopy(tree, 'filtered empty');
+});
+
+test('empty, loading and error+retry states remain intact for the global list', async () => {
+  const emptyTree = mountHome();
+  assert.match(textOf(emptyTree), /Buscando salas abiertas…/);
+  await settle();
+  assert.match(textOf(emptyTree), /Nadie ha abierto sala todavía/);
+  assert.match(textOf(emptyTree), /Crea la primera\./);
+  assert.equal(ticketsOf(emptyTree).length, 0);
+  assertNoBannedCopy(emptyTree, 'global empty');
+
+  m.supabase = makeSupabaseClient();
+  m.supabase.store.roomsError = new Error('offline');
+  const errorTree = mountHome();
+  await settle();
+  assert.match(textOf(errorTree), /No se pudieron cargar las salas/);
+  const retry = findAll(errorTree, (n) => n.tag === 'button' && textOf(n).includes('Reintentar'));
+  assert.equal(retry.length, 1);
+  assertNoBannedCopy(errorTree, 'global error');
+
+  m.supabase.store.roomsError = null;
+  m.supabase.store.rooms = [room('SUB1', 'subasta')];
+  m.supabase.store.players = players('SUB1', ['Chuy']);
+  const intervalsBeforeRetry = m.intervals.length;
+  retry[0].dispatchEvent({ type: 'click' });
+  assert.match(textOf(errorTree), /Buscando salas abiertas…/, 'retry shows loading again');
+  await settle();
+  assert.deepEqual(ticketsOf(errorTree).map((t) => t.getAttribute('data-room')), ['SUB1']);
+  assert.match(wireText(ticketsOf(errorTree)[0]), /Subasta/);
+  assert.equal(
+    m.intervals.length,
+    intervalsBeforeRetry,
+    'retry must reuse the poll interval instead of leaking a second one',
+  );
+  assertNoBannedCopy(errorTree, 'global after retry');
+});
+
+test('an open Subasta ticket opens the real join sheet and navigates to name in join mode; locked tickets stay disabled', async () => {
+  m.supabase.store.rooms = [
+    room('SUB1', 'subasta'),
+    room('IMP_PLAY', 'impostor', { state: 'playing' }),
+  ];
+  m.supabase.store.players = [
+    ...players('SUB1', ['Chuy', 'Pau', 'Mari']),
+    ...players('IMP_PLAY', ['Dany']),
+  ];
+
+  const tree = mountHome();
+  await settle();
+  const tickets = ticketsOf(tree);
+  const subastaTicket = tickets.find((t) => t.getAttribute('data-room') === 'SUB1');
+  const lockedTicket = tickets.find((t) => t.getAttribute('data-room') === 'IMP_PLAY');
+
+  assert.equal(lockedTicket.getAttribute('aria-disabled'), 'true');
+  lockedTicket.dispatchEvent({ type: 'click' });
+  assert.equal(findAll(tree, (n) => n.getAttribute('role') === 'dialog').length, 0, 'locked ticket must not open the sheet');
+
+  subastaTicket.focus();
+  subastaTicket.dispatchEvent({ type: 'click' });
+  const dialog = findAll(tree, (n) => n.getAttribute('role') === 'dialog')[0];
+  assert.ok(dialog, 'open Subasta ticket must open the confirmation sheet');
+  assert.match(textOf(dialog), /Confirmar entrada/);
+  assert.match(textOf(dialog), /Entrar a la sala de Chuy/);
+  assert.match(textOf(dialog), /Subasta/, 'sheet must identify the Subasta game');
+  assert.match(textOf(dialog), /3 de 10 jugadores/);
+  assert.ok(findAll(dialog, (n) => hasClass(n, 'rooms-badge--subasta')).length > 0);
+  assertNoBannedCopy(dialog, 'subasta room sheet');
+
+  const enter = findAll(dialog, (n) => n.tag === 'button' && hasClass(n, 'rooms-sheet-enter'))[0];
+  enter.dispatchEvent({ type: 'click' });
+  assert.deepEqual(m.goCalls.at(-1), { name: 'name', params: { mode: 'join', roomCode: 'SUB1' } });
+  assert.equal(m.cleared.length, 1, 'confirming join must clear the home poll interval');
+});

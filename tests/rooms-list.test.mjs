@@ -402,3 +402,80 @@ test('cartelera ticket copy never mentions código or IA', () => {
     }
   }
 });
+
+// ---- global mixed list (S5 / T4) ------------------------------------------
+
+test('buildRoomTickets without game mixes impostor and subasta rooms and keeps open-first freshness ordering across games', () => {
+  const tickets = buildRoomTickets({
+    rooms: [
+      room('IMPO_LOCK', { config: { game: 'impostor' }, state: 'playing', last_seen: ago(1 * MIN) }),
+      room('SUBA_OPEN', { config: { game: 'subasta' }, last_seen: ago(1 * MIN) }),
+      room('IMPO_OPEN', { config: { game: 'impostor' }, last_seen: ago(2 * MIN) }),
+      room('SUBA_LOCK', { config: { game: 'subasta' }, state: 'playing', last_seen: ago(3 * MIN) }),
+    ],
+    playersByRoom: new Map(),
+    now: NOW,
+  });
+  assert.deepEqual(tickets.map((t) => t.id), ['SUBA_OPEN', 'IMPO_OPEN', 'IMPO_LOCK', 'SUBA_LOCK']);
+  assert.deepEqual(tickets.map((t) => t.game), ['subasta', 'impostor', 'impostor', 'subasta']);
+  assert.deepEqual(tickets.map((t) => t.gameLabel), ['Subasta', 'Impostor', 'Impostor', 'Subasta']);
+});
+
+test('fetchLiveRooms without a game reads every fresh public room once (mixed impostor/subasta) and still allows per-game filtering', async () => {
+  const client = makeSupabase({
+    rooms: [
+      { ...room('IMPO', { config: { game: 'impostor' }, last_seen: ago(1 * MIN) }), is_public: true },
+      { ...room('SUBA', { config: { game: 'subasta' }, last_seen: ago(2 * MIN) }), is_public: true },
+      { ...room('STALE', { last_seen: ago(30 * MIN) }), is_public: true },
+    ],
+    players: [
+      { ...player('p2', 'Ana', ago(2 * MIN)), room_code: 'IMPO' },
+      { ...player('p1', 'Mari', ago(6 * MIN)), room_code: 'IMPO' },
+      { ...player('p3', 'Chuy', ago(4 * MIN)), room_code: 'SUBA' },
+    ],
+  });
+
+  const mixed = await fetchLiveRooms(client, { now: NOW });
+  assert.deepEqual(mixed.map((t) => t.id), ['IMPO', 'SUBA']);
+  assert.deepEqual(mixed.map((t) => t.gameLabel), ['Impostor', 'Subasta']);
+  assert.equal(mixed.find((t) => t.id === 'SUBA').host.name, 'Chuy');
+
+  const roomsCall = client.calls.find((c) => c.table === 'rooms');
+  assert.deepEqual(
+    roomsCall.filters.find((f) => f[1] === 'is_public'),
+    ['eq', 'is_public', true],
+  );
+  assert.equal(roomsCall.filters.some((f) => f[1] === 'state'), false);
+  const playersCall = client.calls.find((c) => c.table === 'players');
+  assert.deepEqual(
+    playersCall.filters.find((f) => f[0] === 'in'),
+    ['in', 'room_code', ['IMPO', 'SUBA']],
+  );
+
+  // Existing per-game cartelera stays available through the same read.
+  const onlySubasta = await fetchLiveRooms(makeSupabase({
+    rooms: client.calls.length ? [
+      { ...room('IMPO', { config: { game: 'impostor' } }), is_public: true },
+      { ...room('SUBA', { config: { game: 'subasta' } }), is_public: true },
+    ] : [],
+  }), { game: 'subasta', now: NOW });
+  assert.deepEqual(onlySubasta.map((t) => t.id), ['SUBA']);
+});
+
+test('demoTickets("all") mixes Impostor and Subasta with unique room ids while per-game demos stay unchanged', () => {
+  const mixed = demoTickets('all', NOW);
+  assert.ok(mixed.some((t) => t.game === 'impostor'), 'missing impostor demo rooms');
+  assert.ok(mixed.some((t) => t.game === 'subasta'), 'missing subasta demo rooms');
+  assert.equal(new Set(mixed.map((t) => t.id)).size, mixed.length, 'demo room ids must be unique');
+  assert.ok(mixed.some((t) => t.game === 'subasta' && t.state === 'open' && t.status === 'lobby'));
+  assert.ok(mixed.some((t) => t.game === 'subasta' && t.state === 'locked' && t.status === 'playing'));
+  assert.ok(mixed.some((t) => t.game === 'subasta' && t.state === 'locked' && t.status === 'full'));
+  assert.equal(mixed[0].state, 'open', 'open rooms stay first');
+  assert.equal(mixed.at(-1).state, 'locked', 'locked rooms stay last');
+
+  for (const game of ['impostor', 'subasta']) {
+    const perGame = demoTickets(game, NOW);
+    assert.equal(perGame.length, 3);
+    assert.ok(perGame.every((t) => t.game === game));
+  }
+});

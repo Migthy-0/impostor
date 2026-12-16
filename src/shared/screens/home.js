@@ -6,6 +6,7 @@ import {
   fetchLiveRooms,
   demoTickets,
   roomListSignature,
+  GAME_LABELS,
 } from '../rooms-list.js';
 import { pageInterval, clearPageInterval } from '../lifecycle.js';
 import { roomTicket } from '../components/room-ticket.js';
@@ -15,18 +16,19 @@ registerScreen('home', () => {
   // One-shot message (e.g. the host left): show it once, then clear it.
   const notice = state.notice;
   state.notice = null;
-  const game = state.game === 'subasta' ? 'subasta' : 'impostor';
 
   let alive = true;
   let pollTimer = null;
   let lastSignature = null;
+  let filter = 'all';
+  let currentTickets = [];
 
   const liveNum = el('span', { class: 'rooms-live__num' }, '…');
   const liveLabel = el('span', { class: 'rooms-live__label' });
   const listBody = el('div', { class: 'rooms-list__body' });
   const listSection = el(
     'section',
-    { class: 'rooms-list', 'aria-label': 'Salas disponibles', 'aria-busy': 'true' },
+    { class: 'rooms-list', 'aria-label': 'Salas abiertas', 'aria-busy': 'true' },
     el('h2', { class: 'rooms-list__title' }, 'Cartelera · toca para entrar'),
     listBody,
   );
@@ -40,17 +42,91 @@ registerScreen('home', () => {
     );
   };
 
+  // ---- Filtros de la mesa global (Todas / Impostor / Subasta) --------------
+  const chipState = new Map();
+
+  const setFilter = (key) => {
+    filter = key;
+    for (const [chipKey, entry] of chipState) {
+      entry.button.setAttribute('aria-pressed', chipKey === key ? 'true' : 'false');
+    }
+    if (currentTickets.length) renderList();
+  };
+
+  const makeChip = (key, label, dot = null) => {
+    const count = el('span', { class: 'rooms-chip__count' }, '0');
+    const button = el(
+      'button',
+      {
+        type: 'button',
+        class: `rooms-chip${dot ? ` rooms-chip--${dot}` : ''}`,
+        'data-filter': key,
+        'aria-pressed': key === filter ? 'true' : 'false',
+        onclick: () => setFilter(key),
+      },
+      dot ? el('span', { class: 'rooms-chip__dot', 'aria-hidden': 'true' }) : null,
+      el('span', { class: 'rooms-chip__label' }, label),
+      count,
+    );
+    chipState.set(key, { button, count });
+    return button;
+  };
+
+  const filters = el(
+    'div',
+    {
+      class: 'rooms-filters',
+      role: 'group',
+      'aria-label': 'Filtrar salas por juego',
+      hidden: true,
+    },
+    makeChip('all', 'Todas'),
+    makeChip('impostor', 'Impostor', 'impostor'),
+    makeChip('subasta', 'Subasta', 'subasta'),
+  );
+
+  const updateFilters = (tickets) => {
+    const counts = { all: tickets.length, impostor: 0, subasta: 0 };
+    for (const ticket of tickets) {
+      if (Object.hasOwn(counts, ticket.game)) counts[ticket.game] += 1;
+    }
+    for (const [key, entry] of chipState) {
+      entry.count.textContent = String(counts[key] ?? 0);
+    }
+  };
+
   const showLoading = () => {
     lastSignature = null;
+    currentTickets = [];
     listSection.setAttribute('aria-busy', 'true');
+    filters.setAttribute('hidden', '');
     setLive('…', 'buscando');
     status.textContent = 'Cargando salas…';
     listBody.replaceChildren(loadingBlock());
   };
 
-  const showEmpty = () => {
+  const showEmpty = (gameLabel = null) => {
     listSection.setAttribute('aria-busy', 'false');
     setLive('0', 'en vivo');
+    if (gameLabel) {
+      status.textContent = `No hay salas de ${gameLabel} abiertas.`;
+      listBody.replaceChildren(
+        el(
+          'div',
+          { class: 'rooms-empty' },
+          el('span', { class: 'rooms-empty__ic', 'aria-hidden': 'true' }, icons.ticket('ic')),
+          el('h2', {}, `No hay salas de ${gameLabel}`),
+          el(
+            'p',
+            {},
+            'Prueba con el otro juego o ',
+            el('strong', {}, 'crea la primera'),
+            '.',
+          ),
+        ),
+      );
+      return;
+    }
     status.textContent = 'Nadie ha abierto sala todavía. Crea la primera.';
     listBody.replaceChildren(
       el(
@@ -71,6 +147,8 @@ registerScreen('home', () => {
 
   const showError = () => {
     listSection.setAttribute('aria-busy', 'false');
+    filters.setAttribute('hidden', '');
+    currentTickets = [];
     setLive('—', 'reintenta');
     status.textContent = 'No se pudieron cargar las salas.';
     const retry = el(
@@ -123,12 +201,33 @@ registerScreen('home', () => {
     listBody.replaceChildren(list);
   };
 
+  // Renders the global list or the currently selected per-game cartelera.
+  const renderList = () => {
+    updateFilters(currentTickets);
+    if (!currentTickets.length) {
+      filters.setAttribute('hidden', '');
+      showEmpty();
+      return;
+    }
+    filters.removeAttribute('hidden');
+    const visible =
+      filter === 'all'
+        ? currentTickets
+        : currentTickets.filter((ticket) => ticket.game === filter);
+    if (!visible.length) {
+      showEmpty(GAME_LABELS[filter] ?? filter);
+      return;
+    }
+    renderTickets(visible);
+  };
+
   const apply = (tickets) => {
-    const signature = roomListSignature(tickets);
+    const next = tickets ?? [];
+    const signature = roomListSignature(next);
     if (signature === lastSignature) return;
     lastSignature = signature;
-    if (!tickets.length) showEmpty();
-    else renderTickets(tickets);
+    currentTickets = next;
+    renderList();
   };
 
   const stop = () => {
@@ -142,7 +241,7 @@ registerScreen('home', () => {
   const refresh = async () => {
     if (!alive) return;
     try {
-      const tickets = await fetchLiveRooms(supabase, { game });
+      const tickets = await fetchLiveRooms(supabase);
       if (!alive) return;
       apply(tickets);
     } catch {
@@ -164,15 +263,15 @@ registerScreen('home', () => {
   const load = async () => {
     const demo = isDemoRooms();
     if (demo) {
-      // Dev-only sample rooms (lobby, playing, full) without hitting Supabase.
-      if (alive) apply(demoTickets(game));
+      // Dev-only sample rooms (both games, lobby/playing/full) without Supabase.
+      if (alive) apply(demoTickets('all'));
       return;
     }
     try {
       // Anonymous auth first: the anon role cannot select rooms/players.
       await ensurePlayerIdentity();
       if (!alive) return;
-      const tickets = await fetchLiveRooms(supabase, { game });
+      const tickets = await fetchLiveRooms(supabase);
       if (!alive) return;
       apply(tickets);
     } catch {
@@ -217,7 +316,7 @@ registerScreen('home', () => {
         icons.leave(),
         el('span', {}, 'Salir'),
       ),
-      el('span', { class: 'topbar-title' }, 'Migthy Games'),
+      el('span', { class: 'topbar-title' }, 'Mesa global'),
       musicButton(),
     ),
     el(
@@ -226,17 +325,18 @@ registerScreen('home', () => {
       el(
         'section',
         { class: 'rooms-head', 'aria-labelledby': 'rooms-title' },
-        el('span', { class: 'rooms-kicker' }, 'Cartelera en vivo'),
+        el('span', { class: 'rooms-kicker' }, 'Noche de juegos'),
         el(
           'div',
           { class: 'rooms-head__row' },
-          el('h1', { class: 'rooms-heading', id: 'rooms-title' }, 'Salas', el('br'), 'abiertas'),
+          el('h1', { class: 'rooms-heading', id: 'rooms-title' }, '¿A qué', el('br'), 'jugamos?'),
           el('span', { class: 'rooms-live' }, liveNum, liveLabel),
         ),
         el('p', { class: 'rooms-head__sub' }, 'Toca una sala para entrar.'),
       ),
       createBtn,
       notice ? el('p', { class: 'hint status-line', role: 'status' }, notice) : null,
+      filters,
       listSection,
     ),
     status,

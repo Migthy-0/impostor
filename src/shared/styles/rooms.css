@@ -170,6 +170,62 @@
 .rooms-crear__go { margin-left: auto; width: 1.5rem; height: 1.5rem; stroke-width: 3; opacity: 0.85; }
 
 /* ---- Cartelera ---- */
+/* ---- Filtros de la mesa global (02-mesa-global.html) ---- */
+.rooms-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.rooms-filters[hidden] { display: none; }
+.rooms-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--line-soft);
+  background: rgb(0 0 0 / 0.35);
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.rooms-chip:hover { color: var(--text); border-color: var(--lilac); }
+.rooms-chip:active { transform: scale(0.97); }
+.rooms-chip:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 3px; }
+.rooms-chip__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  flex: none;
+  background: var(--lilac);
+}
+.rooms-chip--impostor .rooms-chip__dot {
+  background: var(--accent);
+  box-shadow: 0 0 8px rgb(255 77 109 / 0.8);
+}
+.rooms-chip--subasta .rooms-chip__dot {
+  background: var(--gold);
+  box-shadow: 0 0 8px rgb(247 201 72 / 0.8);
+}
+.rooms-chip__count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+  margin-left: 0.05rem;
+}
+.rooms-chip[aria-pressed="true"] {
+  color: var(--text);
+  border-color: var(--lilac);
+  background: rgb(168 85 247 / 0.22);
+  box-shadow: 0 0 14px rgb(168 85 247 / 0.45), inset 0 0 0 1px rgb(216 180 254 / 0.25);
+}
+
 .rooms-list { display: flex; flex-direction: column; gap: 0.75rem; }
 .rooms-screen .rooms-list__title {
   display: flex;

@@ -173,10 +173,10 @@ export function roomListSignature(tickets = []) {
 }
 
 /**
- * Read the live rooms for one game: public rooms whose host heartbeat is fresh,
- * lobby or already playing, plus their players ordered by joined_at (the first
- * one is the host). Read-only; throws on query errors so the caller can show
- * the error state.
+ * Read the live public rooms: fresh host heartbeat, lobby or already playing,
+ * plus their players ordered by joined_at (the first one is the host). Omit
+ * `game` for the global mixed list; pass it to keep a per-game cartelera.
+ * Read-only; throws on query errors so the caller can show the error state.
  */
 export async function fetchLiveRooms(
   supabase,
@@ -231,37 +231,56 @@ export function demoTickets(game = 'impostor', now = Date.now()) {
       joined_at: isoAgo(baseMinutes - i * 0.01),
     }));
 
-  const rooms = [
-    {
-      id: 'D3MO',
-      state: 'lobby',
-      config: { game },
-      last_seen: isoAgo(0.5),
-      created_at: isoAgo(4),
-      is_public: true,
-    },
-    {
-      id: 'PL4Y',
-      state: 'playing',
-      config: { game },
-      last_seen: isoAgo(1.5),
-      created_at: isoAgo(6),
-      is_public: true,
-    },
-    {
-      id: 'F1LL',
-      state: 'lobby',
-      config: { game },
-      last_seen: isoAgo(2.5),
-      created_at: isoAgo(8),
-      is_public: true,
-    },
-  ];
-  const byRoom = new Map([
-    ['D3MO', makePlayers('D3MO', 4, 4, 0)],
-    ['PL4Y', makePlayers('PL4Y', 6, 6, 10)],
-    ['F1LL', makePlayers('F1LL', MAX_PLAYERS, 8, 5)],
-  ]);
+  const gameSet = (roomGame, { codes, offsets, minuteShift = 0 }) => {
+    const [openCode, playCode, fullCode] = codes;
+    const rooms = [
+      {
+        id: openCode,
+        state: 'lobby',
+        config: { game: roomGame },
+        last_seen: isoAgo(0.5 + minuteShift),
+        created_at: isoAgo(4 + minuteShift),
+        is_public: true,
+      },
+      {
+        id: playCode,
+        state: 'playing',
+        config: { game: roomGame },
+        last_seen: isoAgo(1.5 + minuteShift),
+        created_at: isoAgo(6 + minuteShift),
+        is_public: true,
+      },
+      {
+        id: fullCode,
+        state: 'lobby',
+        config: { game: roomGame },
+        last_seen: isoAgo(2.5 + minuteShift),
+        created_at: isoAgo(8 + minuteShift),
+        is_public: true,
+      },
+    ];
+    const byRoom = new Map([
+      [openCode, makePlayers(openCode, 4, 4 + minuteShift, offsets[0])],
+      [playCode, makePlayers(playCode, 6, 6 + minuteShift, offsets[1])],
+      [fullCode, makePlayers(fullCode, MAX_PLAYERS, 8 + minuteShift, offsets[2])],
+    ]);
+    return { rooms, byRoom };
+  };
 
-  return buildRoomTickets({ rooms, playersByRoom: byRoom, now, game });
+  if (game === 'all') {
+    const impostor = gameSet('impostor', { codes: ['D3MO', 'PL4Y', 'F1LL'], offsets: [0, 10, 5] });
+    const subasta = gameSet('subasta', {
+      codes: ['S3MO', 'SL4Y', 'SF1LL'],
+      offsets: [3, 9, 4],
+      minuteShift: 0.25,
+    });
+    return buildRoomTickets({
+      rooms: [...impostor.rooms, ...subasta.rooms],
+      playersByRoom: new Map([...impostor.byRoom, ...subasta.byRoom]),
+      now,
+    });
+  }
+
+  const set = gameSet(game, { codes: ['D3MO', 'PL4Y', 'F1LL'], offsets: [0, 10, 5] });
+  return buildRoomTickets({ rooms: set.rooms, playersByRoom: set.byRoom, now, game });
 }
