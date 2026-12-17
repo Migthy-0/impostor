@@ -10,11 +10,10 @@ const MAX_NOTE = 140;
 const MAX_AVOID = 24;
 
 // Per-player load is fixed by the game: $20 and 4 slots each. The catalog is
-// sized so everyone can fill their slots even if all the money went to one
-// player: items >= players * slots + a few spares for overpaying early.
+// sized to exactly players * 4 items so every slot can be filled without extras.
 export function catalogSizeFor(playerCount) {
   const n = Math.max(3, Math.min(10, Number(playerCount) || 3));
-  return { items: n * 4 + 2, popular: 6, medio: Math.ceil(n / 2), sabotaje: 3 };
+  return { items: n * 4, popular: 6, medio: Math.ceil(n / 2), sabotaje: 3 };
 }
 
 /** Clean what the host typed before it goes into a prompt. null = unusable. */
@@ -44,10 +43,10 @@ function fold(s) {
 
 // Item types the host can request for a catalog; unknown values are ignored.
 const KIND_LINES = {
-  personajes: 'Todos los ítems deben ser personajes (solo personajes, no objetos ni lugares).',
-  objetos: 'Todos los ítems deben ser objetos o artículos (solo objetos, no personajes ni lugares).',
-  lugares: 'Todos los ítems deben ser lugares (solo lugares, no personajes ni objetos).',
-  sagas: 'Todos los ítems deben ser sagas, arcos, historias o temporadas (solo eso, no personajes ni objetos).',
+  personajes: 'Todos los ítems deben ser personajes (solo personajes, no objetos, lugares, poderes ni conceptos aunque pertenezcan al mismo universo o franquicia).',
+  objetos: 'Todos los ítems deben ser objetos o artículos (solo objetos, no personajes, lugares, poderes ni conceptos aunque pertenezcan al mismo universo o franquicia).',
+  lugares: 'Todos los ítems deben ser lugares (solo lugares, no personajes, objetos, poderes ni conceptos aunque pertenezcan al mismo universo o franquicia).',
+  sagas: 'Todos los ítems deben ser sagas, arcos, historias o temporadas (solo eso, no personajes, objetos, lugares ni conceptos aunque pertenezcan al mismo universo o franquicia).',
 };
 
 /** Catalog item kind chosen by the host; null when absent or unknown. */
@@ -67,9 +66,12 @@ export function buildCatalogPrompt({ theme, size, avoid, kind }) {
     .slice(0, MAX_AVOID);
   const kindLine = KIND_LINES[normalizeCatalogKind(kind)];
   return [
-    `Generas un catálogo de ${size.items} ítems para un juego de subasta.`,
+    `Generas un catálogo de hasta ${size.items} ítems para un juego de subasta.`,
     `Tema: "${theme}".`,
     'Escribe las notas en español latino neutro (México). Los nombres de los ítems deben ser los que la audiencia latinoamericana reconoce de verdad, incluidos los del doblaje al español latino: usa el nombre ampliamente conocido (por ejemplo, «Milk», no «Chichi»). Nunca traduzcas ni inventes nombres de forma literal; si no estás seguro de cómo se conoce un ítem en Latinoamérica, déjalo fuera del catálogo.',
+    'Prioriza la confianza y la precisión sobre la cantidad: si dudas de que un ítem cumpla la categoría exacta o no conoces con certeza su nombre, omítelo aunque la lista quede corta. Si no tienes ninguno con certeza, devuelve [].',
+    'Distingue la categoría exacta de lo que solo pertenece al mismo universo o franquicia: si el tema o el tipo pide personajes, incluye solo personajes, no objetos, lugares, poderes ni conceptos aunque salgan en esa misma obra (por ejemplo, un guantelete o unas telarañas no son personajes).',
+    'Nunca inventes nombres, apodos, alias ni relaciones ni datos; no deduzcas una amistad, pareja o parentesco de una colaboración, una aparición en un video o un rumor. No repitas a la misma persona con distintos nombres.',
     'Cada uno: un nombre corto (1-3 palabras) y una nota de una línea que invite a ofertar, graciosa y específica del tema (máximo 90 caracteres).',
     'Cada ítem debe ser algo REAL y reconocible del tema (un platillo, personaje, producto u objeto que exista de verdad): nunca inventes cosas ni propongas ítems absurdos, asquerosos, bromas forzadas ni versiones deliberadamente malas de algo real (nada de «X frío», «X mojado», «X rancio» ni «X de ayer»).',
     'Mezcla los ítems: aproximadamente la mitad deben ser los más populares o icónicos del tema, y el resto menos comunes o menos populares pero igual de genuinos y reconocibles para cualquier fan del tema (personajes secundarios, variantes o momentos queridos); nada de ítems oscuros que solo conozcan los expertos, y que los más flojos lo sean por ser menos famosos, nunca por ridículos.',
@@ -231,6 +233,7 @@ function extractJsonArray(text) {
 /** All valid entries of a model answer, deduped, at most max. */
 export function parseCatalog(text, max) {
   if (typeof text !== 'string') return [];
+  if (max <= 0) return [];
   const data = extractJsonArray(text);
   if (!Array.isArray(data)) return [];
   const out = [];

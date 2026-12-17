@@ -28,14 +28,15 @@ function entry(nombre, puntos = {}, nota = 'Una nota que invita a ofertar.') {
   };
 }
 
-test('catalogSizeFor clamps players 3..10 and sizes items to fill every slot', () => {
+test('catalogSizeFor clamps players 3..10 and sizes items to exactly 4 per player', () => {
   const small = catalogSizeFor(3);
-  assert.equal(small.items, 14);
+  assert.equal(small.items, 12);
   assert.equal(small.sabotaje, 3);
   const big = catalogSizeFor(12);
-  assert.equal(big.items, 42); // clamped to 10 players
+  assert.equal(big.items, 40); // clamped to 10 players
   const junk = catalogSizeFor('x');
-  assert.equal(junk.items, 14); // falls back to 3 players
+  assert.equal(junk.items, 12); // falls back to 3 players
+  for (const n of [3, 4, 5, 10]) assert.equal(catalogSizeFor(n).items, n * 4);
 });
 
 test('normalizeTheme strips quotes, control chars and trims', () => {
@@ -95,6 +96,22 @@ test('buildCatalogPrompt demands real, recognizable items with a popular plus le
   assert.match(p, /nunca por ridículos/i);
   // The note still sells every item.
   assert.match(p, /deseables/);
+});
+
+test('buildCatalogPrompt asks for up to the target, exact category and confidence over quantity', () => {
+  const p = buildCatalogPrompt({ theme: 'personajes de Marvel', size: { items: 12 }, avoid: [], kind: 'personajes' });
+  assert.match(p, /hasta 12 ítems/i);
+  assert.doesNotMatch(p, /exactamente 12/);
+  assert.match(p, /categoría exacta/i);
+  assert.match(p, /mismo universo/i);
+  assert.match(p, /no objetos/i);
+  assert.match(p, /guantelete|telarañas/i);
+  assert.match(p, /nunca inventes nombres/i);
+  assert.match(p, /apodos|alias/i);
+  assert.match(p, /relaciones/i);
+  assert.match(p, /amistad.*colaboración/i);
+  assert.match(p, /confianza.*cantidad|precisión.*cantidad/i);
+  assert.match(p, /devuelve \[\]/i);
 });
 
 test('buildCatalogPrompt uses Latin-American dub names and rejects literal translations', () => {
@@ -237,6 +254,14 @@ ${cut}`;
   assert.deepEqual(parseCatalog(midString, 10).map((e) => e.name), ['Goku']);
 });
 
+test('parseCatalog caps small top-ups and never exceeds max (even zero)', () => {
+  const answer = JSON.stringify([entry('A'), entry('B'), entry('C')]);
+  assert.deepEqual(parseCatalog(answer, 2).map((e) => e.name), ['A', 'B']);
+  assert.deepEqual(parseCatalog(answer, 1).map((e) => e.name), ['A']);
+  assert.deepEqual(parseCatalog(answer, 0), []);
+  assert.deepEqual(parseCatalog(answer, -1), []);
+});
+
 test('parseCatalog dedupes accent/case-insensitively and caps at max', () => {
   const answer = JSON.stringify([
     entry('Goku'),
@@ -266,16 +291,18 @@ test('assignTiers hides the tiers in shuffled data', () => {
   assert.deepEqual(byTier, { popular: 4, medio: 4, sabotaje: 2 }); // remainder -> medio
 });
 
-test('the catalog top-up asks only for the items still missing', () => {
+test('the catalog top-up asks only for the items still missing and enforces the target', () => {
   // Real failure seen on the deployed function: `size.items - picked.items`
   // is NaN (an array minus a number), so the second AI call was asked for NaN
-  // items and its answer was stored uncapped (22 items for a 14-item game).
+  // items and its answer was stored uncapped. The target is exactly n * 4.
   const fn = readFileSync(
     new URL('../supabase/functions/subasta-catalog/index.ts', import.meta.url),
     'utf8',
   );
-  assert.match(fn, /size\.items - picked\.items\.length \+ 2/);
+  assert.match(fn, /size\.items - picked\.items\.length/);
+  assert.ok(!/size\.items - picked\.items\.length \+ 2/.test(fn), 'el top-up no debe pedir sobrantes');
   assert.ok(!/size\.items - picked\.items \+/.test(fn), 'la cuenta usa la longitud, no el arreglo');
+  assert.match(fn, /slice\(0, size\.items\)/, 'el catálogo nunca debe exceder size.items');
 });
 
 
@@ -393,6 +420,7 @@ test('subasta-catalog publishes into the freshest config, preserving concurrent 
     },
   };
 
+  // The model overproduces by two; three players still get only 12 items.
   const items = Array.from({ length: 14 }, (_, i) => ({
     nombre: `Personaje ${i + 1}`,
     nota: `Nota del personaje ${i + 1}.`,
@@ -415,7 +443,7 @@ test('subasta-catalog publishes into the freshest config, preserving concurrent 
       }),
     );
     assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { ok: true, count: 14 });
+    assert.deepEqual(await res.json(), { ok: true, count: 12 });
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -425,7 +453,7 @@ test('subasta-catalog publishes into the freshest config, preserving concurrent 
   assert.equal(saved.concurrent_key, 'keep-me', 'stale start snapshot must not wipe concurrent keys');
   assert.equal(saved.auction_theme, 'Tacos mexicanos');
   assert.equal('catalog_generating_since' in saved, false, 'success must clear the marker');
-  assert.equal(saved.catalog.length, 14);
-  assert.equal(saved.recent_catalog.length, 14);
-  assert.equal(saved.auction_items, 14);
+  assert.equal(saved.catalog.length, 12);
+  assert.equal(saved.recent_catalog.length, 12);
+  assert.equal(saved.auction_items, 12);
 });

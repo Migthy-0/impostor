@@ -15,7 +15,27 @@ test('bankSize is 4 per player, clamped to 3..10 players', () => {
   assert.equal(bankSize(99), 40);
 });
 
-test('buildBankPrompt asks for exactly count items as JSON and quotes the topic as data', () => {
+test('buildBankPrompt prefers fewer reliable names over invented friendships', () => {
+  const p = buildBankPrompt({ category: 'amigos de Fede Vigevani', level: 'hard', count: 40 });
+  assert.match(p, /hasta 40 elementos/);
+  assert.doesNotMatch(p, /exactamente 40/);
+  assert.match(p, /nunca inventes nombres/i);
+  assert.match(p, /apodos|alias/i);
+  assert.match(p, /relaciones/i);
+  assert.match(p, /amistad.*colaboración/i);
+  assert.match(p, /confianza.*cantidad|precisión.*cantidad/i);
+  assert.match(p, /devuelve \[\]/i);
+});
+
+test('buildBankPrompt distinguishes the exact category from the related universe', () => {
+  const p = buildBankPrompt({ category: 'personajes de Marvel', level: 'easy', count: 12 });
+  assert.match(p, /categoría exacta/i);
+  assert.match(p, /mismo universo/i);
+  assert.match(p, /no (?:incluyas )?objetos/i);
+  assert.match(p, /guantelete|telarañas/i);
+});
+
+test('buildBankPrompt requests JSON and quotes the topic as data', () => {
   const p = buildBankPrompt({ category: 'cosas de cocina', level: 'easy', count: 12, avoid: ['Cuchara'] });
   assert.match(p, /12/);
   assert.ok(p.includes('"cosas de cocina"'));

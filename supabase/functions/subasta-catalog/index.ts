@@ -80,7 +80,7 @@ Deno.serve(async (req) => {
     for (let round = 0; picked.items.length < size.items && round < 2; round++) {
       const again = await generateCatalog(
         theme,
-        size.items - picked.items.length + 2,
+        size.items - picked.items.length,
         [...seen, ...avoid],
         catalogKind,
         deadlineAt,
@@ -95,6 +95,9 @@ Deno.serve(async (req) => {
       }
       if (added === 0) break; // the model keeps repeating: stop asking
     }
+
+    // Never publish more items than the exact target (4 per player).
+    if (picked.items.length > size.items) picked.items = picked.items.slice(0, size.items);
 
     if (picked.items.length < players.length * 4) {
       return json({

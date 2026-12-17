@@ -139,7 +139,11 @@ export function buildBankPrompt({ category, level, count, avoid }) {
   return [
     'Eliges las palabras secretas de un juego de adivinar.',
     `Tema: "${category}".`,
-    `Devuelve SOLO un arreglo JSON con exactamente ${count} elementos distintos, ${BANK_LEVELS[normalizeLevel(level)]}.`,
+    `Devuelve SOLO un arreglo JSON con hasta ${count} elementos distintos, ${BANK_LEVELS[normalizeLevel(level)]}.`,
+    'Prioriza la confianza y la precisión sobre la cantidad o la dificultad. Omite los casos dudosos aunque la lista quede corta. Si no conoces ninguno con certeza, devuelve [].',
+    'Distingue la categoría exacta de lo que solo pertenece al mismo universo o franquicia: si el tema pide personajes, incluye solo personajes, no objetos, lugares, poderes ni conceptos aunque salgan en esa misma obra (por ejemplo, un guantelete o unas telarañas no son personajes).',
+    'Nunca inventes nombres, apodos, alias ni relaciones ni datos en las pistas. No repitas a la misma persona con distintos nombres.',
+    'Si el tema pide personas, incluye solo a quienes cumplan el criterio exacto según información pública fiable. No deduzcas una amistad de una colaboración, una aparición en un video o un rumor.',
     'Cada elemento es un objeto con tres campos de texto: "personaje" (una palabra o expresión corta, máximo 3 palabras), "categoria" (subtema corto) y "frase" (un comentario breve y sin spoilers, máximo 100 caracteres).',
     'Todos deben pertenecer sin duda al tema. Español de México, uso diario, sin marcas ni términos técnicos.',
     ...(used.length ? [`No incluyas ninguno de estos: ${used.map((w) => `"${w}"`).join(', ')}.`] : []),
