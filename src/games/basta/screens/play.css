@@ -133,7 +133,7 @@
   .basta-curtain.is-closing .basta-curtain-panel {
     animation:
       basta-curtain-drop 0.62s cubic-bezier(0.3, 0.02, 0.35, 1) both,
-      basta-curtain-shake 0.42s ease-out 0.6s 1 both;
+      basta-curtain-shake 0.42s ease-out 0.6s 1 forwards;
   }
   .basta-curtain.is-closing .basta-curtain-copy {
     animation: basta-curtain-copy-in 0.28s ease-out 0.48s both;

@@ -79,8 +79,8 @@ export function playMetalSound() {
 /**
  * Metallic curtain overlay for both round closures (deadline expiry and all
  * players finished): drops down, shakes on impact and shows the exact
- * «¡TIEMPO TERMINADO!» text. Reduced motion shows the static curtain and
- * calls onClose right away without an animation timer.
+ * «¡TIEMPO TERMINADO!» text. Reduced motion shows the static curtain for
+ * the same hold before calling onClose.
  */
 export function createCurtain({ onClose, durationMs = CURTAIN_MS } = {}) {
   let timer = null;
@@ -134,8 +134,6 @@ export function createCurtain({ onClose, durationMs = CURTAIN_MS } = {}) {
 
     if (prefersReducedMotion()) {
       node.classList?.add?.('is-reduced');
-      Promise.resolve().then(finish);
-      return;
     }
     timer = pageTimeout(() => {
       timer = null;

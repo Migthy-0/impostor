@@ -946,7 +946,7 @@ test('S1/S4: server deadline errors close via basta_progress, and a blocked-mark
   assert.ok(inputsOf(lockedTree).every((input) => input.disabled === true));
 });
 
-test('S4: reduced motion shows the curtain without animation timers and lands on result', async () => {
+test('S4: reduced motion holds the static title legibly before routing', async () => {
   baseWindow.matchMedia = (query) => ({ matches: query.includes('prefers-reduced-motion: reduce') });
   m.supabase.room = ROOM({ state: 'result' });
   m.supabase.progress = [
@@ -958,7 +958,11 @@ test('S4: reduced motion shows the curtain without animation timers and lands on
 
   assert.equal(curtainOf(tree).hidden, false);
   assert.equal(norm(textOf(curtainOf(tree))), '¡TIEMPO TERMINADO!');
-  assert.equal(m.timeouts.length, 0, 'reduced motion creates no curtain animation timer');
+  assert.equal(m.timeouts.length, 1, 'reduced motion holds the static title with one timer');
+  assert.equal(m.timeouts[0].ms, 1500, 'the hold lasts the full curtain duration');
+  assert.deepEqual(m.goCalls, [], 'the title stays on screen before routing');
+  runPendingTimeouts();
+  await settle();
   assert.deepEqual(m.goCalls, [{ name: 'basta-result', params: {} }]);
 });
 
