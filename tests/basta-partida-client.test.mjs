@@ -767,6 +767,194 @@ test('basta-play save errors stay calm and keep the draft; an ended game routes 
   assert.deepEqual(m.goCalls, [{ name: 'basta-result', params: {} }]);
 });
 
+// ---- server clock sync -----------------------------------------------------
+
+function withFakeClock(startAt, run) {
+  const realNow = Date.now;
+  const clock = { now: startAt };
+  Date.now = () => clock.now;
+  return Promise.resolve(run(clock)).finally(() => {
+    Date.now = realNow;
+  });
+}
+
+function roomWithDeadline(deadline) {
+  return ROOM({
+    config: {
+      ...ROOM().config,
+      basta_deadline: new Date(deadline).toISOString(),
+    },
+  });
+}
+
+test('clock sync: server_now corrects a phone clock that is 1s behind (S1)', async () => {
+  await withFakeClock(100_000, async () => {
+    // Phone local clock reads 100000; the server clock is 1s ahead (101000).
+    // The deadline is 5s ahead on the server clock (106000).
+    m.supabase.room = roomWithDeadline(106_000);
+    m.supabase.rpcHandlers.basta_progress = async () => ({
+      data: [
+        {
+          player_id: 'u1',
+          finished: false,
+          server_now: new Date(101_000).toISOString(),
+        },
+      ],
+      error: null,
+    });
+    const tree = m.screens['basta-play']();
+    await settle();
+
+    const timer = byClass(tree, 'basta-play-timer')[0];
+    assert.equal(timer.hidden, false);
+    assert.match(norm(textOf(timer)), /\b5s\b/, 'shows the server 5s, not the phone 6s');
+    assert.equal(timer.getAttribute('aria-label'), 'Tiempo restante: 5 segundos');
+  });
+});
+
+test('clock sync: estimates the server clock from the request midpoint, not the response end', async () => {
+  await withFakeClock(100_000, async (clock) => {
+    // 400ms request. The server sample corresponds to midpoint 100200 on the
+    // phone clock at server offset +1000 => server_now 101200. The deadline
+    // is 4s after the estimated server time at the response (101400).
+    m.supabase.room = roomWithDeadline(105_400);
+    m.supabase.rpcHandlers.basta_progress = async () => {
+      clock.now = 100_400;
+      return {
+        data: [
+          {
+            player_id: 'u1',
+            finished: false,
+            server_now: new Date(101_200).toISOString(),
+          },
+        ],
+        error: null,
+      };
+    };
+    const tree = m.screens['basta-play']();
+    await settle();
+
+    const timer = byClass(tree, 'basta-play-timer')[0];
+    assert.equal(timer.getAttribute('aria-label'), 'Tiempo restante: 4 segundos');
+  });
+});
+
+test('clock sync: countdown ticks are scheduled near second boundaries', async () => {
+  await withFakeClock(100_000, async (clock) => {
+    m.supabase.room = roomWithDeadline(105_300);
+    m.supabase.rpcHandlers.basta_progress = async () => ({
+      data: [
+        {
+          player_id: 'u1',
+          finished: false,
+          server_now: new Date(100_000).toISOString(),
+        },
+      ],
+      error: null,
+    });
+    const tree = m.screens['basta-play']();
+    await settle();
+    const timer = byClass(tree, 'basta-play-timer')[0];
+    assert.match(norm(textOf(timer)), /\b6s\b/);
+
+    const firstTick = m.timeouts.find((entry) => !entry.cleared && !entry.ran && entry.ms === 300);
+    assert.ok(firstTick, 'first tick waits until the 5s boundary (300ms), not a 250ms poll');
+    clock.now += 300;
+    firstTick.ran = true;
+    firstTick.fn();
+    assert.match(norm(textOf(timer)), /\b5s\b/, 'display flips on the second boundary');
+    const secondTick = m.timeouts.find((entry) => !entry.cleared && !entry.ran && entry.ms === 1000);
+    assert.ok(secondTick, 'next tick waits a full second boundary');
+  });
+});
+
+test('clock sync: progress resamples the server clock, and legacy rows without server_now are compatible', async () => {
+  await withFakeClock(100_000, async () => {
+    m.supabase.room = roomWithDeadline(106_000);
+    let serverNow = new Date(101_000).toISOString();
+    let includeServerNow = true;
+    m.supabase.rpcHandlers.basta_progress = async () => {
+      const row = { player_id: 'u1', finished: false };
+      if (includeServerNow) row.server_now = serverNow;
+      return { data: [row], error: null };
+    };
+    const tree = m.screens['basta-play']();
+    await settle();
+    const timer = byClass(tree, 'basta-play-timer')[0];
+    assert.match(norm(textOf(timer)), /\b5s\b/);
+
+    serverNow = new Date(100_000).toISOString();
+    channelOf('basta_answers').handler.cb({ eventType: 'UPDATE', new: {} });
+    await settle();
+    assert.match(norm(textOf(timer)), /\b6s\b/, 'new progress sample updates the offset');
+
+    serverNow = new Date(101_000).toISOString();
+    channelOf('basta_answers').handler.cb({ eventType: 'UPDATE', new: {} });
+    await settle();
+    assert.match(norm(textOf(timer)), /\b5s\b/);
+
+    includeServerNow = false;
+    channelOf('basta_answers').handler.cb({ eventType: 'UPDATE', new: {} });
+    await settle();
+    assert.match(norm(textOf(timer)), /\b5s\b/, 'old server rows without server_now keep the last valid offset');
+  });
+});
+
+test('clock sync: a server still playing just shy of expiry retries before the 5s poll and never closes early', async () => {
+  await withFakeClock(100_000, async (clock) => {
+    const deadline = 100_950;
+    m.supabase.room = roomWithDeadline(deadline);
+    let calls = 0;
+    m.supabase.rpcHandlers.basta_progress = async () => {
+      calls += 1;
+      if (calls <= 2) {
+        clock.now += 300;
+        return {
+          data: [
+            {
+              player_id: 'u1',
+              finished: false,
+              server_now: new Date(100_900).toISOString(),
+            },
+          ],
+          error: null,
+        };
+      }
+      m.supabase.room = ROOM({
+        state: 'result',
+        config: { ...ROOM().config, basta_deadline: new Date(deadline).toISOString() },
+      });
+      return {
+        data: [
+          {
+            player_id: 'u1',
+            finished: false,
+            server_now: new Date(100_900).toISOString(),
+          },
+        ],
+        error: null,
+      };
+    };
+    const tree = m.screens['basta-play']();
+    await settle();
+
+    const curtain = byClass(tree, 'basta-curtain')[0];
+    assert.equal(curtain.hidden, true, 'client estimate alone never shows the curtain');
+    assert.equal(calls, 2, 'the still-playing answer triggers one confirmation retry');
+    const retry = m.timeouts.find(
+      (entry) => !entry.cleared && !entry.ran && entry.ms > 0 && entry.ms < 5000,
+    );
+    assert.ok(retry, 'a short retry is scheduled instead of waiting for the 5s poll');
+    assert.ok(retry.ms <= 1000, `retry happens near expiry (got ${retry.ms}ms)`);
+
+    retry.ran = true;
+    retry.fn();
+    await settle();
+    assert.equal(calls, 3);
+    assert.equal(curtain.hidden, false, 'server-confirmed result closes the curtain');
+  });
+});
+
 // ---- basta-result ----------------------------------------------------------
 
 function resultRoom({

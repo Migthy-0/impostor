@@ -27,7 +27,7 @@ const POLL_MS = 5000;
 const SAVE_DEBOUNCE_MS = 700;
 const MAX_ANSWER = 60;
 const URGENT_SECONDS = 5;
-const COUNTDOWN_TICK_MS = 250;
+const EXPIRY_RETRY_MS = 250;
 const SAVE_GENERIC_ERROR = 'No se pudo guardar. Tu borrador sigue aquí.';
 const PROTOCOL_ERROR = 'Hay una versión nueva del juego. Recarga la página para entrar a la sala.';
 const LABEL_BY_KEY = new Map(ALL.map((category) => [category.key, category.label]));
@@ -52,6 +52,21 @@ function parseDeadline(value) {
   if (typeof value !== 'string' || !value.trim()) return null;
   const stamp = Date.parse(value);
   return Number.isFinite(stamp) ? stamp : null;
+}
+
+function serverNowFromRows(rows) {
+  if (!Array.isArray(rows)) return null;
+  for (const row of rows) {
+    const stamp = parseDeadline(row?.server_now);
+    if (stamp !== null) return stamp;
+  }
+  return null;
+}
+
+/** Milliseconds until the displayed ceil-seconds value changes. */
+function nextSecondBoundaryDelay(remainingMs) {
+  const safe = Math.max(1, remainingMs);
+  return Math.min(1000, Math.max(1, ((safe - 1) % 1000) + 1));
 }
 
 function setHidden(node, hidden) {
@@ -136,8 +151,10 @@ registerScreen('basta-play', () => {
   let progressSeq = 0;
   let refreshPromise = null;
   let expiryInFlight = false;
-  let expiryWaitForServer = false;
+  let expiryRetryTimer = null;
   let syncingAuthoritative = false;
+  let serverOffsetMs = 0;
+  let lastClockSampleSeq = 0;
   let marked = false;
   let busy = null; // null | 'mark' | 'unmark'
   let closing = false;
@@ -346,8 +363,22 @@ registerScreen('basta-play', () => {
 
   // ---- Painting -----------------------------------------------------------
 
+  function serverNowMs() {
+    return Date.now() + serverOffsetMs;
+  }
+
   function isExpired() {
-    return deadlineAt !== null && Date.now() >= deadlineAt;
+    return deadlineAt !== null && serverNowMs() >= deadlineAt;
+  }
+
+  function recordServerClock(rows, startedAt, receivedAt, seq) {
+    const serverTime = serverNowFromRows(rows);
+    if (serverTime === null || seq <= lastClockSampleSeq) return false;
+    if (!Number.isFinite(startedAt) || !Number.isFinite(receivedAt)) return false;
+    const midpoint = startedAt + (receivedAt - startedAt) / 2;
+    serverOffsetMs = serverTime - midpoint;
+    lastClockSampleSeq = seq;
+    return true;
   }
 
   function inputsLocked() {
@@ -443,7 +474,7 @@ registerScreen('basta-play', () => {
       return;
     }
     setHidden(timerEl, false);
-    const remainingMs = deadlineAt - Date.now();
+    const remainingMs = deadlineAt - serverNowMs();
     const seconds = Math.max(0, Math.ceil(remainingMs / 1000));
     timerValue.textContent = `${seconds}s`;
     const urgent = seconds > 0 && seconds <= URGENT_SECONDS;
@@ -482,8 +513,7 @@ registerScreen('basta-play', () => {
       buildSheet();
       categories.forEach((key) => paintHint(key));
     }
-    const parsedDeadline = parseDeadline(cfg.basta_deadline);
-    if (parsedDeadline !== null) deadlineAt = parsedDeadline;
+    deadlineAt = parseDeadline(cfg.basta_deadline);
     paintAll();
     if (closing || gone) return;
     updateCountdownTimer();
@@ -508,16 +538,38 @@ registerScreen('basta-play', () => {
 
   function stopCountdown() {
     if (countdownTimer !== null) {
-      clearPageInterval(countdownTimer);
+      clearPageTimeout(countdownTimer);
       countdownTimer = null;
     }
+    if (expiryRetryTimer !== null) {
+      clearPageTimeout(expiryRetryTimer);
+      expiryRetryTimer = null;
+    }
+  }
+
+  function scheduleExpiryRetry() {
+    if (gone || closing || expiryRetryTimer !== null) return;
+    expiryRetryTimer = pageTimeout(() => {
+      expiryRetryTimer = null;
+      if (gone || closing) return;
+      updateCountdownTimer();
+    }, EXPIRY_RETRY_MS);
   }
 
   function requestExpiry() {
     if (gone || closing || expiryInFlight) return;
     expiryInFlight = true;
-    expiryWaitForServer = true;
-    refreshAuthoritative().finally(() => {
+    refreshAuthoritative().then((outcome) => {
+      expiryInFlight = false;
+      if (gone || closing) return;
+      if (outcome === 'playing' && isExpired()) {
+        // The server was still playing just shy of its deadline: retry near
+        // expiry instead of waiting for the 5s progress poll.
+        scheduleExpiryRetry();
+        return;
+      }
+      if (outcome === 'playing') updateCountdownTimer();
+    }, () => {
       expiryInFlight = false;
     });
   }
@@ -525,22 +577,24 @@ registerScreen('basta-play', () => {
   function updateCountdownTimer() {
     if (gone || closing) return;
     if (deadlineAt === null) {
+      stopCountdown();
       setHidden(timerEl, true);
       return;
     }
+    stopCountdown();
     setHidden(timerEl, false);
     paintTimer();
-    if (isExpired()) {
-      if (!expiryWaitForServer && !syncingAuthoritative) requestExpiry();
+    const remainingMs = deadlineAt - serverNowMs();
+    if (remainingMs <= 0) {
+      if (syncingAuthoritative || expiryInFlight) return;
+      requestExpiry();
       return;
     }
-    expiryWaitForServer = false;
-    if (countdownTimer !== null) return;
-    countdownTimer = pageInterval(() => {
+    countdownTimer = pageTimeout(() => {
+      countdownTimer = null;
       if (gone || closing) return;
-      paintTimer();
-      if (isExpired() && !expiryWaitForServer && !syncingAuthoritative) requestExpiry();
-    }, COUNTDOWN_TICK_MS);
+      updateCountdownTimer();
+    }, nextSecondBoundaryDelay(remainingMs));
   }
 
   function enqueueSave(run) {
@@ -698,44 +752,56 @@ registerScreen('basta-play', () => {
   // ---- Progress -----------------------------------------------------------
 
   function refreshAuthoritative() {
-    if (gone || closing || !code) return Promise.resolve();
+    if (gone || closing || !code) return Promise.resolve('gone');
     if (refreshPromise) return refreshPromise;
-    refreshPromise = runRefreshAuthoritative().finally(() => {
-      refreshPromise = null;
-    });
+    refreshPromise = (async () => {
+      let outcome = 'error';
+      try {
+        outcome = await runRefreshAuthoritative();
+      } finally {
+        refreshPromise = null;
+      }
+      if (!gone && !closing && outcome === 'playing') updateCountdownTimer();
+      return outcome;
+    })();
     return refreshPromise;
   }
 
   async function runRefreshAuthoritative() {
-    expiryWaitForServer = true;
     const seq = ++progressSeq;
     let progressOk = false;
     let roomOk = false;
+    let outcome = 'error';
     try {
       // basta_progress is the only RPC that flips an expired playing room to
       // result, so always call it before reading the authoritative room row.
+      const startedAt = Date.now();
       const progressResult = await supabase.rpc('basta_progress', { p_code: code });
-      if (gone || closing || seq !== progressSeq) return;
+      const receivedAt = Date.now();
+      if (gone || closing || seq !== progressSeq) return 'gone';
+      if (!progressResult.error && Array.isArray(progressResult.data)) {
+        recordServerClock(progressResult.data, startedAt, receivedAt, seq);
+      }
       const roomResult = await supabase
         .from('rooms')
         .select('state, config')
         .eq('id', code)
         .maybeSingle();
-      if (gone || closing || seq !== progressSeq) return;
+      if (gone || closing || seq !== progressSeq) return 'gone';
       if (!roomResult.error) {
         if (!roomResult.data) {
           routeHomeGone();
-          return;
+          return 'gone';
         }
         syncRoom(roomResult.data);
         roomOk = true;
         if (roomResult.data.state === 'result') {
           beginClosing('result');
-          return;
+          return 'result';
         }
         if (roomResult.data.state === 'lobby') {
           routeLobby();
-          return;
+          return 'lobby';
         }
       }
       const data = !progressResult.error && Array.isArray(progressResult.data)
@@ -755,12 +821,14 @@ registerScreen('basta-play', () => {
       paintProgress();
       paintAll();
       if (progressOk) evaluateProgress();
+      outcome = progressOk && roomOk ? 'playing' : 'partial';
     } catch {
       // Transient network/read failures keep the sheet intact; polling retries.
+      outcome = 'error';
     } finally {
       syncingAuthoritative = false;
-      if (!gone && !closing) expiryWaitForServer = isExpired();
     }
+    return outcome;
   }
 
   // ---- Navigation, realtime, polling and cleanup --------------------------

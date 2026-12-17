@@ -274,11 +274,19 @@ test('fake basta_answer sanitizes, marks finished sticky and closes when all fin
 
   const progressBefore = fakeCall(backend, { token: secondToken, fn: rpcBastaProgress });
   assert.equal(progressBefore.status, 200);
-  assert.deepEqual(progressBefore.body, [
-    { player_id: host.id, finished: false },
-    { player_id: second.id, finished: false },
-    { player_id: third.id, finished: false },
-  ]);
+  assert.match(progressBefore.body[0].server_now, ISO, 'progress includes the server clock sample');
+  assert.ok(
+    progressBefore.body.every((row) => row.server_now === progressBefore.body[0].server_now),
+    'one server_now sample shared by every row',
+  );
+  assert.deepEqual(
+    progressBefore.body.map(({ player_id, finished }) => ({ player_id, finished })),
+    [
+      { player_id: host.id, finished: false },
+      { player_id: second.id, finished: false },
+      { player_id: third.id, finished: false },
+    ],
+  );
 
   const finish = fakeCall(backend, {
     token: hostToken,
@@ -365,9 +373,10 @@ test('fake basta_answer sanitizes, marks finished sticky and closes when all fin
   );
   assert.deepEqual(
     Object.keys(progress.body[0]).sort(),
-    ['finished', 'player_id'],
-    'progress rows only expose player_id and finished',
+    ['finished', 'player_id', 'server_now'],
+    'progress rows only expose player_id, finished and server_now',
   );
+  assert.ok(progress.body.every((row) => row.server_now === progress.body[0].server_now));
 });
 
 test('fake basta_progress is limited to room players while playing or result', () => {
@@ -395,10 +404,16 @@ test('fake basta_progress is limited to room players while playing or result', (
   room.state = 'playing';
   const playing = fakeCall(backend, { token, fn: rpcBastaProgress });
   assert.equal(playing.status, 200);
-  assert.deepEqual(playing.body, [
-    { player_id: host.id, finished: false },
-    { player_id: other.id, finished: false },
-  ], 'only players of that room appear, missing answer rows are false');
+  assert.match(playing.body[0].server_now, ISO);
+  assert.ok(playing.body.every((row) => row.server_now === playing.body[0].server_now));
+  assert.deepEqual(
+    playing.body.map(({ player_id, finished }) => ({ player_id, finished })),
+    [
+      { player_id: host.id, finished: false },
+      { player_id: other.id, finished: false },
+    ],
+    'only players of that room appear, missing answer rows are false',
+  );
 
   room.state = 'result';
   const result = fakeCall(backend, { token, fn: rpcBastaProgress });

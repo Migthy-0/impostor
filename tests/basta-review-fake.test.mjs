@@ -241,16 +241,22 @@ test('fake basta_progress expires an overdue round under lock, keeps row shape a
   assert.equal(progress.status, 200);
   assert.equal(room.state, 'result', 'progress enforces the expired deadline');
   assert.deepEqual(progress.body.map((r) => Object.keys(r).sort()), [
-    ['finished', 'player_id'],
-    ['finished', 'player_id'],
-    ['finished', 'player_id'],
+    ['finished', 'player_id', 'server_now'],
+    ['finished', 'player_id', 'server_now'],
+    ['finished', 'player_id', 'server_now'],
   ]);
   assert.deepEqual(progress.body.map((r) => r.finished), [true, true, false]);
+  assert.match(progress.body[0].server_now, ISO);
+  assert.ok(progress.body.every((r) => r.server_now === progress.body[0].server_now));
 
   const again = fakeCall(backend, { token: tokens[2], fn: rpcBastaProgress });
   assert.equal(again.status, 200);
   assert.equal(room.state, 'result', 'expiry is idempotent');
-  assert.deepEqual(again.body, progress.body);
+  assert.match(again.body[0].server_now, ISO);
+  assert.deepEqual(
+    again.body.map(({ player_id, finished }) => ({ player_id, finished })),
+    progress.body.map(({ player_id, finished }) => ({ player_id, finished })),
+  );
 });
 
 test('fake basta_set_score lets the host adjust non-empty answers and basta_scores reports corrected', () => {

@@ -673,11 +673,11 @@ function bastaDeadlineText(room) {
   return typeof raw === 'string' ? raw.trim() : '';
 }
 
-function bastaExpired(room) {
+function bastaExpired(room, nowMs = Date.now()) {
   const raw = bastaDeadlineText(room);
   if (!raw) return false;
   const at = Date.parse(raw);
-  return Number.isFinite(at) && at <= Date.now();
+  return Number.isFinite(at) && at <= nowMs;
 }
 
 function sameBastaAnswers(a, b) {
@@ -1034,7 +1034,10 @@ export function rpcBastaProgress(route, request, backend) {
   if (!room || (room.state !== 'playing' && room.state !== 'result')) {
     return json(route, 200, []);
   }
-  if (room.state === 'playing' && bastaExpired(room)) {
+  // Mirrors 0034: one fresh server clock sample per call, after the room lock.
+  const nowMs = Date.now();
+  const serverNow = new Date(nowMs).toISOString();
+  if (room.state === 'playing' && bastaExpired(room, nowMs)) {
     updateRoom(backend, room, { state: 'result' });
   }
   const rows = backend.players
@@ -1044,7 +1047,11 @@ export function rpcBastaProgress(route, request, backend) {
     )
     .map((p) => {
       const answer = bastaAnswerRow(backend, code, p.id);
-      return { player_id: p.id, finished: Boolean(answer && answer.finished_at != null) };
+      return {
+        player_id: p.id,
+        finished: Boolean(answer && answer.finished_at != null),
+        server_now: serverNow,
+      };
     });
   return json(route, 200, rows);
 }
