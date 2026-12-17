@@ -49,6 +49,17 @@ function makeNode(tag, attrs = {}) {
     },
     contains(t) { return classes.has(t); },
   };
+  if (tag === 'template') {
+    node._innerHTML = '';
+    node.content = { firstElementChild: null };
+    Object.defineProperty(node, 'innerHTML', {
+      get() { return node._innerHTML; },
+      set(v) {
+        node._innerHTML = String(v);
+        node.content.firstElementChild = makeNode('svg');
+      },
+    });
+  }
   Object.defineProperty(node, 'textContent', {
     get() { return textOf(node); },
     set(v) {
@@ -586,7 +597,9 @@ test('game home resolves #app[data-game="basta"] to Basta instead of falling bac
     const tree = m.screens['home']({});
     assert.equal(m.state.game, 'basta', 'page game is authoritative for the Basta home');
     assert.equal(tree.getAttribute('data-game'), 'basta');
-    assert.match(textOf(tree), /Salas de Basta/);
+    assert.doesNotMatch(textOf(tree), /Salas de/, 'Basta home must not show a «Salas de …» poster heading');
+    assert.equal(findAll(tree, (n) => n.tag === 'h1').length, 0, 'Basta home must not render a heading placeholder');
+    assert.match(textOf(tree), /Noche de juegos/, 'Basta home keeps the «Noche de juegos» kicker');
     await settle();
   } finally {
     doc.querySelector = original;
@@ -943,4 +956,16 @@ test('consumeEditRequest reads ?editar=salas and removes only that param from th
     if (previousHistory) Object.defineProperty(globalThis, 'history', previousHistory);
     else Reflect.deleteProperty(globalThis, 'history');
   }
+});
+
+test('the global /salas hub mounts no game wallpaper; per-game homes keep their own hook', async () => {
+  const hub = mountSalas();
+  await settle();
+  assert.equal(hub.getAttribute('data-game'), null, 'hub has no data-game hook');
+  assert.equal(
+    findAll(hub, (n) => hasClass(n, 'rooms-wallpaper')).length,
+    0,
+    'the global cartelera keeps its shared background, no game wallpaper',
+  );
+  assert.doesNotMatch(textOf(hub), /Nombre|Flor o fruto|LOTE/, 'no ghost motifs leak onto the hub');
 });

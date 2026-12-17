@@ -1229,3 +1229,74 @@ test('Basta and Subasta drop the shared cone and home beam on every screen; Impo
   assert.match(beam.body, /display:\s*block/, 'Impostor beam stays visible');
   assert.match(beam.body, /repeating-linear-gradient/, 'Impostor wallpaper gradient stays');
 });
+
+test('Basta/Subasta home wallpaper is scoped, pointer-events none, stacked below the stage and asset-free', () => {
+  const rooms = readFileSync(new URL('../src/shared/styles/rooms.css', import.meta.url), 'utf8');
+
+  const basta = ruleAfterSelector(rooms, '.rooms-screen[data-game="basta"]');
+  assert.ok(basta, 'rooms.css has a scoped Basta rooms-screen tint');
+  assert.match(basta.body, /77 201 255/, 'Basta ambient tint is cyan');
+
+  const subasta = ruleAfterSelector(rooms, '.rooms-screen[data-game="subasta"]');
+  assert.ok(subasta, 'rooms.css has a scoped Subasta rooms-screen tint');
+  assert.match(subasta.body, /247 201 72/, 'Subasta ambient tint is gold');
+
+  const wall = ruleAfterSelector(rooms, '.rooms-screen .rooms-wallpaper');
+  assert.ok(wall, 'rooms.css positions the wallpaper layer');
+  assert.match(wall.body, /position:\s*absolute/, 'wallpaper is absolutely positioned');
+  assert.match(wall.body, /pointer-events:\s*none/, 'wallpaper ignores pointer events');
+  assert.match(wall.body, /overflow:\s*hidden/, 'wallpaper clips itself (no horizontal overflow)');
+
+  const wallZ = Number(/z-index:\s*(\d+)/.exec(wall.body)?.[1]);
+  const stage = ruleAfterSelector(rooms, '.rooms-stage');
+  const stageZ = Number(/z-index:\s*(\d+)/.exec(stage.body)?.[1]);
+  assert.ok(Number.isFinite(wallZ) && Number.isFinite(stageZ), 'both layers declare a z-index');
+  assert.ok(wallZ < stageZ, 'wallpaper sits below the content stage');
+
+  assert.doesNotMatch(rooms, /url\s*\(/, 'wallpaper CSS stays asset-free (no url/data-uri)');
+});
+
+test('Basta/Subasta rooms tints match the shared violet spotlight specificity so they win the cascade', () => {
+  const rooms = readFileSync(new URL('../src/shared/styles/rooms.css', import.meta.url), 'utf8');
+  const shell = readFileSync(new URL('../src/shared/styles/game-shell.css', import.meta.url), 'utf8');
+
+  // Class-level specificity units (classes, attributes, pseudo-classes including
+  // :not/:is arguments). Enough to compare the simple compound selectors here.
+  const classUnits = (selector) => {
+    const attrs = (selector.match(/\[[^\]]*\]/g) ?? []).length;
+    let stripped = selector.replace(/\[[^\]]*\]/g, ' ');
+    let functional = 0;
+    stripped = stripped.replace(/:(not|is)\(([^)]*)\)/g, (_m, _kind, inner) => {
+      functional += classUnits(inner);
+      return ' ';
+    });
+    const ids = (stripped.match(/#[\w-]+/g) ?? []).length;
+    const classes = (stripped.match(/\.(?:[\w-]+)/g) ?? []).length;
+    const pseudos = (stripped.match(/:(?!:)[\w-]+/g) ?? []).length;
+    return ids + classes + attrs + pseudos + functional;
+  };
+
+  const violet = ruleAfterSelector(shell, '.screen:not(.home):not(.subasta-game)');
+  assert.ok(violet, 'shared violet spotlight rule present');
+  const violetUnits = classUnits(violet.selector);
+
+  for (const [game, rgb] of [
+    ['basta', '77 201 255'],
+    ['subasta', '247 201 72'],
+  ]) {
+    const tint = ruleAfterSelector(rooms, `.screen.rooms-screen[data-game="${game}"]`);
+    assert.ok(tint, `rooms.css has a scoped ${game} rooms tint`);
+    assert.match(tint.selector, /\.screen\.rooms-screen/, `${game} tint must carry .screen.rooms-screen`);
+    assert.match(
+      tint.selector,
+      new RegExp(`\\[data-game="${game}"\\]`),
+      `${game} tint keeps its game hook`,
+    );
+    assert.match(tint.body, new RegExp(rgb), `${game} tint keeps its color`);
+    const tintUnits = classUnits(tint.selector);
+    assert.ok(
+      tintUnits >= violetUnits,
+      `${game} tint specificity (${tintUnits}) must not lose to the violet spotlight (${violetUnits})`,
+    );
+  }
+});

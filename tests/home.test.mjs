@@ -1,6 +1,7 @@
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
+import { readFileSync } from 'node:fs';
 
 /**
  * Mounts the real src/shared/screens/home.js (plus the real room-ticket
@@ -50,6 +51,17 @@ function makeNode(tag, attrs = {}) {
     },
     contains(t) { return classes.has(t); },
   };
+  if (tag === 'template') {
+    node._innerHTML = '';
+    node.content = { firstElementChild: null };
+    Object.defineProperty(node, 'innerHTML', {
+      get() { return node._innerHTML; },
+      set(v) {
+        node._innerHTML = String(v);
+        node.content.firstElementChild = makeNode('svg');
+      },
+    });
+  }
   Object.defineProperty(node, 'textContent', {
     get() { return textOf(node); },
     set(v) {
@@ -538,7 +550,17 @@ test('game home lists only its own game rooms, keeps Crear sala, drops cross-gam
     );
     assert.ok(ticketsOf(tree).every((t) => t.getAttribute('data-game') === game));
     assert.equal(tree.getAttribute('data-game'), game, 'game home exposes only its own game hook');
-    assert.match(textOf(tree), new RegExp(`Salas de ${label}`), 'home heading names the game');
+    assert.doesNotMatch(textOf(tree), /Salas de/, `${game} home must not show a «Salas de …» poster heading`);
+    assert.equal(
+      findAll(tree, (n) => n.tag === 'h1' && hasClass(n, 'rooms-heading')).length,
+      0,
+      `${game} home must not render an empty heading placeholder`,
+    );
+    assert.match(textOf(tree), /Noche de juegos/, `${game} home keeps the «Noche de juegos» kicker`);
+    const headSub = findAll(tree, (n) => hasClass(n, 'rooms-head__sub'))[0];
+    assert.equal(textOf(headSub).trim(), 'Toca una sala para entrar.', `${game} home keeps the subtitle`);
+    const topbarTitle = findAll(tree, (n) => hasClass(n, 'topbar-title'))[0];
+    assert.equal(textOf(topbarTitle).trim(), label, `${game} home keeps the topbar game name`);
     assert.doesNotMatch(textOf(tree), /Mesa global/, 'old global title is gone from the game home');
     assert.equal(filtersOf(tree).length, 0, 'game home has no cross-game filter chips');
     assert.equal(
@@ -834,4 +856,70 @@ test('home refreshes on tab visibility, focus and realtime reconnect', async () 
   win.dispatchEvent({ type: 'online' });
   await settle();
   assert.equal(roomsFetches(), 5, 'network online refreshes the list');
+});
+
+// ---- per-game home wallpaper (design/fondos-salas-basta-subasta) -----------
+
+test('Basta and Subasta homes render their own ghost wallpaper hook; Impostor renders none', async () => {
+  for (const [game, hook] of [
+    ['basta', 'basta'],
+    ['subasta', 'subasta'],
+  ]) {
+    m.state.game = game;
+    const tree = mountHome();
+    await settle();
+
+    assert.equal(tree.getAttribute('data-game'), game, `${game} home exposes its game hook`);
+    const walls = findAll(tree, (n) => hasClass(n, 'rooms-wallpaper'));
+    assert.equal(walls.length, 1, `${game} home must mount exactly one wallpaper layer`);
+    assert.equal(walls[0].getAttribute('aria-hidden'), 'true', 'wallpaper is decorative');
+    const svg = findAll(walls[0], (n) => n.tag === 'svg');
+    assert.equal(svg.length, 1, `${game} wallpaper must contain one self-contained SVG`);
+    assert.equal(svg[0].getAttribute('data-wallpaper'), hook, 'wallpaper SVG marks its game hook');
+    assert.equal(svg[0].getAttribute('aria-hidden'), 'true', 'wallpaper SVG is decorative');
+  }
+
+  m.state.game = 'impostor';
+  const tree = mountHome();
+  await settle();
+  assert.equal(
+    findAll(tree, (n) => hasClass(n, 'rooms-wallpaper')).length,
+    0,
+    'Impostor home must not mount the wallpaper',
+  );
+  assert.equal(tree.getAttribute('data-game'), 'impostor', 'Impostor keeps its own game hook');
+  assert.doesNotMatch(textOf(tree), /Nombre|Flor o fruto|LOTE/, 'no ghost motifs leak onto Impostor');
+});
+
+test('wallpaper never replaces the create button + icon or reintroduces a title', async () => {
+  m.state.game = 'basta';
+  const tree = mountHome();
+  await settle();
+
+  const create = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Crear sala'))[0];
+  assert.ok(create, 'Crear sala must survive the wallpaper');
+  const ic = findAll(create, (n) => hasClass(n, 'rooms-crear__ic'));
+  assert.equal(ic.length, 1, 'create keeps its icon tile');
+  assert.equal(ic[0].getAttribute('aria-hidden'), 'true', 'create icon tile is decorative');
+  assert.ok(
+    findAll(ic[0], (n) => n.tag === 'svg' && n.getAttribute('data-icon') === 'plus')[0],
+    'create keeps the visible + icon',
+  );
+  assert.equal(findAll(tree, (n) => n.tag === 'h1').length, 0, 'no «Salas de …» title placeholder returns');
+  assert.equal(findAll(tree, (n) => hasClass(n, 'rooms-heading')).length, 0);
+  assert.doesNotMatch(textOf(tree), /Salas de/, 'no removed poster heading returns');
+  assert.match(textOf(tree), /Noche de juegos/, 'kicker stays intact');
+});
+
+test('wallpaper motifs are ghost inline-SVG text and stay self-contained', () => {
+  const src = readFileSync(new URL('../src/shared/screens/home.js', import.meta.url), 'utf8');
+  assert.match(src, />Nombre<\/text>/, 'Basta notebook lists the Nombre category ghost');
+  assert.match(src, />Flor o fruto<\/text>/, 'Basta notebook lists Flor o fruto');
+  assert.match(src, />Animal<\/text>/, 'Basta notebook lists Animal');
+  assert.match(src, />A<\/text>/, 'Basta ghost letter A');
+  assert.match(src, />Ñ<\/text>/, 'Basta ghost letter Ñ');
+  assert.match(src, />B<\/text>/, 'Basta ghost letter B');
+  assert.match(src, /LOTE/, 'Subasta talonario carries ghost LOTE labels');
+  assert.match(src, />\$<\/text>/, 'Subasta talonario carries $ seals');
+  assert.doesNotMatch(src, /<image\b|<script\b|data:image/i, 'wallpaper is inline SVG with no external assets');
 });

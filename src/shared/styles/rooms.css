@@ -1718,3 +1718,35 @@
   box-shadow: var(--glow-r), inset 0 1px 0 rgb(255 255 255 / 0.2);
 }
 .rooms-hub .btn > .ic { width: 1.3em; height: 1.3em; }
+
+/* ---- Fondo de papel / talonario (Basta y Subasta home). Impostor y el hub
+   global (sin data-game) conservan el fondo rosa/cian compartido. La forma
+   .screen.rooms-screen[data-game=…] iguala la especificidad del cono violeta
+   compartido (misma convención que Mansión Clue) para ganar la cascada. ---- */
+.screen.rooms-screen[data-game="basta"] {
+  background:
+    radial-gradient(1100px 480px at 50% -12%, rgb(77 201 255 / 0.14), transparent 60%),
+    radial-gradient(800px 420px at 88% 108%, rgb(77 201 255 / 0.08), transparent 55%),
+    linear-gradient(transparent, rgb(0 0 0 / 0.4));
+}
+.screen.rooms-screen[data-game="subasta"] {
+  background:
+    radial-gradient(1100px 480px at 50% -12%, rgb(247 201 72 / 0.14), transparent 60%),
+    radial-gradient(800px 420px at 88% 108%, rgb(247 201 72 / 0.08), transparent 55%),
+    linear-gradient(transparent, rgb(0 0 0 / 0.4));
+}
+
+/* La lámpara/cono nunca llega a Basta ni a Subasta (v2.16.2): el fondo de
+   papel/talonario es una capa decorativa detrás del escenario. */
+.rooms-screen .rooms-wallpaper {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.rooms-screen .rooms-wallpaper svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

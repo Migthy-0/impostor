@@ -88,6 +88,15 @@ screens (rooms, join, lobby, config, play and result) while Impostor's is
 unchanged. Basta also hides the visual scrollbar on its vertically
 scrolling stages without disabling scrolling.
 
+Each game's own rooms home (`/impostor/`, `/subasta/`, `/basta/`) no longer
+shows the «Salas de …» poster heading — the «Noche de juegos» kicker and
+«Toca una sala para entrar.» subtitle stay, with the game name in the
+topbar — while the global `/salas/` hub keeps its «¿A qué jugamos?» heading.
+On the home cartelera, Basta paints a ghost cyan ruled-notebook wallpaper
+(category names plus A/Ñ/B letters) and Subasta a gold perforated
+lot-ticket roll (LOTE stubs and `$` seals); Impostor keeps its Mansión Clue
+background and the global hub mounts no wallpaper.
+
 The **Impostor** host config (`src/games/impostor/screens/config.js`, artboard
 `03-config-impostor.html`) is one word-prompt ticket — «¿De qué quieres las
 palabras?» — with an inline Fácil/Medio/Difícil difficulty and an
@@ -109,7 +118,7 @@ auction runs; the last player with free slots auto-receives the remaining lots
 at `$0`.
 
 **Basta** (`/basta/`) is an online room game like Impostor and Subasta, and
-the hub menu offers Impostor, Subasta and Basta. Creating or joining a Basta
+the hub menu offers Basta, Impostor and Subasta. Creating or joining a Basta
 room goes name → lobby (realtime) → host setup: the host picks the mode
 («Basta clásico» or «Mixed», internal keys `trad` / `revoltijo`), sees the
 shared category sample for the whole room, and presses «Lanzar dado», which
@@ -317,7 +326,7 @@ so no `.env` file is committed. `dist/` is generated, never committed.
 
 ### Version
 
-The discreet footer version (`v2.16.2` on the hub and every game screen) is
+The discreet footer version (`v2.17.0` on the hub and every game screen) is
 read at build time from `package.json` (`"version"`): that file is the single
 source of truth, so there is nothing else to edit. The number changes only when
 asked; there is no automatic bump. To release a new version:

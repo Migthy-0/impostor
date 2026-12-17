@@ -84,7 +84,7 @@ test('hub game cards keep their tilt, stagger, hover lift and reduced-motion con
   const index = read('src/pages/index.astro').replace(/<!--[\s\S]*?-->/g, '');
   const cards = [...index.matchAll(/class="(game-card[^"]*)"/g)].map((match) => match[1]);
   assert.equal(cards.length, 4, 'three playable cards and the coming-soon card');
-  const tilts = ['rotate-[-0.8deg]', 'rotate-[0.6deg]', 'rotate-[-0.5deg]', 'rotate-[0.8deg]'];
+  const tilts = ['rotate-[-0.5deg]', 'rotate-[-0.8deg]', 'rotate-[0.6deg]', 'rotate-[0.8deg]'];
   const delays = [
     'motion-safe:animate-delay-200',
     'motion-safe:animate-delay-300',
@@ -138,11 +138,23 @@ test('hub hero and game cards carry the cartelera copy verbatim', () => {
   assert.match(index, /aria-disabled="true"/, 'coming-soon ticket is announced as disabled');
 });
 
+test('playable game cards are ordered Basta → Impostor → Subasta', () => {
+  const index = read('src/pages/index.astro').replace(/<!--[\s\S]*?-->/g, '');
+  const order = [...index.matchAll(/<a\b(?=[^>]*\bclass="[^"]*\bgame-card\b)[^>]*\bhref="(\/[^"?]*)"/g)].map(
+    (match) => match[1],
+  );
+  assert.deepEqual(
+    order,
+    ['/basta/', '/impostor/', '/subasta/'],
+    'the hub leads with Basta, then Impostor, then Subasta',
+  );
+});
+
 test('the hub menu offers Impostor, Subasta and Basta', () => {
   const index = read('src/pages/index.astro');
   const rendered = index.replace(/<!--[\s\S]*?-->/g, '');
   const links = [...rendered.matchAll(/<a\b[^>]*\bhref="(\/[^"?]*)"/g)].map((match) => match[1]);
-  assert.deepEqual(links, ['/impostor/', '/subasta/', '/basta/'], 'hub game list links to the three playable games');
+  assert.deepEqual(links, ['/basta/', '/impostor/', '/subasta/'], 'hub game list links to the three playable games');
   assert.match(rendered, /<a\b[^>]*\bhref="\/basta\/"[^>]*>/, 'Basta card links to its route');
   assert.match(rendered, />Basta</, 'Basta card is rendered');
 });

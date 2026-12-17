@@ -75,6 +75,78 @@ export function consumeEditRequest() {
   return raw === 'salas' ? 'salas' : 'home';
 }
 
+/**
+ * Ghost full-screen wallpaper for the per-game home cartelera (Basta notebook /
+ * Subasta lot-ticket). Only Basta and Subasta mount it; Impostor keeps its own
+ * Mansión Clue background and the global /salas hub mounts none. Pure inline
+ * SVG (aria-hidden, no focus), no external assets.
+ */
+const WALLPAPER_ART = {
+  basta: `<svg viewBox="0 0 390 844" preserveAspectRatio="none" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <pattern id="basta-ruled" width="390" height="26" patternUnits="userSpaceOnUse">
+        <line x1="20" y1="26" x2="370" y2="26" stroke="#4dc9ff" stroke-opacity="0.055"/>
+      </pattern>
+    </defs>
+    <rect x="0" y="72" width="390" height="772" fill="url(#basta-ruled)"/>
+    <line x1="56" y1="72" x2="56" y2="820" stroke="#4dc9ff" stroke-opacity="0.05"/>
+    <g font-family="system-ui, -apple-system, sans-serif" fill="#4dc9ff" opacity="0.05" font-weight="800">
+      <text x="66" y="98" font-size="12">Nombre</text>
+      <text x="66" y="150" font-size="12">Flor o fruto</text>
+      <text x="66" y="202" font-size="12">Animal</text>
+      <text x="66" y="254" font-size="12">Ciudad</text>
+      <text x="66" y="306" font-size="12">Cosa</text>
+      <text x="66" y="358" font-size="12">Color</text>
+    </g>
+    <g font-family="system-ui, -apple-system, sans-serif" font-weight="900" fill="none" stroke="#4dc9ff" stroke-opacity="0.06" stroke-width="1.5">
+      <text x="206" y="470" font-size="120" transform="rotate(-9 206 470)">A</text>
+      <text x="52" y="620" font-size="120" transform="rotate(7 52 620)">Ñ</text>
+      <text x="220" y="740" font-size="120" transform="rotate(-6 220 740)">B</text>
+    </g>
+  </svg>`,
+  subasta: `<svg viewBox="0 0 390 844" preserveAspectRatio="none" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <g stroke="#f7c948" stroke-opacity="0.07" stroke-width="1.5" stroke-dasharray="4 7">
+      <line x1="0" y1="150" x2="390" y2="150"/>
+      <line x1="0" y1="320" x2="390" y2="320"/>
+      <line x1="0" y1="490" x2="390" y2="490"/>
+      <line x1="0" y1="660" x2="390" y2="660"/>
+      <line x1="0" y1="812" x2="390" y2="812"/>
+    </g>
+    <line x1="306" y1="0" x2="306" y2="844" stroke="#f7c948" stroke-opacity="0.05" stroke-dasharray="4 7"/>
+    <g font-family="system-ui, -apple-system, sans-serif" fill="#f7c948" opacity="0.05" font-weight="800">
+      <rect x="42" y="196" width="96" height="26" rx="5"/>
+      <text x="90" y="213" text-anchor="middle" font-size="11" fill="#f7c948">LOTE 12</text>
+      <rect x="220" y="364" width="96" height="26" rx="5"/>
+      <text x="268" y="381" text-anchor="middle" font-size="11" fill="#f7c948">LOTE 07</text>
+      <rect x="42" y="534" width="96" height="26" rx="5"/>
+      <text x="90" y="551" text-anchor="middle" font-size="11" fill="#f7c948">LOTE 21</text>
+    </g>
+    <g stroke="#f7c948" fill="none" stroke-opacity="0.06">
+      <circle cx="120" cy="420" r="30"/><circle cx="120" cy="420" r="20"/>
+      <circle cx="290" cy="610" r="30"/><circle cx="290" cy="610" r="20"/>
+      <circle cx="80" cy="720" r="30"/><circle cx="80" cy="720" r="20"/>
+    </g>
+    <g font-family="system-ui, -apple-system, sans-serif" fill="#f7c948" opacity="0.07" font-weight="900">
+      <text x="120" y="428" text-anchor="middle" font-size="24">$</text>
+      <text x="290" y="618" text-anchor="middle" font-size="24">$</text>
+      <text x="80" y="728" text-anchor="middle" font-size="24">$</text>
+    </g>
+  </svg>`,
+};
+
+function wallpaperArt(game) {
+  const raw = WALLPAPER_ART[game];
+  if (!raw) return null;
+  const tpl = document.createElement('template');
+  tpl.innerHTML = raw.trim();
+  const svg = tpl.content?.firstElementChild ?? null;
+  if (svg) {
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('data-wallpaper', game);
+  }
+  return svg;
+}
+
 function buildRoomsScreen({
   scope = 'global',
   game = null,
@@ -89,6 +161,9 @@ function buildRoomsScreen({
   onEdit,
 } = {}) {
   const gameLabel = game ? (GAME_LABELS[game] ?? game) : null;
+  // Per-game ghost wallpaper (Basta/Subasta only; Impostor and the global hub
+  // mount none). Rendered behind the stage so it never intercepts clicks.
+  const wallpaper = wallpaperArt(game);
   // One-shot message (e.g. the host left): show it once, then clear it.
   const notice = state.notice;
   state.notice = null;
@@ -511,6 +586,7 @@ function buildRoomsScreen({
       'data-scope': scope,
       ...(game ? { 'data-game': game } : {}),
     },
+    wallpaper ? el('div', { class: 'rooms-wallpaper', 'aria-hidden': 'true' }, wallpaper) : null,
     topbar,
     el(
       'div',
@@ -518,17 +594,22 @@ function buildRoomsScreen({
       identityRow,
       el(
         'section',
-        { class: 'rooms-head', 'aria-labelledby': 'rooms-title' },
+        {
+          class: 'rooms-head',
+          ...(heading ? { 'aria-labelledby': 'rooms-title' } : {}),
+        },
         el('span', { class: 'rooms-kicker' }, 'Noche de juegos'),
-        el(
-          'div',
-          { class: 'rooms-head__row' },
-          el(
-            'h1',
-            { class: 'rooms-heading', id: 'rooms-title' },
-            ...(Array.isArray(heading) ? heading : [heading]),
-          ),
-        ),
+        heading
+          ? el(
+              'div',
+              { class: 'rooms-head__row' },
+              el(
+                'h1',
+                { class: 'rooms-heading', id: 'rooms-title' },
+                ...(Array.isArray(heading) ? heading : [heading]),
+              ),
+            )
+          : null,
         el('p', { class: 'rooms-head__sub' }, sub),
       ),
       createBtn,
@@ -557,7 +638,6 @@ registerScreen('home', () => {
     showCreate: true,
     showAllLink: true,
     topbarTitle: label,
-    heading: `Salas de ${label}`,
     onJoin: (room) => {
       const destination = joinDestination(room.id);
       go(destination.name, destination.params);
