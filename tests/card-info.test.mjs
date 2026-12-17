@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { titleMatches } from '../src/games/impostor/wiki-info.js';
 import { describeWord } from '../src/games/impostor/descriptions.js';
+import { CARD_WARNING } from '../src/shared/text-privacy.js';
 
 /**
  * Mounts the real src/games/impostor/screens/card.js in Node by mocking its DOM/supabase/UI
@@ -620,6 +621,45 @@ test('category redeal failure maps the raw IA error to friendly copy', async () 
   const err = findByClass(sheet, 'redeal-error');
   assert.ok(err.textContent.includes('El generador de palabras está ocupado.'), `unexpected copy: ${err.textContent}`);
   assert.doesNotMatch(err.textContent, /\bIA\b|\bAI\b|inteligencia artificial/i, `leaked IA error: ${err.textContent}`);
+});
+
+test('redeal topic input blocks card-like pastes and submissions without storing or invoking', async () => {
+  let calls = 0;
+  m.supabase.functions.invoke = async () => {
+    calls += 1;
+    return { data: { ok: true, round: { started_at: '2026-01-01T00:01:00.000Z' } }, error: null };
+  };
+  const container = mountCardAsHost();
+  await flush();
+  const sheet = openRedealSheet(container);
+  const input = findByClass(sheet, 'redeal-input');
+  assert.ok(input, 'topic input missing');
+  assert.equal(input.attrs.type, 'text');
+  assert.equal(input.attrs.inputmode, 'text');
+  assert.equal(input.attrs.autocomplete, 'off');
+
+  let prevented = 0;
+  input.dispatch('paste', {
+    clipboardData: { getData: () => '4111 1111 1111 1111' },
+    preventDefault() { prevented += 1; },
+  });
+  assert.equal(prevented, 1, 'card-like paste must be cancelled before truncation');
+  assert.equal(input.value ?? '', '');
+  const err = findByClass(sheet, 'redeal-error');
+  assert.ok(err.textContent.includes(CARD_WARNING), `unexpected copy: ${err.textContent}`);
+
+  input.value = '4111-1111-1111-1111';
+  const send = findButtonByText(sheet, 'Repartir con tema');
+  send.onclick();
+  await flush();
+  assert.ok(err.textContent.includes(CARD_WARNING), `unexpected copy: ${err.textContent}`);
+  assert.equal(calls, 0, 'card-like topic must never invoke start-round');
+  assert.equal(m.goCalls.length, 0);
+
+  input.value = 'Ale123 Jugador99 Migthy-0';
+  send.onclick();
+  await flush();
+  assert.equal(calls, 1, 'safe topic still redeals normally');
 });
 
 test('custom-topic validation error is friendly and free of IA/AI', async () => {

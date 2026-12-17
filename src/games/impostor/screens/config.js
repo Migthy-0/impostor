@@ -16,6 +16,7 @@ import {
 } from '../config-rules.js';
 import { saveLastTheme } from '../last-theme.js';
 import { startRound } from '../start-round.js';
+import { CARD_WARNING, guardCardPaste, isCardLike } from '../../../shared/text-privacy.js';
 import '../config.css';
 
 /**
@@ -28,6 +29,7 @@ registerScreen('config', () => {
   let customLevel = 'easy';
   let impostors = 1;
   let promptTouched = false;
+  let cardBlocked = false;
   let saving = false;
 
   const LEVEL_OPTIONS = [
@@ -45,6 +47,7 @@ registerScreen('config', () => {
     class: 'field',
     id: 'prompt-input',
     type: 'text',
+    inputmode: 'text',
     maxlength: '40',
     placeholder: 'Personajes de Dragon Ball',
     autocomplete: 'off',
@@ -70,11 +73,12 @@ registerScreen('config', () => {
     { class: 'ejemplos', role: 'group', 'aria-label': 'Ejemplos de tema' },
     ...chipButtons,
   );
+  const promptErrorText = el('span', {}, 'Escribe al menos 3 letras.');
   const promptError = el(
     'p',
     { class: 'hint warn', id: 'prompt-error', role: 'alert', hidden: true },
     icons.alert('ic-inline'),
-    el('span', {}, 'Escribe al menos 3 letras.'),
+    promptErrorText,
   );
 
   const diffCaption = el('span', { class: 'diff-caption', id: 'diff-caption' }, 'Fácil');
@@ -272,8 +276,14 @@ registerScreen('config', () => {
     diffBtns[next].focus();
   });
 
+  function promptHasCard() {
+    return cardBlocked || isCardLike(promptInput.value);
+  }
+
   function syncPrompt() {
-    const showErr = !promptValid(promptInput.value) && promptTouched;
+    const cardLike = promptHasCard();
+    promptErrorText.textContent = cardLike ? CARD_WARNING : 'Escribe al menos 3 letras.';
+    const showErr = promptTouched && (cardLike || !promptValid(promptInput.value));
     promptError.hidden = !showErr;
     if (promptTouched) promptInput.setAttribute('aria-invalid', String(showErr));
   }
@@ -288,6 +298,7 @@ registerScreen('config', () => {
   function applyThemeChip(tema) {
     selectedTheme = tema;
     promptInput.value = tema;
+    cardBlocked = false;
     paintChips();
     promptTouched = true;
     syncPrompt();
@@ -297,6 +308,7 @@ registerScreen('config', () => {
 
   promptInput.addEventListener('input', () => {
     selectedTheme = null;
+    cardBlocked = isCardLike(promptInput.value);
     paintChips();
     promptTouched = true;
     syncPrompt();
@@ -305,6 +317,12 @@ registerScreen('config', () => {
   promptInput.addEventListener('blur', () => {
     promptTouched = true;
     syncPrompt();
+  });
+  guardCardPaste(promptInput, () => {
+    cardBlocked = true;
+    promptTouched = true;
+    syncPrompt();
+    refreshSaveState();
   });
 
   function validateImpostors() {
@@ -363,6 +381,10 @@ registerScreen('config', () => {
       block(icons.users('ic-inline'), `${label} para empezar`);
       return;
     }
+    if (promptHasCard()) {
+      block(icons.alert('ic-inline'), CARD_WARNING);
+      return;
+    }
     if (!promptValid(promptInput.value)) {
       block(icons.alert('ic-inline'), 'Escribe de qué quieres las palabras para empezar');
       return;
@@ -377,6 +399,7 @@ registerScreen('config', () => {
 
   /** Write the current edits to the room config, keeping the word history. */
   async function persistConfig() {
+    if (promptHasCard() || !promptValid(promptInput.value)) return { ok: false };
     // The update replaces the whole config; carry over the server's word history.
     let recentWords = null;
     try {
@@ -409,7 +432,7 @@ registerScreen('config', () => {
     promptTouched = true;
     syncPrompt();
     const n = state.roomPlayers?.length ?? 0;
-    if (n < MIN_PLAYERS || !promptValid(promptInput.value) || tooManyImpostors(n, impostors)) {
+    if (n < MIN_PLAYERS || !promptValid(promptInput.value) || promptHasCard() || tooManyImpostors(n, impostors)) {
       refreshSaveState();
       return;
     }
@@ -500,7 +523,7 @@ registerScreen('config', () => {
     syncPrompt();
     // Keep valid edits saved on the way back; an invalid prompt never replaces
     // the room's saved theme (the lobby gate keeps the round from starting).
-    if (promptValid(promptInput.value)) {
+    if (promptValid(promptInput.value) && !promptHasCard()) {
       leaving = true;
       const saved = await persistConfig();
       leaving = false;

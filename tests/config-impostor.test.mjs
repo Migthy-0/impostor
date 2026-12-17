@@ -1,6 +1,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
+import { CARD_WARNING } from '../src/shared/text-privacy.js';
 
 /**
  * Mounts the real src/games/impostor/screens/config.js with mocked DOM,
@@ -534,6 +535,48 @@ test('config screen renders the cartelera layout with the exact copy and no dead
     1,
     'the config primary action is Iniciar partida',
   );
+});
+
+test('prompt is a text topic field and blocks card-like numbers before pasting, saving or starting', async () => {
+  const root = await mount();
+  const prompt = byId(root, 'prompt-input');
+  const err = byId(root, 'prompt-error');
+  assert.equal(prompt.getAttribute('type'), 'text');
+  assert.equal(prompt.getAttribute('inputmode'), 'text');
+  assert.equal(prompt.getAttribute('autocomplete'), 'off');
+
+  let prevented = 0;
+  prompt.dispatchEvent({
+    type: 'paste',
+    clipboardData: { getData: () => '4111 1111 1111 1111' },
+    preventDefault() { prevented += 1; this.defaultPrevented = true; },
+  });
+  assert.equal(prevented, 1, 'card-like paste must be cancelled before truncation');
+  assert.equal(prompt.value, '');
+  assert.equal(err.hidden, false);
+  assert.equal(norm(textOf(err)), CARD_WARNING);
+
+  setInput(prompt, '4111-1111-1111-1111');
+  assert.equal(norm(textOf(err)), CARD_WARNING);
+  assert.equal(byId(root, 'start-btn').getAttribute('aria-disabled'), 'true');
+  byId(root, 'start-btn').dispatchEvent({ type: 'click' });
+  await flush(6);
+  assert.equal(m.supabase.roomUpdates.length, 0, 'card-like theme must never reach room storage');
+  assert.equal(m.supabase.invokeCalls.length, 0, 'card-like theme must never start a round');
+  assert.equal(globalThis.localStorage.getItem('impostor:last-theme'), null);
+
+  const topbar = findOne(root, (n) => n.classList?.contains('topbar'));
+  findOne(topbar, (n) => n.classList?.contains('back')).dispatchEvent({ type: 'click' });
+  await flush(8);
+  assert.equal(m.supabase.roomUpdates.length, 0, 'Volver must not save a blocked theme');
+  assert.equal(globalThis.localStorage.getItem('impostor:last-theme'), null);
+
+  reset();
+  const safe = await mount();
+  const safePrompt = byId(safe, 'prompt-input');
+  setInput(safePrompt, 'Ale123 Jugador99 Migthy-0');
+  assert.equal(byId(safe, 'prompt-error').hidden, true);
+  assert.equal(byId(safe, 'start-btn').getAttribute('aria-disabled'), null);
 });
 
 test('prompt shows the 3-letter error, stays hidden when valid, and clears the blocker', async () => {

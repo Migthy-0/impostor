@@ -17,6 +17,7 @@ import {
   friendlyCatalogError,
   secretCountText,
 } from '../config-rules.js';
+import { CARD_WARNING, guardCardPaste, isCardLike } from '../../../shared/text-privacy.js';
 import '../subasta-config.css';
 
 /**
@@ -34,7 +35,7 @@ registerScreen('subasta-config', () => {
   ];
 
   let phase = 'form'; // 'form' | 'generating' | 'ready'
-  let errorKind = null; // null | 'validation' | 'server'
+  let errorKind = null; // null | 'validation' | 'card' | 'server'
   let errorMessage = '';
   let busy = false;
   let left = false;
@@ -69,6 +70,7 @@ registerScreen('subasta-config', () => {
     id: 'tema',
     name: 'tema',
     type: 'text',
+    inputmode: 'text',
     maxlength: String(MAX_THEME),
     placeholder: 'Personajes de Dragon Ball',
     autocomplete: 'off',
@@ -244,6 +246,10 @@ registerScreen('subasta-config', () => {
   }
 
   function paintHelp(validationError) {
+    if (errorKind === 'card') {
+      themeHelp.replaceChildren(CARD_WARNING);
+      return;
+    }
     if (validationError) {
       themeHelp.replaceChildren(THEME_HELP_ERROR);
       return;
@@ -252,7 +258,7 @@ registerScreen('subasta-config', () => {
   }
 
   function paint() {
-    const validationError = phase === 'form' && errorKind === 'validation';
+    const validationError = phase === 'form' && (errorKind === 'validation' || errorKind === 'card');
     stageForm.hidden = phase !== 'form';
     ready.hidden = phase !== 'ready';
 
@@ -266,7 +272,9 @@ registerScreen('subasta-config', () => {
 
     statusLine.hidden = !errorKind;
     statusText.textContent =
-      errorKind === 'validation' ? ERROR_COPY : errorKind === 'server' ? errorMessage : ERROR_COPY;
+      errorKind === 'validation' ? ERROR_COPY
+        : errorKind === 'card' ? CARD_WARNING
+          : errorKind === 'server' ? errorMessage : ERROR_COPY;
 
     if (phase === 'generating') {
       cta.disabled = true;
@@ -289,6 +297,8 @@ registerScreen('subasta-config', () => {
       statusMsg.textContent = `Catálogo listo. ${secretCountText(generatedCount)} en el tablero.`;
     } else if (phase === 'generating') {
       statusMsg.textContent = 'Creando el catálogo. Puede tardar hasta un minuto.';
+    } else if (errorKind === 'card') {
+      statusMsg.textContent = `Error: ${CARD_WARNING}`;
     } else if (validationError) {
       statusMsg.textContent = 'Error: escribe un tema de al menos 3 letras.';
     } else if (errorKind === 'server') {
@@ -360,6 +370,12 @@ registerScreen('subasta-config', () => {
     return fnErr?.message ?? '';
   }
 
+  function blockCardLike() {
+    errorKind = 'card';
+    errorMessage = '';
+    paint();
+  }
+
   function onCta() {
     if (phase === 'ready') enterAuction();
     else if (phase === 'form') generate();
@@ -370,6 +386,11 @@ registerScreen('subasta-config', () => {
   async function generate() {
     if (busy || phase !== 'form' || left) return;
     const theme = input.value.trim();
+    if (isCardLike(theme)) {
+      blockCardLike();
+      input.focus?.();
+      return;
+    }
     if (!themeValid(theme)) {
       errorKind = 'validation';
       errorMessage = '';
@@ -519,7 +540,19 @@ registerScreen('subasta-config', () => {
 
   input.addEventListener('input', () => {
     updateCount();
+    const blocked = isCardLike(input.value);
+    if (phase === 'form' && blocked) {
+      if (errorKind !== 'card') blockCardLike();
+      return;
+    }
+    if (phase === 'form' && errorKind === 'card') {
+      clearError();
+      return;
+    }
     if (phase === 'form' && errorKind === 'validation' && themeValid(input.value)) clearError();
+  });
+  guardCardPaste(input, () => {
+    if (phase === 'form') blockCardLike();
   });
 
   input.addEventListener('keydown', (event) => {

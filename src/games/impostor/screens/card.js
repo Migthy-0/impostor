@@ -9,6 +9,7 @@ import { buildQuery, buildUrl, buildExactUrl, parseInfo, titleMatches, firstSent
 import { describeWord } from '../descriptions.js';
 import { englishName, fandomUrl, parseFandomImage } from '../fandom-image.js';
 import { pageTimeout, clearPageTimeout, pageInterval, clearPageInterval, onPageLeave } from '../../../shared/lifecycle.js';
+import { CARD_WARNING, guardCardPaste, isCardLike } from '../../../shared/text-privacy.js';
 import '../partida.css';
 
 /** Insert the centered screen title into the shared topbar when the DOM supports it. */
@@ -118,6 +119,10 @@ registerScreen('card', () => {
 
     /** Write the room config (category only changes), then deal with it. */
     const redealWith = async (nextConfig, busyBtn) => {
+      if (isCardLike(nextConfig?.custom_category)) {
+        showError(CARD_WARNING);
+        return;
+      }
       setBusy(true);
       redealing = true;
       err.hidden = true;
@@ -164,7 +169,8 @@ registerScreen('card', () => {
     });
 
     // AI: the word comes from a topic the host writes (min 2 letters, server rule).
-    const aiInput = el('input', { class: 'redeal-input', type: 'text', maxlength: '40', placeholder: 'Tema, ej. animales marinos', autocomplete: 'off' });
+    const aiInput = el('input', { class: 'redeal-input', type: 'text', inputmode: 'text', maxlength: '40', placeholder: 'Tema, ej. animales marinos', autocomplete: 'off' });
+    guardCardPaste(aiInput, () => showError(CARD_WARNING));
     const aiSend = el('button', { class: 'btn primary redeal-btn', type: 'button' }, 'Repartir con tema');
     // Difficulty traffic light, same markup and classes as the initial config.
     let aiLevel = 'easy';
@@ -196,6 +202,7 @@ registerScreen('card', () => {
     };
     aiSend.onclick = () => {
       const topic = aiInput.value.trim();
+      if (isCardLike(topic)) return showError(CARD_WARNING);
       if (topic.length < 2) return showError('Escribe un tema de al menos 2 letras.');
       redealWith({ category: 'custom', custom_category: topic, custom_level: aiLevel }, aiSend);
     };

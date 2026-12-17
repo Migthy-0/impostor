@@ -1,6 +1,7 @@
 import { test, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
+import { CARD_WARNING } from '../src/shared/text-privacy.js';
 
 /**
  * Mounts the real src/games/subasta/screens/subasta-config.js with a tiny
@@ -566,6 +567,38 @@ test('config screen renders the cartelera layout with exact copy and no IA or ro
 
   assert.equal(byId(root, 'ready').hidden, true);
   assert.equal(norm(textOf(byId(root, 'status-msg'))), 'Configurar subasta. Escribe un tema para armar el catálogo.');
+});
+
+test('topic input is text with inputmode and blocks card-like pastes and themes before saving or generating', async () => {
+  const root = await mount();
+  const input = byId(root, 'tema');
+  assert.equal(input.getAttribute('type'), 'text');
+  assert.equal(input.getAttribute('inputmode'), 'text');
+  assert.equal(input.getAttribute('autocomplete'), 'off');
+
+  let prevented = 0;
+  input.dispatchEvent({
+    type: 'paste',
+    clipboardData: { getData: () => '4111 1111 1111 1111' },
+    preventDefault() { prevented += 1; this.defaultPrevented = true; },
+  });
+  assert.equal(prevented, 1, 'card-like paste must be cancelled before truncation');
+  assert.equal(input.value, '');
+  assert.equal(byId(root, 'status-line').hidden, false);
+  assert.equal(norm(textOf(byId(root, 'status-line'))), CARD_WARNING);
+  assert.equal(norm(textOf(byId(root, 'tema-help'))), CARD_WARNING);
+
+  setInput(input, '4111-1111-1111-1111');
+  byId(root, 'generar').dispatchEvent({ type: 'click' });
+  await flush();
+  assert.equal(m.supabase.roomUpdates.length, 0, 'card-like theme must never reach room storage');
+  assert.equal(m.supabase.invokeCalls.length, 0, 'card-like theme must never generate a catalog');
+  assert.equal(input.getAttribute('aria-invalid'), 'true');
+  assert.equal(norm(textOf(byId(root, 'status-line'))), CARD_WARNING);
+
+  setInput(input, 'Ale123 Jugador99 Migthy-0');
+  assert.equal(byId(root, 'status-line').hidden, true);
+  assert.equal(input.getAttribute('aria-invalid'), null);
 });
 
 test('character counter updates live and chips fill the theme, clear the error and focus the input', async () => {
