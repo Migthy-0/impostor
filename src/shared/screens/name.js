@@ -8,6 +8,7 @@ import { avatarPicker } from '../components/avatar-picker.js';
 import { isOutdated, OUTDATED_MSG } from '../version.js';
 import { MAX_PLAYERS, demoTickets } from '../rooms-list.js';
 import { joinRoom, hostRoom } from './join.js';
+import { CARD_WARNING, guardCardPaste, isCardLike } from '../text-privacy.js';
 
 /** Dev-only (?demo=rooms): lets the cartelera demo walk into the name screen
  *  without ever calling Supabase. Stripped from production builds. */
@@ -27,9 +28,11 @@ registerScreen('name', ({ mode, roomCode, returnTo, message } = {}) => {
     class: 'name-input',
     id: 'name-input',
     type: 'text',
+    inputmode: 'text',
     maxlength: 16,
     placeholder: 'Tu nombre',
-    autocomplete: 'off',
+    autocomplete: 'nickname',
+    name: 'player-nickname',
     enterkeyhint: 'go',
     value: isEdit ? (saved?.name ?? loadName()) : loadName() || state.playerName || '',
   });
@@ -168,11 +171,20 @@ registerScreen('name', ({ mode, roomCode, returnTo, message } = {}) => {
   const initialMessage = typeof message === 'string' ? message.trim() : '';
   if (initialMessage) fail(initialMessage, /ya está en la sala/i.test(initialMessage));
 
+  guardCardPaste(input, () => {
+    fail(CARD_WARNING, true);
+  });
+
   const next = async () => {
     if (busy) return;
     const name = input.value.trim();
     if (!name) {
       fail('Escribe tu nombre para continuar', true);
+      input.focus();
+      return;
+    }
+    if (isCardLike(input.value) || isCardLike(name)) {
+      fail(CARD_WARNING, true);
       input.focus();
       return;
     }

@@ -121,3 +121,48 @@ test('saving a new name and icon updates the identity used for one-tap joins', (
   saveAvatar('skull', s);
   assert.deepEqual(savedIdentity(s), { name: 'Nuevo', avatar: 'skull' });
 });
+
+test('a card-like number is never stored and never overwrites a saved name', () => {
+  const cards = [
+    '4111 1111 1111 1111',
+    '4111-1111-1111-1111',
+    '4111111111111111',
+    '0000 0000 0000',
+    'Tema 4111 1111 1111 fin',
+  ];
+  for (const card of cards) {
+    const fresh = memory();
+    saveName(card, fresh);
+    assert.equal(loadName(fresh), '');
+    assert.equal(fresh.getItem('impostor:name'), null);
+
+    const s = memory();
+    saveName('Ale', s);
+    saveName(card, s);
+    assert.equal(loadName(s), 'Ale');
+    assert.equal(s.getItem('impostor:name'), 'Ale');
+  }
+});
+
+test('a pre-existing card-like stored name is ignored by loadName and savedIdentity', () => {
+  for (const card of [
+    '4111 1111 1111 1111',
+    '4111-1111-1111-1111',
+    '4111111111111111',
+    '0000 0000 0000 0000',
+  ]) {
+    const s = memory();
+    s.setItem('impostor:name', card);
+    assert.equal(loadName(s), '');
+    assert.equal(savedIdentity(s), null);
+  }
+});
+
+test('names with digits that are not card-like are preserved', () => {
+  for (const name of ['Ale123', 'Jugador99', 'Migthy-0']) {
+    const s = memory();
+    saveName(name, s);
+    assert.equal(loadName(s), name);
+    assert.deepEqual(savedIdentity(s), { name, avatar: AVATAR_IDS[0] });
+  }
+});

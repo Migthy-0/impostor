@@ -2,6 +2,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
+import { CARD_WARNING } from '../src/shared/text-privacy.js';
 
 /**
  * Renamining yourself inside the waiting lobby: migration 0029 (a narrow
@@ -663,7 +664,10 @@ test('tapping own card opens edit mode with input, live counter, confirm/cancel 
   assert.ok(input, 'inline input missing');
   assert.equal(input.value, 'Alex', 'input is prefilled with the current name');
   assert.equal(input.getAttribute('maxlength'), '16');
-  assert.equal(input.getAttribute('autocomplete'), 'off');
+  assert.equal(input.getAttribute('type'), 'text');
+  assert.equal(input.getAttribute('inputmode'), 'text');
+  assert.equal(input.getAttribute('autocomplete'), 'nickname');
+  assert.equal(input.getAttribute('name'), 'player-nickname');
   assert.equal(input.getAttribute('autocapitalize'), 'none');
   assert.equal(input.getAttribute('placeholder'), 'Tu nombre');
   assert.equal(doc.activeElement, input, 'input autofocuses');
@@ -873,6 +877,89 @@ test('an empty name cannot be saved: no RPC, edit mode stays with a calm gold me
   await settle();
   assert.equal(m.supabase.rpcCalls.length, before);
   assert.ok(editingCard(tree));
+});
+
+test('card-like rename values are blocked without RPC, state, storage or echoing them', async () => {
+  m.supabase.initialRoom = ROOM();
+  m.supabase.initialPlayers = PLAYERS;
+  const tree = mountLobby();
+  await settle();
+
+  ownButton(tree).dispatchEvent({ type: 'click' });
+  for (const card of ['4111 1111 1111 1111', '4111-1111-1111-1111']) {
+    const input = editInput(tree);
+    input.value = card;
+    input.dispatchEvent({ type: 'input' });
+    findAll(tree, (n) => n.tag === 'button' && n.getAttribute('aria-label') === 'Guardar nombre')[0]
+      .dispatchEvent({ type: 'click' });
+    await settle();
+
+    assert.equal(m.supabase.rpcCalls.length, 0, 'card-like name never reaches the RPC');
+    assert.equal(editingCard(tree).getAttribute('data-state'), 'error');
+    const status = editStatus(tree);
+    assert.equal(textOf(status).trim(), CARD_WARNING);
+    assert.doesNotMatch(textOf(status), /4111|1111/);
+    assert.equal(editInput(tree).getAttribute('aria-invalid'), 'true');
+    assert.equal(m.state.playerName, 'Alex');
+    assert.equal(globalThis.localStorage.getItem('impostor:name'), null);
+  }
+
+  const input = editInput(tree);
+  input.value = '4111 1111 1111 1111';
+  input.dispatchEvent({ type: 'input' });
+  input.dispatchEvent({ type: 'keydown', key: 'Enter' });
+  await settle();
+  assert.equal(m.supabase.rpcCalls.length, 0, 'Enter also blocks a card-like name');
+  assert.equal(m.state.playerName, 'Alex');
+});
+
+test('card-like paste and beforeinput are prevented on the lobby rename input', async () => {
+  m.supabase.initialRoom = ROOM();
+  m.supabase.initialPlayers = PLAYERS;
+  const tree = mountLobby();
+  await settle();
+
+  ownButton(tree).dispatchEvent({ type: 'click' });
+  const input = editInput(tree);
+  const card = '4111 1111 1111 1111';
+  let prevented = false;
+  input.dispatchEvent({
+    type: 'paste',
+    clipboardData: { getData: () => card },
+    preventDefault() { prevented = true; },
+  });
+  assert.equal(prevented, true);
+  assert.equal(textOf(editStatus(tree)).trim(), CARD_WARNING);
+  assert.doesNotMatch(textOf(editStatus(tree)), /4111|1111/);
+
+  let beforePrevented = false;
+  input.dispatchEvent({
+    type: 'beforeinput',
+    data: 'Ale123',
+    preventDefault() { beforePrevented = true; },
+  });
+  assert.equal(beforePrevented, false, 'ordinary names are not intercepted');
+});
+
+test('a lobby rename to a name with permissive digits still saves', async () => {
+  m.supabase.initialRoom = ROOM();
+  m.supabase.initialPlayers = PLAYERS;
+  const tree = mountLobby();
+  await settle();
+
+  ownButton(tree).dispatchEvent({ type: 'click' });
+  const input = editInput(tree);
+  input.value = 'Migthy-0';
+  input.dispatchEvent({ type: 'input' });
+  findAll(tree, (n) => n.tag === 'button' && n.getAttribute('aria-label') === 'Guardar nombre')[0]
+    .dispatchEvent({ type: 'click' });
+  await settle();
+
+  assert.deepEqual(m.supabase.rpcCalls, [
+    { name: 'rename_player', args: { p_code: 'CODE', p_name: 'Migthy-0', p_avatar: 'star' } },
+  ]);
+  assert.equal(m.state.playerName, 'Migthy-0');
+  assert.equal(globalThis.localStorage.getItem('impostor:name'), 'Migthy-0');
 });
 
 test('lobby never writes players directly from the client after this change', async () => {

@@ -3,6 +3,7 @@
 // account. The room session is wiped on leave; these keys are deliberately
 // separate.
 import { normalizeAvatar, AVATAR_IDS } from './avatars.js';
+import { isCardLike } from './text-privacy.js';
 
 const NAME_KEY = 'impostor:name';
 const AVATAR_KEY = 'impostor:avatar';
@@ -18,15 +19,20 @@ const defaultStorage = () => {
 
 export function loadName(storage = defaultStorage()) {
   try {
-    return (storage?.getItem(NAME_KEY) ?? '').slice(0, MAX_NAME);
+    const raw = String(storage?.getItem(NAME_KEY) ?? '');
+    if (isCardLike(raw)) return '';
+    const clean = raw.slice(0, MAX_NAME);
+    return isCardLike(clean) ? '' : clean;
   } catch {
     return '';
   }
 }
 
 export function saveName(name, storage = defaultStorage()) {
-  const clean = String(name ?? '').trim().slice(0, MAX_NAME).trim();
+  const raw = String(name ?? '');
+  const clean = raw.trim().slice(0, MAX_NAME).trim();
   if (!clean) return;
+  if (isCardLike(raw) || isCardLike(clean)) return;
   try {
     storage?.setItem(NAME_KEY, clean);
   } catch {

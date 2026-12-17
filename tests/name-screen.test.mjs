@@ -696,6 +696,140 @@ test('joining a Basta room keeps state.game as basta', async () => {
   assert.equal(m.state.game, 'basta');
 });
 
+test('name input asks the keyboard for text/nickname hints and keeps the 16-char limit', () => {
+  for (const params of [{ mode: 'host' }, { mode: 'edit' }]) {
+    const tree = m.screens['name'](params);
+    const input = findAll(tree, (n) => n.tag === 'input')[0];
+    assert.equal(input.getAttribute('type'), 'text');
+    assert.equal(input.getAttribute('inputmode'), 'text');
+    assert.equal(input.getAttribute('autocomplete'), 'nickname');
+    assert.equal(input.getAttribute('name'), 'player-nickname');
+    assert.equal(input.getAttribute('maxlength'), '16');
+    assert.equal(input.getAttribute('placeholder'), 'Tu nombre');
+  }
+});
+
+test('card-like numbers are blocked on submit without storing, sending or echoing them', async () => {
+  for (const card of ['4111 1111 1111 1111', '4111-1111-1111-1111']) {
+    const tree = m.screens['name']({ mode: 'host' });
+    const input = findAll(tree, (n) => n.tag === 'input')[0];
+    input.value = card;
+    input.dispatchEvent({ type: 'input' });
+    const submit = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Continuar'))[0];
+    submit.dispatchEvent({ type: 'click' });
+    await settle();
+
+    const status = findAll(tree, (n) => hasClass(n, 'status-line'))[0];
+    assert.match(textOf(status), /Por seguridad, no escribas números de tarjeta aquí\./);
+    assert.doesNotMatch(textOf(status), /4111|1111/);
+    assert.equal(findAll(tree, (n) => hasClass(n, 'name-ticket'))[0].getAttribute('data-state'), 'error');
+    assert.equal(input.getAttribute('aria-invalid'), 'true');
+    assert.deepEqual(m.savedNames, []);
+    assert.equal(m.storedName, '');
+    assert.equal(m.identityCalls, 0);
+    assert.equal(m.supabase.rooms.inserts.length, 0);
+    assert.equal(m.supabase.players.inserts.length, 0);
+    assert.equal(m.supabase.rpcCalls.length, 0);
+    assert.equal(m.saveSessionCalls, 0);
+    assert.deepEqual(m.goCalls, []);
+  }
+});
+
+test('card-like edit and join names are blocked before saving or joining', async () => {
+  m.storedName = 'Mari';
+  m.storedAvatar = 'cat';
+  const card = '0000 0000 0000';
+
+  const editTree = m.screens['name']({ mode: 'edit' });
+  const editInput = findAll(editTree, (n) => n.tag === 'input')[0];
+  editInput.value = card;
+  editInput.dispatchEvent({ type: 'input' });
+  findAll(editTree, (n) => n.tag === 'button' && textOf(n).includes('Continuar'))[0]
+    .dispatchEvent({ type: 'click' });
+  await settle();
+  assert.match(textOf(findAll(editTree, (n) => hasClass(n, 'status-line'))[0]), /Por seguridad/);
+  assert.equal(m.storedName, 'Mari');
+  assert.deepEqual(m.savedNames, []);
+  assert.deepEqual(m.goCalls, []);
+  assert.deepEqual(m.navigateCalls, []);
+
+  m.supabase.rooms.data = { host_id: 'p-host', state: 'lobby', config: { game: 'impostor' } };
+  m.supabase.players.data = [{ id: 'p-host', name: 'Mari' }];
+  const joinTree = m.screens['name']({ mode: 'join', roomCode: 'ABCD' });
+  await settle();
+  const joinInput = findAll(joinTree, (n) => n.tag === 'input')[0];
+  joinInput.value = card;
+  joinInput.dispatchEvent({ type: 'input' });
+  findAll(joinTree, (n) => n.tag === 'button' && textOf(n).includes('Continuar'))[0]
+    .dispatchEvent({ type: 'click' });
+  await settle();
+  assert.match(textOf(findAll(joinTree, (n) => hasClass(n, 'status-line'))[0]), /Por seguridad/);
+  assert.equal(m.supabase.rpcCalls.length, 0);
+  assert.equal(m.identityCalls, 0);
+  assert.equal(m.storedName, 'Mari');
+  assert.deepEqual(m.goCalls, []);
+});
+
+test('card-like paste and beforeinput are prevented on the name input with the warning', () => {
+  const tree = m.screens['name']({ mode: 'host' });
+  const input = findAll(tree, (n) => n.tag === 'input')[0];
+  input.value = 'Mari';
+  const card = '4111 1111 1111 1111';
+
+  let pastePrevented = false;
+  input.dispatchEvent({
+    type: 'paste',
+    clipboardData: { getData: () => card },
+    preventDefault() { pastePrevented = true; },
+  });
+  assert.equal(pastePrevented, true);
+  const status = findAll(tree, (n) => hasClass(n, 'status-line'))[0];
+  assert.match(textOf(status), /Por seguridad, no escribas números de tarjeta aquí\./);
+  assert.doesNotMatch(textOf(status), /4111|1111/);
+  assert.equal(input.value, 'Mari', 'blocked paste does not change the field');
+
+  input.value = 'Mari';
+  input.dispatchEvent({ type: 'input' });
+  let beforePrevented = false;
+  input.dispatchEvent({
+    type: 'beforeinput',
+    data: card,
+    preventDefault() { beforePrevented = true; },
+  });
+  assert.equal(beforePrevented, true);
+  assert.match(textOf(findAll(tree, (n) => hasClass(n, 'status-line'))[0]), /Por seguridad/);
+
+  let allowedPrevented = false;
+  input.dispatchEvent({
+    type: 'beforeinput',
+    data: 'Ale123',
+    preventDefault() { allowedPrevented = true; },
+  });
+  assert.equal(allowedPrevented, false, 'ordinary names are not intercepted');
+});
+
+test('names with non-card digits like Ale123, Jugador99 and Migthy-0 still submit', async () => {
+  for (const validName of ['Ale123', 'Jugador99', 'Migthy-0']) {
+    m.savedNames.length = 0;
+    m.storedName = '';
+    m.goCalls.length = 0;
+    m.identityCalls = 0;
+    m.supabase.rooms = { data: null, error: null, insertError: null, inserts: [] };
+    m.supabase.players = { data: [], error: null, insertError: null, inserts: [] };
+    m.supabase.rpcCalls.length = 0;
+    const tree = m.screens['name']({ mode: 'host' });
+    const input = findAll(tree, (n) => n.tag === 'input')[0];
+    input.value = validName;
+    input.dispatchEvent({ type: 'input' });
+    findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('Continuar'))[0]
+      .dispatchEvent({ type: 'click' });
+    await settle();
+    assert.deepEqual(m.savedNames, [validName]);
+    assert.equal(m.supabase.players.inserts[0].name, validName);
+    assert.deepEqual(m.goCalls, [{ name: 'lobby', params: {} }]);
+  }
+});
+
 test('after editing, one-tap join uses the new name and icon', async () => {
   m.storedName = 'Mari';
   m.storedAvatar = 'cat';

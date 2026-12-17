@@ -18,6 +18,7 @@ import { loadLastTheme, saveLastTheme } from '../../games/impostor/last-theme.js
 import { startRound } from '../../games/impostor/start-round.js';
 import { MAX_PLAYERS } from '../rooms-list.js';
 import { saveName, saveAvatar } from '../saved-name.js';
+import { CARD_WARNING, guardCardPaste, isCardLike } from '../text-privacy.js';
 
 const GAME_LABELS = { impostor: 'Impostor', subasta: 'Subasta', basta: 'Basta' };
 const MIN_TO_START = MIN_PLAYERS;
@@ -440,9 +441,11 @@ registerScreen('lobby', () => {
       class: 'player-ticket__edit-input',
       id: 'lobby-name-input',
       type: 'text',
+      inputmode: 'text',
       maxlength: 16,
       placeholder: 'Tu nombre',
-      autocomplete: 'off',
+      autocomplete: 'nickname',
+      name: 'player-nickname',
       autocapitalize: 'none',
       autocorrect: 'off',
       spellcheck: 'false',
@@ -525,6 +528,13 @@ registerScreen('lobby', () => {
         row.setAttribute('data-state', 'ok');
         msg.replaceChildren();
       }
+    });
+    guardCardPaste(input, () => {
+      editError = CARD_WARNING;
+      input.setAttribute('aria-invalid', 'true');
+      input.setAttribute('aria-describedby', 'lobby-name-msg');
+      row.setAttribute('data-state', 'error');
+      msg.replaceChildren(icons.alert('ic'), el('span', {}, CARD_WARNING));
     });
     input.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') {
@@ -823,6 +833,12 @@ registerScreen('lobby', () => {
     editDraft = raw;
     if (!name) {
       editError = 'Escribe tu nombre para continuar';
+      render();
+      editInputEl?.focus?.();
+      return;
+    }
+    if (isCardLike(raw) || isCardLike(name)) {
+      editError = CARD_WARNING;
       render();
       editInputEl?.focus?.();
       return;

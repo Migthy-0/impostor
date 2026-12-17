@@ -6,6 +6,7 @@ import { loadName, saveName, loadAvatar, savedIdentity } from '../saved-name.js'
 import { AVATAR_IDS, normalizeAvatar } from '../avatars.js';
 import { isOutdated, OUTDATED_MSG } from '../version.js';
 import { MAX_PLAYERS } from '../rooms-list.js';
+import { CARD_WARNING, isCardLike } from '../text-privacy.js';
 
 const TAKEN_MSG = 'Ese nombre ya está en la sala. Elige otro.';
 const GONE_MSG = 'Esa sala ya no existe.';
@@ -39,9 +40,13 @@ function rpcFailure(error) {
  */
 export async function joinRoom({ roomCode, playerName, avatar } = {}) {
   const code = String(roomCode ?? '').trim().toUpperCase();
-  const name = String(playerName ?? '').trim();
+  const rawName = String(playerName ?? '');
+  const name = rawName.trim();
   if (code.length !== 4) return { ok: false, kind: 'gone', message: GONE_MSG };
   if (!name) return { ok: false, kind: 'name', message: 'Escribe tu nombre para continuar' };
+  if (isCardLike(rawName) || isCardLike(name)) {
+    return { ok: false, kind: 'name', message: CARD_WARNING };
+  }
 
   if (await isOutdated()) {
     return { ok: false, kind: 'outdated', message: OUTDATED_MSG };
@@ -104,8 +109,12 @@ export async function joinRoom({ roomCode, playerName, avatar } = {}) {
  * screen's host path and the game home's one-tap create with a saved name.
  */
 export async function createRoom({ playerName, avatar, game } = {}) {
-  const name = String(playerName ?? '').trim();
+  const rawName = String(playerName ?? '');
+  const name = rawName.trim();
   if (!name) return { ok: false, kind: 'name', message: 'Escribe tu nombre para continuar' };
+  if (isCardLike(rawName) || isCardLike(name)) {
+    return { ok: false, kind: 'name', message: CARD_WARNING };
+  }
 
   if (await isOutdated()) {
     return { ok: false, kind: 'outdated', message: OUTDATED_MSG };
@@ -203,9 +212,14 @@ registerScreen('join', ({ roomCode } = {}) => {
     }
 
     const saved = savedIdentity();
-    const name = String(nameOverride ?? state.playerName ?? saved?.name ?? loadName()).trim();
+    const rawName = String(nameOverride ?? state.playerName ?? saved?.name ?? loadName());
+    const name = rawName.trim();
     if (!name) {
       go('name', { mode: 'join', roomCode: code });
+      return;
+    }
+    if (isCardLike(rawName) || isCardLike(name)) {
+      go('name', { mode: 'join', roomCode: code, message: CARD_WARNING });
       return;
     }
 
