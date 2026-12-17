@@ -2,6 +2,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
+import { CARD_WARNING } from '../src/shared/text-privacy.js';
 
 /**
  * Mounts the real Basta online round screens (basta-play + basta-result) in
@@ -559,6 +560,48 @@ test('basta-play shows a calm live hint when a filled answer does not start with
   assert.equal(hint.hidden, true, 'accents and lowercase still count as starting with A');
   fill(input, '  avión ');
   assert.equal(hint.hidden, true, 'outer spaces are ignored');
+});
+
+test('S1/S2: basta-play requests text, blocks card-like paste/beforeinput and drops card drafts without echo', async () => {
+  m.supabase.room = ROOM();
+  m.storage.setItem('basta:draft:B4ST:u1', JSON.stringify({
+    nombre: '0000 0000 0000 0000',
+    apellido: 'Jugador99',
+  }));
+  const tree = m.screens['basta-play']();
+  await settle();
+  const inputs = inputsOf(tree);
+  for (const input of inputs) {
+    assert.equal(input.getAttribute('type'), 'text');
+    assert.equal(input.getAttribute('inputmode'), 'text');
+    assert.equal(input.getAttribute('autocomplete'), 'off');
+  }
+  assert.equal(inputs[0].value, '');
+  assert.equal(inputs[1].value, 'Jugador99');
+  assert.doesNotMatch(renderedStrings(tree), /0000/);
+
+  const input = inputs[0];
+  fill(input, 'Migthy-0');
+  let prevented = 0;
+  for (const type of ['paste', 'beforeinput']) {
+    const event = { type, preventDefault() { prevented += 1; } };
+    if (type === 'paste') event.clipboardData = { getData: () => '0000-0000-0000-0000' };
+    else event.data = '0000-0000-0000-0000';
+    input.dispatchEvent(event);
+  }
+  assert.equal(prevented, 2);
+  assert.equal(input.value, 'Migthy-0');
+  assert.match(renderedStrings(tree), new RegExp(CARD_WARNING));
+  assert.doesNotMatch(renderedStrings(tree), /0000/);
+
+  runTimeouts();
+  await settle();
+  const saves = m.supabase.rpcCalls.filter((c) => c.name === 'basta_answer');
+  const last = saves.at(-1);
+  assert.equal(last.args.p_answers.nombre, 'Migthy-0');
+  assert.equal(last.args.p_answers.apellido, 'Jugador99');
+  assert.doesNotMatch(JSON.stringify(m.storage.snapshot()), /0000/);
+  assert.doesNotMatch(JSON.stringify(m.supabase.rpcCalls), /0000/);
 });
 
 test('basta-play debounces saves, flushes on blur, keeps a local draft and restores it after reload', async () => {

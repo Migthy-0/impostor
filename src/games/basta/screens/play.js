@@ -20,6 +20,7 @@ import {
 import { ALL } from '../categories.js';
 import { MODES, DEFAULT_MODE, isMode } from '../modes.js';
 import { startsWithLetter } from '../basta.js';
+import { CARD_WARNING, guardCardPaste, isCardLike } from '../../../shared/text-privacy.js';
 import { createCurtain } from './curtain.js';
 import './play.css';
 
@@ -99,11 +100,13 @@ function readDraft(code, playerId, categories) {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return restore;
     for (const key of categories) {
       if (typeof parsed[key] === 'string') {
+        if (isCardLike(parsed[key])) continue;
         restore[key] = parsed[key].slice(0, MAX_ANSWER);
       }
     }
   } catch {
     // A broken/blocked storage just starts with an empty sheet.
+    return restore;
   }
   return restore;
 }
@@ -161,6 +164,7 @@ registerScreen('basta-play', () => {
   let deadlineAt = null;
   let answersHidden = false;
   let saveErrorText = '';
+  let cardWarning = false;
 
   const initialConfig = roomRow?.config ?? state.room?.config ?? {};
   let modeKey = isMode(initialConfig.basta_mode) ? initialConfig.basta_mode : DEFAULT_MODE;
@@ -237,6 +241,7 @@ registerScreen('basta-play', () => {
         class: 'basta-answer basta-play-input',
         id: inputId,
         type: 'text',
+        inputmode: 'text',
         maxlength: String(MAX_ANSWER),
         placeholder: `Con ${letter || '…'}…`,
         autocomplete: 'off',
@@ -246,8 +251,9 @@ registerScreen('basta-play', () => {
         enterkeyhint: index === categories.length - 1 ? 'done' : 'next',
         'aria-describedby': hintId,
         oninput: () => onInput(key),
-        onblur: () => flushSave(),
+        onblur: () => onBlur(key),
       });
+      guardCardPaste(input, () => rejectCardAnswer(key, input));
       input.value = answers[key] ?? '';
       const hint = el(
         'p',
@@ -385,12 +391,28 @@ registerScreen('basta-play', () => {
     return marked || closing || busy !== null;
   }
 
+  function paintStatus() {
+    const message = cardWarning ? CARD_WARNING : saveErrorText;
+    statusText.textContent = message;
+    setHidden(statusLine, !message);
+    if (message) statusMsg.textContent = message;
+  }
+
   function setSaveError(message) {
     const calm = message ? saveErrorMessage(message) : '';
     saveErrorText = calm;
-    statusText.textContent = calm;
-    setHidden(statusLine, !calm);
-    if (calm) statusMsg.textContent = calm;
+    paintStatus();
+  }
+
+  function showCardWarning() {
+    cardWarning = true;
+    paintStatus();
+  }
+
+  function clearCardWarning() {
+    if (!cardWarning) return;
+    cardWarning = false;
+    paintStatus();
   }
 
   function paintHint(key) {
@@ -503,9 +525,11 @@ registerScreen('basta-play', () => {
       const restored = readDraft(code, state.playerId, nextCategories);
       const merged = {};
       for (const key of nextCategories) {
-        merged[key] = typeof prior?.[key] === 'string' && prior[key].trim() !== ''
+        const priorValue = typeof prior?.[key] === 'string' && !isCardLike(prior[key])
           ? prior[key]
-          : (restored[key] ?? '');
+          : '';
+        const restoredValue = restored[key] ?? '';
+        merged[key] = priorValue.trim() !== '' ? priorValue : restoredValue;
       }
       categories = nextCategories;
       answers = merged;
@@ -524,7 +548,8 @@ registerScreen('basta-play', () => {
   function snapshotAnswers() {
     const out = {};
     for (const key of categories) {
-      out[key] = typeof answers[key] === 'string' ? answers[key] : '';
+      const value = typeof answers[key] === 'string' ? answers[key] : '';
+      out[key] = isCardLike(value) ? '' : value;
     }
     return out;
   }
@@ -677,13 +702,46 @@ registerScreen('basta-play', () => {
     persist(snapshotAnswers(), false);
   }
 
+  function rejectCardAnswer(key, input) {
+    const inputEl = input ?? inputByKey.get(key);
+    const current = typeof answers[key] === 'string' && !isCardLike(answers[key]) ? answers[key] : '';
+    answers[key] = current;
+    if (inputEl) inputEl.value = current;
+    showCardWarning();
+    paintHint(key);
+  }
+
+  function scrubCardAnswers() {
+    for (const key of categories) {
+      const input = inputByKey.get(key);
+      if (isCardLike(String(input?.value ?? '')) || isCardLike(answers[key])) {
+        rejectCardAnswer(key, input);
+      }
+    }
+  }
+
+  function onBlur(key) {
+    const input = inputByKey.get(key);
+    if (input && isCardLike(String(input.value ?? ''))) {
+      rejectCardAnswer(key, input);
+      return;
+    }
+    flushSave();
+  }
+
   function onInput(key) {
     const input = inputByKey.get(key);
     if (inputsLocked()) {
       if (input) input.value = answers[key] ?? '';
       return;
     }
-    answers[key] = String(input?.value ?? '');
+    const raw = String(input?.value ?? '');
+    if (isCardLike(raw)) {
+      rejectCardAnswer(key, input);
+      return;
+    }
+    clearCardWarning();
+    answers[key] = raw;
     writeDraft(code, state.playerId, answers);
     paintHint(key);
     paintFinish();
@@ -717,6 +775,7 @@ registerScreen('basta-play', () => {
       clearSaveTimer();
       setSaveError('');
       paintAll();
+      scrubCardAnswers();
       const result = await persist(snapshotAnswers(), true);
       if (gone) return;
       busy = null;

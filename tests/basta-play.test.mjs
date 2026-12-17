@@ -2,6 +2,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
+import { CARD_WARNING } from '../src/shared/text-privacy.js';
 
 /**
  * Focused Basta play-screen client tests (S1-S4): BASTA mark/unlock with
@@ -995,6 +996,99 @@ test('S4: leaving while the curtain is closing cancels timers, channel and pendi
   curtainTimer.fn();
   await settle();
   assert.deepEqual(m.goCalls, [{ name: 'home', params: {} }], 'stale curtain callback is ignored');
+});
+
+test('S1/S2: answer inputs request plain text and block card-like values before drafts or saves', async () => {
+  const card = '0000 0000 0000 0000';
+  const digits = '000000000000';
+  m.supabase.room = ROOM();
+  const tree = m.screens['basta-play']();
+  await settle();
+  const inputs = inputsOf(tree);
+  for (const input of inputs) {
+    assert.equal(input.getAttribute('type'), 'text');
+    assert.equal(input.getAttribute('inputmode'), 'text');
+    assert.equal(input.getAttribute('autocomplete'), 'off');
+  }
+
+  fill(inputs[0], 'Ale123');
+  runPendingTimeouts();
+  await settle();
+  let saves = m.supabase.rpcCalls.filter((c) => c.name === 'basta_answer');
+  assert.equal(saves.at(-1).args.p_answers.nombre, 'Ale123');
+
+  let prevented = false;
+  inputs[0].dispatchEvent({
+    type: 'paste',
+    clipboardData: { getData: () => card },
+    preventDefault() { prevented = true; },
+  });
+  assert.equal(prevented, true, 'card-like paste is prevented before insertion');
+  assert.equal(inputs[0].value, 'Ale123');
+  assert.match(norm(textOf(tree)), new RegExp(CARD_WARNING));
+  assert.doesNotMatch(norm(textOf(tree)), /0000/);
+
+  fill(inputs[0], card);
+  assert.equal(inputs[0].value, 'Ale123', 'valid prior answer survives a rejected card value');
+  fill(inputs[0], digits);
+  assert.equal(inputs[0].value, 'Ale123', '12-digit truncated card shape is also rejected');
+
+  fill(inputs[1], 'Jugador99');
+  fill(inputs[2], 'Migthy-0');
+  fill(inputs[3], card);
+  assert.equal(inputs[3].value, '', 'empty field stays empty after a card-like value');
+  runPendingTimeouts();
+  await settle();
+
+  inputs[0].value = card;
+  inputs[0].dispatchEvent({ type: 'blur' });
+  assert.equal(inputs[0].value, 'Ale123', 'blur reverts card-like autofill');
+
+  inputs[1].value = card;
+  click(buttonWithText(tree, 'BASTA')[0]);
+  await settle();
+  assert.equal(inputs[1].value, 'Jugador99', 'finish reverts card-like autofill');
+  const draftText = Object.values(m.storage.snapshot()).join(' ');
+  const rpcText = JSON.stringify(m.supabase.rpcCalls);
+  assert.doesNotMatch(draftText, /0000/);
+  assert.doesNotMatch(rpcText, /0000/);
+  saves = m.supabase.rpcCalls.filter((c) => c.name === 'basta_answer');
+  assert.equal(saves.at(-1).args.p_answers.nombre, 'Ale123');
+  assert.equal(saves.at(-1).args.p_answers.apellido, 'Jugador99');
+  assert.equal(saves.at(-1).args.p_answers.lugar, 'Migthy-0');
+  assert.equal(saves.at(-1).args.p_answers.fruto, '');
+});
+
+test('S2: restored drafts drop card-like answers while keeping valid ones', async () => {
+  const card = '0000 0000 0000 0000';
+  m.supabase.room = ROOM();
+  m.storage.setItem('basta:draft:B4ST:u1', JSON.stringify({
+    nombre: card,
+    apellido: 'Pérez',
+    lugar: '000000000000',
+    fruto: 'Fruta',
+  }));
+  const tree = m.screens['basta-play']();
+  await settle();
+  const inputs = inputsOf(tree);
+  assert.equal(inputs[0].value, '', 'card-like draft is not restored');
+  assert.equal(inputs[1].value, 'Pérez', 'valid draft stays');
+  assert.equal(inputs[2].value, '', 'truncated card draft is not restored');
+  assert.equal(inputs[3].value, 'Fruta');
+  assert.doesNotMatch(norm(textOf(tree)), /0000/);
+  assert.equal(JSON.parse(m.storage.getItem('basta:draft:B4ST:u1')).nombre, card, 'reading a draft does not rewrite storage');
+
+  click(buttonWithText(tree, 'BASTA')[0]);
+  await settle();
+  const saves = m.supabase.rpcCalls.filter((c) => c.name === 'basta_answer');
+  assert.deepEqual(saves.at(-1).args.p_answers, {
+    nombre: '',
+    apellido: 'Pérez',
+    lugar: '',
+    fruto: 'Fruta',
+    animal: '',
+    cosa: '',
+  });
 });
 
 test('CSS and curtain assets define metallic reduced-motion-safe styles', () => {

@@ -13,6 +13,7 @@ import {
   bannerRemaining,
   formatClock,
 } from './basta.js';
+import { CARD_WARNING, guardCardPaste, isCardLike } from '../../shared/text-privacy.js';
 import {
   MODES,
   MODE_LIST,
@@ -502,6 +503,15 @@ export function mountBasta(root, { demo = false, now = () => Date.now(), rng = M
 
   // ---- Round screen --------------------------------------------------------
 
+  function blockCardAnswer(key, input) {
+    const current = state?.answers?.[key];
+    const prior = typeof current === 'string' && !isCardLike(current) ? current : '';
+    if (input) input.value = prior;
+    if (state?.answers) state.answers[key] = prior;
+    if (refs) refs.cardWarning = true;
+    update();
+  }
+
   function buildAnswerRow(category, index, categories) {
     const inputId = `f-${category.key}`;
     const hintId = `hint-${category.key}`;
@@ -510,6 +520,7 @@ export function mountBasta(root, { demo = false, now = () => Date.now(), rng = M
       id: inputId,
       'data-cat': category.key,
       type: 'text',
+      inputmode: 'text',
       placeholder: `Con ${state.letter}…`,
       maxlength: '24',
       autocomplete: 'off',
@@ -518,8 +529,16 @@ export function mountBasta(root, { demo = false, now = () => Date.now(), rng = M
       enterkeyhint: index === categories.length - 1 ? 'done' : 'next',
       'aria-describedby': hintId,
       oninput: () => {
+        if (isCardLike(input.value)) {
+          blockCardAnswer(category.key, input);
+          return;
+        }
+        if (refs) refs.cardWarning = false;
         state.answers[category.key] = input.value;
         update();
+      },
+      onblur: () => {
+        if (isCardLike(input.value)) blockCardAnswer(category.key, input);
       },
       onkeydown: (event) => {
         if (event.key !== 'Enter') return;
@@ -529,6 +548,7 @@ export function mountBasta(root, { demo = false, now = () => Date.now(), rng = M
         else input.blur();
       },
     });
+    guardCardPaste(input, () => blockCardAnswer(category.key, input));
     input.value = state.answers[category.key] ?? '';
     const hint = el(
       'p',
@@ -555,7 +575,7 @@ export function mountBasta(root, { demo = false, now = () => Date.now(), rng = M
     stopTimer();
     view = 'round';
     rows = new Map();
-    refs = { rows, clock: null, clockText: null, banner: null };
+    refs = { rows, clock: null, clockText: null, banner: null, cardWarning: false };
 
     const topbarParts = buildTopbar();
     const head = el(
@@ -610,6 +630,10 @@ export function mountBasta(root, { demo = false, now = () => Date.now(), rng = M
         type: 'button',
         disabled: true,
         onclick: () => {
+          for (const category of state.categories) {
+            const entry = rows.get(category.key);
+            if (entry && isCardLike(entry.input.value)) blockCardAnswer(category.key, entry.input);
+          }
           if (!canCallBasta(state.answers, state.letter, state.categories)) return;
           state.finalSeconds = currentSeconds();
           state.ended = true;
@@ -654,7 +678,8 @@ export function mountBasta(root, { demo = false, now = () => Date.now(), rng = M
     }
     const ready = canCallBasta(state.answers, state.letter, state.categories);
     refs.bastaBtn.disabled = !ready;
-    if (ready) refs.dockHint.textContent = '¡Todo listo! Grita BASTA';
+    if (refs.cardWarning) refs.dockHint.textContent = CARD_WARNING;
+    else if (ready) refs.dockHint.textContent = '¡Todo listo! Grita BASTA';
     else if (missing === 1) refs.dockHint.textContent = 'Te falta 1 categoría';
     else if (missing > 1) refs.dockHint.textContent = `Faltan ${missing} categorías`;
     else refs.dockHint.textContent = `Revisa las respuestas: deben empezar con ${state.letter}`;

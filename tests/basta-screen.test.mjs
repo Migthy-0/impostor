@@ -7,6 +7,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
+import { CARD_WARNING } from '../src/shared/text-privacy.js';
 
 // ---- tiny fake DOM ---------------------------------------------------------
 
@@ -628,6 +629,53 @@ test('?demo behavior stays: the first round after Jugar shows the 10 s BASTA ban
   const banner = byClass(root, 'basta-banner')[0];
   assert.equal(banner.hidden, false);
   assert.match(banner.textContent, /¡Alguien gritó BASTA! Te quedan 10 s/);
+});
+
+test('S1/S2: offline answer inputs expect plain text and block card-like values with no echo', () => {
+  const card = '0000 0000 0000 0000';
+  const { root, controller } = mount({ seed: 41 });
+  startRound(root);
+  const { letter } = controller.getState();
+  const inputs = inputsOf(root);
+  for (const input of inputs) {
+    assert.equal(input.getAttribute('type'), 'text');
+    assert.equal(input.getAttribute('inputmode'), 'text');
+    assert.equal(input.getAttribute('autocomplete'), 'off');
+  }
+
+  fill(inputs[0], 'Ale123');
+  fill(inputs[1], 'Jugador99');
+  fill(inputs[2], 'Migthy-0');
+  assert.deepEqual(
+    inputs.slice(0, 3).map((input) => input.value),
+    ['Ale123', 'Jugador99', 'Migthy-0'],
+  );
+
+  let prevented = 0;
+  inputs[0].dispatchEvent({
+    type: 'paste',
+    clipboardData: { getData: () => card },
+    preventDefault() { prevented += 1; },
+  });
+  assert.equal(prevented, 1);
+  assert.equal(inputs[0].value, 'Ale123');
+  assert.match(root.textContent, new RegExp(CARD_WARNING));
+
+  fill(inputs[0], card);
+  assert.equal(inputs[0].value, 'Ale123', 'valid prior answer survives');
+  assert.equal(controller.getState().answers.nombre, 'Ale123');
+  assert.doesNotMatch(root.textContent, /0000/);
+
+  inputs[0].value = '000000000000';
+  inputs[0].dispatchEvent({ type: 'blur' });
+  assert.equal(inputs[0].value, 'Ale123', 'blur reverts card-like autofill');
+
+  inputs.forEach((input, index) => fill(input, `${letter}cosa${index}`));
+  inputs[4].value = '0000-0000-0000-0000';
+  bastaBtn(root).dispatchEvent({ type: 'click' });
+  assert.equal(controller.getState().screen, 'end');
+  assert.match(root.textContent, new RegExp(`${letter}cosa4`));
+  assert.doesNotMatch(root.textContent, /0000/);
 });
 
 test('round player copy contains no IA/AI mention', () => {
