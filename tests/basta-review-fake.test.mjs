@@ -14,6 +14,7 @@ import {
   rpcBastaSetScore,
   rpcBastaConfirmScores,
   rpcBastaNextRound,
+  installSafeNetwork,
 } from '../e2e/support/fake-supabase.mjs';
 
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/;
@@ -493,4 +494,53 @@ test('fake basta_next_round requires confirmation and clears deadline/confirmed/
   assert.equal(fresh.status, 200);
   assert.equal(room.state, 'playing');
   assert.equal(users.length, 2);
+});
+
+
+test('fake network rejects anonymous REST reads of private basta_score_overrides with baseline unknown table', async () => {
+  const backend = createFakeSupabaseBackend();
+  const { host, users } = setupRoom(backend, 2);
+  backend.bastaScoreOverrides.push({
+    room_code: 'B4ST',
+    player_id: users[0].id,
+    category: 'animal',
+    points: 50,
+    updated_at: new Date().toISOString(),
+  });
+
+  const routes = [];
+  const context = {
+    async route(pattern, handler) { routes.push({ pattern, handler }); },
+    async routeWebSocket() {},
+  };
+  await installSafeNetwork(context, {
+    backend,
+    allowOrigin: 'http://localhost:4321',
+  });
+
+  const url = 'https://fake.supabase.co/rest/v1/basta_score_overrides';
+  const matched = routes.find(({ pattern }) => pattern instanceof RegExp && pattern.test(url));
+  assert.ok(matched, 'installSafeNetwork registers the REST fake');
+  const result = { status: null, body: null };
+  const route = {
+    fulfill({ status, body: raw }) {
+      result.status = status;
+      result.body = raw ? JSON.parse(raw) : null;
+    },
+  };
+  const request = {
+    url: () => url,
+    method: () => 'GET',
+    headers: () => ({}),
+    postData: () => null,
+  };
+  await matched.handler(route, request);
+
+  assert.equal(result.status, 404, 'private override table is not served by generic REST');
+  assert.deepEqual(result.body, { message: 'unknown table basta_score_overrides' });
+  const leaked = JSON.stringify(result.body);
+  assert.equal(leaked.includes('animal'), false, 'no override category leaks');
+  assert.equal(leaked.includes(String(users[0].id)), false, 'no override player leaks');
+  assert.equal(leaked.includes('50'), false, 'no override points leak');
+  assert.equal(host.id, backend.rooms.get('B4ST').host_id, 'host fixture stays intact');
 });

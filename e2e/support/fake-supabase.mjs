@@ -35,7 +35,6 @@ const TABLES = new Set([
   'subasta_registrations',
   'auction_scores',
   'basta_answers',
-  'basta_score_overrides',
 ]);
 
 /** Shared in-memory database + auth + realtime registry. */
@@ -186,7 +185,6 @@ function rowsFor(backend, table) {
   if (table === 'subasta_registrations') return [...backend.registrations];
   if (table === 'auction_scores') return [...backend.scores];
   if (table === 'basta_answers') return [...backend.bastaAnswers];
-  if (table === 'basta_score_overrides') return [...backend.bastaScoreOverrides];
   return [];
 }
 
