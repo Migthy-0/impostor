@@ -1813,3 +1813,22 @@
     transition: none !important;
   }
 }
+
+/* Vertical stage scrollbar: the shared .has-dock > .stage keeps overflow-y:auto
+   so touch, wheel, trackpad and keyboard scrolling all stay available, but the
+   grey visual scrollbar is hidden on Basta's own vertically scrolling stages.
+   Scoped to Basta's stage only — unrelated nested controls and the other games
+   keep their scrollbars, and the shared game-shell is never redefined. */
+.basta-screen.has-dock > .stage,
+.basta-config-screen.has-dock > .stage,
+.basta-play-screen.has-dock > .stage,
+.basta-result-screen.has-dock > .stage {
+  scrollbar-width: none;
+}
+.basta-screen.has-dock > .stage::-webkit-scrollbar,
+.basta-config-screen.has-dock > .stage::-webkit-scrollbar,
+.basta-play-screen.has-dock > .stage::-webkit-scrollbar,
+.basta-result-screen.has-dock > .stage::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}

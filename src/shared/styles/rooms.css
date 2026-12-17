@@ -984,6 +984,26 @@
   --pulse-4: rgb(247 201 72 / 0.16);
   --btn-shadow: 0 0 16px rgb(247 201 72 / 0.5), 0 0 36px rgb(247 201 72 / 0.28);
 }
+.screen.lobby-screen[data-game="basta"] {
+  --gc: var(--accent-2);
+  --gc-deep: #1283b3;
+  --gc-soft: rgb(77 201 255 / 0.14);
+  --gc-line: rgb(77 201 255 / 0.55);
+  --gc-glow: rgb(77 201 255 / 0.35);
+  --gc-btn: var(--accent-2);
+  --gc-btn-border: #1283b3;
+  --gc-btn-shadow: 0 0 16px rgb(77 201 255 / 0.5), 0 0 36px rgb(77 201 255 / 0.28);
+  --pulse-1: rgb(77 201 255 / 0.5);
+  --pulse-2: rgb(77 201 255 / 0.8);
+  --pulse-3: rgb(77 201 255 / 0.4);
+  --pulse-4: rgb(77 201 255 / 0.16);
+  --btn-shadow: 0 0 16px rgb(77 201 255 / 0.5), 0 0 36px rgb(77 201 255 / 0.28);
+}
+/* Objetos del juego: Basta and Subasta drop the light cone in the lobby. The
+   shared .lobby-screen::before already hides it, and Impostor re-enables its
+   own wallpaper separately; this pins the intent narrowly. */
+.screen.lobby-screen[data-game="basta"]::before,
+.screen.lobby-screen[data-game="subasta"]::before { display: none; }
 .lobby-screen .topbar-title {
   color: var(--gc);
   text-shadow: 0 0 10px var(--gc-line), 0 0 26px var(--gc-glow);
@@ -1046,6 +1066,44 @@
   background-clip: text;
   color: transparent;
   filter: drop-shadow(0 0 14px var(--gc-line));
+}
+
+/* Objetos del juego: Basta and Subasta stack the sticker art above the name
+   and add a one-line rule tag; Impostor keeps the horizontal medallion row. */
+.lobby-screen[data-game="basta"] .game-banner,
+.lobby-screen[data-game="subasta"] .game-banner {
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.6rem 0.85rem;
+  text-align: center;
+}
+.lobby-screen[data-game="basta"] .game-banner__art,
+.lobby-screen[data-game="subasta"] .game-banner__art {
+  width: 100%;
+  height: 148px;
+  display: grid;
+  place-items: center;
+}
+.lobby-screen[data-game="basta"] .game-banner__art svg,
+.lobby-screen[data-game="subasta"] .game-banner__art svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.lobby-screen[data-game="basta"] .game-banner__copy,
+.lobby-screen[data-game="subasta"] .game-banner__copy {
+  align-items: center;
+}
+.lobby-screen[data-game="basta"] .game-banner__tag,
+.lobby-screen[data-game="subasta"] .game-banner__tag {
+  margin: 0;
+  max-width: 32ch;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-dim);
+  text-align: center;
 }
 
 .lobby-head {

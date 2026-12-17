@@ -81,6 +81,12 @@ edit (max 16 characters, unique in the room, Enter confirms / Escape cancels)
 while the room stays in lobby; nobody else's card has the affordance and it
 disappears once the round starts.
 
+Basta and Subasta now have game-specific sticker identities in the waiting
+lobby — Basta a notebook + letter die, Subasta a numbered paddle + sealed
+lot — and their lobby light cone is removed while Impostor's is unchanged.
+Basta also hides the visual scrollbar on its vertically scrolling stages
+without disabling scrolling.
+
 The **Impostor** host config (`src/games/impostor/screens/config.js`, artboard
 `03-config-impostor.html`) is one word-prompt ticket — «¿De qué quieres las
 palabras?» — with an inline Fácil/Medio/Difícil difficulty and an
@@ -310,7 +316,7 @@ so no `.env` file is committed. `dist/` is generated, never committed.
 
 ### Version
 
-The discreet footer version (`v2.16.0` on the hub and every game screen) is
+The discreet footer version (`v2.16.1` on the hub and every game screen) is
 read at build time from `package.json` (`"version"`): that file is the single
 source of truth, so there is nothing else to edit. The number changes only when
 asked; there is no automatic bump. To release a new version:

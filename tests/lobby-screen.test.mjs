@@ -1,6 +1,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
+import { readFileSync } from 'node:fs';
 
 /**
  * Mounts the real src/shared/screens/lobby.js in Node with a minimal fake DOM
@@ -50,6 +51,17 @@ function makeNode(tag, attrs = {}) {
     },
     contains(t) { return classes.has(t); },
   };
+  if (tag === 'template') {
+    node._innerHTML = '';
+    node.content = { firstElementChild: null };
+    Object.defineProperty(node, 'innerHTML', {
+      get() { return node._innerHTML; },
+      set(v) {
+        node._innerHTML = String(v);
+        node.content.firstElementChild = makeNode('svg');
+      },
+    });
+  }
   Object.defineProperty(node, 'textContent', {
     get() { return textOf(node); },
     set(v) {
@@ -1071,4 +1083,132 @@ test('lobby topbar names the room exit «Salir de la sala» and still leaves the
   await settle();
   assert.equal(m.leaveCalls, 1, 'the button still leaves the room');
   assert.deepEqual(m.goCalls, [{ name: 'home', params: {} }]);
+});
+
+// ---- Objetos del juego (design/basta-subasta-identidad/03) ------------------
+// The lobby identity card gains a per-game sticker and a one-line rule tag for
+// Basta and Subasta; Impostor keeps its medallion icon + ornament untouched.
+
+test('Basta lobby shows the notebook + letter-die sticker and the exact rule copy', async () => {
+  m.state.isHost = true;
+  m.state.playerId = 'p1';
+  m.state.game = 'basta';
+  m.supabase.initialRoom = ROOM({ config: { game: 'basta', basta_mode: 'trad' } });
+  m.supabase.initialPlayers = [
+    { id: 'p1', name: 'Mari', avatar: 'star' },
+    { id: 'p2', name: 'Alex', avatar: null },
+  ];
+  const tree = mountLobby();
+  await settle();
+
+  assert.equal(tree.getAttribute('data-game'), 'basta', 'Basta lobby exposes the scoped game hook');
+  const banner = findAll(tree, (n) => hasClass(n, 'game-banner'))[0];
+  assert.ok(banner, 'game banner missing');
+
+  const art = findAll(banner, (n) => hasClass(n, 'game-banner__art'));
+  assert.equal(art.length, 1, 'Basta banner has exactly one sticker art block');
+  assert.equal(art[0].getAttribute('aria-hidden'), 'true', 'sticker art is decorative');
+  const svg = findAll(art[0], (n) => n.tag === 'svg');
+  assert.equal(svg.length, 1, 'sticker art contains one self-contained SVG');
+  assert.equal(svg[0].getAttribute('data-art'), 'basta', 'SVG marks the Basta art');
+  assert.equal(svg[0].getAttribute('aria-hidden'), 'true', 'SVG is decorative');
+
+  assert.equal(findAll(banner, (n) => hasClass(n, 'game-banner__icon')).length, 0, 'Basta drops the Impostor icon tile');
+  assert.equal(findAll(banner, (n) => hasClass(n, 'medallion')).length, 0, 'no Impostor medallion on Basta');
+
+  const tag = findAll(banner, (n) => hasClass(n, 'game-banner__tag'));
+  assert.equal(tag.length, 1, 'Basta banner shows one support tag');
+  assert.equal(textOf(tag[0]).replace(/\s+/g, ' ').trim(), 'La letra se sortea al empezar la ronda.');
+
+  const parts = banner.children.map((n) =>
+    String(n.className ?? '').split(/\s+/).find((c) => c.startsWith('game-banner__')),
+  );
+  assert.deepEqual(parts, ['game-banner__band', 'game-banner__art', 'game-banner__copy'], 'band, art, then copy');
+});
+
+test('Subasta lobby shows the paddle + sealed-lot sticker and the exact $20 / 4-slot copy', async () => {
+  m.state.isHost = true;
+  m.state.playerId = 'p1';
+  m.state.game = 'subasta';
+  m.supabase.initialRoom = ROOM({ config: { game: 'subasta' } });
+  m.supabase.initialPlayers = [
+    { id: 'p1', name: 'Mari', avatar: 'star' },
+    { id: 'p2', name: 'Alex', avatar: null },
+  ];
+  const tree = mountLobby();
+  await settle();
+
+  assert.equal(tree.getAttribute('data-game'), 'subasta');
+  const banner = findAll(tree, (n) => hasClass(n, 'game-banner'))[0];
+  assert.ok(banner, 'game banner missing');
+
+  const art = findAll(banner, (n) => hasClass(n, 'game-banner__art'));
+  assert.equal(art.length, 1, 'Subasta banner has exactly one sticker art block');
+  assert.equal(art[0].getAttribute('aria-hidden'), 'true', 'sticker art is decorative');
+  const svg = findAll(art[0], (n) => n.tag === 'svg');
+  assert.equal(svg.length, 1, 'sticker art contains one self-contained SVG');
+  assert.equal(svg[0].getAttribute('data-art'), 'subasta', 'SVG marks the Subasta art');
+  assert.equal(svg[0].getAttribute('aria-hidden'), 'true', 'SVG is decorative');
+
+  assert.equal(findAll(banner, (n) => hasClass(n, 'game-banner__icon')).length, 0, 'Subasta drops the Impostor icon tile');
+  assert.equal(findAll(banner, (n) => hasClass(n, 'medallion')).length, 0, 'no Impostor medallion on Subasta');
+
+  const tag = findAll(banner, (n) => hasClass(n, 'game-banner__tag'));
+  assert.equal(tag.length, 1, 'Subasta banner shows one support tag');
+  assert.equal(textOf(tag[0]).replace(/\s+/g, ' ').trim(), 'Todos tienen $20 y 4 espacios.');
+});
+
+test('Impostor lobby keeps its medallion icon and ornament; no sticker art or tag leaks in', async () => {
+  m.state.isHost = true;
+  m.state.playerId = 'p1';
+  m.supabase.initialRoom = ROOM();
+  m.supabase.initialPlayers = [
+    { id: 'p1', name: 'Mari', avatar: 'star' },
+    { id: 'p2', name: 'Alex', avatar: null },
+  ];
+  const tree = mountLobby();
+  await settle();
+
+  const banner = findAll(tree, (n) => hasClass(n, 'game-banner'))[0];
+  assert.ok(findAll(banner, (n) => hasClass(n, 'game-banner__icon'))[0], 'Impostor keeps its icon tile');
+  assert.ok(findAll(banner, (n) => hasClass(n, 'medallion'))[0], 'Impostor keeps its medallion');
+  assert.ok(findAll(banner, (n) => hasClass(n, 'orn'))[0], 'Impostor keeps its ornament divider');
+  assert.equal(findAll(banner, (n) => hasClass(n, 'game-banner__art')).length, 0, 'no sticker art on Impostor');
+  assert.equal(findAll(banner, (n) => hasClass(n, 'game-banner__tag')).length, 0, 'no support tag on Impostor');
+});
+
+// ---- static CSS guards (scoped identity + no-beam, Impostor untouched) -----
+
+function ruleAfterSelector(css, marker) {
+  const start = css.indexOf(marker);
+  if (start === -1) return null;
+  const open = css.indexOf('{', start);
+  const close = css.indexOf('}', open);
+  if (open === -1 || close === -1) return null;
+  const selectorStart = css.lastIndexOf('}', open);
+  return {
+    selector: css.slice(selectorStart + 1, open).replace(/\s+/g, ' ').trim(),
+    body: css.slice(open + 1, close),
+  };
+}
+
+test('rooms.css scopes the Basta cyan identity and the no-beam override; Impostor beam stays', () => {
+  const rooms = readFileSync(new URL('../src/shared/styles/rooms.css', import.meta.url), 'utf8');
+
+  const basta = ruleAfterSelector(rooms, '[data-game="basta"]');
+  assert.ok(basta, 'rooms.css has a [data-game="basta"] lobby override');
+  assert.match(basta.body, /--gc:\s*var\(--accent-2\)/, 'Basta lobby identity is cyan');
+  assert.match(basta.body, /--gc-btn:\s*var\(--accent-2\)/, 'Basta CTA uses cyan');
+
+  const noBeam = ruleAfterSelector(rooms, '[data-game="basta"]::before');
+  assert.ok(noBeam, 'Basta ::before override exists');
+  assert.match(noBeam.body, /display:\s*none/, 'Basta lobby light cone is off');
+  assert.match(noBeam.selector, /\[data-game="subasta"\]/, 'Subasta shares the scoped no-beam rule');
+  assert.doesNotMatch(noBeam.selector, /\[data-game="impostor"\]/, 'no-beam never touches Impostor');
+
+  const clue = readFileSync(new URL('../src/games/impostor/mansion-clue.css', import.meta.url), 'utf8');
+  const beam = ruleAfterSelector(clue, '[data-game="impostor"].screen::before');
+  assert.ok(beam, 'Impostor ::before wallpaper rule still present');
+  assert.match(beam.body, /display:\s*block/, 'Impostor beam stays visible');
+  assert.match(beam.body, /repeating-linear-gradient/, 'Impostor wallpaper gradient stays');
 });

@@ -6,6 +6,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
+import { readFileSync } from 'node:fs';
 
 // ---- tiny fake DOM ---------------------------------------------------------
 
@@ -632,4 +633,68 @@ test('topbar back action says «Juegos» with a back arrow on the mode and round
   assert.ok(roundBack, 'round topbar back missing');
   assert.equal(textOf(roundBack).trim(), 'Juegos');
   assert.ok(findAll(roundBack, (n) => n.icon === 'arrowLeft').length === 1);
+});
+
+// ---- static stylesheet guard (stage scrollbar) -----------------------------
+
+/** Selector and body of the rule whose body contains `propValue`. */
+function ruleWithBody(css, propValue) {
+  const start = css.indexOf(propValue);
+  if (start === -1) return null;
+  const open = css.lastIndexOf('{', start);
+  const close = css.indexOf('}', start);
+  if (open === -1 || close === -1 || open > start) return null;
+  const selectorStart = css.lastIndexOf('}', open);
+  return {
+    selector: css.slice(selectorStart + 1, open).replace(/\s+/g, ' ').trim(),
+    body: css.slice(open + 1, close),
+  };
+}
+
+/** Selector and body of the rule whose selector contains `marker`. */
+function ruleAfterSelector(css, marker) {
+  const start = css.indexOf(marker);
+  if (start === -1) return null;
+  const open = css.indexOf('{', start);
+  const close = css.indexOf('}', open);
+  if (open === -1 || close === -1) return null;
+  const selectorStart = css.lastIndexOf('}', open);
+  return {
+    selector: css.slice(selectorStart + 1, open).replace(/\s+/g, ' ').trim(),
+    body: css.slice(open + 1, close),
+  };
+}
+
+test('Basta stylesheet hides only its stage scrollbar and keeps stage scrolling intact', () => {
+  const css = readFileSync(new URL('../src/games/basta/basta.css', import.meta.url), 'utf8');
+
+  // Firefox: scrollbar-width:none, scoped to Basta's stage — never a blanket rule.
+  const firefox = ruleWithBody(css, 'scrollbar-width');
+  assert.ok(firefox, 'Basta stylesheet declares scrollbar-width');
+  assert.match(firefox.body, /scrollbar-width:\s*none/);
+  assert.doesNotMatch(firefox.selector, /^\*/, 'scrollbar-width is not a blanket * rule');
+  assert.match(firefox.selector, /basta/i, 'scrollbar-width is scoped to Basta only');
+  assert.match(firefox.selector, /\.stage/, 'scrollbar-width targets the stage');
+
+  // WebKit/Chromium: a scoped ::-webkit-scrollbar zeroes width and height.
+  const webkit = ruleAfterSelector(css, '::-webkit-scrollbar');
+  assert.ok(webkit, 'Basta stylesheet declares a webkit scrollbar rule');
+  assert.match(webkit.selector, /basta/i, 'webkit scrollbar rule is scoped to Basta only');
+  assert.match(webkit.selector, /\.stage/, 'webkit scrollbar rule targets the stage');
+  assert.match(webkit.body, /width:\s*0/, 'webkit scrollbar has zero width');
+  assert.match(webkit.body, /height:\s*0/, 'webkit scrollbar has zero height');
+
+  // Scrolling stays: no stage rule turns off overflow to hide the bar.
+  assert.doesNotMatch(
+    css,
+    /\.stage[^{}]*\{[^{}]*overflow(?:-[xy])?\s*:\s*(?:hidden|clip)/s,
+    'no Basta stage sets overflow:hidden/clip to hide the scrollbar',
+  );
+
+  // The shared shell keeps owning .has-dock > .stage; Basta never redefines it bare.
+  assert.doesNotMatch(
+    css,
+    /(?:^|\})\s*\.has-dock\s*>\s*\.stage\s*\{/s,
+    'Basta never redefines the shared .has-dock > .stage rule',
+  );
 });

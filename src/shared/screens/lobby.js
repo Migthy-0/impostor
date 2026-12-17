@@ -22,6 +22,81 @@ import { saveName, saveAvatar } from '../saved-name.js';
 const GAME_LABELS = { impostor: 'Impostor', subasta: 'Subasta', basta: 'Basta' };
 const MIN_TO_START = MIN_PLAYERS;
 const ROOM_GAMES = ['impostor', 'subasta', 'basta'];
+
+/** Support copy under the game name (Objetos del juego). */
+const GAME_TAG = {
+  basta: 'La letra se sortea al empezar la ronda.',
+  subasta: 'Todos tienen $20 y 4 espacios.',
+};
+
+/** Decorative sticker art for the lobby identity card (Objetos del juego).
+ *  Inline, self-contained SVG parsed like the icon set does; Basta gets the
+ *  notebook + letter die (A/Ñ/B), Subasta the numbered paddle + sealed lot.
+ *  Hidden from assistive tech: the name and tag already carry the meaning. */
+const STICKER_ART = {
+  basta: `<svg viewBox="0 0 360 196" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <ellipse cx="180" cy="184" rx="150" ry="12" fill="#000" opacity="0.28"/>
+    <g transform="rotate(-7 118 112)">
+      <rect x="50" y="42" width="132" height="118" rx="10" fill="#16122e" stroke="#4dc9ff" stroke-width="2"/>
+      <rect x="50" y="42" width="132" height="26" rx="10" fill="#4dc9ff"/>
+      <text x="116" y="60" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="900" fill="#0d0b1e" letter-spacing="1.5">CUADERNO</text>
+      <g fill="#4dc9ff">
+        <circle cx="62" cy="78" r="3"/><circle cx="62" cy="92" r="3"/><circle cx="62" cy="106" r="3"/><circle cx="62" cy="120" r="3"/><circle cx="62" cy="134" r="3"/>
+      </g>
+      <g stroke="#2a2358" stroke-width="2">
+        <line x1="74" y1="80" x2="172" y2="80"/><line x1="74" y1="94" x2="172" y2="94"/>
+        <line x1="74" y1="108" x2="172" y2="108"/><line x1="74" y1="122" x2="150" y2="122"/>
+      </g>
+      <g transform="rotate(24 158 138)">
+        <rect x="150" y="132" width="34" height="7" rx="3.5" fill="#4dc9ff"/>
+        <polygon points="184,132 196,135.5 184,139" fill="#d8b4fe"/>
+      </g>
+    </g>
+    <g transform="rotate(6 258 106)">
+      <polygon points="218,74 240,54 300,54 278,74" fill="#7fdcff" stroke="#0d0b1e" stroke-opacity="0.35"/>
+      <polygon points="278,74 300,54 300,112 278,132" fill="#2a93c4" stroke="#0d0b1e" stroke-opacity="0.35"/>
+      <rect x="218" y="74" width="60" height="58" rx="8" fill="#4dc9ff" stroke="#0d0b1e" stroke-opacity="0.4"/>
+      <text x="248" y="112" text-anchor="middle" font-family="system-ui" font-size="30" font-weight="900" fill="#0d0b1e">A</text>
+      <text x="270" y="60" text-anchor="middle" font-family="system-ui" font-size="16" font-weight="900" fill="#0d0b1e">Ñ</text>
+      <text x="292" y="102" text-anchor="middle" font-family="system-ui" font-size="15" font-weight="900" fill="#f4f2ff">B</text>
+    </g>
+  </svg>`,
+  subasta: `<svg viewBox="0 0 360 196" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <ellipse cx="180" cy="184" rx="150" ry="12" fill="#000" opacity="0.28"/>
+    <g transform="rotate(8 262 118)">
+      <rect x="258" y="140" width="11" height="40" rx="5" fill="#a97b0d"/>
+      <circle cx="263.5" cy="104" r="40" fill="#f7c948" stroke="#a97b0d" stroke-width="2"/>
+      <circle cx="263.5" cy="104" r="32" fill="none" stroke="#0d0b1e" stroke-opacity="0.25"/>
+      <text x="263.5" y="113" text-anchor="middle" font-family="system-ui" font-size="26" font-weight="900" fill="#0d0b1e">12</text>
+      <circle cx="236" cy="80" r="6" fill="#fff" opacity="0.35"/>
+    </g>
+    <g transform="rotate(-8 106 112)">
+      <path d="M96 158 C96 150 104 144 112 144 L112 168 C104 168 96 162 96 158 Z" fill="#0d0b1e"/>
+      <rect x="52" y="40" width="116" height="128" rx="8" fill="#1f1a45" stroke="#f7c948" stroke-width="2"/>
+      <rect x="52" y="40" width="116" height="24" rx="8" fill="#f7c948"/>
+      <text x="110" y="56" text-anchor="middle" font-family="system-ui" font-size="10" font-weight="900" fill="#0d0b1e" letter-spacing="1.5">LOTE</text>
+      <circle cx="110" cy="40" r="6" fill="#0d0b1e" stroke="#f7c948" stroke-width="2"/>
+      <circle cx="110" cy="106" r="22" fill="#f7c948"/>
+      <circle cx="110" cy="106" r="22" fill="none" stroke="#a97b0d" stroke-width="2"/>
+      <circle cx="110" cy="106" r="14" fill="none" stroke="#0d0b1e" stroke-width="2" stroke-opacity="0.4"/>
+      <text x="110" y="112" text-anchor="middle" font-family="system-ui" font-size="14" font-weight="900" fill="#0d0b1e">$</text>
+      <text x="110" y="142" text-anchor="middle" font-family="system-ui" font-size="10" font-weight="800" fill="#f4f2ff" letter-spacing="1">12</text>
+    </g>
+  </svg>`,
+};
+
+function stickerArt(game) {
+  const raw = STICKER_ART[game];
+  if (!raw) return null;
+  const tpl = document.createElement('template');
+  tpl.innerHTML = raw.trim();
+  const svg = tpl.content?.firstElementChild ?? null;
+  if (svg) {
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('data-art', game);
+  }
+  return svg;
+}
 // Read-only poll net while waiting in lobby: Basta tightens to ~2 s so a late
 // or dropped realtime push never strands a guest while the host already rolled (S8).
 const LOBBY_POLL_MS = 8000;
@@ -143,6 +218,12 @@ registerScreen('lobby', () => {
   const statusMsg = el('p', { class: 'sr-only', role: 'status', 'aria-live': 'polite' });
   const startHint = state.isHost ? el('p', { class: 'start-hint', role: 'status' }) : null;
   const isImpostor = initialGame === 'impostor';
+  // Objetos del juego: Basta and Subasta show a decorative sticker and a
+  // one-line rule tag in the identity card; Impostor keeps its medallion.
+  const stickerSlot = isImpostor
+    ? null
+    : el('div', { class: 'game-banner__art', 'aria-hidden': 'true' }, stickerArt(initialGame));
+  const tagSlot = isImpostor ? null : el('p', { class: 'game-banner__tag' }, GAME_TAG[initialGame]);
 
   const goConfig = () => {
     const game = resolveGame(roomRow);
@@ -256,14 +337,16 @@ registerScreen('lobby', () => {
     'section',
     { class: 'game-banner', 'aria-label': 'Juego de la sala' },
     el('span', { class: 'game-banner__band', 'aria-hidden': 'true' }),
-    gameIconSlot,
+    // Impostor keeps its medallion icon tile; Basta/Subasta show the sticker art.
+    isImpostor ? gameIconSlot : stickerSlot,
     el(
       'span',
       { class: 'game-banner__copy' },
       el('span', { class: 'game-banner__label' }, 'Sala de'),
       gameName,
+      ...(isImpostor ? [] : [tagSlot]),
     ),
-    ...(initialGame === 'impostor'
+    ...(isImpostor
       ? [el('span', { class: 'orn', 'aria-hidden': 'true' }, el('i'))]
       : []),
   );
