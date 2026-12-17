@@ -20,10 +20,14 @@ import {
 import { ALL } from '../categories.js';
 import { MODES, DEFAULT_MODE, isMode } from '../modes.js';
 import { startsWithLetter } from '../basta.js';
+import { createCurtain } from './curtain.js';
+import './play.css';
 
 const POLL_MS = 5000;
 const SAVE_DEBOUNCE_MS = 700;
 const MAX_ANSWER = 60;
+const URGENT_SECONDS = 5;
+const COUNTDOWN_TICK_MS = 250;
 const SAVE_GENERIC_ERROR = 'No se pudo guardar. Tu borrador sigue aquí.';
 const PROTOCOL_ERROR = 'Hay una versión nueva del juego. Recarga la página para entrar a la sala.';
 const LABEL_BY_KEY = new Map(ALL.map((category) => [category.key, category.label]));
@@ -41,6 +45,13 @@ function normalizeLetter(value) {
 function categoryKeys(config) {
   if (!Array.isArray(config?.basta_categories)) return [];
   return config.basta_categories.filter((key) => typeof key === 'string' && key.trim());
+}
+
+function parseDeadline(value) {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const stamp = Date.parse(value);
+  return Number.isFinite(stamp) ? stamp : null;
 }
 
 function setHidden(node, hidden) {
@@ -93,19 +104,24 @@ function writeDraft(code, playerId, answers) {
 function saveErrorMessage(message) {
   const clean = String(message ?? '').trim();
   if (/^Hay una versión nueva del juego/i.test(clean)) return PROTOCOL_ERROR;
-  if (/ya termin[oó]/i.test(clean)) return 'La partida ya terminó.';
+  if (gameEndedError(clean)) return 'La partida ya terminó.';
   if (clean === 'No estás en esta sala') return 'Ya no estás en esta sala.';
   return SAVE_GENERIC_ERROR;
 }
 
 function gameEndedError(message) {
-  return /ya termin[oó]/i.test(String(message ?? ''));
+  return /ya termin[oó]|tiempo de la ronda termin[oó]|tiempo terminado/i.test(String(message ?? ''));
+}
+
+function sheetLockedError(message) {
+  return /ya marcaste basta|hoja est[áa] bloqueada/i.test(String(message ?? ''));
 }
 
 /**
  * Basta answer sheet (playing): own inputs per round category, local draft,
- * debounced basta_answer saves, «Terminé» (still editable after marking),
- * live progress via basta_progress and room routing to basta-result.
+ * debounced basta_answer saves, BASTA mark/unmark (basta_unfinish), 15s
+ * half-room deadline countdown, hide-answers option, metallic curtain on both
+ * closures and room routing to basta-result.
  */
 registerScreen('basta-play', () => {
   const code = state.roomCode;
@@ -113,12 +129,20 @@ registerScreen('basta-play', () => {
   let gone = false;
   let channel = null;
   let pollTimer = null;
+  let countdownTimer = null;
   let saveTimer = null;
   let saveChain = Promise.resolve({ ok: true });
   let progressRows = [];
   let progressSeq = 0;
+  let refreshPromise = null;
+  let expiryInFlight = false;
+  let expiryWaitForServer = false;
+  let syncingAuthoritative = false;
   let marked = false;
-  let marking = false;
+  let busy = null; // null | 'mark' | 'unmark'
+  let closing = false;
+  let deadlineAt = null;
+  let answersHidden = false;
   let saveErrorText = '';
 
   const initialConfig = roomRow?.config ?? state.room?.config ?? {};
@@ -130,6 +154,8 @@ registerScreen('basta-play', () => {
   const inputByKey = new Map();
   const rowByKey = new Map();
   const hintByKey = new Map();
+
+  const curtain = createCurtain({ onClose: () => routeResult() });
 
   // ---- Topbar -------------------------------------------------------------
 
@@ -179,6 +205,7 @@ registerScreen('basta-play', () => {
     class: 'basta-hoja basta-play-sheet',
     role: 'group',
     'aria-label': 'Hoja de respuestas',
+    'data-answers-hidden': 'false',
   });
 
   function buildSheet() {
@@ -229,7 +256,7 @@ registerScreen('basta-play', () => {
     });
   }
 
-  // ---- Progress + status --------------------------------------------------
+  // ---- Progress + status + timer -----------------------------------------
 
   const progressText = el('span', {}, 'Cargando progreso…');
   const progressLine = el(
@@ -238,6 +265,22 @@ registerScreen('basta-play', () => {
     icons.users('ic'),
     progressText,
   );
+
+  const timerValue = el('strong', { class: 'basta-play-timer-value' }, '15s');
+  const timerEl = el(
+    'p',
+    {
+      class: 'basta-play-timer',
+      role: 'timer',
+      'aria-label': 'Tiempo restante: 15 segundos',
+      'data-urgent': 'false',
+      hidden: true,
+    },
+    icons.timer('ic'),
+    el('span', {}, 'Tiempo'),
+    timerValue,
+  );
+  setHidden(timerEl, true);
 
   const statusText = el('span', {});
   const statusLine = el(
@@ -254,26 +297,43 @@ registerScreen('basta-play', () => {
     'aria-live': 'polite',
   }, '');
 
-  // ---- Dock: finish action ------------------------------------------------
+  // ---- Hide answers option ------------------------------------------------
+
+  const hideLabel = el('span', {}, 'Ocultar respuestas');
+  const hideBtn = el(
+    'button',
+    {
+      class: 'btn ghost basta-play-hide',
+      type: 'button',
+      'aria-pressed': 'false',
+      'data-hidden': 'false',
+      onclick: () => toggleAnswersHidden(),
+    },
+    icons.eyeOff('ic'),
+    hideLabel,
+  );
+  const tools = el('div', { class: 'basta-play-tools' }, hideBtn);
+
+  // ---- Dock: BASTA toggle -------------------------------------------------
 
   const finishHint = el('p', { class: 'basta-play-finish-hint', role: 'status' });
+  const markedText = el('span', {}, 'BASTA marcado. Las respuestas están bloqueadas.');
   const markedState = el(
     'p',
     { class: 'basta-play-marked', hidden: true },
-    icons.check('ic'),
-    el('span', {}, 'Terminé marcado. Puedes seguir editando.'),
+    icons.lock('ic'),
+    markedText,
   );
-  const finishLabel = el('span', {}, 'Terminé');
+  const finishLabel = el('span', {}, 'BASTA');
   const finishBtn = el(
     'button',
     {
       class: 'btn primary basta-finish-btn',
       type: 'button',
-      disabled: true,
       'data-marked': 'false',
-      onclick: () => finish(),
+      onclick: () => toggleBasta(),
     },
-    icons.check('ic'),
+    icons.megaphone('ic'),
     finishLabel,
   );
   const dock = el(
@@ -285,6 +345,14 @@ registerScreen('basta-play', () => {
   );
 
   // ---- Painting -----------------------------------------------------------
+
+  function isExpired() {
+    return deadlineAt !== null && Date.now() >= deadlineAt;
+  }
+
+  function inputsLocked() {
+    return marked || closing || busy !== null;
+  }
 
   function setSaveError(message) {
     const calm = message ? saveErrorMessage(message) : '';
@@ -306,37 +374,58 @@ registerScreen('basta-play', () => {
     else input?.removeAttribute?.('aria-invalid');
   }
 
-  function missingCount() {
-    return categories.filter((key) => !String(answers[key] ?? '').trim()).length;
+  function paintInputsLock() {
+    const locked = inputsLocked();
+    for (const input of inputByKey.values()) {
+      input.disabled = locked;
+      if (locked) input.setAttribute?.('disabled', '');
+      else input.removeAttribute?.('disabled');
+      const type = answersHidden ? 'password' : 'text';
+      input.type = type;
+      input.setAttribute?.('type', type);
+      if (answersHidden) input.setAttribute?.('data-hidden', 'true');
+      else input.removeAttribute?.('data-hidden');
+    }
+    sheet.classList?.toggle?.('is-answers-hidden', answersHidden);
+    sheet.setAttribute?.('data-answers-hidden', answersHidden ? 'true' : 'false');
   }
 
-  function allFilled() {
-    return categories.length > 0 && missingCount() === 0;
+  function paintHide() {
+    hideLabel.textContent = answersHidden ? 'Mostrar respuestas' : 'Ocultar respuestas';
+    hideBtn.setAttribute('aria-pressed', answersHidden ? 'true' : 'false');
+    hideBtn.setAttribute('data-hidden', answersHidden ? 'true' : 'false');
+    paintInputsLock();
   }
 
   function paintFinish() {
-    const filled = allFilled();
-    finishBtn.disabled = marked || marking || !filled;
+    finishBtn.disabled = busy !== null || closing;
     finishBtn.setAttribute('data-marked', marked ? 'true' : 'false');
     finishBtn.classList?.toggle?.('is-marked', marked);
-    if (marked) {
-      finishLabel.textContent = 'Terminé ✓';
-    } else if (marking) {
+    if (busy === 'mark') {
       finishLabel.textContent = 'Guardando…';
+    } else if (busy === 'unmark') {
+      finishLabel.textContent = 'Desbloqueando…';
     } else {
-      finishLabel.textContent = 'Terminé';
+      finishLabel.textContent = 'BASTA';
     }
+    finishBtn.setAttribute('aria-busy', busy !== null ? 'true' : 'false');
     setHidden(markedState, !marked);
-    if (marked) {
-      finishHint.textContent = 'Listo: terminé.';
-    } else if (missingCount() > 0) {
-      const missing = missingCount();
-      finishHint.textContent = missing === 1
-        ? 'Falta 1 categoría para terminar.'
-        : `Faltan ${missing} categorías para terminar.`;
+    if (closing) {
+      finishHint.textContent = 'Tiempo terminado.';
+    } else if (busy === 'mark') {
+      finishHint.textContent = 'Guardando…';
+    } else if (busy === 'unmark') {
+      finishHint.textContent = 'Desbloqueando…';
+    } else if (marked) {
+      finishHint.textContent = 'Toca BASTA otra vez para editar.';
     } else {
-      finishHint.textContent = 'Listo para marcar Terminé.';
+      finishHint.textContent = 'Toca BASTA cuando quieras terminar.';
     }
+  }
+
+  function paintAll() {
+    paintFinish();
+    paintInputsLock();
   }
 
   function paintProgress() {
@@ -346,6 +435,24 @@ registerScreen('basta-play', () => {
     }
     const finished = progressRows.filter((row) => row?.finished === true).length;
     progressText.textContent = `${finished} de ${progressRows.length} ya terminaron`;
+  }
+
+  function paintTimer() {
+    if (deadlineAt === null) {
+      setHidden(timerEl, true);
+      return;
+    }
+    setHidden(timerEl, false);
+    const remainingMs = deadlineAt - Date.now();
+    const seconds = Math.max(0, Math.ceil(remainingMs / 1000));
+    timerValue.textContent = `${seconds}s`;
+    const urgent = seconds > 0 && seconds <= URGENT_SECONDS;
+    timerEl.classList?.toggle?.('urgent', urgent);
+    timerEl.setAttribute('data-urgent', urgent ? 'true' : 'false');
+    timerEl.setAttribute(
+      'aria-label',
+      `Tiempo restante: ${seconds} ${seconds === 1 ? 'segundo' : 'segundos'}`,
+    );
   }
 
   function applyConfig(config) {
@@ -360,21 +467,26 @@ registerScreen('basta-play', () => {
     letterEl.textContent = letter || '…';
     letterEl.setAttribute('aria-label', `Letra de la ronda: ${letter || '…'}`);
     copyLetter.textContent = letter || '…';
-    if (sig === builtSig) return;
-    const prior = answers;
-    const restored = readDraft(code, state.playerId, nextCategories);
-    const merged = {};
-    for (const key of nextCategories) {
-      merged[key] = typeof prior?.[key] === 'string' && prior[key].trim() !== ''
-        ? prior[key]
-        : (restored[key] ?? '');
+    if (sig !== builtSig) {
+      const prior = answers;
+      const restored = readDraft(code, state.playerId, nextCategories);
+      const merged = {};
+      for (const key of nextCategories) {
+        merged[key] = typeof prior?.[key] === 'string' && prior[key].trim() !== ''
+          ? prior[key]
+          : (restored[key] ?? '');
+      }
+      categories = nextCategories;
+      answers = merged;
+      builtSig = sig;
+      buildSheet();
+      categories.forEach((key) => paintHint(key));
     }
-    categories = nextCategories;
-    answers = merged;
-    builtSig = sig;
-    buildSheet();
-    categories.forEach((key) => paintHint(key));
-    paintFinish();
+    const parsedDeadline = parseDeadline(cfg.basta_deadline);
+    if (parsedDeadline !== null) deadlineAt = parsedDeadline;
+    paintAll();
+    if (closing || gone) return;
+    updateCountdownTimer();
   }
 
   // ---- Draft + server saves ----------------------------------------------
@@ -394,9 +506,52 @@ registerScreen('basta-play', () => {
     }
   }
 
+  function stopCountdown() {
+    if (countdownTimer !== null) {
+      clearPageInterval(countdownTimer);
+      countdownTimer = null;
+    }
+  }
+
+  function requestExpiry() {
+    if (gone || closing || expiryInFlight) return;
+    expiryInFlight = true;
+    expiryWaitForServer = true;
+    refreshAuthoritative().finally(() => {
+      expiryInFlight = false;
+    });
+  }
+
+  function updateCountdownTimer() {
+    if (gone || closing) return;
+    if (deadlineAt === null) {
+      setHidden(timerEl, true);
+      return;
+    }
+    setHidden(timerEl, false);
+    paintTimer();
+    if (isExpired()) {
+      if (!expiryWaitForServer && !syncingAuthoritative) requestExpiry();
+      return;
+    }
+    expiryWaitForServer = false;
+    if (countdownTimer !== null) return;
+    countdownTimer = pageInterval(() => {
+      if (gone || closing) return;
+      paintTimer();
+      if (isExpired() && !expiryWaitForServer && !syncingAuthoritative) requestExpiry();
+    }, COUNTDOWN_TICK_MS);
+  }
+
+  function enqueueSave(run) {
+    const job = saveChain.then(run, run);
+    saveChain = job.catch(() => ({ ok: false }));
+    return job;
+  }
+
   function persist(snapshot, finished) {
     if (gone || !code) return Promise.resolve({ ok: false });
-    const run = async () => {
+    return enqueueSave(async () => {
       if (gone) return { ok: false };
       try {
         const { error } = await supabase.rpc('basta_answer', {
@@ -408,8 +563,12 @@ registerScreen('basta-play', () => {
         if (error) {
           const message = String(error.message ?? '');
           if (gameEndedError(message)) {
-            routeResult();
+            requestExpiry();
             return { ok: false, ended: true };
+          }
+          if (sheetLockedError(message)) {
+            marked = true;
+            paintAll();
           }
           setSaveError(message);
           return { ok: false, error };
@@ -420,29 +579,56 @@ registerScreen('basta-play', () => {
         if (!gone) setSaveError(err?.message ?? '');
         return { ok: false, error: err };
       }
-    };
-    const job = saveChain.then(run, run);
-    saveChain = job.catch(() => ({ ok: false }));
-    return job;
+    });
+  }
+
+  function persistUnfinish() {
+    if (gone || !code) return Promise.resolve({ ok: false });
+    return enqueueSave(async () => {
+      if (gone) return { ok: false };
+      try {
+        const { error } = await supabase.rpc('basta_unfinish', { p_code: code });
+        if (gone) return { ok: false };
+        if (error) {
+          const message = String(error.message ?? '');
+          if (gameEndedError(message)) {
+            requestExpiry();
+            return { ok: false, ended: true };
+          }
+          setSaveError(message);
+          return { ok: false, error };
+        }
+        setSaveError('');
+        return { ok: true };
+      } catch (err) {
+        if (!gone) setSaveError(err?.message ?? '');
+        return { ok: false, error: err };
+      }
+    });
   }
 
   function scheduleSave() {
     clearSaveTimer();
-    if (gone) return;
+    if (gone || inputsLocked()) return;
     saveTimer = pageTimeout(() => {
       saveTimer = null;
+      if (gone || inputsLocked()) return;
       persist(snapshotAnswers(), false);
     }, SAVE_DEBOUNCE_MS);
   }
 
   function flushSave() {
-    if (gone) return;
+    if (gone || inputsLocked()) return;
     clearSaveTimer();
     persist(snapshotAnswers(), false);
   }
 
   function onInput(key) {
     const input = inputByKey.get(key);
+    if (inputsLocked()) {
+      if (input) input.value = answers[key] ?? '';
+      return;
+    }
     answers[key] = String(input?.value ?? '');
     writeDraft(code, state.playerId, answers);
     paintHint(key);
@@ -450,61 +636,152 @@ registerScreen('basta-play', () => {
     scheduleSave();
   }
 
-  async function finish() {
-    if (gone || marked || marking || !allFilled()) return;
-    marking = true;
-    clearSaveTimer();
-    setSaveError('');
-    paintFinish();
-    const result = await persist(snapshotAnswers(), true);
-    marking = false;
+  function toggleAnswersHidden() {
     if (gone) return;
-    if (!result.ok) {
-      paintFinish();
+    answersHidden = !answersHidden;
+    paintHide();
+    statusMsg.textContent = answersHidden
+      ? 'Respuestas ocultas.'
+      : 'Respuestas visibles.';
+  }
+
+  function evaluateProgress() {
+    if (gone || closing) return;
+    const total = progressRows.length;
+    const finished = progressRows.filter((row) => row?.finished === true).length;
+    if (total > 0 && finished >= total) {
+      beginClosing('all');
       return;
     }
-    marked = true;
-    if (state.playerId) {
-      progressRows = progressRows.map((row) =>
-        row.player_id === state.playerId ? { ...row, finished: true } : row,
-      );
+    updateCountdownTimer();
+  }
+
+  async function toggleBasta() {
+    if (gone || busy || closing) return;
+    if (!marked) {
+      busy = 'mark';
+      clearSaveTimer();
+      setSaveError('');
+      paintAll();
+      const result = await persist(snapshotAnswers(), true);
+      if (gone) return;
+      busy = null;
+      if (!result.ok) {
+        paintAll();
+        return;
+      }
+      if (closing) return;
+      marked = true;
+      paintAll();
+      statusMsg.textContent = 'BASTA marcado.';
+      await refreshAuthoritative();
+    } else {
+      busy = 'unmark';
+      clearSaveTimer();
+      setSaveError('');
+      paintAll();
+      const result = await persistUnfinish();
+      if (gone) return;
+      busy = null;
+      if (!result.ok) {
+        paintAll();
+        return;
+      }
+      if (closing) return;
+      marked = false;
+      paintAll();
+      statusMsg.textContent = 'Puedes seguir editando.';
+      await refreshAuthoritative();
     }
-    paintFinish();
-    paintProgress();
-    statusMsg.textContent = 'Terminé marcado.';
-    refreshProgress();
   }
 
   // ---- Progress -----------------------------------------------------------
 
-  async function refreshProgress() {
-    if (gone || !code) return;
+  function refreshAuthoritative() {
+    if (gone || closing || !code) return Promise.resolve();
+    if (refreshPromise) return refreshPromise;
+    refreshPromise = runRefreshAuthoritative().finally(() => {
+      refreshPromise = null;
+    });
+    return refreshPromise;
+  }
+
+  async function runRefreshAuthoritative() {
+    expiryWaitForServer = true;
     const seq = ++progressSeq;
+    let progressOk = false;
+    let roomOk = false;
     try {
-      const { data, error } = await supabase.rpc('basta_progress', { p_code: code });
-      if (gone || seq !== progressSeq) return;
-      if (error || !Array.isArray(data)) return;
-      const ownFinished = Boolean(
-        state.playerId
-        && data.some((row) => row?.player_id === state.playerId && row?.finished === true),
-      );
-      if (ownFinished && !marked) {
-        marked = true;
-        paintFinish();
+      // basta_progress is the only RPC that flips an expired playing room to
+      // result, so always call it before reading the authoritative room row.
+      const progressResult = await supabase.rpc('basta_progress', { p_code: code });
+      if (gone || closing || seq !== progressSeq) return;
+      const roomResult = await supabase
+        .from('rooms')
+        .select('state, config')
+        .eq('id', code)
+        .maybeSingle();
+      if (gone || closing || seq !== progressSeq) return;
+      if (!roomResult.error) {
+        if (!roomResult.data) {
+          routeHomeGone();
+          return;
+        }
+        syncRoom(roomResult.data);
+        roomOk = true;
+        if (roomResult.data.state === 'result') {
+          beginClosing('result');
+          return;
+        }
+        if (roomResult.data.state === 'lobby') {
+          routeLobby();
+          return;
+        }
       }
-      progressRows = data.map((row) =>
-        marked && row?.player_id === state.playerId ? { ...row, finished: true } : row,
-      );
+      const data = !progressResult.error && Array.isArray(progressResult.data)
+        ? progressResult.data
+        : null;
+      if (data) {
+        progressOk = true;
+        const ownFinished = Boolean(
+          state.playerId
+          && data.some((row) => row?.player_id === state.playerId && row?.finished === true),
+        );
+        if (busy === null) marked = ownFinished;
+        progressRows = data;
+      }
+      syncingAuthoritative = true;
+      if (roomOk) applyConfig(roomRow.config);
       paintProgress();
+      paintAll();
+      if (progressOk) evaluateProgress();
     } catch {
-      // Progress is informative only: a failed read keeps the sheet intact.
+      // Transient network/read failures keep the sheet intact; polling retries.
+    } finally {
+      syncingAuthoritative = false;
+      if (!gone && !closing) expiryWaitForServer = isExpired();
     }
   }
 
   // ---- Navigation, realtime, polling and cleanup --------------------------
 
+  function beginClosing() {
+    if (gone || closing) return;
+    closing = true;
+    clearSaveTimer();
+    stopCountdown();
+    if (pollTimer !== null) {
+      clearPageInterval(pollTimer);
+      pollTimer = null;
+    }
+    paintAll();
+    curtain.open();
+  }
+
   function cleanup() {
     clearSaveTimer();
+    stopCountdown();
+    curtain.cancel();
     if (pollTimer !== null) {
       clearPageInterval(pollTimer);
       pollTimer = null;
@@ -550,15 +827,20 @@ registerScreen('basta-play', () => {
     leaveRoom().finally(() => go('home'));
   }
 
-  function handleRoom(row) {
-    if (gone || !row) return;
+  function syncRoom(row) {
     roomRow = { ...(roomRow ?? state.room ?? {}), ...row };
     state.room = { ...(state.room ?? {}), ...roomRow };
     if (row.host_id && state.playerId) {
       state.isHost = row.host_id === state.playerId;
     }
+  }
+
+  function handleRoom(row) {
+    if (gone || !row) return;
+    syncRoom(row);
+    if (closing) return;
     if (row.state === 'result') {
-      routeResult();
+      beginClosing('result');
       return;
     }
     if (row.state === 'lobby') {
@@ -573,19 +855,8 @@ registerScreen('basta-play', () => {
       cleanup();
       return;
     }
-    const { data: row, error } = await supabase
-      .from('rooms')
-      .select('state, config')
-      .eq('id', code)
-      .maybeSingle();
-    if (gone) return;
-    if (error) return;
-    if (!row) {
-      routeHomeGone();
-      return;
-    }
-    handleRoom(row);
-    if (!gone) await refreshProgress();
+    if (closing) return;
+    await refreshAuthoritative();
   }
 
   function startRealtime() {
@@ -608,8 +879,8 @@ registerScreen('basta-play', () => {
           'postgres_changes',
           { event: '*', schema: 'public', table: 'basta_answers', filter: `room_code=eq.${code}` },
           () => {
-            if (gone) return;
-            refreshProgress();
+            if (gone || closing) return;
+            refreshAuthoritative();
           },
         )
         .subscribe();
@@ -645,15 +916,16 @@ registerScreen('basta-play', () => {
         return;
       }
       handleRoom(row);
-      if (gone) return;
+      if (gone || closing) return;
     }
-    await refreshProgress();
+    await refreshAuthoritative();
   }
 
   onPageLeave(cleanup);
+  startRealtime();
   applyConfig(initialConfig);
   paintProgress();
-  startRealtime();
+  paintHide();
   init();
 
   return el(
@@ -665,10 +937,13 @@ registerScreen('basta-play', () => {
       { class: 'stage basta-play-stage' },
       head,
       progressLine,
+      timerEl,
+      tools,
       sheet,
       statusLine,
     ),
     statusMsg,
     dock,
+    curtain.node,
   );
 });

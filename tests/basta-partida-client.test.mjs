@@ -246,13 +246,22 @@ function makeSupabase() {
     },
     async rpc(name, args) {
       client.rpcCalls.push({ name, args });
+      let result;
       if (typeof client.rpcHandlers[name] === 'function') {
-        return client.rpcHandlers[name](args);
+        result = await client.rpcHandlers[name](args);
+      } else if (name === 'basta_progress') {
+        result = { data: client.progress, error: null };
+      } else if (name === 'basta_scores') {
+        result = { data: client.scores, error: null };
+      } else {
+        result = { data: null, error: null };
       }
-      if (name === 'basta_progress') return { data: client.progress, error: null };
-      if (name === 'basta_scores') return { data: client.scores, error: null };
-      if (name === 'basta_answer') return { data: null, error: null };
-      return { data: null, error: null };
+      if (result && !result.error && Array.isArray(client.progress)) {
+        const own = client.progress.find((row) => row?.player_id === m.state.playerId);
+        if (own && name === 'basta_answer' && args?.p_finished === true) own.finished = true;
+        if (own && name === 'basta_unfinish') own.finished = false;
+      }
+      return result;
     },
     channel(name) {
       const ch = {
@@ -384,6 +393,8 @@ function pickMock(url) {
   if (url.endsWith('/src/shared/icons.js')) return ICONS_SRC;
   if (url.endsWith('/src/shared/lifecycle.js')) return LIFECYCLE_SRC;
   if (url.endsWith('/src/games/basta/basta.css')) return 'export {};';
+  if (url.endsWith('/src/games/basta/screens/play.css')) return 'export {};';
+  if (url.endsWith('/src/games/basta/screens/result.css')) return 'export {};';
   return null;
 }
 registerHooks({
@@ -497,7 +508,7 @@ beforeEach(() => {
 
 // ---- basta-play ------------------------------------------------------------
 
-test('basta-play renders the letter, mode, one labelled input per category and disabled Terminé', async () => {
+test('basta-play renders the letter, mode, one labelled input per category and an always-available BASTA', async () => {
   m.supabase.room = ROOM();
   m.supabase.progress = [
     { player_id: 'u1', finished: false },
@@ -520,10 +531,11 @@ test('basta-play renders the letter, mode, one labelled input per category and d
     assert.equal(label.getAttribute('for'), input.id);
   });
 
-  const finish = buttonWithText(tree, 'Terminé')[0];
-  assert.ok(finish, 'Terminé button exists');
-  assert.equal(finish.disabled, true, 'Terminé starts disabled until every category has text');
-  assert.match(norm(textOf(tree)), /Falta/, 'calm hint explains missing categories');
+  assert.equal(buttonWithText(tree, 'Terminé').length, 0, 'old Terminé button is gone');
+  const finish = buttonWithText(tree, 'BASTA')[0];
+  assert.ok(finish, 'BASTA button exists');
+  assert.equal(finish.disabled, false, 'BASTA is available even with an empty sheet');
+  assert.doesNotMatch(norm(textOf(tree)), /Falta \d+ categor/, 'no missing-category gate blocks finishing');
   assert.match(norm(textOf(tree)), /1 de 2 ya terminaron/, 'progress line reports finished players');
   assert.equal(m.supabase.rpcCalls.filter((c) => c.name === 'basta_answer').length, 0);
 });
@@ -603,42 +615,59 @@ test('basta-play debounces saves, flushes on blur, keeps a local draft and resto
   assert.equal(inputsOf(restored)[1].value, 'Pérez');
 });
 
-test('basta-play Terminé enables only when every category is filled, marks finished and still saves later edits with p_finished false', async () => {
+test('basta-play BASTA marks without filling every category, locks editing and pressing it again unlocks via basta_unfinish', async () => {
   m.supabase.room = ROOM();
   m.supabase.progress = [
     { player_id: 'u1', finished: false },
     { player_id: 'u2', finished: false },
+    { player_id: 'u3', finished: false },
   ];
   const tree = m.screens['basta-play']();
   await settle();
 
   const inputs = inputsOf(tree);
-  const finish = buttonWithText(tree, 'Terminé')[0];
-  for (let i = 0; i < 5; i += 1) fill(inputs[i], `A${i}`);
-  assert.equal(finish.disabled, true, 'still missing one category');
-  fill(inputs[5], 'A5');
-  assert.equal(finish.disabled, false, 'Terminé is available once all categories have text');
+  fill(inputs[0], 'Ana');
+  runTimeouts();
+  await settle();
+  const finish = buttonWithText(tree, 'BASTA')[0];
+  assert.equal(finish.disabled, false, 'BASTA works with missing categories');
 
   click(finish);
   await settle();
   let saves = m.supabase.rpcCalls.filter((c) => c.name === 'basta_answer');
-  assert.equal(saves.length, 1, 'clicking Terminé saves once with p_finished true');
-  assert.equal(saves[0].args.p_finished, true);
-  assert.equal(saves[0].args.p_answers.nombre, 'A0');
-  assert.equal(saves[0].args.p_answers.cosa, 'A5');
-  assert.equal(buttonWithText(tree, 'Terminé')[0].getAttribute('data-marked'), 'true');
-  assert.match(norm(textOf(tree)), /Puedes seguir editando/);
-  assert.match(norm(textOf(tree)), /1 de 2 ya terminaron/, 'own mark shows in progress');
+  assert.equal(saves.length, 2, 'the debounced edit plus the mark');
+  assert.equal(saves.at(-1).args.p_finished, true);
+  assert.equal(saves.at(-1).args.p_answers.nombre, 'Ana');
+  assert.equal(buttonWithText(tree, 'BASTA')[0].getAttribute('data-marked'), 'true');
+  assert.ok(inputs.every((input) => input.disabled === true), 'editing is locked once marked');
+  assert.match(norm(textOf(tree)), /bloquead/i);
+  assert.match(norm(textOf(tree)), /1 de 3 ya terminaron/, 'own mark shows in progress');
 
-  // Editing after marking still saves, but with p_finished false (server keeps the mark).
-  fill(inputs[0], 'Ana');
+  // Editing while marked is ignored and never sends p_finished false.
+  fill(inputs[0], 'Intento');
   runTimeouts();
   await settle();
   saves = m.supabase.rpcCalls.filter((c) => c.name === 'basta_answer');
-  assert.equal(saves.length, 2);
-  assert.equal(saves[1].args.p_finished, false);
-  assert.equal(saves[1].args.p_answers.nombre, 'Ana');
-  assert.equal(buttonWithText(tree, 'Terminé')[0].getAttribute('data-marked'), 'true');
+  assert.equal(saves.length, 2, 'no autosave while marked');
+  assert.equal(inputs[0].value, 'Ana');
+
+  click(buttonWithText(tree, 'BASTA')[0]);
+  await settle();
+  assert.deepEqual(
+    m.supabase.rpcCalls.filter((c) => c.name === 'basta_unfinish'),
+    [{ name: 'basta_unfinish', args: { p_code: 'B4ST' } }],
+  );
+  assert.equal(buttonWithText(tree, 'BASTA')[0].getAttribute('data-marked'), 'false');
+  assert.ok(inputs.every((input) => input.disabled === false), 'inputs unlock after basta_unfinish');
+  assert.equal(inputs[0].value, 'Ana', 'answers are retained after unlocking');
+
+  fill(inputs[0], 'Andrea');
+  runTimeouts();
+  await settle();
+  saves = m.supabase.rpcCalls.filter((c) => c.name === 'basta_answer');
+  assert.equal(saves.at(-1).args.p_finished, false, 'autosaves resume with p_finished false');
+  assert.equal(saves.at(-1).args.p_answers.nombre, 'Andrea');
+  assert.equal(buttonWithText(tree, 'BASTA')[0].getAttribute('data-marked'), 'false');
 });
 
 test('basta-play progress updates live through realtime and polling', async () => {
@@ -646,30 +675,33 @@ test('basta-play progress updates live through realtime and polling', async () =
   m.supabase.progress = [
     { player_id: 'u1', finished: false },
     { player_id: 'u2', finished: true },
+    { player_id: 'u3', finished: false },
   ];
   const tree = m.screens['basta-play']();
   await settle();
-  assert.match(norm(textOf(tree)), /1 de 2 ya terminaron/);
+  assert.match(norm(textOf(tree)), /1 de 3 ya terminaron/);
 
   const answersSub = channelOf('basta_answers');
   assert.ok(answersSub, 'play subscribes to answer progress changes');
   m.supabase.progress = [
     { player_id: 'u1', finished: true },
     { player_id: 'u2', finished: true },
+    { player_id: 'u3', finished: false },
   ];
   answersSub.handler.cb({ eventType: 'UPDATE', new: {} });
   await settle();
-  assert.match(norm(textOf(tree)), /2 de 2 ya terminaron/);
+  assert.match(norm(textOf(tree)), /2 de 3 ya terminaron/);
 
   const interval = m.intervals.find((it) => !it.cleared);
   assert.ok(interval, 'poll timer exists');
   m.supabase.progress = [
     { player_id: 'u1', finished: true },
     { player_id: 'u2', finished: false },
+    { player_id: 'u3', finished: false },
   ];
   interval.fn();
   await settle();
-  assert.match(norm(textOf(tree)), /1 de 2 ya terminaron/, 'poll refreshes the progress line');
+  assert.match(norm(textOf(tree)), /1 de 3 ya terminaron/, 'poll refreshes the progress line');
 });
 
 test('basta-play routes to basta-result when the room flips to result and cleans up timers and channels', async () => {
@@ -689,11 +721,16 @@ test('basta-play routes to basta-result when the room flips to result and cleans
     new: ROOM({ state: 'result' }),
   });
   await settle();
+  assert.deepEqual(m.goCalls, [], 'curtain plays before routing to result');
+  assert.equal(byClass(tree, 'basta-curtain')[0].hidden, false);
+  assert.equal(norm(textOf(byClass(tree, 'basta-curtain')[0])), '¡TIEMPO TERMINADO!');
+  assert.ok(m.cleared.includes(interval.id), 'poll interval cleaned when the curtain closes');
+  assert.ok(m.clearedTimeouts.includes(pendingTimeout.id), 'pending debounce cleaned when the curtain closes');
 
+  runTimeouts();
+  await settle();
   assert.deepEqual(m.goCalls, [{ name: 'basta-result', params: {} }]);
   assert.equal(channel.unsubscribed, true, 'subscription cleaned on routing');
-  assert.ok(m.cleared.includes(interval.id), 'poll interval cleaned on routing');
-  assert.ok(m.clearedTimeouts.includes(pendingTimeout.id), 'pending debounce cleaned on routing');
 });
 
 test('basta-play save errors stay calm and keep the draft; an ended game routes to result', async () => {
@@ -716,11 +753,15 @@ test('basta-play save errors stay calm and keep the draft; an ended game routes 
   const draft = Object.values(m.storage.snapshot()).join(' ');
   assert.match(draft, /Ana/, 'draft is not lost after a failed save');
 
+  m.supabase.room = ROOM({ state: 'result' });
   m.supabase.rpcHandlers.basta_answer = async () => ({
     data: null,
     error: { message: 'La partida ya terminó' },
   });
   fill(inputsOf(tree)[1], 'Pérez');
+  runTimeouts();
+  await settle();
+  assert.equal(byClass(tree, 'basta-curtain')[0].hidden, false);
   runTimeouts();
   await settle();
   assert.deepEqual(m.goCalls, [{ name: 'basta-result', params: {} }]);
@@ -734,6 +775,7 @@ function resultRoom({
   categories = ['nombre', 'fruto'],
   state = 'result',
   host_id = 'u1',
+  confirmed = false,
 } = {}) {
   return ROOM({
     state,
@@ -743,6 +785,7 @@ function resultRoom({
       basta_mode: mode,
       basta_letter: letter,
       basta_categories: categories,
+      ...(confirmed ? { basta_confirmed: true } : {}),
     },
   });
 }
@@ -858,7 +901,7 @@ test('basta-result fits 2 and 5 players without horizontal overflow assumptions'
 
 test('basta-result host «Jugar otra ronda» calls basta_next_round once, guards double taps and routes to lobby', async () => {
   m.supabase = makeSupabase();
-  m.supabase.room = resultRoom({ host_id: 'u1' });
+  m.supabase.room = resultRoom({ host_id: 'u1', confirmed: true });
   m.supabase.scores = SCORES_TWO_PLAYERS;
   let resolveRpc = null;
   let rpcAttempt = 0;
@@ -934,7 +977,7 @@ test('basta-result «Salir de la sala» leaves and cleans up subscriptions and t
 
 test('basta-result maps server errors calmly and never lets the word host reach the UI', async () => {
   m.supabase = makeSupabase();
-  m.supabase.room = resultRoom({ host_id: 'u1' });
+  m.supabase.room = resultRoom({ host_id: 'u1', confirmed: true });
   m.supabase.scores = SCORES_TWO_PLAYERS;
   const tree = m.screens['basta-result']();
   await settle();

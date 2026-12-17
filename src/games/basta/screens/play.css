@@ -1,0 +1,181 @@
+/* Online Basta play extras: hidden-answer option, 15s deadline counter and
+   the metallic closing curtain (S2-S4). Base sheet rules live in basta.css. */
+
+.basta-play-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 100%;
+}
+
+.basta-play-timer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  align-self: center;
+  min-height: 2.2rem;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--line-soft);
+  background: rgb(0 0 0 / 0.35);
+  color: var(--lilac);
+  font-size: 0.85rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.basta-play-timer .ic { width: 1rem; height: 1rem; flex: none; }
+.basta-play-timer-value { font-size: 1.05rem; font-weight: 900; }
+.basta-play-timer.urgent {
+  color: var(--gold);
+  border-color: rgb(247 201 72 / 0.65);
+  background: rgb(247 201 72 / 0.14);
+  text-shadow: 0 0 12px rgb(247 201 72 / 0.55);
+}
+
+.basta-play-hide {
+  min-height: 2.35rem;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.basta-play-hide .ic { width: 1rem; height: 1rem; }
+.basta-play-hide:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+.basta-play-hide[aria-pressed="true"] {
+  border-color: var(--lilac);
+  color: var(--lilac);
+}
+
+.basta-play-sheet[data-answers-hidden="true"] .basta-play-input {
+  -webkit-text-security: disc;
+  color: transparent;
+  text-shadow: 0 0 8px var(--text);
+}
+.basta-play-input:disabled {
+  cursor: not-allowed;
+  opacity: 0.72;
+  border-color: var(--line-soft);
+}
+
+/* Metallic curtain: fixed overlay, shutter drops from the top and shakes on
+   impact; the exact closing text stays readable above it. */
+.basta-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: rgb(5 6 12 / 0.55);
+  pointer-events: all;
+}
+.basta-curtain-panel {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  transform: translateY(-102%);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgb(255 255 255 / 0.1) 0 2px,
+      transparent 2px 18px
+    ),
+    linear-gradient(180deg, #dfe5ef 0%, #8c96a8 24%, #4b5363 58%, #252a35 100%);
+  box-shadow:
+    inset 0 -18px 32px rgb(0 0 0 / 0.55),
+    0 18px 48px rgb(0 0 0 / 0.65);
+  border-bottom: 6px solid #1b1f28;
+}
+.basta-curtain-shutter {
+  flex: 1;
+  border-bottom: 3px solid rgb(20 23 30 / 0.65);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgb(0 0 0 / 0.18) 0 1px,
+      transparent 1px 14px,
+      rgb(255 255 255 / 0.08) 14px 15px,
+      transparent 15px 28px
+    );
+}
+.basta-curtain-seam {
+  height: 8px;
+  background: linear-gradient(180deg, #f8fbff, #596173 70%, #1d212b);
+  box-shadow: 0 0 22px rgb(247 201 72 / 0.35);
+}
+.basta-curtain-copy {
+  position: relative;
+  z-index: 1;
+  padding: 1rem 1.1rem;
+  border-radius: var(--radius, 18px);
+  border: 2px solid var(--gold, #f7c948);
+  background: rgb(5 6 12 / 0.78);
+  box-shadow: 0 0 34px rgb(247 201 72 / 0.3), 0 16px 40px rgb(0 0 0 / 0.55);
+}
+.basta-curtain-text {
+  margin: 0;
+  text-align: center;
+  font-size: clamp(1.7rem, 8vw, 2.35rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gold, #f7c948);
+  text-shadow: 0 0 18px rgb(247 201 72 / 0.55), 0 3px 0 rgb(0 0 0 / 0.6);
+}
+.basta-curtain.is-closing .basta-curtain-panel { transform: translateY(0); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .basta-play-timer.urgent {
+    animation: basta-play-timer-pulse 0.85s ease-in-out infinite alternate;
+  }
+  .basta-curtain.is-closing .basta-curtain-panel {
+    animation:
+      basta-curtain-drop 0.62s cubic-bezier(0.3, 0.02, 0.35, 1) both,
+      basta-curtain-shake 0.42s ease-out 0.6s 1 both;
+  }
+  .basta-curtain.is-closing .basta-curtain-copy {
+    animation: basta-curtain-copy-in 0.28s ease-out 0.48s both;
+  }
+  .basta-curtain.is-closing .basta-curtain-seam {
+    animation: basta-curtain-flash 0.5s ease-out 0.58s 1 both;
+  }
+  @keyframes basta-play-timer-pulse {
+    from { transform: scale(1); }
+    to { transform: scale(1.045); }
+  }
+  @keyframes basta-curtain-drop {
+    from { transform: translateY(-102%); }
+    to { transform: translateY(0); }
+  }
+  @keyframes basta-curtain-shake {
+    0%, 100% { transform: translate(0, 0); }
+    20% { transform: translate(-5px, 3px); }
+    40% { transform: translate(5px, -3px); }
+    60% { transform: translate(-3px, 2px); }
+    80% { transform: translate(3px, -1px); }
+  }
+  @keyframes basta-curtain-copy-in {
+    from { opacity: 0; transform: scale(0.92); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes basta-curtain-flash {
+    0%, 100% { box-shadow: 0 0 22px rgb(247 201 72 / 0.35); }
+    45% { box-shadow: 0 0 48px rgb(247 201 72 / 0.95), 0 0 90px rgb(255 255 255 / 0.5); }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .basta-curtain,
+  .basta-curtain *,
+  .basta-curtain *::before,
+  .basta-curtain *::after,
+  .basta-play-timer,
+  .basta-play-hide,
+  .basta-play-input {
+    animation: none !important;
+    transition: none !important;
+  }
+  .basta-curtain-panel { transform: translateY(0); }
+}
