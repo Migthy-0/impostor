@@ -95,16 +95,21 @@
     gap: 1rem; padding: var(--topbar-h) 1.5rem calc(2rem + var(--sab));
     animation: screen-in 0.25s ease;
   }
-  .screen:not(.home) {
+  .screen:not(.home):not(.subasta-game) {
     background: radial-gradient(ellipse 70% 38% at 50% 55%, rgb(168 85 247 / 0.2), transparent 70%);
   }
-  .screen:not(.home)::before {
+  .screen:not(.home):not(.subasta-game)::before {
     content: '';
     position: absolute; top: 0; left: 50%; width: min(100%, 560px); height: 55%;
     transform: translateX(-50%); pointer-events: none; z-index: -1;
     background: linear-gradient(180deg, rgb(216 180 254 / 0.16), rgb(168 85 247 / 0.03) 80%, transparent);
     clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%);
   }
+  /* Per-game no-cone rule (v2.16.2): Basta and Subasta drop the generic
+     top-center cone and the home entry beam; only Impostor keeps the stage
+     light (and re-paints its own wallpaper in mansion-clue.css). */
+  .screen[data-game="basta"]::before,
+  .screen[data-game="subasta"]::before { display: none; }
   .screen h2, .register-title {
     margin: 0; text-align: center; text-transform: uppercase; font-weight: 800;
     font-size: 1.5rem; letter-spacing: 0.12em; color: var(--text); text-shadow: var(--neon-soft);
@@ -1279,7 +1284,7 @@
   <header class="ds-header">
     <span class="ds-eyebrow">gentle-design · system sync</span>
     <h1>Migthy Games — Design System</h1>
-    <p>Synced from <code>src/shared/styles/game-shell.css</code>, <code>src/shared/styles/rooms.css</code>, <code>src/games/impostor/config.css</code>, <code>src/games/impostor/mansion-clue.css</code>, <code>src/games/subasta/subasta-config.css</code>, <code>src/games/subasta/subasta-game.css</code>, <code>src/games/basta/basta.css</code>, <code>src/styles/tailwind.css</code> and <code>src/styles/global.css</code>, plus the layout and screens that render them. Every specimen below uses the real class names, tokens and values in the app today. App version <code>v2.12.1</code>.</p>
+    <p>Synced from <code>src/shared/styles/game-shell.css</code>, <code>src/shared/styles/rooms.css</code>, <code>src/games/impostor/config.css</code>, <code>src/games/impostor/mansion-clue.css</code>, <code>src/games/subasta/subasta-config.css</code>, <code>src/games/subasta/subasta-game.css</code>, <code>src/games/basta/basta.css</code>, <code>src/styles/tailwind.css</code> and <code>src/styles/global.css</code>, plus the layout and screens that render them. Every specimen below uses the real class names, tokens and values in the app today. App version <code>v2.17.0</code>.</p>
   </header>
 
   <!-- ============ COLORS ============ -->
@@ -1432,7 +1437,7 @@
         <div class="demo"><div class="demo-sheet" data-replay>sheet-up</div><span class="tag">.register-sheet · 0.25s</span></div>
         <div class="demo"><div class="demo-pulse"></div><span class="tag">soft · 1.6s infinite</span></div>
       </div>
-      <p class="ds-note">Also in source: <code>stage-glow 5s</code> + <code>stage-fail 6.7s</code> on the game spotlight; <code>home-glow</code>/<code>home-beam-fail</code>, <code>home-neon</code>/<code>home-title-fail</code>, <code>home-knock 2.8s</code>; <code>end-rise 0.38s</code> with 0.06/0.12/0.18/0.24s stagger; <code>gen-drop</code>/<code>gen-pop 2.8s</code>; <code>info-slide-up 0.25s ease-out</code>; <code>overlay-in 0.2s ease</code>; <code>sheet-scale</code> desktop; <code>blast 0.35s</code>.</p>
+      <p class="ds-note">Also in source: <code>stage-glow 5s</code> + <code>stage-fail 6.7s</code> on the Impostor-only game spotlight (the Basta/Subasta cone is removed by the no-cone rule); <code>home-glow</code>/<code>home-beam-fail</code>, <code>home-neon</code>/<code>home-title-fail</code>, <code>home-knock 2.8s</code>; <code>end-rise 0.38s</code> with 0.06/0.12/0.18/0.24s stagger; <code>gen-drop</code>/<code>gen-pop 2.8s</code>; <code>info-slide-up 0.25s ease-out</code>; <code>overlay-in 0.2s ease</code>; <code>sheet-scale</code> desktop; <code>blast 0.35s</code>.</p>
     </div>
   </section>
 
@@ -1598,7 +1603,7 @@
             </section>
           </main>
         </div>
-        <p class="ds-note"><code>.install-btn</code> is a compact topbar pill inside <code>.hub-actions</code>, immediately left of the <code>.music-btn</code> speaker: Lucide <code>download</code> icon inside <code>.install-btn__icon</code> plus the label «Instalar» and <code>aria-label="Instalar app"</code>; it matches the speaker's 44px height and collapses to icon-only below 360px. It stays <code>hidden</code> until <code>beforeinstallprompt</code> (or iOS Safari) — shown here visible so the board documents it. Game cards keep their sticker rotations (-1.3° / 1.2° / -0.7°), <code>4px</code> CTA chips, and the <code>--soon</code> badge.</p>
+        <p class="ds-note"><code>.install-btn</code> is a compact topbar pill inside <code>.hub-actions</code>, immediately left of the <code>.music-btn</code> speaker: Lucide <code>download</code> icon inside <code>.install-btn__icon</code> plus the label «Instalar» and <code>aria-label="Instalar app"</code>; it matches the speaker's 44px height and collapses to icon-only below 360px. It stays <code>hidden</code> until <code>beforeinstallprompt</code> (or iOS Safari) — shown here visible so the board documents it. Game cards keep their sticker rotations (-1.3° / 1.2° / -0.7°), <code>4px</code> CTA chips, and the <code>--soon</code> badge. In the app today the three playable cards are ordered Basta → Impostor → Subasta (cyan <code>--accent-2</code> → red <code>--accent</code> → gold <code>--gold</code>).</p>
       </div>
 
       <div class="col-5 ds-panel ds-hub-scope">
@@ -1677,10 +1682,10 @@
               <button class="btn primary" type="button">Continuar</button>
               <p class="hint status-line" role="status"><svg class="ic-inline lucide lucide-triangle-alert" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> El host salió de la sala.</p>
             </div>
-            <div class="app-version" aria-hidden="true">v2.12.1</div>
+            <div class="app-version" aria-hidden="true">v2.17.0</div>
           </main>
         </div>
-        <p class="ds-note"><code>.screen.has-dock</code> owns exactly <code>var(--app-h, 100dvh)</code>; <code>.stage</code> scrolls in the remaining space (max-width 520px, auto-margins center while it fits); <code>.dock</code> stays on screen with <code>--panel</code>, violet top border, radius 16px top, dock shadow (desktop ≥760px turns it into a rounded floating panel). <code>.app-version</code> sits fixed bottom-center in mono 0.625rem <code>--text-dim</code> — here inside the frame, showing <code>v2.12.1</code>.</p>
+        <p class="ds-note"><code>.screen.has-dock</code> owns exactly <code>var(--app-h, 100dvh)</code>; <code>.stage</code> scrolls in the remaining space (max-width 520px, auto-margins center while it fits); <code>.dock</code> stays on screen with <code>--panel</code>, violet top border, radius 16px top, dock shadow (desktop ≥760px turns it into a rounded floating panel). <code>.app-version</code> sits fixed bottom-center in mono 0.625rem <code>--text-dim</code> — here inside the frame, showing <code>v2.17.0</code>.</p>
       </div>
 
       <div class="col-6 ds-stack">
@@ -2149,7 +2154,8 @@
           </span>
           <svg class="rooms-crear__go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
         </button>
-        <p class="ds-note">El boleto entero es el botón; las salas bloqueadas usan <code>aria-disabled="true"</code> con candado y motivo visible, nunca solo color. El CTA gigante <code>rooms-crear</code> mide 4.3rem, radio <code>--radius</code>, borde <code>--accent-deep</code> y pulso de 2.8s solo con <code>prefers-reduced-motion: no-preference</code>. El resto del vocabulario cartelera (nombre/avatar, lobby, config de Impostor, Subasta, Basta) vive en <code>design/system.md</code>.</p>
+        <p class="ds-note">El boleto entero es el botón; las salas bloqueadas usan <code>aria-disabled="true"</code> con candado y motivo visible, nunca solo color. El CTA gigante <code>rooms-crear</code> mide 4.3rem, radio <code>--radius</code>, borde <code>--accent-deep</code> y pulso de 2.8s solo con <code>prefers-reduced-motion: no-preference</code>. El resto del vocabulario cartelera (nombre/avatar, lobby, config de Impostor, Subasta, Basta) vive en <code>design/system.md</code>. Desde v2.16.1 el lobby de Basta y Subasta muestra su identidad de sticker (Basta cuaderno + dado de letra en <code>--accent-2</code>, Subasta paleta numerada + lote sellado en <code>--gold</code>, con <code>--gc-deep</code>/<code>--gc-btn-border</code> <code>#1283b3</code> para Basta) más una regla de una línea; desde v2.16.2 sus pantallas no pintan el cono de luz ni el haz de entrada — solo Impostor los conserva.</p>
+        <p class="ds-note">v2.17.0: the per-game rooms home (Impostor / Subasta / Basta) drops the «Salas de …» <code>h1.rooms-heading</code> — only the «Noche de juegos» kicker and «Toca una sala para entrar.» subtitle remain, with the game name in the topbar — while the global <code>/salas/</code> hub keeps «¿A qué jugamos?». Basta's home paints a ghost cyan ruled-notebook wallpaper and Subasta's a gold perforated lot-ticket roll (<code>.rooms-wallpaper</code>, inline SVG behind the stage, <code>pointer-events: none</code>); Impostor keeps Mansión Clue and the global hub mounts no wallpaper.</p>
       </div>
     </div>
   </section>

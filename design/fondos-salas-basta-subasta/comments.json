@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "comments": [
+    {
+      "id": "kl89m37j",
+      "file": "01-libreta-y-lotes.html",
+      "selector": "body > div > section:nth-of-type(2) > div > main > div:nth-of-type(2) > button > span:nth-of-type(1)",
+      "excerpt": "",
+      "comment": "me gusta este diseño pero no hay icono aqui?",
+      "createdAt": "2026-12-17T14:48:18.992Z",
+      "status": "resolved",
+      "sentAt": "2026-12-17T14:48:40.952Z",
+      "resolvedAt": "2026-12-17T14:52:50.822Z",
+      "resolution": "Agregué el trazo visible al icono «+» dentro del botón «Crear sala» en Basta y Subasta; ya aparece en ambos teléfonos."
+    },
+    {
+      "id": "3rkjaac4",
+      "file": "01-libreta-y-lotes.html",
+      "selector": "body > div > section:nth-of-type(1) > div > main > div:nth-of-type(2) > button > span:nth-of-type(1)",
+      "excerpt": "",
+      "comment": "y aqui no hay icono",
+      "createdAt": "2026-12-17T14:48:28.108Z",
+      "status": "resolved",
+      "sentAt": "2026-12-17T14:48:40.952Z",
+      "resolvedAt": "2026-12-17T14:52:50.822Z",
+      "resolution": "Agregué el trazo visible al icono «+» dentro del botón «Crear sala» en Basta y Subasta; ya aparece en ambos teléfonos."
+    }
+  ]
+}

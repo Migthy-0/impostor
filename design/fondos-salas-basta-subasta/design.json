@@ -1,0 +1,27 @@
+{
+  "title": "Basta + Subasta — fondos de sala (sin «Salas de…», sin lámpara)",
+  "brief": "Tres direcciones de fondo para la cartelera de salas de Basta (cian) y Subasta (oro), presentadas en un tablero de comparación de escritorio con dos marcos de teléfono fieles de 390×844 por dirección (Basta a la izquierda, Subasta a la derecha). Petición de Ale: dar a Basta y Subasta un fondo propio como el que tiene Impostor, distinto para las tres salas, quitando la gran cabecera «Salas de …» y sin lámpara / cono de luz. Cada dirección conserva la pantalla real v2.16.2 (topbar con el nombre del juego, credencial guardada «Jugando como Mari · Cambiar», kicker «Noche de juegos», subtítulo «Toca una sala para entrar.», botón «Crear sala», enlace «Ver todas las salas», título de lista «Toca para entrar» y boletos con estados En lobby / Jugando / Llena) y solo cambia el fondo visible en los huecos, tenue para no romper el contraste AA. Sin recursos externos (CSS/SVG en línea), sin titular «Salas de…», sin cono ni haz de luz, y sin la palabra «host» (la cartelera usa «Sala de …»).",
+  "artboards": [
+    {
+      "file": "01-libreta-y-lotes.html",
+      "title": "Libreta y lotes",
+      "tradeoff": "Basta como libreta rayada con letras y categorías fantasma, Subasta como talonario con perforaciones, etiquetas LOTE y sellos de $; identidad muy propia de cada juego, pero las rayas y perforaciones deben quedarse fantasma para no competir con el texto de los boletos.",
+      "width": 960,
+      "height": 1000
+    },
+    {
+      "file": "02-tipografia-y-pujas.html",
+      "title": "Tipografía y pujas",
+      "tradeoff": "Basta con letras gigantes de contorno A / Ñ / B, Subasta con «$20» y «PUJA» en grande más paletas de puja numeradas; máximo impacto tipográfico y cero ambigüedad con Impostor, pero depende del trazado de letra y el $20 puede competir con el nombre del juego si no se mantiene muy tenue.",
+      "width": 960,
+      "height": 1000
+    },
+    {
+      "file": "03-mesa-de-juego.html",
+      "title": "Mesa de juego",
+      "tradeoff": "Textura de mesa plana con calcomanías repetidas (Basta: cuaderno + dado de letra; Subasta: martillo, paleta numerada y lote sellado); la dirección más objetual y memorable, pero el patrón repetido pide opacidad muy baja y los motivos no muestran categorías ni el $20, que siguen solo en el copy.",
+      "width": 960,
+      "height": 1000
+    }
+  ]
+}

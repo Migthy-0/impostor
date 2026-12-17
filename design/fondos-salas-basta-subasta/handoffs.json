@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "chosen": "01-libreta-y-lotes.html",
+  "handoffs": {
+    "01-libreta-y-lotes.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-12-17T15:15:02.336Z",
+      "startedAt": "2026-12-17T15:15:21.628Z",
+      "implementedAt": "2026-12-17T15:39:26.143Z",
+      "note": "Implemented Basta notebook/category wallpaper and Subasta perforated lot wallpaper with correct cyan/gold cascade, removed the three per-game headings, and preserved Impostor/global hub. Verified visually at 360/390 px with no overflow.",
+      "previewUrl": "http://localhost:4321/basta/?demo=rooms"
+    }
+  }
+}
