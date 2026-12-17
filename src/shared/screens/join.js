@@ -189,6 +189,10 @@ registerScreen('join', ({ roomCode } = {}) => {
   const hint = el('p', { class: 'hint', role: 'status' }, roomId ? 'Entrando…' : '');
   let lastCode = roomId;
   let busy = false;
+  // The page's game is authoritative (each boot sets state.game before routing
+  // here), so the shared no-cone rule can scope Basta/Subasta without touching
+  // Impostor.
+  const game = ['impostor', 'subasta', 'basta'].includes(state.game) ? state.game : 'impostor';
 
   const join = async (code, nameOverride) => {
     if (busy) return;
@@ -238,7 +242,7 @@ registerScreen('join', ({ roomCode } = {}) => {
 
   return el(
     'main',
-    { class: 'screen join' },
+    { class: 'screen join', 'data-game': game },
     el(
       'nav',
       { class: 'topbar' },

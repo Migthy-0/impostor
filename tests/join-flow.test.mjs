@@ -222,6 +222,15 @@ beforeEach(() => {
   m.state.game = null;
 });
 
+test('join root carries the page game hook (basta, subasta, impostor)', () => {
+  for (const game of ['basta', 'subasta', 'impostor']) {
+    m.state.game = game;
+    const tree = m.screens['join']({});
+    assert.equal(tree.getAttribute('data-game'), game, `${game} join root has the data-game hook`);
+    assert.ok(String(tree.className).split(/\s+/).includes('screen'), `${game} join root is the .screen element`);
+  }
+});
+
 test('join without a room has no manual code entry and sends the player back to the cartelera', async () => {
   const tree = m.screens['join']({});
   await settle();

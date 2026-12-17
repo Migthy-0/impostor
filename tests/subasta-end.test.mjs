@@ -370,6 +370,14 @@ afterEach(() => {
   mock.timers.reset();
 });
 
+// ---- root hook ------------------------------------------------------------
+
+test('end screen root is tagged data-game="subasta" so the shared no-cone rule covers it', async () => {
+  const screen = await mountEnd({ host: true });
+  assert.equal(screen.attrs['data-game'], 'subasta', 'end root must carry the Subasta hook');
+  assert.ok(screen.classList.contains('screen'), 'end root is the .screen element');
+});
+
 // ---- decision rules the screen is built on --------------------------------
 
 test('endAction: local games go home, the host reopens the room, a guest waits', () => {

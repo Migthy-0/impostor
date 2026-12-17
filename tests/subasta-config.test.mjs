@@ -479,6 +479,12 @@ beforeEach(() => {
 
 // ---- screen structure & copy ------------------------------------------------
 
+test('config screen root is tagged data-game="subasta" so the shared no-cone rule covers it', async () => {
+  const root = await mount();
+  assert.equal(root.getAttribute('data-game'), 'subasta', 'config root must carry the Subasta hook');
+  assert.ok(root.classList.contains('screen'), 'config root is the .screen element');
+});
+
 test('config screen renders the cartelera layout with exact copy and no IA or room-code UI', async () => {
   const root = await mount();
 

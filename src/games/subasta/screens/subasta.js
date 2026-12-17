@@ -1740,7 +1740,7 @@ registerScreen('subasta-end', ({ fromRoom } = {}) => {
   const roomMode = !!(fromRoom && state.roomCode);
   const code = state.roomCode;
   const action = endAction({ roomMode, isHost: state.isHost });
-  const screen = el('main', { class: 'screen subasta-end' });
+  const screen = el('main', { class: 'screen subasta-end', 'data-game': 'subasta' });
   let gone = false;
   let busy = false;
   let pollTimer = null;

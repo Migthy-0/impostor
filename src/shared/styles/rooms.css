@@ -999,11 +999,6 @@
   --pulse-4: rgb(77 201 255 / 0.16);
   --btn-shadow: 0 0 16px rgb(77 201 255 / 0.5), 0 0 36px rgb(77 201 255 / 0.28);
 }
-/* Objetos del juego: Basta and Subasta drop the light cone in the lobby. The
-   shared .lobby-screen::before already hides it, and Impostor re-enables its
-   own wallpaper separately; this pins the intent narrowly. */
-.screen.lobby-screen[data-game="basta"]::before,
-.screen.lobby-screen[data-game="subasta"]::before { display: none; }
 .lobby-screen .topbar-title {
   color: var(--gc);
   text-shadow: 0 0 10px var(--gc-line), 0 0 26px var(--gc-glow);

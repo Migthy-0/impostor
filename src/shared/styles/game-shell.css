@@ -101,6 +101,12 @@ html, body {
   background: linear-gradient(180deg, rgb(216 180 254 / 0.16), rgb(168 85 247 / 0.03) 80%, transparent);
   clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%);
 }
+/* Basta and Subasta drop the shared top-center spotlight cone on every screen
+   (.rooms-screen, .lobby-screen, config, play, result): their chosen art
+   direction has no generic stage light. Narrow per-game hooks — Impostor keeps
+   the cone and re-paints its own wallpaper in mansion-clue.css. */
+.screen[data-game="basta"]::before,
+.screen[data-game="subasta"]::before { display: none; }
 @keyframes screen-in {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
@@ -855,6 +861,10 @@ html, body {
   background: linear-gradient(180deg, rgb(216 180 254 / 0.3), rgb(168 85 247 / 0.05) 80%, transparent);
   clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%);
 }
+/* Basta and Subasta home stands without the spotlight beam too; only Impostor
+   keeps the violet entry cone. */
+.screen[data-game="basta"] .home-beam,
+.screen[data-game="subasta"] .home-beam { display: none; }
 .home-stage {
   position: relative; z-index: 1; flex: 1 1 auto; min-height: 0; width: 100%; max-width: 520px;
   display: flex; flex-direction: column; align-items: center; justify-content: flex-start;

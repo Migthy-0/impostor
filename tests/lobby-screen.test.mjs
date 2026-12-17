@@ -1187,25 +1187,42 @@ function ruleAfterSelector(css, marker) {
   if (open === -1 || close === -1) return null;
   const selectorStart = css.lastIndexOf('}', open);
   return {
-    selector: css.slice(selectorStart + 1, open).replace(/\s+/g, ' ').trim(),
+    selector: css.slice(selectorStart + 1, open)
+      .replace(/\/\*[\s\S]*?\*\//g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim(),
     body: css.slice(open + 1, close),
   };
 }
 
-test('rooms.css scopes the Basta cyan identity and the no-beam override; Impostor beam stays', () => {
+test('Basta and Subasta drop the shared cone and home beam on every screen; Impostor keeps its light', () => {
   const rooms = readFileSync(new URL('../src/shared/styles/rooms.css', import.meta.url), 'utf8');
+  const shell = readFileSync(new URL('../src/shared/styles/game-shell.css', import.meta.url), 'utf8');
 
+  // Basta cyan/gold sticker identity stays in rooms.css.
   const basta = ruleAfterSelector(rooms, '[data-game="basta"]');
   assert.ok(basta, 'rooms.css has a [data-game="basta"] lobby override');
   assert.match(basta.body, /--gc:\s*var\(--accent-2\)/, 'Basta lobby identity is cyan');
   assert.match(basta.body, /--gc-btn:\s*var\(--accent-2\)/, 'Basta CTA uses cyan');
 
-  const noBeam = ruleAfterSelector(rooms, '[data-game="basta"]::before');
-  assert.ok(noBeam, 'Basta ::before override exists');
-  assert.match(noBeam.body, /display:\s*none/, 'Basta lobby light cone is off');
-  assert.match(noBeam.selector, /\[data-game="subasta"\]/, 'Subasta shares the scoped no-beam rule');
-  assert.doesNotMatch(noBeam.selector, /\[data-game="impostor"\]/, 'no-beam never touches Impostor');
+  // The shared generic cone is disabled for every Basta/Subasta screen — not
+  // just the lobby — and Impostor is excluded from the selectors.
+  const cone = ruleAfterSelector(shell, '[data-game="basta"]::before');
+  assert.ok(cone, 'game-shell.css has a Basta ::before no-cone override');
+  assert.match(cone.body, /display:\s*none/, 'Basta cone is off');
+  assert.match(cone.selector, /\.screen\[data-game="basta"\]::before/, 'cone override targets the generic .screen, not the lobby only');
+  assert.match(cone.selector, /\.screen\[data-game="subasta"\]::before/, 'Subasta shares the scoped no-cone rule');
+  assert.doesNotMatch(cone.selector, /\.lobby-screen/, 'no-cone rule is not scoped to the lobby only');
+  assert.doesNotMatch(cone.selector, /\[data-game="impostor"\]/, 'no-cone never touches Impostor');
 
+  // The home beam is off for Basta/Subasta home as well.
+  const homeBeam = ruleAfterSelector(shell, '[data-game="basta"] .home-beam');
+  assert.ok(homeBeam, 'game-shell.css has a Basta home-beam override');
+  assert.match(homeBeam.body, /display:\s*none/, 'Basta home beam is off');
+  assert.match(homeBeam.selector, /\.screen\[data-game="subasta"\] \.home-beam/, 'Subasta home beam is off too');
+  assert.doesNotMatch(homeBeam.selector, /\[data-game="impostor"\]/, 'home-beam override never touches Impostor');
+
+  // Impostor light rules stay untouched.
   const clue = readFileSync(new URL('../src/games/impostor/mansion-clue.css', import.meta.url), 'utf8');
   const beam = ruleAfterSelector(clue, '[data-game="impostor"].screen::before');
   assert.ok(beam, 'Impostor ::before wallpaper rule still present');

@@ -490,7 +490,7 @@ export function mountBasta(root, { demo = false, now = () => Date.now(), rng = M
     root.replaceChildren(
       el(
         'main',
-        { class: 'screen basta-screen has-dock basta-mode-screen' },
+        { class: 'screen basta-screen has-dock basta-mode-screen', 'data-game': 'basta' },
         topbar,
         el('div', { class: 'stage' }, head, group, rememberChip, preview),
         dock,
@@ -626,7 +626,7 @@ export function mountBasta(root, { demo = false, now = () => Date.now(), rng = M
     root.replaceChildren(
       el(
         'main',
-        { class: 'screen basta-screen has-dock' },
+        { class: 'screen basta-screen has-dock', 'data-game': 'basta' },
         topbarParts.bar,
         el('div', { class: 'stage' }, head, banner, sheet),
         el('footer', { class: 'dock basta-dock' }, dockHint, bastaBtn),
@@ -713,7 +713,7 @@ export function mountBasta(root, { demo = false, now = () => Date.now(), rng = M
     root.replaceChildren(
       el(
         'main',
-        { class: 'screen basta-screen has-dock' },
+        { class: 'screen basta-screen has-dock', 'data-game': 'basta' },
         topbarParts.bar,
         el('div', { class: 'stage' }, endHead, sheet),
         el('footer', { class: 'dock basta-dock' }, againBtn),

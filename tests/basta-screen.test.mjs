@@ -236,6 +236,24 @@ function finishRound(root, controller) {
   bastaBtn(root).dispatchEvent({ type: 'click' });
 }
 
+// ---- screen roots ----------------------------------------------------------
+
+test('every Basta screen root carries data-game="basta" so the shared no-cone rule covers it', () => {
+  const { root, controller } = mount();
+  const screenRoot = () => root.children[0];
+
+  assert.equal(screenRoot().getAttribute('data-game'), 'basta', 'mode screen root has the hook');
+  assert.ok(screenRoot().classList.contains('screen'), 'mode root is the .screen element');
+
+  startRound(root);
+  assert.equal(screenRoot().getAttribute('data-game'), 'basta', 'round screen root has the hook');
+  assert.ok(screenRoot().classList.contains('screen'), 'round root is the .screen element');
+
+  finishRound(root, controller);
+  assert.equal(screenRoot().getAttribute('data-game'), 'basta', 'end screen root has the hook');
+  assert.ok(screenRoot().classList.contains('screen'), 'end root is the .screen element');
+});
+
 // ---- mode screen -----------------------------------------------------------
 
 test('default Tradicional: mode screen first, 6 fixed chips with icons, sample line and letter hint', () => {

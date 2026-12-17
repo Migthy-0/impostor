@@ -569,7 +569,7 @@ registerScreen('subasta-config', () => {
 
   return el(
     'main',
-    { class: 'screen subasta-config subasta-config-screen has-dock' },
+    { class: 'screen subasta-config subasta-config-screen has-dock', 'data-game': 'subasta' },
     bar,
     el('div', { class: 'stage' }, head, stageForm, ready),
     statusMsg,

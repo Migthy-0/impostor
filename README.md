@@ -83,9 +83,10 @@ disappears once the round starts.
 
 Basta and Subasta now have game-specific sticker identities in the waiting
 lobby — Basta a notebook + letter die, Subasta a numbered paddle + sealed
-lot — and their lobby light cone is removed while Impostor's is unchanged.
-Basta also hides the visual scrollbar on its vertically scrolling stages
-without disabling scrolling.
+lot — and the generic light cone (home beam) is disabled across their
+screens (rooms, join, lobby, config, play and result) while Impostor's is
+unchanged. Basta also hides the visual scrollbar on its vertically
+scrolling stages without disabling scrolling.
 
 The **Impostor** host config (`src/games/impostor/screens/config.js`, artboard
 `03-config-impostor.html`) is one word-prompt ticket — «¿De qué quieres las
@@ -316,7 +317,7 @@ so no `.env` file is committed. `dist/` is generated, never committed.
 
 ### Version
 
-The discreet footer version (`v2.16.1` on the hub and every game screen) is
+The discreet footer version (`v2.16.2` on the hub and every game screen) is
 read at build time from `package.json` (`"version"`): that file is the single
 source of truth, so there is nothing else to edit. The number changes only when
 asked; there is no automatic bump. To release a new version:
