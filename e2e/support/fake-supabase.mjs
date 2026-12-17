@@ -12,9 +12,11 @@
  *     `{ blocked }`, a list of any external request it had to abort (a test can
  *     assert it stays empty — a leaked Supabase call would show up there);
  *   - when a `backend` is passed, also fakes auth, PostgREST (rooms/players/
- *     hands/subasta_registrations/auction_scores/basta_answers + join_room/
- *     subasta_scores/basta_roll/basta_start/basta_answer/basta_progress/
- *     basta_scores/basta_next_round), the Impostor edge functions (start-round/round-action)
+ *     hands/subasta_registrations/auction_scores/basta_answers/
+ *     basta_score_overrides + join_room/subasta_scores/basta_roll/
+ *     basta_start/basta_answer/basta_unfinish/basta_progress/basta_scores/
+ *     basta_set_score/basta_confirm_scores/basta_next_round), the Impostor
+ *     edge functions (start-round/round-action)
  *     and the Phoenix realtime channel, so several browser contexts can share
  *     one room like real phones on one Supabase project.
  */
@@ -33,6 +35,7 @@ const TABLES = new Set([
   'subasta_registrations',
   'auction_scores',
   'basta_answers',
+  'basta_score_overrides',
 ]);
 
 /** Shared in-memory database + auth + realtime registry. */
@@ -44,6 +47,7 @@ export function createFakeSupabaseBackend() {
     registrations: [], // subasta_registrations rows
     scores: [], // auction_scores rows
     bastaAnswers: [], // basta_answers rows
+    bastaScoreOverrides: [], // basta_score_overrides rows
     tokens: new Map(), // access token -> user id
     users: new Map(), // user id -> user object
     connections: new Set(), // realtime connections
@@ -57,6 +61,7 @@ export function createFakeSupabaseBackend() {
       this.registrations.length = 0;
       this.scores.length = 0;
       this.bastaAnswers.length = 0;
+      this.bastaScoreOverrides.length = 0;
       this.tokens.clear();
       this.users.clear();
       this.connections.clear();
@@ -181,6 +186,7 @@ function rowsFor(backend, table) {
   if (table === 'subasta_registrations') return [...backend.registrations];
   if (table === 'auction_scores') return [...backend.scores];
   if (table === 'basta_answers') return [...backend.bastaAnswers];
+  if (table === 'basta_score_overrides') return [...backend.bastaScoreOverrides];
   return [];
 }
 
@@ -422,11 +428,13 @@ function restDelete(route, request, backend, table, params) {
       const registrations = backend.registrations.filter((r) => r.room_code === room.id);
       const scores = backend.scores.filter((s) => s.room_code === room.id);
       const answers = backend.bastaAnswers.filter((a) => a.room_code === room.id);
+      const overrides = backend.bastaScoreOverrides.filter((o) => o.room_code === room.id);
       backend.players = backend.players.filter((p) => p.room_code !== room.id);
       backend.hands = backend.hands.filter((h) => h.room_code !== room.id);
       backend.registrations = backend.registrations.filter((r) => r.room_code !== room.id);
       backend.scores = backend.scores.filter((s) => s.room_code !== room.id);
       backend.bastaAnswers = backend.bastaAnswers.filter((a) => a.room_code !== room.id);
+      backend.bastaScoreOverrides = backend.bastaScoreOverrides.filter((o) => o.room_code !== room.id);
       for (const player of players) {
         backend.emit({ table: 'players', type: 'DELETE', record: {}, old_record: player });
       }
@@ -441,6 +449,9 @@ function restDelete(route, request, backend, table, params) {
       }
       for (const answer of answers) {
         backend.emit({ table: 'basta_answers', type: 'DELETE', record: {}, old_record: answer });
+      }
+      for (const override of overrides) {
+        backend.emit({ table: 'basta_score_overrides', type: 'DELETE', record: {}, old_record: override });
       }
       backend.rooms.delete(room.id);
       backend.emit({ table: 'rooms', type: 'DELETE', record: {}, old_record: room });
@@ -659,6 +670,32 @@ function bastaAnswerRow(backend, roomCode, playerId) {
   return backend.bastaAnswers.find((a) => a.room_code === roomCode && a.player_id === playerId);
 }
 
+function bastaDeadlineText(room) {
+  const raw = room.config?.basta_deadline;
+  return typeof raw === 'string' ? raw.trim() : '';
+}
+
+function bastaExpired(room) {
+  const raw = bastaDeadlineText(room);
+  if (!raw) return false;
+  const at = Date.parse(raw);
+  return Number.isFinite(at) && at <= Date.now();
+}
+
+function sameBastaAnswers(a, b) {
+  const left = a && typeof a === 'object' ? a : {};
+  const right = b && typeof b === 'object' ? b : {};
+  const ka = Object.keys(left).sort();
+  const kb = Object.keys(right).sort();
+  return ka.length === kb.length && ka.every((key, i) => key === kb[i] && left[key] === right[key]);
+}
+
+function bastaOverrideRow(backend, roomCode, playerId, category) {
+  return backend.bastaScoreOverrides.find(
+    (o) => o.room_code === roomCode && o.player_id === playerId && o.category === category,
+  );
+}
+
 export function rpcBastaAnswer(route, request, backend) {
   const body = JSON.parse(request.postData() || '{}');
   const user = tokenUser(request, backend);
@@ -686,11 +723,29 @@ export function rpcBastaAnswer(route, request, backend) {
       hint: null,
     });
   }
+  if (bastaExpired(room)) {
+    return json(route, 400, {
+      code: 'P0001',
+      message: 'El tiempo de la ronda terminó',
+      details: null,
+      hint: null,
+    });
+  }
 
   const answers = sanitizeBastaAnswers(body.p_answers, room.config?.basta_categories);
   const finished = body.p_finished === true;
   const now = new Date().toISOString();
   const existing = bastaAnswerRow(backend, code, user.id);
+  if (existing && existing.finished_at != null) {
+    if (!finished || !sameBastaAnswers(existing.answers, answers)) {
+      return json(route, 400, {
+        code: 'P0001',
+        message: 'Ya marcaste basta: la hoja está bloqueada',
+        details: null,
+        hint: null,
+      });
+    }
+  }
   if (existing) {
     const prev = { ...existing, answers: { ...existing.answers } };
     existing.answers = answers;
@@ -715,14 +770,204 @@ export function rpcBastaAnswer(route, request, backend) {
   }
 
   const players = backend.players.filter((p) => p.room_code === code);
-  const allFinished = players.length > 0 && players.every((p) => {
+  const finishedCount = players.filter((p) => {
     const row = bastaAnswerRow(backend, code, p.id);
     return Boolean(row && row.finished_at != null);
-  });
-  if (allFinished && room.state === 'playing') {
-    updateRoom(backend, room, { state: 'result' });
+  }).length;
+  if (players.length > 0 && finishedCount >= players.length) {
+    if (room.state === 'playing') updateRoom(backend, room, { state: 'result' });
+  } else if (
+    players.length > 0
+    && finishedCount >= Math.ceil(players.length / 2)
+    && !bastaDeadlineText(room)
+  ) {
+    updateRoom(backend, room, {
+      config: {
+        ...(room.config ?? {}),
+        basta_deadline: new Date(Date.now() + 15_000).toISOString(),
+      },
+    });
   }
   // basta_answer returns void in the real schema.
+  return route.fulfill({ status: 200, contentType: 'application/json', body: '' });
+}
+
+export function rpcBastaUnfinish(route, request, backend) {
+  const body = JSON.parse(request.postData() || '{}');
+  const user = tokenUser(request, backend);
+  const code = String(body.p_code ?? '').trim().toUpperCase();
+  const room = backend.rooms.get(code);
+  if (!room) {
+    return json(route, 400, { code: 'P0001', message: 'No existe la sala', details: null, hint: null });
+  }
+  if (room.state !== 'playing') {
+    return json(route, 400, {
+      code: 'P0001',
+      message: 'La partida ya terminó',
+      details: null,
+      hint: null,
+    });
+  }
+  const isPlayer = Boolean(user) && backend.players.some(
+    (p) => p.room_code === code && p.id === user.id,
+  );
+  if (!isPlayer) {
+    return json(route, 400, {
+      code: 'P0001',
+      message: 'No estás en esta sala',
+      details: null,
+      hint: null,
+    });
+  }
+  if (bastaExpired(room)) {
+    return json(route, 400, {
+      code: 'P0001',
+      message: 'El tiempo de la ronda terminó',
+      details: null,
+      hint: null,
+    });
+  }
+  const existing = bastaAnswerRow(backend, code, user.id);
+  if (existing) {
+    const prev = { ...existing, answers: { ...existing.answers } };
+    existing.finished_at = null;
+    existing.updated_at = new Date().toISOString();
+    backend.emit({
+      table: 'basta_answers',
+      type: 'UPDATE',
+      record: { ...existing, answers: { ...existing.answers } },
+      old_record: prev,
+    });
+  }
+  // basta_unfinish returns void in the real schema.
+  return route.fulfill({ status: 200, contentType: 'application/json', body: '' });
+}
+
+export function rpcBastaSetScore(route, request, backend) {
+  const body = JSON.parse(request.postData() || '{}');
+  const user = tokenUser(request, backend);
+  const code = String(body.p_code ?? '').trim().toUpperCase();
+  const room = backend.rooms.get(code);
+  if (!room) {
+    return json(route, 400, { code: 'P0001', message: 'No existe la sala', details: null, hint: null });
+  }
+  if (!user || room.host_id !== user.id) {
+    return json(route, 400, {
+      code: 'P0001',
+      message: 'Solo el host puede cambiar los puntos',
+      details: null,
+      hint: null,
+    });
+  }
+  if (room.state !== 'result') {
+    return json(route, 400, {
+      code: 'P0001',
+      message: 'La partida todavía no termina',
+      details: null,
+      hint: null,
+    });
+  }
+  if (room.config?.basta_confirmed === true) {
+    return json(route, 400, {
+      code: 'P0001',
+      message: 'Los resultados ya están confirmados',
+      details: null,
+      hint: null,
+    });
+  }
+  const points = body.p_points;
+  if (typeof points !== 'number' || !Number.isInteger(points) || ![0, 25, 50].includes(points)) {
+    return json(route, 400, {
+      code: 'P0001',
+      message: 'Los puntos no son válidos',
+      details: null,
+      hint: null,
+    });
+  }
+  const playerId = body.p_player;
+  if (!backend.players.some((p) => p.room_code === code && p.id === playerId)) {
+    return json(route, 400, {
+      code: 'P0001',
+      message: 'Ese jugador no está en la sala',
+      details: null,
+      hint: null,
+    });
+  }
+  const category = body.p_category;
+  const categories = Array.isArray(room.config?.basta_categories)
+    ? room.config.basta_categories
+    : [];
+  if (typeof category !== 'string' || !categories.includes(category)) {
+    return json(route, 400, {
+      code: 'P0001',
+      message: 'Esa categoría no existe en la partida',
+      details: null,
+      hint: null,
+    });
+  }
+  const stored = bastaAnswerRow(backend, code, playerId)?.answers ?? {};
+  const answer = typeof stored[category] === 'string' ? stored[category] : '';
+  if (answer.trim() === '') {
+    return json(route, 400, {
+      code: 'P0001',
+      message: 'Las respuestas vacías se quedan en 0',
+      details: null,
+      hint: null,
+    });
+  }
+  const existing = bastaOverrideRow(backend, code, playerId, category);
+  const now = new Date().toISOString();
+  if (existing) {
+    const prev = { ...existing };
+    existing.points = points;
+    existing.updated_at = now;
+    backend.emit({ table: 'basta_score_overrides', type: 'UPDATE', record: { ...existing }, old_record: prev });
+  } else {
+    const row = {
+      room_code: code,
+      player_id: playerId,
+      category,
+      points,
+      updated_at: now,
+    };
+    backend.bastaScoreOverrides.push(row);
+    backend.emit({ table: 'basta_score_overrides', type: 'INSERT', record: { ...row }, old_record: {} });
+  }
+  // basta_set_score returns void in the real schema.
+  return route.fulfill({ status: 200, contentType: 'application/json', body: '' });
+}
+
+export function rpcBastaConfirmScores(route, request, backend) {
+  const body = JSON.parse(request.postData() || '{}');
+  const user = tokenUser(request, backend);
+  const code = String(body.p_code ?? '').trim().toUpperCase();
+  const room = backend.rooms.get(code);
+  if (!room) {
+    return json(route, 400, { code: 'P0001', message: 'No existe la sala', details: null, hint: null });
+  }
+  if (!user || room.host_id !== user.id) {
+    return json(route, 400, {
+      code: 'P0001',
+      message: 'Solo el host puede confirmar los resultados',
+      details: null,
+      hint: null,
+    });
+  }
+  if (room.state !== 'result') {
+    return json(route, 400, {
+      code: 'P0001',
+      message: 'La partida todavía no termina',
+      details: null,
+      hint: null,
+    });
+  }
+  updateRoom(backend, room, {
+    config: {
+      ...(room.config ?? {}),
+      basta_confirmed: true,
+    },
+  });
+  // basta_confirm_scores returns void in the real schema.
   return route.fulfill({ status: 200, contentType: 'application/json', body: '' });
 }
 
@@ -750,7 +995,21 @@ export function rpcBastaNextRound(route, request, backend) {
       hint: null,
     });
   }
-  const { basta_letter: _letter, basta_rolled_at: _rolledAt, ...config } = room.config ?? {};
+  if (room.config?.basta_confirmed !== true) {
+    return json(route, 400, {
+      code: 'P0001',
+      message: 'Primero confirma los resultados',
+      details: null,
+      hint: null,
+    });
+  }
+  const {
+    basta_letter: _letter,
+    basta_rolled_at: _rolledAt,
+    basta_deadline: _deadline,
+    basta_confirmed: _confirmed,
+    ...config
+  } = room.config ?? {};
   updateRoom(backend, room, {
     state: 'lobby',
     started_at: null,
@@ -760,6 +1019,11 @@ export function rpcBastaNextRound(route, request, backend) {
   backend.bastaAnswers = backend.bastaAnswers.filter((a) => a.room_code !== code);
   for (const answer of removed) {
     backend.emit({ table: 'basta_answers', type: 'DELETE', record: {}, old_record: answer });
+  }
+  const removedOverrides = backend.bastaScoreOverrides.filter((o) => o.room_code === code);
+  backend.bastaScoreOverrides = backend.bastaScoreOverrides.filter((o) => o.room_code !== code);
+  for (const override of removedOverrides) {
+    backend.emit({ table: 'basta_score_overrides', type: 'DELETE', record: {}, old_record: override });
   }
   // basta_next_round returns void in the real schema.
   return route.fulfill({ status: 200, contentType: 'application/json', body: '' });
@@ -771,6 +1035,9 @@ export function rpcBastaProgress(route, request, backend) {
   const room = backend.rooms.get(code);
   if (!room || (room.state !== 'playing' && room.state !== 'result')) {
     return json(route, 200, []);
+  }
+  if (room.state === 'playing' && bastaExpired(room)) {
+    updateRoom(backend, room, { state: 'result' });
   }
   const rows = backend.players
     .filter((p) => p.room_code === code)
@@ -823,13 +1090,16 @@ export function rpcBastaScores(route, request, backend) {
   for (const list of cells) {
     for (const cell of list) {
       const key = `${cell.category}\u0000${cell.norm}`;
-      const points = !cell.valid ? 0 : (counts.get(key) ?? 0) >= 2 ? 25 : 50;
+      const auto = !cell.valid ? 0 : (counts.get(key) ?? 0) >= 2 ? 25 : 50;
+      const override = bastaOverrideRow(backend, code, cell.player.id, cell.category);
+      const points = cell.answer.trim() === '' ? 0 : override ? override.points : auto;
       rows.push({
         player_id: cell.player.id,
         name: cell.player.name,
         category: cell.category,
         answer: cell.answer,
         points,
+        corrected: Boolean(override),
       });
     }
   }
@@ -861,8 +1131,11 @@ function restHandler(route, request, backend) {
     if (rpc[1] === 'basta_roll') return rpcBastaRoll(route, request, backend);
     if (rpc[1] === 'basta_start') return rpcBastaStart(route, request, backend);
     if (rpc[1] === 'basta_answer') return rpcBastaAnswer(route, request, backend);
+    if (rpc[1] === 'basta_unfinish') return rpcBastaUnfinish(route, request, backend);
     if (rpc[1] === 'basta_progress') return rpcBastaProgress(route, request, backend);
     if (rpc[1] === 'basta_scores') return rpcBastaScores(route, request, backend);
+    if (rpc[1] === 'basta_set_score') return rpcBastaSetScore(route, request, backend);
+    if (rpc[1] === 'basta_confirm_scores') return rpcBastaConfirmScores(route, request, backend);
     if (rpc[1] === 'basta_next_round') return rpcBastaNextRound(route, request, backend);
     return json(route, 400, { code: 'P0001', message: `unknown rpc ${rpc[1]}`, details: null, hint: null });
   }

@@ -8,6 +8,7 @@ import {
   rpcBastaRoll,
   rpcBastaStart,
   rpcBastaAnswer,
+  rpcBastaUnfinish,
   rpcBastaProgress,
   rpcBastaScores,
   rpcBastaNextRound,
@@ -289,27 +290,55 @@ test('fake basta_answer sanitizes, marks finished sticky and closes when all fin
   assert.match(finishedAt, ISO);
   assert.equal(backend.rooms.get('B4ST').state, 'playing', 'not every player finished yet');
 
-  // Editing after marking with p_finished=false updates text but keeps the mark.
+  // Editing is locked after basta: a false autosave is rejected untouched.
   await new Promise((resolve) => setTimeout(resolve, 5));
   const edit = fakeCall(backend, {
     token: hostToken,
     fn: rpcBastaAnswer,
     body: { p_code: 'B4ST', p_answers: { nombre: 'Marta2' }, p_finished: false },
   });
-  assert.equal(edit.status, 200);
+  assert.equal(edit.status, 400);
+  assert.match(edit.body.message, /basta|bloquead/i);
+  const locked = answersOf(backend, 'B4ST', host.id);
+  assert.deepEqual(locked.answers, { nombre: 'Marta' });
+  assert.equal(locked.finished_at, finishedAt, 'rejected autosave keeps the mark');
+
+  // Marking finished again is idempotent and never moves finished_at.
+  const again = fakeCall(backend, {
+    token: hostToken,
+    fn: rpcBastaAnswer,
+    body: { p_code: 'B4ST', p_answers: { nombre: 'Marta' }, p_finished: true },
+  });
+  assert.equal(again.status, 200);
+  assert.equal(answersOf(backend, 'B4ST', host.id).finished_at, finishedAt);
+
+  // basta_unfinish unlocks editing while retaining the answers.
+  const unlock = fakeCall(backend, { token: hostToken, fn: rpcBastaUnfinish });
+  assert.equal(unlock.status, 200);
+  const unlocked = answersOf(backend, 'B4ST', host.id);
+  assert.equal(unlocked.finished_at, null);
+  assert.deepEqual(unlocked.answers, { nombre: 'Marta' }, 'unfinish keeps the answers');
+
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  const editAfterUnlock = fakeCall(backend, {
+    token: hostToken,
+    fn: rpcBastaAnswer,
+    body: { p_code: 'B4ST', p_answers: { nombre: 'Marta2' }, p_finished: false },
+  });
+  assert.equal(editAfterUnlock.status, 200);
   const edited = answersOf(backend, 'B4ST', host.id);
   assert.deepEqual(edited.answers, { nombre: 'Marta2' });
-  assert.equal(edited.finished_at, finishedAt, 'editing never clears finished_at');
+  assert.equal(edited.finished_at, null);
   assert.ok(edited.updated_at > finishedAt, 'updated_at advances on edits');
 
-  // Marking finished again never moves the original finished_at.
-  const again = fakeCall(backend, {
+  const remark = fakeCall(backend, {
     token: hostToken,
     fn: rpcBastaAnswer,
     body: { p_code: 'B4ST', p_answers: { nombre: 'Marta2' }, p_finished: true },
   });
-  assert.equal(again.status, 200);
-  assert.equal(answersOf(backend, 'B4ST', host.id).finished_at, finishedAt);
+  assert.equal(remark.status, 200);
+  const remarked = answersOf(backend, 'B4ST', host.id);
+  assert.match(remarked.finished_at, ISO);
 
   const secondFinish = fakeCall(backend, {
     token: secondToken,
@@ -414,7 +443,7 @@ test('fake basta_scores is visible only to room players on result and returns ev
   assert.equal(scores.status, 200);
   assert.equal(scores.body.length, 2 * TRAD_CATS.length, 'one row per player per category');
   assert.deepEqual(Object.keys(scores.body[0]).sort(), [
-    'answer', 'category', 'name', 'player_id', 'points',
+    'answer', 'category', 'corrected', 'name', 'player_id', 'points',
   ]);
   assert.deepEqual(
     scores.body.map((r) => r.name),
@@ -661,6 +690,8 @@ test('fake basta_next_round resets result to lobby keeping players/config and cl
       basta_mode: mode,
       basta_letter: 'M',
       basta_rolled_at: new Date().toISOString(),
+      basta_deadline: new Date(Date.now() + 15_000).toISOString(),
+      basta_confirmed: true,
       basta_categories: categories,
       extra: 'keep',
     };
@@ -692,6 +723,8 @@ test('fake basta_next_round resets result to lobby keeping players/config and cl
     }, 'mode/categories/extra keys survive while letter and rolled_at are dropped');
     assert.equal('basta_letter' in after.config, false);
     assert.equal('basta_rolled_at' in after.config, false);
+    assert.equal('basta_deadline' in after.config, false);
+    assert.equal('basta_confirmed' in after.config, false);
     assert.deepEqual(
       backend.players.filter((p) => p.room_code === 'B4ST').map((p) => p.id),
       [host.id, guest.id],
