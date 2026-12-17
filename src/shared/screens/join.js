@@ -40,11 +40,10 @@ function rpcFailure(error) {
  */
 export async function joinRoom({ roomCode, playerName, avatar } = {}) {
   const code = String(roomCode ?? '').trim().toUpperCase();
-  const rawName = String(playerName ?? '');
-  const name = rawName.trim();
+  const name = String(playerName ?? '').trim();
   if (code.length !== 4) return { ok: false, kind: 'gone', message: GONE_MSG };
   if (!name) return { ok: false, kind: 'name', message: 'Escribe tu nombre para continuar' };
-  if (isCardLike(rawName) || isCardLike(name)) {
+  if (isCardLike(name)) {
     return { ok: false, kind: 'name', message: CARD_WARNING };
   }
 
@@ -109,10 +108,9 @@ export async function joinRoom({ roomCode, playerName, avatar } = {}) {
  * screen's host path and the game home's one-tap create with a saved name.
  */
 export async function createRoom({ playerName, avatar, game } = {}) {
-  const rawName = String(playerName ?? '');
-  const name = rawName.trim();
+  const name = String(playerName ?? '').trim();
   if (!name) return { ok: false, kind: 'name', message: 'Escribe tu nombre para continuar' };
-  if (isCardLike(rawName) || isCardLike(name)) {
+  if (isCardLike(name)) {
     return { ok: false, kind: 'name', message: CARD_WARNING };
   }
 
@@ -212,13 +210,12 @@ registerScreen('join', ({ roomCode } = {}) => {
     }
 
     const saved = savedIdentity();
-    const rawName = String(nameOverride ?? state.playerName ?? saved?.name ?? loadName());
-    const name = rawName.trim();
+    const name = String(nameOverride ?? state.playerName ?? saved?.name ?? loadName()).trim();
     if (!name) {
       go('name', { mode: 'join', roomCode: code });
       return;
     }
-    if (isCardLike(rawName) || isCardLike(name)) {
+    if (isCardLike(name)) {
       go('name', { mode: 'join', roomCode: code, message: CARD_WARNING });
       return;
     }

@@ -183,7 +183,7 @@ registerScreen('name', ({ mode, roomCode, returnTo, message } = {}) => {
       input.focus();
       return;
     }
-    if (isCardLike(input.value) || isCardLike(name)) {
+    if (isCardLike(name)) {
       fail(CARD_WARNING, true);
       input.focus();
       return;

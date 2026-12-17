@@ -837,7 +837,7 @@ registerScreen('lobby', () => {
       editInputEl?.focus?.();
       return;
     }
-    if (isCardLike(raw) || isCardLike(name)) {
+    if (isCardLike(name)) {
       editError = CARD_WARNING;
       render();
       editInputEl?.focus?.();

@@ -21,8 +21,7 @@ export function loadName(storage = defaultStorage()) {
   try {
     const raw = String(storage?.getItem(NAME_KEY) ?? '');
     if (isCardLike(raw)) return '';
-    const clean = raw.slice(0, MAX_NAME);
-    return isCardLike(clean) ? '' : clean;
+    return raw.slice(0, MAX_NAME);
   } catch {
     return '';
   }
@@ -32,7 +31,7 @@ export function saveName(name, storage = defaultStorage()) {
   const raw = String(name ?? '');
   const clean = raw.trim().slice(0, MAX_NAME).trim();
   if (!clean) return;
-  if (isCardLike(raw) || isCardLike(clean)) return;
+  if (isCardLike(raw)) return;
   try {
     storage?.setItem(NAME_KEY, clean);
   } catch {
