@@ -1,0 +1,122 @@
+/* Basta result review controls (S5, S6): host quick points, correction
+   indicator, confirmation status and locked/empty cells. Base result layout
+   lives in ../../basta.css; these rules only add the review layer and stay
+   scoped to .basta-result-screen. */
+
+.basta-result-screen .basta-fit-confirm-state {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.65rem;
+  border-radius: 999px;
+  border: 1.5px solid rgb(247 201 72 / 0.45);
+  background: rgb(247 201 72 / 0.1);
+  color: var(--gold);
+  font-size: 0.76rem;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+}
+.basta-result-screen .basta-fit-confirm-state .ic {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+.basta-result-screen .basta-fit-confirm-state.is-confirmed {
+  border-color: rgb(77 255 167 / 0.5);
+  background: rgb(77 255 167 / 0.12);
+  color: var(--win);
+}
+
+.basta-result-screen .basta-fit-cell {
+  vertical-align: top;
+}
+.basta-result-screen .basta-fit-cell.is-locked .basta-fit-points {
+  color: var(--text-dim);
+}
+.basta-result-screen .basta-fit-cell.is-corrected {
+  box-shadow: inset 0 0 0 1.5px rgb(247 201 72 / 0.35);
+}
+.basta-result-screen .basta-fit-corrected {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.12rem;
+  margin-top: 0.18rem;
+  padding: 0.08rem 0.28rem;
+  border-radius: 999px;
+  border: 1px solid rgb(247 201 72 / 0.5);
+  background: rgb(247 201 72 / 0.12);
+  color: var(--gold);
+  font-family: ui-monospace, monospace;
+  font-size: 0.48rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+.basta-result-screen .basta-fit-corrected .ic {
+  width: 0.55rem;
+  height: 0.55rem;
+}
+
+.basta-result-screen .basta-fit-score-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.14rem;
+  margin-top: 0.24rem;
+}
+.basta-result-screen .basta-fit-score-btn {
+  min-width: 1.55rem;
+  min-height: 1.45rem;
+  padding: 0.14rem 0.18rem;
+  border-radius: 0.4rem;
+  border: 1.5px solid var(--line-soft);
+  background: rgb(0 0 0 / 0.35);
+  color: var(--text-dim);
+  font-family: ui-monospace, monospace;
+  font-size: 0.58rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+.basta-result-screen .basta-fit-score-btn:hover:not(:disabled) {
+  border-color: var(--lilac);
+  color: var(--text);
+}
+.basta-result-screen .basta-fit-score-btn:focus-visible {
+  outline: 2px solid var(--lilac);
+  outline-offset: 1px;
+}
+.basta-result-screen .basta-fit-score-btn.is-selected {
+  border-color: var(--gold);
+  background: rgb(247 201 72 / 0.18);
+  color: var(--gold);
+  box-shadow: 0 0 10px rgb(247 201 72 / 0.2);
+}
+.basta-result-screen .basta-fit-score-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  box-shadow: none;
+}
+.basta-result-screen .basta-fit-score-btn.is-selected:disabled {
+  opacity: 0.8;
+}
+
+.basta-result-screen .basta-fit-confirm {
+  border-color: var(--gold);
+  background: linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--gold);
+  color: var(--bg);
+  box-shadow:
+    0 0 16px rgb(247 201 72 / 0.42),
+    0 0 34px rgb(247 201 72 / 0.22),
+    inset 0 1px 0 rgb(255 255 255 / 0.2);
+}
+.basta-result-screen .basta-fit-confirm .basta-fit-cta-ic {
+  color: var(--bg);
+}
