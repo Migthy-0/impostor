@@ -1,0 +1,27 @@
+{
+  "title": "Basta + Subasta — identidad de entrada (sin lámpara)",
+  "brief": "Tres direcciones visuales para la pantalla de entrada de Basta y Subasta, presentadas juntas en un tablero de comparación de escritorio (dos marcos de teléfono fieles de 390×844 por dirección: Basta a la izquierda, Subasta a la derecha). Objetivo de Ale: quitar la lámpara / cono de luz superior (metáfora de misterio de Impostor) de estos dos juegos y darle a cada uno una identidad propia — Basta como palabras/letras/papel (cian) y Subasta como pujas/lotes/subasta (oro). Cada dirección conserva la familia Migthy Games (banda, boletos inclinados, dock, botones, tipografía 800–900) y el copy/acciones reales de la entrada v2.16.0 (lobby «Sala de…»: «Creador de la sala», «4 / 10 en sala», lista de jugadores, «Configurar partida», «4 en sala · mínimo 3»). Ningún marco usa lámpara, foco colgante, cono de luz, .home-beam ni metáfora de tubo de neón parpadeante: la profundidad ambiente usa solo gradientes radiales/viñeta existentes, nunca un cono. No se toca Impostor. Accesible (markup semántico, foco visible, reduced-motion), sin recursos externos (CSS/SVG en línea), copy en español real y versión v2.16.0. No existe pantalla «host» visible: la entrada usa «Creador de la sala».",
+  "artboards": [
+    {
+      "file": "01-mesa-de-juego.html",
+      "title": "Mesa de juego (flat-lay)",
+      "tradeoff": "Composición plana y ordenada por juego: Basta muestra hoja de respuestas inclinada, ficha de letra «A» y papeles de categoría; Subasta muestra boleto de lote, paleta de puja y martillo como objetos de mesa (no escenario). Identidad clarísima y sin foco, pero la ilustración gasta altura por encima de la lista de jugadores y pide mantenerse calmada para no competir con ella.",
+      "width": 960,
+      "height": 1000
+    },
+    {
+      "file": "02-poster-tipografico.html",
+      "title": "Póster tipográfico",
+      "tradeoff": "La tipografía es el héroe: Basta con letras gigantes escalonadas A / Ñ / B y el wordmark BASTA; Subasta con el $20 en grande, la palabra PUJA y los incrementos de puja ($1…$20) como ticket compacto. Máximo impacto y cero ambigüedad con Impostor, pero depende de la tipografía (menos objeto tangible) y el $20 de Subasta puede competir con el nombre del juego.",
+      "width": 960,
+      "height": 1000
+    },
+    {
+      "file": "03-objetos-del-juego.html",
+      "title": "Objetos del juego",
+      "tradeoff": "Un cluster fuerte de objetos por juego, dimensional y tipo sticker: Basta con cuaderno + dado de letras (A/Ñ/B); Subasta con paleta numerada de puja + etiqueta de lote sellada. Metáfora inmediata y memorable, pero el dado y la paleta no muestran las categorías ni el $20, así que la regla vive en el copy de apoyo, no en la ilustración.",
+      "width": 960,
+      "height": 1000
+    }
+  ]
+}

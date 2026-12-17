@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "chosen": "03-objetos-del-juego.html",
+  "handoffs": {
+    "03-objetos-del-juego.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-12-17T03:28:16.437Z",
+      "startedAt": "2026-12-17T03:28:33.317Z",
+      "implementedAt": "2026-12-17T03:56:26.171Z",
+      "note": "Implemented Basta notebook+die and Subasta paddle+sealed-lot identities in the real waiting lobby; removed their light cones, preserved Impostor, and included the Basta scrollbar fix. Independently verified at 360/390 px with no overflow.",
+      "previewUrl": "http://localhost:4321/basta/?demo=rooms&lobby=ready"
+    }
+  }
+}

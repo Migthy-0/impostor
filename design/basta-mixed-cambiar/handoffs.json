@@ -3,13 +3,14 @@
   "chosen": "01-boton-en-cada-chip.html",
   "handoffs": {
     "01-boton-en-cada-chip.html": {
-      "status": "in_progress",
+      "status": "implemented",
       "queued": false,
       "sentAt": "2026-12-16T23:49:54.287Z",
       "startedAt": "2026-12-16T23:50:03.620Z",
-      "implementedAt": null,
+      "implementedAt": "2026-12-16T23:53:05.565Z",
       "feature": "odd/tasks/basta-partida.md",
-      "note": "Implementing per-chip category redraw in Mixed setup"
+      "note": "Mixed setup: each chip has a 44px change button that redraws only that category (drawReplacement never duplicates the other nine) with calm confirmation; committed locally, not published yet.",
+      "previewUrl": "http://localhost:4321/basta/"
     }
   }
 }

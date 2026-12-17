@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Basta + Subasta — Dirección 1 · Mesa de juego</title>
+<style>
+/* Tokens reales de design/system.md (game-shell.css :root). */
+:root {
+  --bg:#0d0b1e; --surface:#16122e; --surface-2:#1f1a45; --surface-3:#2a2358;
+  --accent:#ff4d6d; --accent-deep:#c9184a; --accent-2:#4dc9ff; --gold:#f7c948;
+  --win:#4ade80; --text:#f4f2ff; --text-dim:#9b94c0;
+  --violet:#a855f7; --lilac:#d8b4fe; --magenta:#e879f9; --violet-lit:#c084fc;
+  --line:rgb(168 85 247 / 0.5); --line-soft:rgb(168 85 247 / 0.28);
+  --radius:16px; --radius-sticker:12px; --radius-btn:10px;
+  --halo:0 0 26px rgb(168 85 247 / 0.2), 0 12px 30px rgb(0 0 0 / 0.45);
+  --glow-v:0 0 18px rgb(168 85 247 / 0.55), 0 0 44px rgb(168 85 247 / 0.3);
+  --neon-soft:0 0 10px rgb(216 180 254 / 0.55), 0 0 26px rgb(168 85 247 / 0.55);
+  --panel:linear-gradient(180deg, var(--surface-2), var(--surface));
+}
+* { box-sizing:border-box; margin:0; }
+.sr-only { position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
+.ic { fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+/* ---- Board de comparación ---- */
+html, body { min-height:100%; }
+body {
+  font-family:system-ui,-apple-system,sans-serif; color:var(--text); line-height:1.35;
+  background:
+    radial-gradient(1100px 480px at 50% -12%, rgb(255 77 109 / 0.14), transparent 60%),
+    radial-gradient(800px 420px at 88% 108%, rgb(77 201 255 / 0.08), transparent 55%),
+    linear-gradient(transparent, rgb(0 0 0 / 0.35)), var(--bg);
+  background-attachment:fixed;
+  padding:28px 32px 40px;
+}
+.board-head { max-width:1080px; margin:0 auto 20px; }
+.board-head h1 { font-size:1.7rem; font-weight:900; letter-spacing:-0.02em; text-transform:uppercase; }
+.board-head h1 b { color:var(--lilac); }
+.board-head .sub { color:var(--text-dim); font-size:0.9rem; max-width:86ch; margin-top:6px; line-height:1.5; }
+.board-head .trade { margin-top:10px; display:inline-flex; gap:8px; align-items:center; font-size:0.72rem; letter-spacing:0.1em; text-transform:uppercase; color:var(--lilac); border:1px solid var(--surface-3); border-radius:999px; padding:6px 12px; background:var(--surface); }
+.board { display:flex; gap:44px; justify-content:center; align-items:flex-start; flex-wrap:wrap; max-width:1080px; margin:0 auto; }
+.lane { display:flex; flex-direction:column; gap:12px; align-items:center; }
+.lane h2 { font-size:0.78rem; letter-spacing:0.16em; text-transform:uppercase; color:var(--text-dim); display:flex; align-items:center; gap:10px; width:100%; }
+.lane h2::after { content:""; flex:1; height:1px; background:linear-gradient(90deg, var(--surface-3), transparent); }
+.lane h2 b { color:var(--gc, var(--text)); }
+
+/* ---- Marco del teléfono ---- */
+.phone {
+  width:390px; height:844px; border-radius:44px; overflow:hidden; position:relative;
+  background:var(--bg); border:1.5px solid var(--surface-3);
+  box-shadow:0 30px 70px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(216 180 254 / 0.08);
+  flex:none;
+}
+
+/* ---- Pantalla de entrada (lobby fiel a v2.16.0, sin lámpara ni cono) ---- */
+.screen {
+  position:relative; isolation:isolate; height:844px; display:flex; flex-direction:column;
+  align-items:stretch; gap:0; overflow:hidden;
+  /* Fondo ambiente suave del color del juego + viñeta (gradientes existentes, nunca un cono). */
+  background:
+    radial-gradient(900px 400px at 50% -10%, var(--amb, rgb(168 85 247 / 0.14)), transparent 62%),
+    radial-gradient(700px 360px at 88% 110%, rgb(232 121 249 / 0.06), transparent 55%),
+    linear-gradient(transparent, rgb(0 0 0 / 0.4)), var(--bg);
+}
+.phone[data-game="basta"] { --gc:#4dc9ff; --gc-soft:rgb(77 201 255 / 0.14); --gc-line:rgb(77 201 255 / 0.55); --gc-glow:rgb(77 201 255 / 0.35); --gc-deep:#1283b3; --gc-btn-shadow:0 0 16px rgb(77 201 255 / 0.5), 0 0 36px rgb(77 201 255 / 0.28); --amb:rgb(77 201 255 / 0.14); }
+.phone[data-game="subasta"] { --gc:#f7c948; --gc-soft:rgb(247 201 72 / 0.14); --gc-line:rgb(247 201 72 / 0.55); --gc-glow:rgb(247 201 72 / 0.35); --gc-deep:#a97b0d; --gc-btn-shadow:0 0 16px rgb(247 201 72 / 0.5), 0 0 36px rgb(247 201 72 / 0.28); --amb:rgb(247 201 72 / 0.14); }
+
+/* Topbar */
+.topbar {
+  position:relative; z-index:10; flex:none;
+  display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:0.5rem;
+  padding:0.35rem max(1rem, 0px) 0.5rem;
+  background:rgb(13 11 30 / 0.88); backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--line-soft); box-shadow:0 4px 24px rgb(168 85 247 / 0.14);
+}
+.topbar-title { min-width:0; text-align:center; font-size:0.9rem; font-weight:800; text-transform:uppercase; letter-spacing:0.12em; color:var(--gc); text-shadow:0 0 10px var(--gc-line), 0 0 26px var(--gc-glow); }
+.btn { display:inline-flex; align-items:center; justify-content:center; gap:0.55rem; min-height:3.1rem; padding:0.8rem 1.25rem; border-radius:var(--radius-btn); border:1.5px solid var(--line); background:linear-gradient(rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.12)), var(--surface); box-shadow:0 2px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06); color:var(--text); font:inherit; font-size:1.05rem; font-weight:700; cursor:pointer; }
+.btn.ghost { background:transparent; border-color:transparent; box-shadow:none; }
+.btn.ghost.back { color:var(--lilac); padding:0.55rem 0.85rem; font-size:0.95rem; min-height:2.8rem; }
+.btn.ghost.back .ic { width:1.15rem; height:1.15rem; }
+.btn.primary { background:linear-gradient(rgb(255 255 255 / 0.16), transparent), var(--gc); border-color:var(--gc-deep); color:var(--bg); box-shadow:var(--gc-btn-shadow), inset 0 1px 0 rgb(255 255 255 / 0.2); }
+.btn:focus-visible, .music-btn:focus-visible { outline:2px solid var(--lilac); outline-offset:2px; }
+.music-btn {
+  display:grid; place-items:center; flex:none; width:2.75rem; height:2.75rem; padding:0; margin-right:0.25rem;
+  border-radius:50%; border:1.5px solid var(--line-soft); background:rgb(0 0 0 / 0.35); color:var(--text-dim); cursor:pointer;
+}
+.music-btn .ic { width:1.25rem; height:1.25rem; }
+.music-btn[aria-pressed="true"] { color:var(--lilac); border-color:var(--violet); background:rgb(168 85 247 / 0.18); box-shadow:var(--glow-v); }
+.music-btn__off { display:grid; }
+.music-btn__on { display:none; }
+.music-btn[aria-pressed="true"] .music-btn__on { display:grid; }
+.music-btn[aria-pressed="true"] .music-btn__off { display:none; }
+
+/* Stage */
+.stage { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; align-items:stretch; gap:0.6rem; padding:0.15rem 1rem 0.8rem; overflow-y:auto; overscroll-behavior:contain; }
+.stage > * { flex:none; }
+
+/* ---- Tarjeta de identidad (sustituye el game-banner + el foco) ---- */
+.identity {
+  position:relative; display:flex; flex-direction:column; align-items:center; gap:0.3rem;
+  margin-top:0.25rem; padding:0.6rem 0.85rem 0.6rem;
+  overflow:hidden; border:1.5px solid var(--gc-line); border-radius:var(--radius);
+  background:var(--panel); transform:rotate(-0.5deg);
+  box-shadow:0 10px 26px rgb(0 0 0 / 0.5), 0 0 22px var(--gc-glow), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.identity__band { position:absolute; inset:0 0 auto 0; height:7px; z-index:1; background:repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 6px, transparent 6px 12px), var(--gc); box-shadow:0 2px 16px var(--gc); }
+.identity__art { width:100%; height:148px; display:grid; place-items:center; }
+.identity__art svg { width:100%; height:100%; overflow:visible; }
+.identity__label { font-size:0.58rem; font-weight:800; text-transform:uppercase; letter-spacing:0.18em; color:var(--text-dim); }
+.identity__name { margin:0; font-size:2.4rem; line-height:0.9; font-weight:900; letter-spacing:-0.02em; text-transform:uppercase; background:linear-gradient(95deg, var(--text) 20%, var(--gc) 100%); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(0 0 14px var(--gc-line)); }
+.identity__tag { margin:0; font-size:0.82rem; font-weight:600; color:var(--text-dim); text-align:center; max-width:32ch; line-height:1.35; }
+
+/* lobby-head */
+.lobby-head { display:flex; align-items:center; justify-content:space-between; gap:0.6rem; }
+.lobby-kicker { align-self:center; display:inline-flex; padding:0.25rem 0.65rem; border-radius:999px; border:1.5px solid var(--gc); color:var(--gc); background:var(--gc-soft); font-size:0.68rem; font-weight:800; letter-spacing:0.14em; text-transform:uppercase; transform:rotate(-2deg); }
+.count-sticker { flex:none; display:grid; justify-items:center; gap:0.1rem; min-width:3.9rem; padding:0.35rem 0.55rem 0.3rem; border-radius:var(--radius-sticker); border:2px solid var(--win); background:rgb(74 222 128 / 0.1); color:var(--win); transform:rotate(3deg); box-shadow:0 0 18px rgb(74 222 128 / 0.25), 0 8px 18px rgb(0 0 0 / 0.4); }
+.count-sticker__num { font-size:1.6rem; font-weight:900; line-height:0.9; font-variant-numeric:tabular-nums; }
+.count-sticker__label { display:inline-flex; align-items:center; gap:0.25rem; font-size:0.56rem; font-weight:800; text-transform:uppercase; letter-spacing:0.1em; }
+.count-sticker__dot { width:0.42rem; height:0.42rem; border-radius:50%; background:var(--win); box-shadow:0 0 10px var(--win); }
+
+/* Jugadores */
+.lista-title { display:flex; align-items:center; gap:0.5rem; margin:0.2rem 0 0.55rem; font-size:0.72rem; font-weight:800; text-align:left; text-transform:uppercase; letter-spacing:0.16em; color:var(--text-dim); }
+.lista-title::after { content:""; flex:1; height:1px; background:linear-gradient(90deg, var(--line-soft), transparent); }
+.ticket-rows { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:0.5rem; }
+.player-ticket { position:relative; min-height:4rem; display:grid; grid-template-columns:minmax(0,1fr) 4.5rem; overflow:hidden; border:1.5px solid var(--surface-3); border-radius:var(--radius); background:var(--panel); color:var(--text); transform:rotate(var(--rot,0deg)); box-shadow:0 8px 20px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.06); }
+.ticket-rows > .player-ticket:nth-child(1) { --rot:-0.5deg; }
+.ticket-rows > .player-ticket:nth-child(2) { --rot:0.45deg; }
+.ticket-rows > .player-ticket:nth-child(3) { --rot:-0.4deg; }
+.ticket-rows > .player-ticket:nth-child(4) { --rot:0.55deg; }
+.player-ticket::before, .player-ticket::after { content:""; position:absolute; z-index:3; width:14px; height:14px; border-radius:50%; left:calc(100% - 4.5rem - 7px); background:var(--bg); }
+.player-ticket::before { top:-7px; }
+.player-ticket::after { bottom:-7px; }
+.player-ticket--host { border-color:rgb(247 201 72 / 0.45); }
+.player-ticket__band { position:absolute; inset:0 auto 0 0; width:6px; background:repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 5px, transparent 5px 10px), var(--av, var(--violet)); box-shadow:2px 0 12px var(--av, var(--violet)); }
+.player-ticket__main { display:flex; align-items:center; gap:0.7rem; min-width:0; padding:0.8rem 0.6rem 0.8rem 1.05rem; }
+.player-ticket__name { font-size:1.2rem; font-weight:900; text-transform:uppercase; letter-spacing:0.01em; line-height:1.05; overflow-wrap:anywhere; color:var(--text); }
+.player-ticket__stub { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0.1rem; padding:0.55rem 0.3rem; border-left:2px dashed rgb(216 180 254 / 0.3); background:rgb(0 0 0 / 0.18); color:var(--text-dim); }
+.player-ticket__stub .ic { width:1.05rem; height:1.05rem; }
+.player-ticket__stub--host { color:var(--gold); }
+.player-ticket__stub--host .ic { width:1.15rem; height:1.15rem; filter:drop-shadow(0 0 6px rgb(247 201 72 / 0.55)); }
+.player-ticket__stub:not(.player-ticket__stub--host) .ic { opacity:0.35; }
+.player-ticket__tag { font-size:0.56rem; font-weight:800; text-transform:uppercase; letter-spacing:0.1em; }
+.player-avatar { width:2.5rem; height:2.5rem; flex:none; display:grid; place-items:center; border-radius:50%; background:radial-gradient(circle at 50% 30%, rgb(232 121 249 / 0.32), rgb(168 85 247 / 0.14)); border:1px solid var(--line-soft); box-shadow:0 0 10px rgb(168 85 247 / 0.4); color:var(--lilac); }
+.player-avatar .avatar-ic { width:1.35rem; height:1.35rem; }
+.player-dot { width:2.5rem; height:2.5rem; flex:none; display:grid; place-items:center; border-radius:50%; background:rgb(0 0 0 / 0.35); border:1px solid var(--line-soft); }
+.player-dot .dot-core { width:0.95rem; height:0.95rem; border-radius:50%; background:var(--av, var(--violet)); box-shadow:0 0 0 2px rgb(255 255 255 / 0.08), 0 0 10px var(--av, var(--violet)); }
+
+/* Dock */
+.dock { position:relative; z-index:2; flex:none; display:grid; gap:0.75rem; justify-items:center; padding:1rem 1.25rem calc(0.75rem + 0px); background:var(--panel); border-top:1.5px solid var(--gc); border-radius:var(--radius) var(--radius) 0 0; box-shadow:0 -12px 40px rgb(0 0 0 / 0.5), 0 -4px 28px var(--gc-glow); }
+.dock > .btn { width:100%; min-height:3.4rem; font-size:1.15rem; font-weight:900; text-transform:uppercase; letter-spacing:0.07em; }
+.start-hint { margin:0; min-height:1.2em; display:flex; align-items:center; gap:0.35rem; justify-content:center; font-size:0.85rem; color:var(--text-dim); font-weight:600; text-align:center; }
+.start-hint--ready { color:var(--lilac); font-weight:700; }
+.start-hint--ready .ic { width:1.05rem; height:1.05rem; color:var(--win); }
+
+/* Badge de versión */
+.app-version { position:absolute; left:50%; bottom:0.5rem; transform:translateX(-50%); z-index:4; pointer-events:none; user-select:none; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:0.6rem; line-height:1; letter-spacing:0.04em; color:var(--text-dim); white-space:nowrap; text-shadow:0 1px 2px rgb(0 0 0 / 0.6); }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .music-btn { transition:none; }
+}
+</style>
+</head>
+<body>
+<header class="board-head">
+  <h1>Dirección 1 · <b>Mesa de juego</b></h1>
+  <p class="sub">Composición «flat-lay» por juego, serena y ordenada sobre la mesa: objetos reconocibles del propio juego en lugar de la lámpara. Basta se lee como papel y letras (hoja de respuestas, ficha de letra, papeles de categoría); Subasta como lote, paleta y martillo de subastador sobre una mesa — nunca un escenario. Se mantiene la familia Migthy Games (banda, boletos, dock, tipografía 800–900) y el copy/acciones reales de la entrada v2.16.0.</p>
+  <p class="trade">Tradeoff: identidad clara y sin foco, pero la ilustración gasta altura por encima de los jugadores; la composición debe mantenerse calmada para no competir con la lista.</p>
+</header>
+<div class="board">
+
+  <!-- ============ BASTA ============ -->
+  <section class="lane">
+    <h2><b>Basta</b> · palabras y papel</h2>
+    <div class="phone" data-game="basta">
+      <main class="screen" role="main">
+        <nav class="topbar" aria-label="Barra superior">
+          <button class="btn ghost back" type="button">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></svg>
+            <span>Salir de la sala</span>
+          </button>
+          <span class="topbar-title">Basta</span>
+          <button class="music-btn" type="button" aria-label="Música" aria-pressed="true">
+            <span class="music-btn__ic music-btn__on"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></svg></span>
+            <span class="music-btn__ic music-btn__off"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z"/><path d="m16.5 14.5 5-5"/><path d="m16.5 9.5 5 5"/></svg></span>
+          </button>
+        </nav>
+
+        <div class="stage">
+          <section class="identity" aria-label="Juego de la sala">
+            <span class="identity__band" aria-hidden="true"></span>
+            <div class="identity__art" aria-hidden="true">
+              <svg viewBox="0 0 360 196" fill="none">
+                <!-- sombra de mesa -->
+                <ellipse cx="180" cy="184" rx="150" ry="12" fill="#000" opacity="0.28"/>
+                <!-- hoja de respuestas inclinada -->
+                <g transform="rotate(-7 172 120)">
+                  <rect x="108" y="30" width="128" height="150" rx="8" fill="#f4f2ff"/>
+                  <rect x="108" y="30" width="128" height="150" rx="8" fill="none" stroke="#4dc9ff" stroke-width="1.5" opacity="0.4"/>
+                  <rect x="108" y="30" width="128" height="26" rx="8" fill="#4dc9ff"/>
+                  <text x="172" y="48" text-anchor="middle" font-family="system-ui" font-size="12" font-weight="900" fill="#0d0b1e" letter-spacing="2">BASTA</text>
+                  <line x1="120" y1="72" x2="224" y2="72" stroke="#c7c3de" stroke-width="1.5"/>
+                  <line x1="120" y1="88" x2="224" y2="88" stroke="#c7c3de" stroke-width="1.5"/>
+                  <line x1="120" y1="104" x2="224" y2="104" stroke="#c7c3de" stroke-width="1.5"/>
+                  <line x1="120" y1="120" x2="224" y2="120" stroke="#c7c3de" stroke-width="1.5"/>
+                  <line x1="120" y1="136" x2="224" y2="136" stroke="#c7c3de" stroke-width="1.5"/>
+                  <line x1="120" y1="152" x2="190" y2="152" stroke="#c7c3de" stroke-width="1.5"/>
+                </g>
+                <!-- ficha de letra grande -->
+                <g transform="rotate(6 262 96)">
+                  <rect x="234" y="64" width="60" height="60" rx="12" fill="#4dc9ff"/>
+                  <rect x="234" y="64" width="60" height="60" rx="12" fill="none" stroke="#0d0b1e" stroke-opacity="0.35"/>
+                  <text x="264" y="106" text-anchor="middle" font-family="system-ui" font-size="34" font-weight="900" fill="#0d0b1e">A</text>
+                </g>
+                <!-- papeles de categoría -->
+                <g transform="rotate(-9 66 52)">
+                  <rect x="30" y="34" width="76" height="26" rx="4" fill="#16122e" stroke="#4dc9ff" stroke-width="1.5" opacity="0.95"/>
+                  <text x="68" y="51" text-anchor="middle" font-family="system-ui" font-size="10" font-weight="800" fill="#4dc9ff">Nombre</text>
+                </g>
+                <g transform="rotate(5 78 90)">
+                  <rect x="40" y="74" width="78" height="26" rx="4" fill="#16122e" stroke="#4dc9ff" stroke-width="1.5" opacity="0.95"/>
+                  <text x="79" y="91" text-anchor="middle" font-family="system-ui" font-size="10" font-weight="800" fill="#4dc9ff">Flor o fruto</text>
+                </g>
+                <g transform="rotate(-4 96 132)">
+                  <rect x="54" y="116" width="82" height="26" rx="4" fill="#16122e" stroke="#4dc9ff" stroke-width="1.5" opacity="0.95"/>
+                  <text x="95" y="133" text-anchor="middle" font-family="system-ui" font-size="10" font-weight="800" fill="#4dc9ff">Animal</text>
+                </g>
+              </svg>
+            </div>
+            <span class="identity__label">Sala de</span>
+            <h1 class="identity__name">Basta</h1>
+            <p class="identity__tag">La letra se sortea al empezar la ronda.</p>
+          </section>
+
+          <section class="lobby-head" aria-label="Estado de la sala">
+            <span class="lobby-kicker">Creador de la sala</span>
+            <span class="count-sticker"><span class="count-sticker__num">4 / 10</span><span class="count-sticker__label"><span class="count-sticker__dot" aria-hidden="true"></span><span>en sala</span></span></span>
+          </section>
+
+          <section aria-labelledby="basta-players">
+            <h2 class="lista-title" id="basta-players">Jugadores</h2>
+            <ul class="ticket-rows" aria-label="Jugadores en la sala">
+              <li class="player-ticket player-ticket--host" style="--av:#6ee7a0">
+                <span class="player-ticket__band" aria-hidden="true"></span>
+                <span class="player-ticket__main"><span class="player-avatar" aria-hidden="true"><svg class="ic avatar-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg></span><span class="player-ticket__name">Mari</span></span>
+                <span class="player-ticket__stub player-ticket__stub--host"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/></svg><span class="player-ticket__tag">Creador</span></span>
+              </li>
+              <li class="player-ticket" style="--av:#ff9f5a">
+                <span class="player-ticket__band" aria-hidden="true"></span>
+                <span class="player-ticket__main"><span class="player-avatar" aria-hidden="true"><svg class="ic avatar-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 14-1 1"/><path d="m13.75 18.25-1.25 1.42"/><path d="M17.775 5.654a15.68 15.68 0 0 0-12.121 12.12"/><path d="M18.8 9.3a1 1 0 0 0 2.1 7.7"/><path d="M21.964 20.732a1 1 0 0 1-1.232 1.232l-18-5a1 1 0 0 1-.695-1.232A19.68 19.68 0 0 1 15.732 2.037a1 1 0 0 1 1.232.695z"/></svg></span><span class="player-ticket__name">Chuy</span></span>
+                <span class="player-ticket__stub"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg><span class="sr-only">Jugador</span></span>
+              </li>
+              <li class="player-ticket" style="--av:#5fd4ff">
+                <span class="player-ticket__band" aria-hidden="true"></span>
+                <span class="player-ticket__main"><span class="player-avatar" aria-hidden="true"><svg class="ic avatar-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 10v1"/><path d="M7.528 20.472a1.6 1.6 0 012.277 0l1.057 1.056a1.6 1.6 0 002.276 0l1.057-1.056a1.6 1.6 0 012.277 0l1.114 1.114a1.4 1.4 0 002.414-1V10a8 8 0 00-16 0v10.586a1.4 1.4 0 002.414 1z"/><path d="M9 10v1"/></svg></span><span class="player-ticket__name">Pau</span></span>
+                <span class="player-ticket__stub"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg><span class="sr-only">Jugador</span></span>
+              </li>
+              <li class="player-ticket" style="--av:#ffcc66">
+                <span class="player-ticket__band" aria-hidden="true"></span>
+                <span class="player-ticket__main"><span class="player-dot" aria-hidden="true"><span class="dot-core"></span></span><span class="player-ticket__name">Alex</span></span>
+                <span class="player-ticket__stub"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg><span class="sr-only">Jugador</span></span>
+              </li>
+            </ul>
+          </section>
+        </div>
+
+        <div class="dock">
+          <button class="btn primary" type="button">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:1.3em;height:1.3em"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/></svg>
+            <span>Configurar partida</span>
+          </button>
+          <p class="start-hint start-hint--ready"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>4 en sala · mínimo 3</span></p>
+        </div>
+
+        <div class="app-version" aria-hidden="true">v2.16.0</div>
+      </main>
+    </div>
+  </section>
+
+  <!-- ============ SUBASTA ============ -->
+  <section class="lane">
+    <h2><b>Subasta</b> · lotes y pujas</h2>
+    <div class="phone" data-game="subasta">
+      <main class="screen" role="main">
+        <nav class="topbar" aria-label="Barra superior">
+          <button class="btn ghost back" type="button">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></svg>
+            <span>Salir de la sala</span>
+          </button>
+          <span class="topbar-title">Subasta</span>
+          <button class="music-btn" type="button" aria-label="Música" aria-pressed="true">
+            <span class="music-btn__ic music-btn__on"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></svg></span>
+            <span class="music-btn__ic music-btn__off"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z"/><path d="m16.5 14.5 5-5"/><path d="m16.5 9.5 5 5"/></svg></span>
+          </button>
+        </nav>
+
+        <div class="stage">
+          <section class="identity" aria-label="Juego de la sala">
+            <span class="identity__band" aria-hidden="true"></span>
+            <div class="identity__art" aria-hidden="true">
+              <svg viewBox="0 0 360 196" fill="none">
+                <ellipse cx="180" cy="184" rx="150" ry="12" fill="#000" opacity="0.28"/>
+                <!-- boleto de lote -->
+                <g transform="rotate(-6 118 110)">
+                  <rect x="52" y="42" width="132" height="118" rx="10" fill="#1f1a45" stroke="#f7c948" stroke-width="1.5"/>
+                  <rect x="52" y="42" width="132" height="18" rx="10" fill="#f7c948"/>
+                  <text x="118" y="55" text-anchor="middle" font-family="system-ui" font-size="10" font-weight="900" fill="#0d0b1e" letter-spacing="2">LOTE 12</text>
+                  <text x="118" y="96" text-anchor="middle" font-family="system-ui" font-size="15" font-weight="900" fill="#f4f2ff">Androide 18</text>
+                  <text x="118" y="114" text-anchor="middle" font-family="system-ui" font-size="9" font-weight="700" fill="#9b94c0">Puja actual</text>
+                  <text x="118" y="138" text-anchor="middle" font-family="system-ui" font-size="20" font-weight="900" fill="#f7c948">$8</text>
+                  <g stroke="#f7c948" stroke-width="1.2" opacity="0.55">
+                    <line x1="66" y1="150" x2="76" y2="150"/><line x1="80" y1="150" x2="86" y2="150"/><line x1="90" y1="150" x2="102" y2="150"/><line x1="106" y1="150" x2="112" y2="150"/><line x1="116" y1="150" x2="128" y2="150"/><line x1="132" y1="150" x2="140" y2="150"/><line x1="144" y1="150" x2="156" y2="150"/><line x1="160" y1="150" x2="170" y2="150"/>
+                  </g>
+                </g>
+                <!-- paleta de puja -->
+                <g transform="rotate(8 268 120)">
+                  <circle cx="268" cy="104" r="34" fill="#f7c948"/>
+                  <circle cx="268" cy="104" r="34" fill="none" stroke="#a97b0d" stroke-width="2"/>
+                  <text x="268" y="112" text-anchor="middle" font-family="system-ui" font-size="20" font-weight="900" fill="#0d0b1e">12</text>
+                  <rect x="263" y="136" width="10" height="34" rx="5" fill="#a97b0d"/>
+                </g>
+                <!-- martillo -->
+                <g transform="rotate(-10 226 64)">
+                  <rect x="222" y="34" width="54" height="26" rx="8" fill="#f7c948" stroke="#a97b0d"/>
+                  <rect x="232" y="58" width="9" height="30" rx="4" fill="#2a2358" stroke="#d8b4fe" stroke-width="1"/>
+                </g>
+              </svg>
+            </div>
+            <span class="identity__label">Sala de</span>
+            <h1 class="identity__name">Subasta</h1>
+            <p class="identity__tag">Cómprate lo mejor… o quédate con lo que nadie quiso.</p>
+          </section>
+
+          <section class="lobby-head" aria-label="Estado de la sala">
+            <span class="lobby-kicker">Creador de la sala</span>
+            <span class="count-sticker"><span class="count-sticker__num">4 / 10</span><span class="count-sticker__label"><span class="count-sticker__dot" aria-hidden="true"></span><span>en sala</span></span></span>
+          </section>
+
+          <section aria-labelledby="subasta-players">
+            <h2 class="lista-title" id="subasta-players">Jugadores</h2>
+            <ul class="ticket-rows" aria-label="Jugadores en la sala">
+              <li class="player-ticket player-ticket--host" style="--av:#6ee7a0">
+                <span class="player-ticket__band" aria-hidden="true"></span>
+                <span class="player-ticket__main"><span class="player-avatar" aria-hidden="true"><svg class="ic avatar-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg></span><span class="player-ticket__name">Mari</span></span>
+                <span class="player-ticket__stub player-ticket__stub--host"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/></svg><span class="player-ticket__tag">Creador</span></span>
+              </li>
+              <li class="player-ticket" style="--av:#ff9f5a">
+                <span class="player-ticket__band" aria-hidden="true"></span>
+                <span class="player-ticket__main"><span class="player-avatar" aria-hidden="true"><svg class="ic avatar-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 14-1 1"/><path d="m13.75 18.25-1.25 1.42"/><path d="M17.775 5.654a15.68 15.68 0 0 0-12.121 12.12"/><path d="M18.8 9.3a1 1 0 0 0 2.1 7.7"/><path d="M21.964 20.732a1 1 0 0 1-1.232 1.232l-18-5a1 1 0 0 1-.695-1.232A19.68 19.68 0 0 1 15.732 2.037a1 1 0 0 1 1.232.695z"/></svg></span><span class="player-ticket__name">Chuy</span></span>
+                <span class="player-ticket__stub"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg><span class="sr-only">Jugador</span></span>
+              </li>
+              <li class="player-ticket" style="--av:#5fd4ff">
+                <span class="player-ticket__band" aria-hidden="true"></span>
+                <span class="player-ticket__main"><span class="player-avatar" aria-hidden="true"><svg class="ic avatar-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 10v1"/><path d="M7.528 20.472a1.6 1.6 0 012.277 0l1.057 1.056a1.6 1.6 0 002.276 0l1.057-1.056a1.6 1.6 0 012.277 0l1.114 1.114a1.4 1.4 0 002.414-1V10a8 8 0 00-16 0v10.586a1.4 1.4 0 002.414 1z"/><path d="M9 10v1"/></svg></span><span class="player-ticket__name">Pau</span></span>
+                <span class="player-ticket__stub"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg><span class="sr-only">Jugador</span></span>
+              </li>
+              <li class="player-ticket" style="--av:#ffcc66">
+                <span class="player-ticket__band" aria-hidden="true"></span>
+                <span class="player-ticket__main"><span class="player-dot" aria-hidden="true"><span class="dot-core"></span></span><span class="player-ticket__name">Alex</span></span>
+                <span class="player-ticket__stub"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg><span class="sr-only">Jugador</span></span>
+              </li>
+            </ul>
+          </section>
+        </div>
+
+        <div class="dock">
+          <button class="btn primary" type="button">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:1.3em;height:1.3em"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/></svg>
+            <span>Configurar partida</span>
+          </button>
+          <p class="start-hint start-hint--ready"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>4 en sala · mínimo 3</span></p>
+        </div>
+
+        <div class="app-version" aria-hidden="true">v2.16.0</div>
+      </main>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>
